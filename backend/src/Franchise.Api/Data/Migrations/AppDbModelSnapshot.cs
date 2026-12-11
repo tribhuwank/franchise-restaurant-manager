@@ -350,6 +350,8 @@ namespace Franchise.Api.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"ClientOrderId\" IS NOT NULL");
 
+                    b.HasIndex("OutletId", "CreatedAt");
+
                     b.HasIndex("OutletId", "Number")
                         .IsUnique();
 

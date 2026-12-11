@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Btn, Screen } from '@/components/screen';
+import { api, money, type SalesSummary } from '@/lib/api';
+import { useOutlet } from '@/lib/outlet';
+import { useColors } from '@/lib/theme';
+
+const isoDaysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const RANGES: [string, number][] = [['7 days', 6], ['30 days', 29]];
+const hour = (h: number) => `${(h % 12) || 12}${h < 12 ? 'am' : 'pm'}`;
+
+/** A manager's view of their outlet's recent sales: day by day, against the previous period, best sellers and busy hours. */
+export default function SalesScreen() {
+  const c = useColors();
+  const { outlet } = useOutlet();
+  const [range, setRange] = useState(6);
+  const [r, setR] = useState<SalesSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    if (!outlet) return;
+    setLoading(true);
+    api.sales(outlet.id, isoDaysAgo(range), isoDaysAgo(0)).then(x => { setR(x); setError(null); })
+      .catch(e => setError(e.message)).finally(() => setLoading(false));
+  }, [outlet, range]);
+  useEffect(load, [load]);
+
+  const mine = r?.outlets[0];
+  const days = r ? [...r.periods].reverse() : [];
+  const max = Math.max(...days.map(d => d.outlets[0]?.net ?? 0), 1);
+  const busy = r ? [...r.hours].sort((a, b) => b.orders - a.orders).filter(h => h.orders > 0).slice(0, 3) : [];
+  const cur = mine?.currency ?? outlet?.currency ?? 'INR';
+
+  return (
+    <Screen title="Sales" scroll={false}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        <View style={s.row}>{RANGES.map(([l, n]) => <Btn key={l} small primary={range === n} label={l} onPress={() => setRange(n)} />)}</View>
+        {error && <Text style={{ color: c.bad }}>{error}</Text>}
+        {r && mine && (
+          <>
+            <Text style={{ color: c.ink, fontSize: 30, fontWeight: '800' }}>{money(mine.net, cur)}</Text>
+            <Text style={{ color: r.netChange === null ? c.mute : r.netChange >= 0 ? c.ok : c.bad }}>
+              {r.netChange === null ? 'No sales in the period before to compare' :
+                `${r.netChange >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.netChange) * 100)}% on the ${range + 1} days before`}
+            </Text>
+            <Text style={{ color: c.mute }}>
+              {mine.orders} orders · average {money(mine.averageTicket, cur)} · refunds {money(mine.refunds, cur)} · {Math.round(mine.ofTarget * 100)}% of target
+            </Text>
+
+            <Text style={[s.h, { color: c.ink }]}>Day by day</Text>
+            {days.map(d => {
+              const net = d.outlets[0]?.net ?? 0;
+              return (
+                <View key={d.start} style={s.dayRow} accessible accessibilityLabel={`${d.label}: ${money(net, cur)}, ${d.orders} orders`}>
+                  <Text style={{ color: c.ink, width: 86 }}>{d.label}</Text>
+                  <View style={[s.track, { backgroundColor: c.soft }]}>
+                    <View style={{ width: `${(net / max) * 100}%`, height: '100%', backgroundColor: c.red, borderRadius: 4 }} />
+                  </View>
+                  <Text style={{ color: c.ink, width: 92, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{money(net, cur)}</Text>
+                </View>
+              );
+            })}
+
+            <Text style={[s.h, { color: c.ink }]}>Best sellers</Text>
+            {r.topItems.slice(0, 5).map(i => (
+              <View key={i.name} style={[s.line, { borderColor: c.line }]}>
+                <Text style={{ color: c.ink, flex: 1 }}>{i.name}</Text>
+                <Text style={{ color: c.ink }}>{i.quantity} sold</Text>
+              </View>
+            ))}
+            {busy.length > 0 && <>
+              <Text style={[s.h, { color: c.ink }]}>Busiest hours</Text>
+              <Text style={{ color: c.ink }}>{busy.map(h => `${hour(h.hour)} (${h.orders} orders)`).join(' · ')}</Text>
+            </>}
+          </>
+        )}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 8 },
+  h: { fontSize: 18, fontWeight: '700', marginTop: 12 },
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  track: { flex: 1, height: 16, borderRadius: 4, overflow: 'hidden' },
+  line: { flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1 },
+});

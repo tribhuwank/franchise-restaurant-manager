@@ -39,6 +39,14 @@ export type Refund = {
   creditNoteNumber: string | null; text: string;
 };
 export type RefundSummary = { paid: number; refunded: number; left: number; currency: string; refunds: Refund[] };
+export type SalesSummary = {
+  from: string; to: string; netChange: number | null;
+  totals: { netInr: number; orders: number; averageTicketInr: number; refundsInr: number };
+  periods: { start: string; label: string; netInr: number; orders: number; outlets: { outletId: number; net: number; orders: number }[] }[];
+  outlets: { outletId: number; currency: string; net: number; orders: number; averageTicket: number; refunds: number; ofTarget: number }[];
+  topItems: { name: string; quantity: number }[];
+  hours: { hour: number; orders: number }[];
+};
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
@@ -102,6 +110,7 @@ export const api = {
   refunds: (outletId: number, orderId: number) => call<RefundSummary>(`/api/outlets/${outletId}/orders/${orderId}/refunds`),
   refund: (outletId: number, orderId: number, amount: number | null, reason: string) =>
     post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason }),
+  sales: (outletId: number, from: string, to: string) => call<SalesSummary>(`/api/reports/sales?outletId=${outletId}&from=${from}&to=${to}&groupBy=Day`),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),

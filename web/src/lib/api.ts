@@ -7,6 +7,16 @@ export type OutletDay = {
 export type FranchiseDay = { date: string; reportingCurrency: string; salesInr: number; targetInr: number; orders: number; outlets: OutletDay[] };
 export type CentralMenuItem = { id: number; name: string; category: string; foodCostInr: number; active: boolean; prices: Record<string, number> };
 
+export type SalesOutlet = { outletId: number; outlet: string; countryCode: "NP" | "IN"; currency: string; gross: number; refunds: number; net: number;
+  tax: number; orders: number; averageTicket: number; netInr: number; target: number; ofTarget: number };
+export type SalesTotals = { grossInr: number; refundsInr: number; netInr: number; taxInr: number; orders: number; averageTicketInr: number };
+export type SalesReport = {
+  from: string; to: string; groupBy: "Day" | "Week" | "Month"; reportingCurrency: string; totals: SalesTotals; previous: SalesTotals;
+  netChange: number | null; ordersChange: number | null;
+  periods: { start: string; end: string; label: string; netInr: number; orders: number }[];
+  outlets: SalesOutlet[]; paymentMix: { method: string; amountInr: number; orders: number; share: number }[];
+  topItems: { name: string; quantity: number; amountInr: number }[]; hours: { hour: number; orders: number; netInr: number }[];
+};
 export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean };
 export type Session = { token: string; expiresAt: string; user: User };
 const KEY = "franchise.session";
@@ -24,6 +34,17 @@ export const session = {
 };
 
 export class SignedOut extends Error {}
+
+/** Downloads a file from the API with the signed-in user's token. */
+export async function download(path: string, filename: string) {
+  const token = session.get()?.token;
+  const res = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
+  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const token = session.get()?.token;

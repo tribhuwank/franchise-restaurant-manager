@@ -33,3 +33,25 @@ button { font: inherit; min-height: 40px; padding: 0 14px; border: 0; border-rad
 .who button { min-height: 32px; padding: 0 10px; }
 .linkish { background: none; padding: 0; min-height: 0; color: var(--red); text-decoration: underline; }
 .code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 20px; }
+.filters label { display: grid; gap: 4px; font-size: 14px; color: var(--mute); }
+.filters input[type=date] { width: 150px; }
+select { font: inherit; font-size: 16px; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.seg { display: flex; gap: 4px; } .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.up { color: var(--ok); } .down { color: var(--bad); }
+.chart { position: relative; margin: 8px 0 28px; }
+.cols { display: flex; align-items: flex-end; gap: 2px; height: 220px; border-bottom: 1px solid var(--mute); position: relative; }
+.cols .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); pointer-events: none; }
+.cols .grid span { position: absolute; right: 100%; transform: translateY(-50%); padding-right: 6px; font-size: 12px; color: var(--mute); white-space: nowrap; }
+.col { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: default; outline-offset: 2px; position: relative; z-index: 1; }
+.col i { display: block; width: 100%; background: var(--red); border-radius: 4px 4px 0 0; min-height: 0; }
+.col:hover i, .col:focus i { filter: brightness(0.85); }
+.xlabels { display: flex; gap: 2px; font-size: 12px; color: var(--mute); }
+.xlabels span { flex: 1; display: flex; justify-content: center; white-space: nowrap; overflow: visible; }
+.tip { position: absolute; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 6px 10px; border-radius: 8px;
+  font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.chartwrap { padding-left: 72px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px 32px; }
+.share { display: inline-block; height: 10px; border-radius: 0 4px 4px 0; background: var(--red); vertical-align: middle; margin-right: 8px; }
+td.num, th.num { white-space: nowrap; }

@@ -115,6 +115,12 @@ Each provider stays off until its keys are set under `Payments` (environment var
 
 None of these have been tried against the live providers yet. Test each one in its sandbox before going live.
 
+## Sales history
+
+`GET /api/reports/sales?from=2026-11-01&to=2026-11-30&outletId=&groupBy=Day|Week|Month` gives sales for up to 366 days: net sales per day, week (Monday start) or month, each outlet's totals against its daily target, the change on the same number of days before, payment mix, top 10 items, and orders by hour. Each outlet counts days on its own local calendar. Cancelled and unpaid orders are left out, refunds come off on the day they were made, and totals are in INR (NPR at 1.6). `GET /api/reports/sales.csv` gives one row per outlet per day for spreadsheets. Head office sees every outlet; a manager sees only their own.
+
+The head office site has a **Sales** page with date presets, an outlet filter and charts. The phone app has a **Sales** tab for managers.
+
 ## Refunds and webhooks
 
 A manager refunds all or part of a paid order from the **Orders** tab, with a reason (`POST /api/outlets/{id}/orders/{orderId}/refunds`). The API never lets refunds add up to more than was paid.
@@ -149,7 +155,7 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
-| Reports | `GET /api/reports/today` (each outlet's day uses its local time zone) |
+| Reports | `GET /api/reports/today` (each outlet's day uses its local time zone), `GET /api/reports/sales`, `GET /api/reports/sales.csv` |
 | Live | SignalR hub at `/hubs/kitchen` (send the token as `access_token`). Call `JoinOutlet(id)` and listen for `orderChanged` |
 
 OpenAPI is served at `/openapi/v1.json` in Development.
@@ -159,4 +165,4 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 - Password reset by SMS or email (needs a provider).
 - Direct Bluetooth thermal printing, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
-- Sales history and trends beyond today, and staff scheduling.
+- Staff scheduling.
