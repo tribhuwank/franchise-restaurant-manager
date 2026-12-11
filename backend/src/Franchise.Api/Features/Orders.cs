@@ -159,6 +159,8 @@ public static class Orders
                 return await Existing(db, outletId, again) is { } first ? Results.Ok(ToDto(first)) : Results.Conflict("Order could not be saved. Try again.");
             }
 
+            http.AuditNote($"#{order.Number} {order.Total} {order.Currency} by {order.PaymentMethod}");
+            if (order.Discount > 0) http.AuditNote($"discount {order.Discount} ({order.DiscountLabel})");
             if (order.Status == OrderStatus.AwaitingPayment)
                 await payments.StartAsync(order, outlet, req.PaymentMethod); // EF adds it to order.Payments
             else

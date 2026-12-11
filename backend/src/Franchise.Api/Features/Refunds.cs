@@ -95,8 +95,9 @@ public static class Refunds
             return Results.Ok(await Summary(db, svc, outlet, order));
         });
 
-        g.MapPost("", async (int outletId, int orderId, NewRefund req, AppDb db, RefundService svc, ClaimsPrincipal user) =>
+        g.MapPost("", async (int outletId, int orderId, NewRefund req, AppDb db, RefundService svc, ClaimsPrincipal user, HttpContext http) =>
         {
+            http.AuditNote($"{(req.Amount is null ? "full" : req.Amount.ToString())}: {req.Reason}");
             var reason = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim()[..Math.Min(req.Reason.Trim().Length, 200)];
             if (reason is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Give a reason for the refund."] });
             var outlet = await db.Outlets.FindAsync(outletId);

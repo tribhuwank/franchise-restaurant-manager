@@ -428,3 +428,21 @@ public class RoyaltyStatement
     public DateTimeOffset? PaidAt { get; set; }
     public string? PaymentReference { get; set; }
 }
+
+/// <summary>One change someone made, or tried to make. Never edited or deleted.</summary>
+public class AuditEntry
+{
+    public long Id { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
+    public string? User { get; set; }
+    public string? Role { get; set; }
+    public int? OutletId { get; set; }
+    public required string Action { get; set; }
+    public required string Method { get; set; }
+    public required string Path { get; set; }
+    /// <summary>HTTP status: 2xx done, 403 refused, 4xx invalid.</summary>
+    public int Status { get; set; }
+    public string? Note { get; set; }
+    public string? Ip { get; set; }
+}

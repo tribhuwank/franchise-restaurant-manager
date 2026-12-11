@@ -186,6 +186,12 @@ Each franchised outlet has terms: royalty and marketing fund as shares of net sa
 - Drafts are worked out again each time. **Issue** fixes a statement and shows it to that outlet's manager (`GET /api/outlets/{id}/royalties`). **Mark paid** records the payment reference.
 - Totals across countries are shown in INR at the fixed rate.
 
+## Audit log
+
+Every request that changes something (POST, PUT, PATCH or DELETE) by a signed-in user is written down after it finishes: who, their role, which outlet, what, when, from which IP, and whether it was done or refused. Key actions add a detail, such as an order's total and discount, or a refund's amount and reason. Request bodies are never stored, so passwords and reset codes stay out. The database refuses to change or delete entries.
+
+Head office reads it on the web **Audit log** page (`GET /api/audit`, filter by outlet, action, dates or refused only). Managers read their own outlet's log at `GET /api/outlets/{id}/audit`.
+
 ## API overview
 
 | Area | Endpoints |
@@ -213,6 +219,7 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - Password reset by SMS or email (needs a provider).
+- Recording failed sign-ins in the audit log, an audit screen in the phone app, and a retention period for old entries.
 - Editing franchise terms on the web page (they are set through the API for now), and withholding tax on royalty payments.
 - Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
 - Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).

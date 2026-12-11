@@ -30,6 +30,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
     public DbSet<FranchiseAgreement> Agreements => Set<FranchiseAgreement>();
     public DbSet<RoyaltyStatement> RoyaltyStatements => Set<RoyaltyStatement>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -84,6 +85,19 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(20);
             e.Property(x => x.Area).HasMaxLength(30);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<AuditEntry>(e =>
+        {
+            e.HasIndex(x => x.At);
+            e.HasIndex(x => new { x.OutletId, x.Id });
+            e.HasIndex(x => new { x.UserId, x.Id });
+            e.Property(x => x.User).HasMaxLength(100);
+            e.Property(x => x.Role).HasMaxLength(20);
+            e.Property(x => x.Action).HasMaxLength(200);
+            e.Property(x => x.Method).HasMaxLength(10);
+            e.Property(x => x.Path).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.Property(x => x.Ip).HasMaxLength(45);
         });
         b.Entity<FranchiseAgreement>(e =>
         {

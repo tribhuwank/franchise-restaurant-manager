@@ -64,6 +64,7 @@ public static class PaymentEndpoints
         {
             var order = await Load(db, outletId, orderId);
             if (order is null) return Results.NotFound();
+            http.AuditNote($"#{order.Number} {order.Total} {order.Currency}, was {order.Status}");
             if (order.Kind == OrderKind.TabRound)
             {
                 // A round hasn't been paid for yet, so cancelling it just takes it off the table's bill.

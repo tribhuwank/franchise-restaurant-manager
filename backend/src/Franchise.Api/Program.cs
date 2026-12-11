@@ -102,6 +102,7 @@ app.Use(async (http, next) =>
     }
     await next(http);
 });
+app.Use(Audit.Middleware);
 app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
@@ -122,6 +123,7 @@ Refunds.Map(app);
 Tables.Map(app);
 Loyalty.Map(app);
 Royalties.Map(app);
+Audit.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

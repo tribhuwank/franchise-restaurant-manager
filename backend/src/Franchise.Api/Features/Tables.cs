@@ -224,6 +224,7 @@ public static class Tables
             if (remaining.Count > 0)
             {
                 if (!req.Force) return Results.Conflict("This table still has items to bill.");
+                http.AuditNote($"closed with {remaining.Sum(r => r.Quantity)} items unbilled");
                 if (!http.User.CanUseOutlet(outletId, Roles.Manager)) return Results.Forbid();
             }
             var billed = await db.Orders.AnyAsync(o => o.TabId == tabId && o.Kind == OrderKind.TabBill && o.Status != OrderStatus.Cancelled);
