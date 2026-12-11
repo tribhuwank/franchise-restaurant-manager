@@ -12,6 +12,7 @@ public record ReceiptDto(
     string Title, string OutletName, string? LegalName, string? Address, string? TaxRegistrationLabel, string? TaxRegistration,
     int OrderNumber, string LocalTime, string OrderType, IReadOnlyList<ReceiptLine> Lines,
     decimal Subtotal, string TaxLabel, decimal Tax, decimal Total, string Currency, string PaymentMethod, string? Footer,
+    decimal Discount, string? DiscountLabel, int PointsEarned,
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
 public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null);
@@ -32,7 +33,8 @@ public static class Receipts
         var r = new ReceiptDto("Receipt", outlet.Name, outlet.LegalName, outlet.Address,
             string.IsNullOrWhiteSpace(outlet.TaxRegistration) ? null : c.TaxRegistrationLabel, outlet.TaxRegistration,
             order.Number, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture), type, lines,
-            order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter, "");
+            order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter,
+            order.Discount, order.DiscountLabel, order.PointsEarned, "");
         return r with { Text = ToText(r, c) };
     }
 
@@ -65,6 +67,7 @@ public static class Receipts
             Pair($"  {l.Quantity} x {Money(l.UnitPrice)}", Money(l.Amount));
         }
         sb.AppendLine(rule);
+        if (r.Discount > 0) Pair($"Discount ({r.DiscountLabel})", "-" + Money(r.Discount));
         if (c.TaxMode == TaxMode.Exclusive)
         {
             Pair("Subtotal", Money(r.Subtotal));
@@ -77,6 +80,7 @@ public static class Receipts
             Pair($"  {r.TaxLabel}", Money(r.Tax));
         }
         Pair("Paid by", r.PaymentMethod);
+        if (r.PointsEarned > 0) Pair("Loyalty points earned", r.PointsEarned.ToString(CultureInfo.InvariantCulture));
         sb.AppendLine(rule);
         Center(r.Footer ?? "Thank you");
         return sb.ToString();

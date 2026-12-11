@@ -13,7 +13,8 @@ public record SaveTable(string Name, int Seats, string? Area, int SortOrder = 0,
 public record OpenTab(int Covers);
 public record UpdateTab(int? TableId, int? Covers);
 /// <param name="Lines">The items on this bill. Leave out to bill everything still unbilled.</param>
-public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = null);
+public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = null,
+    int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0);
 public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
 
@@ -120,7 +121,7 @@ public static class Tables
             return Results.Ok(await Build(db, tab));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
-        g.MapPost("/tabs/{tabId:int}/bills", async (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock) =>
+        g.MapPost("/tabs/{tabId:int}/bills", async (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user) =>
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             if (outlet is null) return Results.NotFound();
@@ -179,8 +180,12 @@ public static class Tables
             var bills = new List<Order>();
             foreach (var (b, lines) in planned)
             {
-                var totals = Billing.Calculate(country, lines.Sum(l => l.UnitPrice * l.Quantity));
+                var (priced, offerError) = await Loyalty.PriceAsync(db, user, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
+                    new OfferRequest(b.DiscountId, b.CustomerPhone, b.CustomerName, b.RedeemPoints), now);
+                if (priced is null) return Problem(offerError!);
+                var totals = priced.Totals;
                 var immediate = PaymentService.IsImmediate(b.PaymentMethod);
+                if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
                 var bill = new Order
                 {
                     OutletId = outletId, Number = await Orders.NextNumberAsync(db, outletId), Type = OrderType.DineIn, Kind = OrderKind.TabBill,
@@ -192,8 +197,10 @@ public static class Tables
                 if (immediate)
                     bill.Payments.Add(new Payment { OutletId = outletId, Method = b.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
                         Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+                Loyalty.Stamp(bill, priced);
                 db.Orders.Add(bill);
                 await db.SaveChangesAsync(); // each bill gets its number before the next one is counted
+                await Loyalty.CommitAsync(db, bill, priced, now);
                 bills.Add(bill);
             }
             await tx.CommitAsync();

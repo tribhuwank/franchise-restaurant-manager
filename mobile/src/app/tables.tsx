@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
+import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type Order, type Tab, type TableInfo } from '@/lib/api';
 import { printReceipt } from '@/lib/print';
 import { useOutlet } from '@/lib/outlet';
@@ -239,12 +240,15 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
   const [take, setTake] = useState<Record<string, number>>(() => Object.fromEntries(tab.remaining.map(l => [key(l), l.quantity])));
   const [pay, setPay] = useState('Cash');
   const [busy, setBusy] = useState(false);
+  const discounts = useDiscounts(outlet?.id);
+  const [offer, setOffer] = useState<OfferState>(emptyOffer);
   if (!outlet) return null;
 
   const chosen = tab.remaining.map(l => ({ ...l, quantity: take[key(l)] ?? 0 })).filter(l => l.quantity > 0);
   const everything = chosen.length === tab.remaining.length && chosen.every(l => l.quantity === tab.remaining.find(r => key(r) === key(l))!.quantity);
   const sum = chosen.reduce((a, l) => a + l.unitPrice * l.quantity, 0);
-  const preview = billPreview(outlet.countryCode, sum);
+  const priced = priceOffer(offer, discounts, sum);
+  const preview = billPreview(outlet.countryCode, sum - priced.discount);
   const set = (k: string, n: number, max: number) => setTake(t => ({ ...t, [k]: Math.max(0, Math.min(max, n)) }));
 
   async function bill() {
@@ -257,6 +261,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
       const next = await api.billTab(outlet.id, tab.id, [{
         paymentMethod: pay,
         lines: everything ? undefined : [...byItem].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
+        ...priced.fields,
       }]);
       const known = new Set(tab.bills.map(b => b.id));
       const made = next.bills.find(b => !known.has(b.id)) ?? null;
@@ -279,6 +284,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
           </View>
         );
       })}
+      <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={false} />
       <View style={s.between}>
         <Text style={[s.h, { color: c.ink }]}>This bill</Text>
         <Text style={[s.h, { color: c.ink }]}>{money(preview.total, outlet.currency)}</Text>

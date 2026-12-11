@@ -1,5 +1,6 @@
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Features;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Payments;
@@ -78,9 +79,11 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         if (refund.Status == RefundStatus.Failed) return refund;
 
         await CreditNoteAsync(refund, country, ct);
+        var cancels = refund.Amount == left && left == paid.Amount && order.Status == OrderStatus.New;
+        if (!cancels) await Loyalty.ReverseAsync(db, order, refund.Amount, paid.Amount, all: refund.Amount == left, clock.GetUtcNow(), ct);
 
         // A full refund before the kitchen has started cancels the order and puts its ingredients back.
-        if (refund.Amount == left && left == paid.Amount && order.Status == OrderStatus.New)
+        if (cancels)
         {
             var loaded = await db.Orders.Include(o => o.Lines).SingleAsync(o => o.Id == order.Id, ct);
             await payments.CancelAsync(loaded, ct);

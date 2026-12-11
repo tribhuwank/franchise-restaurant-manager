@@ -17,7 +17,10 @@ public record InvoiceDto(
     DateTimeOffset IssuedAt, string LocalDate,
     string SellerName, string? SellerAddress, string SellerTaxIdLabel, string SellerTaxId, string? PlaceOfSupply, string? Sac,
     string? BuyerName, string? BuyerAddress, string? BuyerTaxId, string? BuyerState,
-    IReadOnlyList<InvoiceLine> Lines, string Currency, decimal Taxable, IReadOnlyList<InvoiceTax> Taxes, decimal Total,
+    IReadOnlyList<InvoiceLine> Lines, string Currency,
+    /// <summary>Taken off the lines above, on the same basis as them (before VAT on a full Nepal invoice).</summary>
+    decimal Discount, string? DiscountLabel,
+    decimal Taxable, IReadOnlyList<InvoiceTax> Taxes, decimal Total,
     bool PricesIncludeTax, string AmountInWords, int PrintCount, string? CancelReason,
     /// <summary>Plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
@@ -33,12 +36,16 @@ public static class Invoices
         var abbreviated = inv.Kind == InvoiceKind.AbbreviatedTaxInvoice;
 
         IReadOnlyList<InvoiceLine> lines;
+        var discount = order.Discount;
         if (c.TaxMode == TaxMode.Inclusive && !abbreviated)
         {
-            // A full Nepal invoice shows each line's value before VAT, then VAT on the total.
-            var taxable = Invoicing.TaxableLines(order.Lines.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, inv.Taxable);
+            // A full Nepal invoice shows each line's value before VAT, then any discount, then VAT on what's left.
+            var gross = order.Lines.Sum(l => l.UnitPrice * l.Quantity);
+            var grossTaxable = discount == 0 ? inv.Taxable : Math.Round(gross / (1 + c.TaxRate), 2, MidpointRounding.AwayFromZero);
+            var taxable = Invoicing.TaxableLines(order.Lines.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, grossTaxable);
             lines = order.Lines.Select((l, i) => new InvoiceLine(l.Name, l.Quantity,
                 Math.Round(taxable[i] / l.Quantity, 2, MidpointRounding.AwayFromZero), taxable[i])).ToList();
+            discount = grossTaxable - inv.Taxable;
         }
         else lines = order.Lines.Select(l => new InvoiceLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
 
@@ -56,7 +63,7 @@ public static class Invoices
             inv.IssuedAt, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
             inv.SellerName, inv.SellerAddress, c.TaxRegistrationLabel, inv.SellerTaxId, inv.PlaceOfSupply, c.Code == "IN" ? Invoicing.RestaurantSac : null,
             inv.BuyerName, inv.BuyerAddress, inv.BuyerTaxId, inv.BuyerState,
-            lines, inv.Currency, inv.Taxable, taxes, inv.Total, c.TaxMode == TaxMode.Inclusive && abbreviated,
+            lines, inv.Currency, discount, order.DiscountLabel, inv.Taxable, taxes, inv.Total, c.TaxMode == TaxMode.Inclusive && abbreviated,
             Invoicing.InWords(inv.Total, inv.Currency), inv.PrintCount, inv.CancelReason, "");
         return dto with { Text = ToText(dto, c) };
     }
@@ -103,6 +110,7 @@ public static class Invoices
             Pair($"  {l.Quantity} x {Invoicing.Money(l.Rate)}", Invoicing.Money(l.Amount));
         }
         sb.AppendLine(rule);
+        if (d.Discount > 0) Pair($"Less discount ({d.DiscountLabel})", "-" + Invoicing.Money(d.Discount));
         if (d.PricesIncludeTax)
         {
             Pair($"Total {d.Currency} (incl. {c.TaxName})", Invoicing.Money(d.Total));

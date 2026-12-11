@@ -169,6 +169,15 @@ Cashiers and managers seat guests from the app's **Tables** tab. Every outlet st
 - Guests can move tables or change the guest count. Only a manager can cancel a round (its stock goes back) or close a table with items still unbilled.
 - Sales count the bills, not the rounds, so nothing is counted twice.
 
+## Offers and loyalty
+
+Head office sets up offers on the web **Offers** page: a percent off (with an optional cap) or an amount off for one country, an optional minimum bill and dates, and whether only managers can give it (for example a staff meal).
+
+- The till picks one offer per order or table bill. It comes off the menu prices before tax, so India's 5% GST and Nepal's 13% VAT are charged on the discounted amount. Receipts and tax invoices show the discount line.
+- Loyalty members are known by mobile number in each country (Nepal 97/98, India 6 to 9, 10 digits). Enter the number with an order to credit it; a new number joins automatically.
+- Members earn 1 point for every 100 rupees paid, once the bill is paid. They spend at least 100 points at a time, each worth 1 rupee off. Using points needs a connection; earning works offline.
+- A cancelled unpaid bill gives back the points spent on it. A refund takes back the points it earned, in proportion.
+
 ## API overview
 
 | Area | Endpoints |
@@ -183,6 +192,7 @@ Cashiers and managers seat guests from the app's **Tables** tab. Every outlet st
 | Tax invoices | `POST/GET /api/outlets/{id}/orders/{orderId}/invoice`, `.../invoice/print`, `.../invoice/cancel`, `GET /api/outlets/{id}/invoices` |
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Tables | `GET/POST /api/outlets/{id}/tables`, `PUT .../tables/{tableId}`, `POST .../tables/{tableId}/tabs`, `GET/PUT .../tabs/{tabId}`, `POST .../tabs/{tabId}/bills`, `POST .../tabs/{tabId}/close`. Rounds are `POST .../orders` with `paymentMethod: "Tab"` and `tabId` |
+| Offers and loyalty | `GET/POST /api/discounts`, `PUT /api/discounts/{id}`, `GET /api/customers` (head office). `GET /api/outlets/{id}/discounts`, `GET .../customers/lookup?phone=`, `GET .../customers/{customerId}/history`. Orders and table bills take `discountId`, `customerPhone`, `customerName`, `redeemPoints` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |

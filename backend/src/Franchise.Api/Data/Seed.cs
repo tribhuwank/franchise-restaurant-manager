@@ -75,6 +75,11 @@ public static class Seed
                 new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
             db.Tables.AddRange(DefaultTables(o.Id));
         }
+        db.Discounts.AddRange(
+            new Discount { Name = "Staff meal 50%", Kind = DiscountKind.Percent, Value = 50, ManagerOnly = true },
+            new Discount { Name = "Weekday lunch 10%", Kind = DiscountKind.Percent, Value = 10, MaxAmount = 0 },
+            new Discount { Name = "Rs 100 off over Rs 1,000", Kind = DiscountKind.Amount, Value = 100, MinSpend = 1000, CountryCode = "NP" },
+            new Discount { Name = "₹50 off over ₹500", Kind = DiscountKind.Amount, Value = 50, MinSpend = 500, CountryCode = "IN" });
         await db.SaveChangesAsync();
     }
 

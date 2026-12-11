@@ -124,6 +124,15 @@ public class Order
     public int? TabId { get; set; }
     /// <summary>The table's name when the order was made, for kitchen tickets and receipts.</summary>
     public string? TableName { get; set; }
+    /// <summary>Taken off the menu prices before tax is worked out: a head office offer plus any loyalty points redeemed.</summary>
+    public decimal Discount { get; set; }
+    /// <summary>What the discount was for, as printed on the receipt.</summary>
+    public string? DiscountLabel { get; set; }
+    public int? DiscountId { get; set; }
+    public int? CustomerId { get; set; }
+    public int PointsRedeemed { get; set; }
+    /// <summary>Loyalty points given for this order once it was paid.</summary>
+    public int PointsEarned { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }
@@ -325,4 +334,53 @@ public class TableTab
     public DateTimeOffset OpenedAt { get; set; }
     public int OpenedByUserId { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+}
+
+public enum DiscountKind { Percent, Amount }
+
+/// <summary>An offer set by head office, such as 10% off for staff or Rs 100 off over Rs 1,000.</summary>
+public class Discount
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public DiscountKind Kind { get; set; }
+    /// <summary>Percent (1 to 100) or an amount in the country's currency.</summary>
+    public decimal Value { get; set; }
+    /// <summary>Only for outlets in this country. Required for an amount off.</summary>
+    public string? CountryCode { get; set; }
+    /// <summary>Menu total the order must reach first.</summary>
+    public decimal MinSpend { get; set; }
+    /// <summary>The most a percent discount can take off one order. Zero for no limit.</summary>
+    public decimal MaxAmount { get; set; }
+    /// <summary>Only a manager can give it, for example a staff meal or a complaint.</summary>
+    public bool ManagerOnly { get; set; }
+    public bool Active { get; set; } = true;
+    public DateOnly? ValidFrom { get; set; }
+    public DateOnly? ValidTo { get; set; }
+}
+
+/// <summary>A loyalty member, known by mobile number within one country.</summary>
+public class Customer
+{
+    public int Id { get; set; }
+    public required string CountryCode { get; set; }
+    public required string Phone { get; set; }
+    public string? Name { get; set; }
+    public int Points { get; set; }
+    public int Visits { get; set; }
+    /// <summary>Postgres row version, so two tills can't spend the same points at once.</summary>
+    public uint Version { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? LastVisitAt { get; set; }
+}
+
+/// <summary>Every change to a member's points, so the balance can always be explained.</summary>
+public class LoyaltyEntry
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public int? OrderId { get; set; }
+    public int Points { get; set; }
+    public required string Reason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

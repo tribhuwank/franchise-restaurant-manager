@@ -16,7 +16,25 @@ export type Order = {
   lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
   /** Normal: a counter order. TabRound: a round for a table, paid on its bill. TabBill: a table's bill. */
   kind: 'Normal' | 'TabRound' | 'TabBill'; tabId: number | null; tableName: string | null;
+  discount: number; discountLabel: string | null; customerId: number | null; pointsRedeemed: number; pointsEarned: number;
 };
+export type Discount = {
+  id: number; name: string; kind: 'Percent' | 'Amount'; value: number; countryCode: string | null;
+  minSpend: number; maxAmount: number; managerOnly: boolean; active: boolean; validFrom: string | null; validTo: string | null;
+};
+export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean };
+/** Offer and loyalty fields sent with an order or a table bill. */
+export type OfferFields = { discountId?: number; customerPhone?: string; customerName?: string; redeemPoints?: number };
+/** Loyalty: each point is worth this much off, and at least this many are used at a time. Mirrors the API. */
+export const POINT_VALUE = 1;
+export const MIN_REDEEM = 100;
+/** Mirrors the API: what an offer takes off a menu total, or null if the bill is too small. */
+export function offerAmount(d: Discount, menuSum: number): number | null {
+  if (menuSum < d.minSpend) return null;
+  let off = d.kind === 'Percent' ? Math.round(menuSum * d.value) / 100 : d.value;
+  if (d.kind === 'Percent' && d.maxAmount > 0) off = Math.min(off, d.maxAmount);
+  return Math.min(off, menuSum);
+}
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
@@ -26,14 +44,14 @@ export type Tab = {
   id: number; outletId: number; tableId: number; tableName: string; covers: number; status: 'Open' | 'Closed' | 'Cancelled';
   openedAt: string; closedAt: string | null; currency: string; rounds: Order[]; remaining: TabLine[]; remainingTotal: number; bills: Order[];
 };
-export type BillRequest = { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
+export type BillRequest = OfferFields & { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
 export type Payment = {
   id: number; method: string; amount: number; currency: string; status: 'Pending' | 'Paid' | 'Failed' | 'Cancelled';
   checkoutUrl: string | null; qrImageUrl: string | null; transactionId: string | null; error: string | null;
 };
 /** Paid at the counter. Everything else (UPI, eSewa, Khalti, Fonepay) needs a connection to confirm. */
 export const IMMEDIATE = ['Cash', 'Card'];
-export type NewOrder = {
+export type NewOrder = OfferFields & {
   type: OrderType; paymentMethod: string; lines: { menuItemId: number; quantity: number }[];
   /** Made up on the device so a resend can't create a second order. */
   clientOrderId: string;
@@ -148,6 +166,8 @@ export const api = {
     call<Tab>(`/api/outlets/${outletId}/tabs/${tabId}`, { method: 'PUT', body: JSON.stringify(change) }),
   billTab: (outletId: number, tabId: number, bills: BillRequest[]) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/bills`, { bills }),
   closeTab: (outletId: number, tabId: number, force = false) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/close`, { force }),
+  discounts: (outletId: number) => call<Discount[]>(`/api/outlets/${outletId}/discounts`),
+  member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
   reorder: (outletId: number, ingredientId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId }),

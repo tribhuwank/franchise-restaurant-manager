@@ -120,6 +120,7 @@ PaymentEndpoints.Map(app);
 Invoices.Map(app);
 Refunds.Map(app);
 Tables.Map(app);
+Loyalty.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

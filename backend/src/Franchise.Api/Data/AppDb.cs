@@ -25,6 +25,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
+    public DbSet<Discount> Discounts => Set<Discount>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -67,7 +70,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => x.TabId);
             e.Property(x => x.TableName).HasMaxLength(20);
             e.HasOne<TableTab>().WithMany().HasForeignKey(x => x.TabId).OnDelete(DeleteBehavior.Restrict);
-            foreach (var p in new[] { "Subtotal", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+            foreach (var p in new[] { "Subtotal", "Tax", "Total", "Discount" }) e.Property(p).HasPrecision(12, 2);
+            e.Property(x => x.DiscountLabel).HasMaxLength(80);
+            e.HasIndex(x => x.CustomerId);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Discount>().WithMany().HasForeignKey(x => x.DiscountId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<DiningTable>(e =>
         {
@@ -75,6 +82,27 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(20);
             e.Property(x => x.Area).HasMaxLength(30);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Discount>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            foreach (var p in new[] { "Value", "MinSpend", "MaxAmount" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<Customer>(e =>
+        {
+            e.HasIndex(x => new { x.CountryCode, x.Phone }).IsUnique();
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Phone).HasMaxLength(15);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Version).IsRowVersion();
+        });
+        b.Entity<LoyaltyEntry>(e =>
+        {
+            e.Property(x => x.Reason).HasMaxLength(60);
+            e.HasIndex(x => x.CustomerId);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<TableTab>(e =>
         {

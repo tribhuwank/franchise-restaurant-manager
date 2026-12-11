@@ -4,6 +4,7 @@ import { Btn, Screen } from '@/components/screen';
 import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
+import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type OrderType } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
@@ -35,6 +36,8 @@ function PosScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
+  const discounts = useDiscounts(outlet?.id);
+  const [offer, setOffer] = useState<OfferState>(emptyOffer);
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
   const [paying, setPaying] = useState<Order | null>(null);
   const [invoicing, setInvoicing] = useState(false);
@@ -57,7 +60,7 @@ function PosScreen() {
 
   useEffect(() => {
     if (!outlet) return;
-    setCart({}); setPay('Cash'); setNote(null);
+    setCart({}); setPay('Cash'); setNote(null); setOffer(emptyOffer);
     // Show the saved menu at once, then refresh it from the server when it can be reached.
     const key = `franchise.menu.${outlet.id}`;
     const use = (m: MenuItem[]) => { setMenu(m); setCat(c => (c && m.some(x => x.category === c) ? c : m[0]?.category ?? null)); };
@@ -69,7 +72,9 @@ function PosScreen() {
   const lines = Object.entries(cart).map(([id, qty]) => ({ item: menu.find(m => m.id === +id)!, qty })).filter(l => l.item);
   const sum = lines.reduce((a, l) => a + l.item.price * l.qty, 0);
   if (!outlet) return <Screen title="New order">{null}</Screen>;
-  const bill = billPreview(outlet.countryCode, sum);
+  // Table rounds carry no offers: those go on the table's bill.
+  const priced = priceOffer(tabId ? emptyOffer : offer, discounts, sum);
+  const bill = billPreview(outlet.countryCode, sum - priced.discount);
   const add = (id: number, d: number) => setCart(cur => {
     const n = (cur[id] ?? 0) + d;
     const next = { ...cur };
@@ -82,9 +87,10 @@ function PosScreen() {
     setBusy(true);
     try {
       const o = await outbox.submit(outlet.id,
-        { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
+        { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
+      setOffer(emptyOffer);
       if (tabId) {
         const table = params.table;
         leaveTable();
@@ -97,7 +103,7 @@ function PosScreen() {
       setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
       if (o) autoPrint(o);
       setNote(o
-        ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`
+        ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}${o.pointsEarned ? ` · ${o.pointsEarned} points earned` : ''}`
         : 'Saved on this phone. It goes to the kitchen as soon as the connection is back.');
     } catch (e) {
       Alert.alert('Order not saved', e instanceof Error ? e.message : String(e));
@@ -163,6 +169,7 @@ function PosScreen() {
         </View>
         <Text style={{ color: c.mute, marginBottom: 12 }}>{bill.taxNote}</Text>
         {!tabId && <>
+          <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} />
           <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}

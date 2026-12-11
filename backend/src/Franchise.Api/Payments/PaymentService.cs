@@ -113,6 +113,7 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         order.PaymentMethod = method;
         order.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
+        await Loyalty.EarnAsync(db, order, clock.GetUtcNow(), ct);
         if (order.TabId is int tabId) await Tables.CloseIfSettledAsync(db, tabId, clock.GetUtcNow(), ct);
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }
@@ -127,6 +128,8 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         order.Status = OrderStatus.Cancelled;
         order.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
+        // Points spent on it go back to the member, and any it earned are taken back.
+        await Loyalty.ReverseAsync(db, order, 0, 0, all: true, clock.GetUtcNow(), ct);
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }
 

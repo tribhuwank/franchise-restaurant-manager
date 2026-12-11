@@ -12,19 +12,22 @@ public record OrderLineRequest(int MenuItemId, int Quantity);
 /// <param name="ClientOrderId">Made up by the device. Sending the same id again returns the first order instead of a second one.</param>
 /// <param name="PlacedAt">When the order was taken on the device, for orders sent after being offline.</param>
 /// <param name="TabId">With payment method "Tab": a round for that table's open tab, paid when the bill is settled.</param>
+/// <param name="DiscountId">A head office offer. <paramref name="CustomerPhone"/> credits a loyalty member, who can spend <paramref name="RedeemPoints"/>.</param>
 public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null,
-    int? TabId = null);
+    int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
     /// <summary>The latest payment attempt.</summary>
-    PaymentDto? Payment, string Kind = "Normal", int? TabId = null, string? TableName = null);
+    PaymentDto? Payment, string Kind = "Normal", int? TabId = null, string? TableName = null,
+    decimal Discount = 0, string? DiscountLabel = null, int? CustomerId = null, int PointsRedeemed = 0, int PointsEarned = 0);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
-        o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName);
+        o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
+        o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -63,7 +66,7 @@ public static class Orders
             return (await q.OrderByDescending(o => o.CreatedAt).Take(200).ToListAsync()).Select(ToDto);
         });
 
-        g.MapPost("/", async (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, PaymentService payments) =>
+        g.MapPost("/", async (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, PaymentService payments, HttpContext http) =>
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             if (outlet is null) return Results.NotFound();
@@ -84,8 +87,10 @@ public static class Orders
                 else if (tab.Status != TabStatus.Open) return Results.Conflict("This table's bill is already closed. Open the table again.");
                 else tableName = (await db.Tables.FindAsync(tab.TableId))!.Name;
             }
-            else if (req.TabId is not null) errors.Add("A table is billed from its tab, not with a new order.");
-            else if (!country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+            if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
+                errors.Add("Offers and loyalty go on the table's bill, not on a round.");
+            else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
+            else if (!round && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
             if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = errors.ToArray() });
 
@@ -107,7 +112,12 @@ public static class Orders
                 return new OrderLine { MenuItemId = m.Id, Name = m.Name, Quantity = grp.Sum(l => l.Quantity),
                     UnitPrice = m.Prices.Single(p => p.CountryCode == outlet.CountryCode).Price };
             }).ToList();
-            var totals = Billing.Calculate(country, lines.Sum(l => l.UnitPrice * l.Quantity));
+            var (priced, offerError) = await Loyalty.PriceAsync(db, http.User, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
+                new OfferRequest(req.DiscountId, req.CustomerPhone, req.CustomerName, req.RedeemPoints), now);
+            if (priced is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = [offerError!] });
+            var totals = priced.Totals;
+            if (totals.Total == 0 && !round && !PaymentService.IsImmediate(req.PaymentMethod))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
 
             await using var tx = await db.Database.BeginTransactionAsync();
             // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
@@ -126,6 +136,7 @@ public static class Orders
             if (!round && PaymentService.IsImmediate(req.PaymentMethod))
                 order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
                     Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+            Loyalty.Stamp(order, priced);
             db.Orders.Add(order);
 
             // Take each item's recipe out of the outlet's stock. Stock never goes below zero.
@@ -137,6 +148,7 @@ public static class Orders
             try
             {
                 await db.SaveChangesAsync();
+                await Loyalty.CommitAsync(db, order, priced, now);
                 await tx.CommitAsync();
             }
             catch (DbUpdateException) when (req.ClientOrderId is Guid again)
