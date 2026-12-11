@@ -8,7 +8,9 @@ import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type Ord
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
-import { Redirect } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -36,6 +38,14 @@ function PosScreen() {
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
   const [paying, setPaying] = useState<Order | null>(null);
   const [invoicing, setInvoicing] = useState(false);
+  const router = useRouter();
+  const [printer, setPrinter] = useState<PrinterSettings | null>(null);
+  useFocusEffect(useCallback(() => { loadPrinter().then(setPrinter); }, []));
+  // Prints the receipt for a paid order when the printer is set to print every order. Cash orders can open the drawer.
+  const autoPrint = (o: { outletId: number; id: number; paymentMethod: string }) => {
+    if (printer?.autoPrint) printReceipt(o.outletId, o.id, { openDrawer: o.paymentMethod === 'Cash' })
+      .catch(e => Alert.alert('Receipt not printed', e instanceof Error ? e.message : String(e)));
+  };
   // Wallets and UPI need the internet to confirm the payment, so only cash and card are offered offline.
   const net = useNetworkState();
   const offline = net.isConnected === false || !outbox.online;
@@ -73,6 +83,7 @@ function PosScreen() {
       setCart({});
       if (o?.status === 'AwaitingPayment') { setPaying(o); setNote(null); setLast(null); return; }
       setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
+      if (o) autoPrint(o);
       setNote(o
         ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`
         : 'Saved on this phone. It goes to the kitchen as soon as the connection is back.');
@@ -93,6 +104,9 @@ function PosScreen() {
       )}
       {last && invoicing && <InvoiceSheet outletId={last.outletId} orderId={last.id} orderNumber={last.number}
         countryCode={outlet.countryCode} onClose={() => setInvoicing(false)} />}
+      <Text onPress={() => router.push('/printer')} accessibilityRole="link" style={{ color: c.mute, marginBottom: 8 }}>
+        🖨 {printer ? `${printer.name}${printer.autoPrint ? ' · prints every order' : ''}` : 'No receipt printer · set one up'}
+      </Text>
       <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
         {cats.map(k => (
@@ -145,6 +159,7 @@ function PosScreen() {
         setPaying(null);
         if (o.status === 'Cancelled') { setNote(`Order #${o.number} cancelled.`); return; }
         setLast({ outletId: o.outletId, id: o.id, number: o.number });
+        autoPrint(o);
         setNote(`Order #${o.number} paid by ${o.paymentMethod} and sent to the kitchen · ${money(o.total, o.currency)}`);
       }} />}
     </Screen>

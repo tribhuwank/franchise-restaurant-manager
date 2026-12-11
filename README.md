@@ -81,6 +81,15 @@ The POS saves every order on the phone first and sends it straight away. If ther
 
 `GET /api/outlets/{id}/orders/{orderId}/receipt` returns the receipt, including a 42-column text version for 80 mm printers. India receipts add 5% GST under the subtotal. Nepal receipts show the 13% VAT inside the total. Head office sets each outlet's legal name, address, GSTIN or PAN and footer with `PUT /api/outlets/{id}/details`. The app prints through the phone's print service (AirPrint, or Android printing). Printing straight to a Bluetooth thermal printer needs a native printer library and an Expo development build, and isn't done yet.
 
+## Bluetooth receipt printers
+
+The app prints receipts, tax invoices and refund slips straight to a Bluetooth LE thermal printer using ESC/POS, on 58 mm or 80 mm paper, with a paper cut and an optional cash drawer kick for cash orders. Set it up from the printer line on the POS screen: find printers, pick yours, choose the paper width, run a test print, and turn on "print every order" if you want. With no printer set up, printing uses the phone's print service as before.
+
+- Bluetooth needs the installed app, built with EAS (`eas build --profile development` for a test build on your phone, `preview` for an Android APK). Expo Go and the browser build have no Bluetooth and fall back to the phone's print service.
+- Printers that only speak classic Bluetooth (no BLE) aren't supported yet; most dual-mode printers work.
+- Code page 437 has no ₹ or Devanagari, so ₹ prints as "Rs" and other characters as "?".
+- The byte encoding is tested with `npm test` in `mobile/`. Printing on real printers still needs a try on your hardware.
+
 ## Tax invoices
 
 A cashier or manager issues a tax invoice for a paid order with `POST /api/outlets/{id}/orders/{orderId}/invoice`. The phone app has a **Tax invoice** button after each order.
@@ -174,5 +183,5 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - Password reset by SMS or email (needs a provider).
-- Direct Bluetooth thermal printing, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
+- Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.

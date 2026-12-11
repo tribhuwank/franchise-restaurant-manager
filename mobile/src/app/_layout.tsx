@@ -43,6 +43,7 @@ function Gate() {
         <Tabs.Screen name="stock" options={{ title: 'Stock', ...show(can('Manager', 'Cook')) }} />
         <Tabs.Screen name="rota" options={{ title: 'Rota' }} />
         <Tabs.Screen name="sales" options={{ title: 'Sales', ...show(can('Manager')) }} />
+        <Tabs.Screen name="printer" options={{ title: 'Printer', href: null }} />
         <Tabs.Screen name="staff" options={{ title: 'Staff', ...show(can('Manager')) }} />
       </Tabs>
     </OutletProvider>
