@@ -55,6 +55,12 @@ public static class Audit
         ["POST /api/royalties/{id:int}/issue"] = "Royalty statement issued",
         ["POST /api/royalties/{id:int}/paid"] = "Royalty statement marked paid",
         ["POST /api/outlets/{outletId:int}/rota/publish"] = "Rota published",
+        ["POST /api/outlets/{outletId:int}/waste"] = "Waste logged",
+        ["POST /api/outlets/{outletId:int}/waste/{id:int}/undo"] = "Waste entry taken back",
+        ["POST /api/outlets/{outletId:int}/purchase-orders"] = "Stock ordered",
+        ["POST /api/outlets/{outletId:int}/purchase-orders/{id:int}/receive"] = "Stock received",
+        ["POST /api/suppliers"] = "Supplier added",
+        ["PUT /api/suppliers/{id:int}"] = "Supplier or prices changed",
         ["POST /api/outlets/{outletId:int}/staff/{staffId:int}/clock-in"] = "Clocked in",
         ["POST /api/outlets/{outletId:int}/staff/{staffId:int}/clock-out"] = "Clocked out",
     };

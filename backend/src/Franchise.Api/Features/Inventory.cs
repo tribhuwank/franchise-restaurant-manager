@@ -6,13 +6,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Features;
 
 public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder);
-public record CreatePurchaseOrder(int IngredientId, decimal? Quantity);
-public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt);
+/// <summary>SupplierId null orders from the central kitchen.</summary>
+public record CreatePurchaseOrder(int IngredientId, decimal? Quantity, int? SupplierId = null);
+public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt,
+    int? SupplierId, string Supplier, decimal? UnitPrice, decimal? Cost);
 
 public static class Inventory
 {
     static PurchaseOrderDto ToDto(PurchaseOrder p) =>
-        new(p.Id, p.IngredientId, p.Ingredient?.Name ?? "", p.Quantity, p.Status.ToString(), p.OrderedAt, p.ReceivedAt);
+        new(p.Id, p.IngredientId, p.Ingredient?.Name ?? "", p.Quantity, p.Status.ToString(), p.OrderedAt, p.ReceivedAt,
+            p.SupplierId, p.Supplier?.Name ?? "Central kitchen", p.UnitPrice, p.UnitPrice is decimal u ? Math.Round(u * p.Quantity, 2) : null);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -27,7 +30,7 @@ public static class Inventory
         });
 
         g.MapGet("/purchase-orders", async (int outletId, AppDb db) =>
-            (await db.PurchaseOrders.Include(p => p.Ingredient).Where(p => p.OutletId == outletId)
+            (await db.PurchaseOrders.Include(p => p.Ingredient).Include(p => p.Supplier).Where(p => p.OutletId == outletId)
                 .OrderByDescending(p => p.OrderedAt).Take(100).ToListAsync()).Select(ToDto)).ForOutlet(Roles.Manager);
 
         // Orders from the central kitchen. With no quantity given, tops the item up to its par level.
@@ -37,8 +40,17 @@ public static class Inventory
             if (stock is null) return Results.NotFound();
             var qty = req.Quantity ?? Math.Ceiling(stock.ParLevel - stock.Quantity);
             if (qty <= 0) return Results.BadRequest("Stock is already at or above par.");
+            Supplier? supplier = null;
+            decimal? price = null;
+            if (req.SupplierId is int sid)
+            {
+                var outlet = await db.Outlets.FindAsync(outletId);
+                supplier = await db.Suppliers.Include(s => s.Prices).SingleOrDefaultAsync(s => s.Id == sid && s.Active && s.CountryCode == outlet!.CountryCode);
+                price = supplier?.Prices.SingleOrDefault(p => p.IngredientId == req.IngredientId)?.UnitPrice;
+                if (supplier is null || price is null) return Results.BadRequest("That supplier doesn't sell this here.");
+            }
             var po = new PurchaseOrder { OutletId = outletId, IngredientId = req.IngredientId, Ingredient = stock.Ingredient, Quantity = qty,
-                Status = PurchaseOrderStatus.Ordered, OrderedAt = clock.GetUtcNow() };
+                Status = PurchaseOrderStatus.Ordered, OrderedAt = clock.GetUtcNow(), Supplier = supplier, UnitPrice = price };
             db.PurchaseOrders.Add(po);
             await db.SaveChangesAsync();
             return Results.Created($"/api/outlets/{outletId}/purchase-orders/{po.Id}", ToDto(po));
@@ -46,7 +58,7 @@ public static class Inventory
 
         g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, AppDb db, TimeProvider clock) =>
         {
-            var po = await db.PurchaseOrders.Include(p => p.Ingredient).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
+            var po = await db.PurchaseOrders.Include(p => p.Ingredient).Include(p => p.Supplier).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
             if (po is null) return Results.NotFound();
             if (po.Status == PurchaseOrderStatus.Received) return Results.Conflict("Already received.");
             var stock = await db.StockLevels.FindAsync(outletId, po.IngredientId);

@@ -84,6 +84,57 @@ public class PurchaseOrder
     public PurchaseOrderStatus Status { get; set; }
     public DateTimeOffset OrderedAt { get; set; }
     public DateTimeOffset? ReceivedAt { get; set; }
+    /// <summary>Null when ordered from the central kitchen.</summary>
+    public int? SupplierId { get; set; }
+    public Supplier? Supplier { get; set; }
+    /// <summary>The supplier's price per unit when ordered, in the outlet's currency.</summary>
+    public decimal? UnitPrice { get; set; }
+}
+
+/// <summary>A vendor outlets in one country can order ingredients from, with its price list.</summary>
+public class Supplier
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public required string CountryCode { get; set; }
+    public string? Contact { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    /// <summary>Days from order to delivery.</summary>
+    public int LeadDays { get; set; } = 1;
+    public bool Active { get; set; } = true;
+    public List<SupplierPrice> Prices { get; set; } = [];
+}
+
+public class SupplierPrice
+{
+    public int SupplierId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    /// <summary>Per ingredient unit, in the supplier's country currency.</summary>
+    public decimal UnitPrice { get; set; }
+}
+
+public enum WasteReason { Expired, Spoiled, Dropped, Overproduced, Returned, Other }
+
+/// <summary>Stock thrown away. Takes the quantity off stock and keeps what it cost.</summary>
+public class WasteEntry
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public decimal Quantity { get; set; }
+    public WasteReason Reason { get; set; }
+    public string? Note { get; set; }
+    /// <summary>Lowest supplier price when logged; null when no supplier lists the ingredient.</summary>
+    public decimal? UnitCost { get; set; }
+    public required string Currency { get; set; }
+    public int? UserId { get; set; }
+    public required string LoggedBy { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>Set when a manager takes a mistaken entry back; the stock is put back too.</summary>
+    public DateTimeOffset? UndoneAt { get; set; }
 }
 
 public enum OrderType { DineIn, Takeaway, Delivery }

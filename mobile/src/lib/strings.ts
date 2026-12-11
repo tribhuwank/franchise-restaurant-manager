@@ -20,6 +20,7 @@ export const DYNAMIC_KEYS = [
   'new', 'preparing', 'ready', 'served', 'cancelled', 'waiting',
   'Includes 5% GST of {amount}', 'Includes 13% VAT of {amount}. No service charge.',
   'Cash', 'Card',
+  'Expired', 'Spoiled', 'Dropped', 'Overproduced', 'Returned', 'Other', 'Central kitchen',
 ];
 
 const T: Record<string, [string, string]> = {
@@ -213,6 +214,43 @@ const T: Record<string, [string, string]> = {
   'This bill': ['यो बिल', 'यह बिल'],
   'Billing…': ['बिल बन्दै…', 'बिल बन रहा है…'],
   'Paid by {method}': ['{method} बाट तिरियो', '{method} से भुगतान हुआ'],
+
+  // Stock, ordering and waste
+  '{n} items are below 40% of par.': ['{n} वटा सामान par को 40% भन्दा कम छन्।', '{n} चीज़ें par के 40% से कम हैं।'],
+  'Everything is above 40% of par.': ['सबै सामान par को 40% भन्दा माथि छन्।', 'सब कुछ par के 40% से ऊपर है।'],
+  'Stock goes down as orders go through the POS.': ['बिक्रीमा अर्डर हुँदै जाँदा स्टक घट्छ।', 'POS से ऑर्डर होते ही स्टॉक घटता है।'],
+  'Thrown away today': ['आज फालिएको', 'आज फेंका गया'],
+  'Nothing logged today.': ['आज केही लेखिएको छैन।', 'आज कुछ दर्ज नहीं हुआ।'],
+  'taken back': ['फिर्ता लिइयो', 'वापस लिया'],
+  'Undo': ['फिर्ता', 'वापस लें'],
+  '— no supplier price yet, so not in the total.': ['— आपूर्तिकर्ताको मूल्य अझै छैन, त्यसैले जम्मामा छैन।', '— सप्लायर का दाम अभी नहीं है, इसलिए कुल में नहीं।'],
+  'Receive {n} {unit} from {from}': ['{from} बाट {n} {unit} बुझ्नुहोस्', '{from} से {n} {unit} प्राप्त करें'],
+  'Order to par': ['par सम्म मगाउनुहोस्', 'par तक मँगाएँ'],
+  'Thrown away': ['फालियो', 'फेंका गया'],
+  'Not ordered': ['मगाइएन', 'ऑर्डर नहीं हुआ'],
+  'Not saved': ['सेभ भएन', 'सेव नहीं हुआ'],
+  'Thrown away: {name}': ['फालियो: {name}', 'फेंका गया: {name}'],
+  '{n} {unit} in stock. It comes off stock and counts as waste.': ['स्टकमा {n} {unit} छ। यो स्टकबाट घट्छ र नोक्सानीमा गनिन्छ।', 'स्टॉक में {n} {unit} है। यह स्टॉक से घटेगा और बर्बादी में गिना जाएगा।'],
+  'How much': ['कति', 'कितना'],
+  'More than is in stock.': ['स्टकमा भएभन्दा बढी।', 'स्टॉक से ज़्यादा।'],
+  'Why?': ['किन?', 'क्यों?'],
+  'Expired': ['म्याद सकियो', 'एक्सपायर'],
+  'Spoiled': ['बिग्रियो', 'खराब हो गया'],
+  'Dropped': ['खस्यो', 'गिर गया'],
+  'Overproduced': ['धेरै बन्यो', 'ज़्यादा बन गया'],
+  'Returned': ['फिर्ता आयो', 'वापस आया'],
+  'Other': ['अन्य', 'अन्य'],
+  'What happened?': ['के भयो?', 'क्या हुआ?'],
+  'Note (optional)': ['टिप्पणी (चाहे मात्र)', 'नोट (ज़रूरी नहीं)'],
+  'Note': ['टिप्पणी', 'नोट'],
+  'Log waste': ['नोक्सानी लेख्नुहोस्', 'बर्बादी दर्ज करें'],
+  'Order {n} {unit} of {name}': ['{name} {n} {unit} मगाउनुहोस्', '{name} {n} {unit} मँगाएँ'],
+  'Brings it up to par. Pick who supplies it.': ['यसले par सम्म पुर्‍याउँछ। कसले पठाउने छान्नुहोस्।', 'इससे par तक पहुँचेगा। चुनें कि कौन भेजेगा।'],
+  'cheapest': ['सबैभन्दा सस्तो', 'सबसे सस्ता'],
+  'next day': ['भोलिपल्ट', 'अगले दिन'],
+  '{n} days': ['{n} दिन', '{n} दिन'],
+  'From the central kitchen': ['केन्द्रीय भान्साबाट', 'सेंट्रल किचन से'],
+  'Central kitchen': ['केन्द्रीय भान्सा', 'सेंट्रल किचन'],
 };
 
 const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = {

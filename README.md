@@ -206,9 +206,16 @@ Orders from Zomato and Swiggy (India) and Foodmandu and Pathao Food (Nepal) are 
 The phone app can be used in English, Nepali or Hindi. The EN · नेपाली · हिन्दी buttons sit on the sign-in page and under each screen's title; the choice is kept on that phone.
 
 - Translated: sign-in and passwords, tab names, the POS (including offers, loyalty and delivery apps), the kitchen display and tables with split bills.
-- Still in English: the manager screens (orders, stock, rota, sales, staff, printer), the payment QR, refund and tax invoice sheets, the HQ website, and anything the server sends (menu names, categories, error messages). Receipts stay in English because most receipt printers can't print Devanagari.
+- Still in English: the manager screens (orders, rota, sales, staff, printer), the payment QR, refund and tax invoice sheets, the HQ website, and anything the server sends (menu names, categories, error messages). Receipts stay in English because most receipt printers can't print Devanagari.
 - The words live in `mobile/src/lib/strings.ts`, keyed by the English text. Show text with `const { t } = useT()` and `t('Table {name}', { name })`. `npm test` fails if a `t('...')` has no Nepali or Hindi, or if a translation drops a `{gap}`.
 - The translations are a first draft. Have staff who speak each language read them before launch.
+
+## Suppliers and waste
+
+- **Suppliers** (HQ web, Suppliers page): each supplier serves one country, with a price per ingredient unit in that country's currency and how many days it takes to deliver. A supplier can't move country, because its prices are in that currency. The demo data has two suppliers per country with made-up prices.
+- **Ordering:** on the phone's Stock tab, a manager's **Order to par** lists the suppliers that sell that ingredient, cheapest first, with the cost of the order, or the central kitchen. The purchase order keeps the supplier and the price at the time it was placed.
+- **Waste:** cooks and managers tap **Thrown away** on an ingredient, enter how much, and pick a reason (past its date, spoiled, dropped, made too much, sent back, or other with a note). The amount comes off stock and is costed at the lowest active supplier price in that country. Entries with no supplier price are logged but not costed. A manager can take back a mistaken entry, which puts the stock back. Entries can't be edited or deleted, and the audit log records each one.
+- **Report:** `GET /api/reports/waste` and the HQ web Waste page show cost by outlet (local currency and INR), by reason, and the 10 most wasted ingredients. Managers see their own outlet.
 
 ## API overview
 

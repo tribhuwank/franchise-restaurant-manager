@@ -125,6 +125,7 @@ Loyalty.Map(app);
 Royalties.Map(app);
 Audit.Map(app);
 Delivery.Map(app);
+Suppliers.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

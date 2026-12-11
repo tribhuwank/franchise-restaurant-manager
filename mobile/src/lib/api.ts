@@ -94,7 +94,15 @@ export type Rota = {
 export type ShiftInput = { staffId: number; date: string; start: string; end: string; breakMinutes: number; note?: string };
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
-export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
+export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received';
+  supplierId: number | null; supplier: string; unitPrice: number | null; cost: number | null };
+export type Supplier = { id: number; name: string; currency: string; phone: string | null; leadDays: number;
+  prices: { ingredientId: number; ingredient: string; unit: string; unitPrice: number }[] };
+export const WASTE_REASONS = ['Expired', 'Spoiled', 'Dropped', 'Overproduced', 'Returned', 'Other'] as const;
+export type WasteReason = typeof WASTE_REASONS[number];
+export type WasteEntry = { id: number; ingredientId: number; ingredient: string; unit: string; quantity: number; reason: WasteReason; note: string | null;
+  cost: number | null; currency: string; loggedBy: string; at: string; undone: boolean };
+export type WasteList = { currency: string; cost: number; unpricedEntries: number; entries: WasteEntry[] };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
 
 export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook';
@@ -175,7 +183,13 @@ export const api = {
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
-  reorder: (outletId: number, ingredientId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId }),
+  reorder: (outletId: number, ingredientId: number, supplierId?: number) =>
+    post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId, supplierId }),
+  suppliers: (outletId: number) => call<Supplier[]>(`/api/outlets/${outletId}/suppliers`),
+  waste: (outletId: number) => call<WasteList>(`/api/outlets/${outletId}/waste`),
+  logWaste: (outletId: number, body: { ingredientId: number; quantity: number; reason: WasteReason; note?: string }) =>
+    post<WasteEntry>(`/api/outlets/${outletId}/waste`, body),
+  undoWaste: (outletId: number, id: number) => post<WasteEntry>(`/api/outlets/${outletId}/waste/${id}/undo`),
   receive: (outletId: number, poId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders/${poId}/receive`),
   staff: (outletId: number) => call<Staff[]>(`/api/outlets/${outletId}/staff`),
   clock: (outletId: number, staffId: number, inOut: 'in' | 'out') => post<void>(`/api/outlets/${outletId}/staff/${staffId}/clock-${inOut}`),

@@ -32,6 +32,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RoyaltyStatement> RoyaltyStatements => Set<RoyaltyStatement>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<DeliveryChannel> Channels => Set<DeliveryChannel>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<SupplierPrice> SupplierPrices => Set<SupplierPrice>();
+    public DbSet<WasteEntry> Waste => Set<WasteEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -60,6 +63,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.Quantity).HasPrecision(12, 3);
             e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.UnitPrice).HasPrecision(12, 2);
         });
         b.Entity<Order>(e =>
         {
@@ -89,6 +93,30 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(20);
             e.Property(x => x.Area).HasMaxLength(30);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Supplier>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Contact).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Email).HasMaxLength(120);
+            e.HasIndex(x => new { x.CountryCode, x.Name }).IsUnique();
+        });
+        b.Entity<SupplierPrice>(e =>
+        {
+            e.HasKey(x => new { x.SupplierId, x.IngredientId });
+            e.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        });
+        b.Entity<WasteEntry>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.At });
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.Property(x => x.UnitCost).HasPrecision(12, 2);
+            e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(15);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.LoggedBy).HasMaxLength(100);
         });
         b.Entity<DeliveryChannel>(e =>
         {

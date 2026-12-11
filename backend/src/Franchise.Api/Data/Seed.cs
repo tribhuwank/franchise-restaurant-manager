@@ -85,6 +85,17 @@ public static class Seed
             new Discount { Name = "Weekday lunch 10%", Kind = DiscountKind.Percent, Value = 10, MaxAmount = 0 },
             new Discount { Name = "Rs 100 off over Rs 1,000", Kind = DiscountKind.Amount, Value = 100, MinSpend = 1000, CountryCode = "NP" },
             new Discount { Name = "₹50 off over ₹500", Kind = DiscountKind.Amount, Value = 50, MinSpend = 500, CountryCode = "IN" });
+        // Demo suppliers with made-up prices. NPR prices are the INR price times 1.6.
+        (string Key, decimal Inr)[] cost = [("bun", 8), ("patty", 22), ("chicken", 260), ("paneer", 380), ("dough", 14), ("cheese", 480),
+            ("rice", 110), ("fries", 150), ("milk", 60), ("coffee", 900)];
+        SupplierPrice[] Prices(decimal rate, params string[] keys) =>
+            cost.Where(x => keys.Contains(x.Key)).Select(x => new SupplierPrice { IngredientId = ing[x.Key].I.Id, UnitPrice = Math.Round(x.Inr * rate) }).ToArray();
+        string[] fresh = ["chicken", "paneer", "milk", "cheese"], dry = ["bun", "patty", "dough", "rice", "fries", "coffee"];
+        db.Suppliers.AddRange(
+            new Supplier { Name = "Valley Fresh Traders", CountryCode = "NP", Phone = "9800000001", LeadDays = 1, Prices = [.. Prices(1.6m, fresh)] },
+            new Supplier { Name = "Himal Dry Goods", CountryCode = "NP", Phone = "9800000002", LeadDays = 3, Prices = [.. Prices(1.6m, dry)] },
+            new Supplier { Name = "Southside Fresh Foods", CountryCode = "IN", Phone = "9000000001", LeadDays = 1, Prices = [.. Prices(1m, fresh)] },
+            new Supplier { Name = "Capital Wholesale", CountryCode = "IN", Phone = "9000000002", LeadDays = 2, Prices = [.. Prices(1m, dry.Concat(["cheese"]).ToArray())] });
         await db.SaveChangesAsync();
     }
 
