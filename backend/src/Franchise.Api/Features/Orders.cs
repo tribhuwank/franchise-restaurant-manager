@@ -14,20 +14,22 @@ public record OrderLineRequest(int MenuItemId, int Quantity);
 /// <param name="TabId">With payment method "Tab": a round for that table's open tab, paid when the bill is settled.</param>
 /// <param name="DiscountId">A head office offer. <paramref name="CustomerPhone"/> credits a loyalty member, who can spend <paramref name="RedeemPoints"/>.</param>
 public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null,
-    int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0);
+    int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0,
+    string? Channel = null, string? ChannelOrderId = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
     /// <summary>The latest payment attempt.</summary>
     PaymentDto? Payment, string Kind = "Normal", int? TabId = null, string? TableName = null,
-    decimal Discount = 0, string? DiscountLabel = null, int? CustomerId = null, int PointsRedeemed = 0, int PointsEarned = 0);
+    decimal Discount = 0, string? DiscountLabel = null, int? CustomerId = null, int PointsRedeemed = 0, int PointsEarned = 0,
+    string? Channel = null, string? ChannelOrderId = null, decimal Commission = 0, bool TaxPaidByPlatform = false);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
         o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
-        o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned);
+        o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -87,7 +89,20 @@ public static class Orders
                 else if (tab.Status != TabStatus.Open) return Results.Conflict("This table's bill is already closed. Open the table again.");
                 else tableName = (await db.Tables.FindAsync(tab.TableId))!.Name;
             }
-            if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
+            DeliveryChannel? channel = null;
+            if (!string.IsNullOrWhiteSpace(req.Channel))
+            {
+                // A delivery app order: the app has already taken the money, so it goes straight to the kitchen.
+                channel = await db.Channels.SingleOrDefaultAsync(c => c.Code == req.Channel && c.Active && c.CountryCode == outlet.CountryCode);
+                if (channel is null) errors.Add($"{req.Channel} isn't a delivery app this outlet takes orders from.");
+                else if (req.PaymentMethod != channel.Code) errors.Add($"An order from {channel.Name} is paid through {channel.Name}.");
+                if (string.IsNullOrWhiteSpace(req.ChannelOrderId) || req.ChannelOrderId.Trim().Length > 40) errors.Add("Enter the delivery app's order number.");
+                if (req.DiscountId is not null || req.RedeemPoints != 0) errors.Add("Offers and points can't be used on delivery app orders.");
+                if (errors.Count == 0 && await db.Orders.AnyAsync(o => o.OutletId == outletId && o.Channel == channel!.Code && o.ChannelOrderId == req.ChannelOrderId!.Trim()))
+                    return Results.Conflict($"{channel!.Name} order {req.ChannelOrderId!.Trim()} is already in.");
+            }
+            if (!string.IsNullOrWhiteSpace(req.Channel)) { if (req.TabId is not null) errors.Add("A table is billed from its tab."); }
+            else if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
                 errors.Add("Offers and loyalty go on the table's bill, not on a round.");
             else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
             else if (!round && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
@@ -122,18 +137,21 @@ public static class Orders
             await using var tx = await db.Database.BeginTransactionAsync();
             // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
             var number = await NextNumberAsync(db, outletId);
-            var immediate = round || PaymentService.IsImmediate(req.PaymentMethod);
+            var immediate = round || channel is not null || PaymentService.IsImmediate(req.PaymentMethod);
             var order = new Order
             {
                 // A table round goes straight to the kitchen; it is paid on the bill.
                 Kind = round ? OrderKind.TabRound : OrderKind.Normal, TabId = tab?.Id, TableName = tableName,
                 // Wallet and UPI orders wait for the payment before the kitchen sees them.
-                OutletId = outletId, Number = number, Type = round ? OrderType.DineIn : req.Type, PaymentMethod = req.PaymentMethod,
+                OutletId = outletId, Number = number, Type = round ? OrderType.DineIn : channel is not null ? OrderType.Delivery : req.Type,
+                PaymentMethod = req.PaymentMethod,
+                Channel = channel?.Code, ChannelOrderId = req.ChannelOrderId?.Trim(), TaxPaidByPlatform = channel?.CollectsTax == true,
+                Commission = channel is null ? 0 : Math.Round(totals.Subtotal * channel.CommissionRate, 2, MidpointRounding.AwayFromZero),
                 Status = immediate ? OrderStatus.New : OrderStatus.AwaitingPayment,
                 Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
                 CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             };
-            if (!round && PaymentService.IsImmediate(req.PaymentMethod))
+            if (!round && (channel is not null || PaymentService.IsImmediate(req.PaymentMethod)))
                 order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
                     Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
             Loyalty.Stamp(order, priced);
@@ -159,7 +177,7 @@ public static class Orders
                 return await Existing(db, outletId, again) is { } first ? Results.Ok(ToDto(first)) : Results.Conflict("Order could not be saved. Try again.");
             }
 
-            http.AuditNote($"#{order.Number} {order.Total} {order.Currency} by {order.PaymentMethod}");
+            http.AuditNote($"#{order.Number} {order.Total} {order.Currency} by {order.PaymentMethod}{(order.ChannelOrderId is null ? "" : $" ({order.ChannelOrderId})")}");
             if (order.Discount > 0) http.AuditNote($"discount {order.Discount} ({order.DiscountLabel})");
             if (order.Status == OrderStatus.AwaitingPayment)
                 await payments.StartAsync(order, outlet, req.PaymentMethod); // EF adds it to order.Payments

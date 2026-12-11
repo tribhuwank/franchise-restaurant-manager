@@ -48,6 +48,7 @@ public static class Audit
         ["PUT /api/users/{id:int}/password"] = "Password set by admin",
         ["POST /api/auth/password"] = "Own password changed",
         ["POST /api/discounts"] = "Offer added",
+        ["PUT /api/channels/{id:int}"] = "Delivery app terms changed",
         ["PUT /api/discounts/{id:int}"] = "Offer changed",
         ["PUT /api/outlets/{outletId:int}/agreement"] = "Franchise terms changed",
         ["POST /api/royalties/generate"] = "Royalty statements worked out",

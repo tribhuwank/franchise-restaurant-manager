@@ -31,6 +31,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<FranchiseAgreement> Agreements => Set<FranchiseAgreement>();
     public DbSet<RoyaltyStatement> RoyaltyStatements => Set<RoyaltyStatement>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<DeliveryChannel> Channels => Set<DeliveryChannel>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -73,7 +74,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => x.TabId);
             e.Property(x => x.TableName).HasMaxLength(20);
             e.HasOne<TableTab>().WithMany().HasForeignKey(x => x.TabId).OnDelete(DeleteBehavior.Restrict);
-            foreach (var p in new[] { "Subtotal", "Tax", "Total", "Discount" }) e.Property(p).HasPrecision(12, 2);
+            foreach (var p in new[] { "Subtotal", "Tax", "Total", "Discount", "Commission" }) e.Property(p).HasPrecision(12, 2);
+            e.Property(x => x.Channel).HasMaxLength(20);
+            e.Property(x => x.ChannelOrderId).HasMaxLength(40);
+            e.HasIndex(x => new { x.OutletId, x.Channel, x.ChannelOrderId }).IsUnique().HasFilter("\"ChannelOrderId\" IS NOT NULL");
             e.Property(x => x.DiscountLabel).HasMaxLength(80);
             e.HasIndex(x => x.CustomerId);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
@@ -85,6 +89,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(20);
             e.Property(x => x.Area).HasMaxLength(30);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<DeliveryChannel>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.CommissionRate).HasPrecision(6, 4);
+            e.Property(x => x.CommissionTaxRate).HasPrecision(6, 4);
         });
         b.Entity<AuditEntry>(e =>
         {

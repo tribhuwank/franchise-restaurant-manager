@@ -17,7 +17,10 @@ export type Order = {
   /** Normal: a counter order. TabRound: a round for a table, paid on its bill. TabBill: a table's bill. */
   kind: 'Normal' | 'TabRound' | 'TabBill'; tabId: number | null; tableName: string | null;
   discount: number; discountLabel: string | null; customerId: number | null; pointsRedeemed: number; pointsEarned: number;
+  /** Delivery app the order came through, and that app's order number. */
+  channel: string | null; channelOrderId: string | null; commission: number; taxPaidByPlatform: boolean;
 };
+export type Channel = { id: number; code: string; name: string; countryCode: string; commissionRate: number; collectsTax: boolean };
 export type Discount = {
   id: number; name: string; kind: 'Percent' | 'Amount'; value: number; countryCode: string | null;
   minSpend: number; maxAmount: number; managerOnly: boolean; active: boolean; validFrom: string | null; validTo: string | null;
@@ -52,6 +55,7 @@ export type Payment = {
 /** Paid at the counter. Everything else (UPI, eSewa, Khalti, Fonepay) needs a connection to confirm. */
 export const IMMEDIATE = ['Cash', 'Card'];
 export type NewOrder = OfferFields & {
+  channel?: string; channelOrderId?: string;
   type: OrderType; paymentMethod: string; lines: { menuItemId: number; quantity: number }[];
   /** Made up on the device so a resend can't create a second order. */
   clientOrderId: string;
@@ -166,6 +170,7 @@ export const api = {
     call<Tab>(`/api/outlets/${outletId}/tabs/${tabId}`, { method: 'PUT', body: JSON.stringify(change) }),
   billTab: (outletId: number, tabId: number, bills: BillRequest[]) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/bills`, { bills }),
   closeTab: (outletId: number, tabId: number, force = false) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/close`, { force }),
+  channels: (outletId: number) => call<Channel[]>(`/api/outlets/${outletId}/channels`),
   discounts: (outletId: number) => call<Discount[]>(`/api/outlets/${outletId}/discounts`),
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),

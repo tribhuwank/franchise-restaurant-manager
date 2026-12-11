@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
 import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
-import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type OrderType } from '@/lib/api';
+import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
@@ -38,6 +38,10 @@ function PosScreen() {
   const outbox = useOutbox();
   const discounts = useDiscounts(outlet?.id);
   const [offer, setOffer] = useState<OfferState>(emptyOffer);
+  // Delivery app orders: the app has been paid, so there's no payment to take here.
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [channel, setChannel] = useState<string | null>(null);
+  const [channelOrderId, setChannelOrderId] = useState('');
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
   const [paying, setPaying] = useState<Order | null>(null);
   const [invoicing, setInvoicing] = useState(false);
@@ -65,6 +69,10 @@ function PosScreen() {
     const key = `franchise.menu.${outlet.id}`;
     const use = (m: MenuItem[]) => { setMenu(m); setCat(c => (c && m.some(x => x.category === c) ? c : m[0]?.category ?? null)); };
     store.get<MenuItem[]>(key).then(m => { if (m) use(m); });
+    setChannel(null); setChannelOrderId('');
+    const ck = `franchise.channels.${outlet.id}`;
+    store.get<Channel[]>(ck).then(x => { if (x) setChannels(x); });
+    api.channels(outlet.id).then(x => { setChannels(x); store.set(ck, x); }).catch(() => {});
     api.menu(outlet.id).then(m => { use(m); store.set(key, m); }).catch(() => {});
   }, [outlet]);
 
@@ -73,7 +81,8 @@ function PosScreen() {
   const sum = lines.reduce((a, l) => a + l.item.price * l.qty, 0);
   if (!outlet) return <Screen title="New order">{null}</Screen>;
   // Table rounds carry no offers: those go on the table's bill.
-  const priced = priceOffer(tabId ? emptyOffer : offer, discounts, sum);
+  const fromApp = !tabId && type === 'Delivery' && channel ? channels.find(x => x.code === channel) ?? null : null;
+  const priced = priceOffer(tabId || fromApp ? emptyOffer : offer, discounts, sum);
   const bill = billPreview(outlet.countryCode, sum - priced.discount);
   const add = (id: number, d: number) => setCart(cur => {
     const n = (cur[id] ?? 0) + d;
@@ -87,10 +96,13 @@ function PosScreen() {
     setBusy(true);
     try {
       const o = await outbox.submit(outlet.id,
-        { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields },
+        fromApp
+          ? { type: 'Delivery', paymentMethod: fromApp.code, channel: fromApp.code, channelOrderId: channelOrderId.trim(), lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) }
+          : { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
       setOffer(emptyOffer);
+      setChannelOrderId('');
       if (tabId) {
         const table = params.table;
         leaveTable();
@@ -153,6 +165,17 @@ function PosScreen() {
       <View style={[s.cart, { backgroundColor: c.soft }]}>
         <Text style={[s.h, { color: c.ink }]}>Current order</Text>
         {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={l} on={type === k} onPress={() => setType(k)} />)}</View>}
+        {!tabId && type === 'Delivery' && channels.length > 0 && (
+          <View style={{ marginBottom: 8 }}>
+            <View style={[s.row, { flexWrap: 'wrap' }]}>
+              <Seg label="Our delivery" on={!channel} onPress={() => setChannel(null)} />
+              {channels.map(x => <Seg key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
+            </View>
+            {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={`${fromApp.name} order number`}
+              placeholderTextColor={c.mute} accessibilityLabel="Delivery app order number" autoCapitalize="characters"
+              style={{ minHeight: 44, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
+          </View>
+        )}
         {lines.length === 0 && <Text style={{ color: c.mute, paddingVertical: 12 }}>Tap items to add them.</Text>}
         {lines.map(l => (
           <View key={l.item.id} style={s.line}>
@@ -168,7 +191,8 @@ function PosScreen() {
           <Text style={[s.h, { color: c.ink }]}>{money(bill.total, outlet.currency)}</Text>
         </View>
         <Text style={{ color: c.mute, marginBottom: 12 }}>{bill.taxNote}</Text>
-        {!tabId && <>
+        {fromApp && <Text style={{ color: c.mute, marginBottom: 8 }}>Paid through {fromApp.name}.{fromApp.collectsTax ? ` ${fromApp.name} pays the GST on this order.` : ''}</Text>}
+        {!tabId && !fromApp && <>
           <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} />
           <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
@@ -178,8 +202,8 @@ function PosScreen() {
         </>}
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label="Clear" onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : tabId ? 'Send round to kitchen' : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
-            disabled={!lines.length || busy || (!tabId && offline && !IMMEDIATE.includes(pay))} /></View>
+          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : tabId ? 'Send round to kitchen' : fromApp ? `Send ${fromApp.name} order to kitchen` : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
+            disabled={!lines.length || busy || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {

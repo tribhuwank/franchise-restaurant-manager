@@ -57,6 +57,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
         try {
           const order = await api.placeOrder(p.outletId, {
             type: p.type, paymentMethod: p.paymentMethod, lines: p.lines, clientOrderId: p.clientOrderId, placedAt: p.placedAt, tabId: p.tabId,
+            channel: p.channel, channelOrderId: p.channelOrderId,
             discountId: p.discountId, customerPhone: p.customerPhone, customerName: p.customerName, redeemPoints: p.redeemPoints,
           });
           done.set(p.clientOrderId, order);

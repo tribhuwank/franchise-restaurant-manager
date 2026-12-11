@@ -133,6 +133,14 @@ public class Order
     public int PointsRedeemed { get; set; }
     /// <summary>Loyalty points given for this order once it was paid.</summary>
     public int PointsEarned { get; set; }
+    /// <summary>Delivery app the order came through (its code), or null for orders taken at the outlet.</summary>
+    public string? Channel { get; set; }
+    /// <summary>The delivery app's own order number, to match its payout report.</summary>
+    public string? ChannelOrderId { get; set; }
+    /// <summary>What the delivery app keeps, before tax on it.</summary>
+    public decimal Commission { get; set; }
+    /// <summary>The app collects and pays the tax on this order (India, GST section 9(5)), so the outlet doesn't.</summary>
+    public bool TaxPaidByPlatform { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }
@@ -445,4 +453,21 @@ public class AuditEntry
     public int Status { get; set; }
     public string? Note { get; set; }
     public string? Ip { get; set; }
+}
+
+/// <summary>A delivery app an outlet takes orders from. Commission rates are set per contract.</summary>
+public class DeliveryChannel
+{
+    public int Id { get; set; }
+    /// <summary>Short name used as the order's payment method, for example Zomato.</summary>
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public required string CountryCode { get; set; }
+    /// <summary>Share of the order before tax the app keeps.</summary>
+    public decimal CommissionRate { get; set; }
+    /// <summary>Tax the app charges on its commission (18% GST in India, 13% VAT in Nepal).</summary>
+    public decimal CommissionTaxRate { get; set; }
+    /// <summary>The app pays the order's tax to the government itself (India's rule for food delivery apps).</summary>
+    public bool CollectsTax { get; set; }
+    public bool Active { get; set; } = true;
 }

@@ -192,6 +192,15 @@ Every request that changes something (POST, PUT, PATCH or DELETE) by a signed-in
 
 Head office reads it on the web **Audit log** page (`GET /api/audit`, filter by outlet, action, dates or refused only). Managers read their own outlet's log at `GET /api/outlets/{id}/audit`.
 
+## Delivery apps
+
+Orders from Zomato and Swiggy (India) and Foodmandu and Pathao Food (Nepal) are keyed in on the POS: choose **Delivery**, the app, and the app's order number. They go straight to the kitchen as paid by the app, and the same app order number can't be entered twice.
+
+- Commission is worked out on the order before tax at the app's rate. Rates start as guesses (25% in India, 20% in Nepal) and head office sets the real ones on the web **Delivery apps** page.
+- In India, Zomato and Swiggy pay the 5% GST on food they deliver (GST section 9(5)) and issue the customer's invoice, so the app refuses a tax invoice for those orders and the payout report takes that GST out. Nepal orders keep their VAT with the outlet.
+- The payout report (`GET /api/reports/delivery`) gives each outlet's expected payout per app, to check against the app's statement.
+- No live link to the apps yet: Zomato and Swiggy only connect through approved partners such as UrbanPiper, which needs a partner account.
+
 ## API overview
 
 | Area | Endpoints |
@@ -208,6 +217,7 @@ Head office reads it on the web **Audit log** page (`GET /api/audit`, filter by 
 | Tables | `GET/POST /api/outlets/{id}/tables`, `PUT .../tables/{tableId}`, `POST .../tables/{tableId}/tabs`, `GET/PUT .../tabs/{tabId}`, `POST .../tabs/{tabId}/bills`, `POST .../tabs/{tabId}/close`. Rounds are `POST .../orders` with `paymentMethod: "Tab"` and `tabId` |
 | Offers and loyalty | `GET/POST /api/discounts`, `PUT /api/discounts/{id}`, `GET /api/customers` (head office). `GET /api/outlets/{id}/discounts`, `GET .../customers/lookup?phone=`, `GET .../customers/{customerId}/history`. Orders and table bills take `discountId`, `customerPhone`, `customerName`, `redeemPoints` |
 | Royalties | `GET /api/agreements`, `PUT /api/outlets/{id}/agreement`, `POST /api/royalties/generate`, `GET /api/royalties?month=`, `POST /api/royalties/{id}/issue`, `.../paid`, `GET /api/outlets/{id}/royalties` (manager) |
+| Delivery apps | `GET /api/outlets/{id}/channels`, `GET /api/channels`, `PUT /api/channels/{id}` (head office), `GET /api/reports/delivery?from=&to=&outletId=`. Orders take `channel` and `channelOrderId` with `paymentMethod` set to the app's code |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
@@ -219,6 +229,7 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - Password reset by SMS or email (needs a provider).
+- Receiving delivery app orders automatically (needs a partner integration such as UrbanPiper), and TDS/TCS on app payouts.
 - Recording failed sign-ins in the audit log, an audit screen in the phone app, and a retention period for old entries.
 - Editing franchise terms on the web page (they are set through the API for now), and withholding tax on royalty payments.
 - Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
