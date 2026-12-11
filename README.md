@@ -97,6 +97,17 @@ Each provider stays off until its keys are set under `Payments` (environment var
 
 None of these have been tried against the live providers yet. Test each one in its sandbox before going live.
 
+## Refunds and webhooks
+
+A manager refunds all or part of a paid order from the **Orders** tab, with a reason (`POST /api/outlets/{id}/orders/{orderId}/refunds`). The API never lets refunds add up to more than was paid.
+
+- **Khalti** and **UPI (Razorpay)** money goes back through the provider's refund API. Razorpay finishes refunds later and tells us with the `refund.processed` or `refund.failed` webhook.
+- **Cash, card, eSewa and Fonepay** are handed back by staff (cash drawer, card terminal, or the wallet's merchant portal). eSewa's ePay v2 has no refund API. The app says what to do and records it.
+- A full refund before the kitchen starts cancels the order and puts its ingredients back. Cancelling a paid order is now a full refund, so the money is on record.
+- An order with a tax invoice gets a numbered **credit note** (`3/C2627/00001`) against that invoice, with the tax share. Today's sales in reports come down by the refunds made today.
+- **Webhooks:** in the Razorpay dashboard, point a webhook at `{PublicBaseUrl}/webhooks/razorpay` for `qr_code.credited`, `refund.processed` and `refund.failed`, and set the same secret in `Payments:Razorpay:WebhookSecret`. The signature is checked, and a paid QR code is confirmed with Razorpay's API before the order goes to the kitchen.
+- eSewa, Khalti and Fonepay don't call back reliably, so the server itself checks open wallet payments every `Payments:WatchSeconds` (15 by default; 0 turns it off). A paid order reaches the kitchen even if the cashier's phone closed the payment screen.
+
 ## Tests
 
 ```bash
@@ -115,6 +126,7 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 | Central menu (head office) | `GET /api/menu`, `POST /api/menu`, `PUT /api/menu/{id}/prices/{country}` |
 | Outlet menu | `GET /api/outlets/{id}/menu`, `PUT /api/outlets/{id}/menu/{itemId}/availability` |
 | Orders | `GET /api/outlets/{id}/orders?open=true`, `POST /api/outlets/{id}/orders`, `POST /api/outlets/{id}/orders/{orderId}/advance`, `.../cancel`, `.../receipt` |
+| Refunds | `GET/POST /api/outlets/{id}/orders/{orderId}/refunds`. Razorpay webhook at `POST /webhooks/razorpay` |
 | Tax invoices | `POST/GET /api/outlets/{id}/orders/{orderId}/invoice`, `.../invoice/print`, `.../invoice/cancel`, `GET /api/outlets/{id}/invoices` |
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
@@ -127,7 +139,6 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - A first-run command to create the owner account in production, and password reset by email or SMS.
-- Direct Bluetooth thermal printing, Fonepay dynamic QR, and payment webhooks (the POS checks providers now).
-- Refunds.
+- Direct Bluetooth thermal printing, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
 - Sales history and trends beyond today, and staff scheduling.

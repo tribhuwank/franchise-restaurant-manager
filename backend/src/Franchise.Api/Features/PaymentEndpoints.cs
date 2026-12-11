@@ -60,7 +60,7 @@ public static class PaymentEndpoints
         });
 
         // Cashiers can cancel an unpaid order; once it's paid and in the kitchen only a manager can.
-        g.MapPost("/cancel", async (int outletId, int orderId, HttpContext http, AppDb db, PaymentService svc) =>
+        g.MapPost("/cancel", async (int outletId, int orderId, HttpContext http, AppDb db, PaymentService svc, RefundService refunds) =>
         {
             var order = await Load(db, outletId, orderId);
             if (order is null) return Results.NotFound();
@@ -72,7 +72,14 @@ public static class PaymentEndpoints
                 foreach (var p in order.Payments.Where(p => p.Status == PaymentStatus.Pending).ToList()) await svc.CheckAsync(p);
                 if (order.Payments.Any(p => p.Status == PaymentStatus.Paid)) return Results.Conflict("The payment just went through, so the order went to the kitchen.");
             }
-            await svc.CancelAsync(order);
+            if (unpaid) await svc.CancelAsync(order);
+            else
+            {
+                // A paid order is cancelled by refunding it in full, so the money given back is on record.
+                try { await refunds.RefundAsync(order, null, "Order cancelled", http.User.UserId()); }
+                catch (RefundException e) { return Results.Problem(e.Message, statusCode: e.Status); }
+            }
+            db.ChangeTracker.Clear();
             return Results.Ok(Orders.ToDto((await Load(db, outletId, orderId))!));
         });
 

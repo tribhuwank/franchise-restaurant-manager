@@ -143,4 +143,32 @@ public class PaymentGatewayTests
         Assert.Equal(expected, (await upi.CheckAsync(Pay(420m, "UPI", "qr_1"))).State);
         Assert.Equal("Basic", handler.Last!.Headers.Authorization!.Scheme);
     }
+
+    [Fact]
+    public async Task Khalti_partial_refund_posts_paisa_to_the_merchant_transaction()
+    {
+        var handler = new Canned(HttpStatusCode.OK, """{"detail":"Transaction refund successful."}""");
+        var khalti = new KhaltiGateway(new HttpClient(handler), Options);
+        var p = Pay(565m, "Khalti", "pidx1");
+        p.TransactionId = "GFq9PFS7b2iYvL8Lir9oXe";
+        var r = await khalti.RefundAsync(p, 100m, full: false);
+        Assert.Equal(RefundState.Processed, r.State);
+        Assert.Equal("https://khalti.test/api/merchant-transaction/GFq9PFS7b2iYvL8Lir9oXe/refund/", handler.Last!.RequestUri!.ToString());
+        Assert.Equal(HttpMethod.Post, handler.Last.Method);
+        Assert.Equal("Key test-secret", handler.Last.Headers.GetValues("Authorization").Single());
+        Assert.Equal(10000, JsonDocument.Parse(handler.LastBody!).RootElement.GetProperty("amount").GetInt64());
+    }
+
+    [Fact]
+    public async Task Razorpay_refund_sends_paise_and_reads_the_refund_status()
+    {
+        var handler = new Canned(HttpStatusCode.OK, """{"id":"rfnd_1","status":"pending"}""");
+        var rzp = new RazorpayUpiGateway(new HttpClient(handler), Options, TimeProvider.System);
+        var p = Pay(714m, "UPI", "qr_1");
+        p.TransactionId = "pay_29QQoUBi66xm2f";
+        var r = await rzp.RefundAsync(p, 714m, full: true);
+        Assert.Equal(new RefundResult(RefundState.Pending, "rfnd_1"), r);
+        Assert.EndsWith("/payments/pay_29QQoUBi66xm2f/refund", handler.Last!.RequestUri!.ToString());
+        Assert.Equal(71400, JsonDocument.Parse(handler.LastBody!).RootElement.GetProperty("amount").GetInt64());
+    }
 }

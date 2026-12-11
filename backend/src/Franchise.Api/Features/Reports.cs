@@ -27,7 +27,10 @@ public static class Reports
                 var local = TimeZoneInfo.ConvertTime(now, Zone(o.CountryCode));
                 var start = new DateTimeOffset(local.Date, local.Offset).ToUniversalTime();
                 var day = db.Orders.Where(x => x.OutletId == o.Id && x.CreatedAt >= start && x.Status != OrderStatus.Cancelled && x.Status != OrderStatus.AwaitingPayment);
-                var sales = await day.SumAsync(x => (decimal?)x.Total) ?? 0;
+                // Money given back today on orders that still stand comes off today's sales.
+                var refunded = await db.Refunds.Where(r => r.OutletId == o.Id && r.CreatedAt >= start && r.Status != RefundStatus.Failed
+                    && db.Orders.Any(x => x.Id == r.OrderId && x.Status != OrderStatus.Cancelled)).SumAsync(r => (decimal?)r.Amount) ?? 0;
+                var sales = (await day.SumAsync(x => (decimal?)x.Total) ?? 0) - refunded;
                 var count = await day.CountAsync();
                 var low = await db.StockLevels.CountAsync(s => s.OutletId == o.Id && s.Quantity < s.ParLevel * 0.4m);
                 var on = await db.Shifts.CountAsync(x => x.ClockOut == null && db.Staff.Any(s => s.Id == x.StaffId && s.OutletId == o.Id));

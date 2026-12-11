@@ -229,3 +229,32 @@ public class InvoiceSeries
     public required string FiscalYear { get; set; }
     public int Next { get; set; } = 1;
 }
+
+public enum RefundStatus { Pending, Processed, Failed }
+
+/// <summary>
+/// Money given back on a paid order, in full or in part. Wallet and UPI refunds go through the provider where it has
+/// a refund API; cash, card and the rest are handed back by staff and recorded here. An invoiced order gets a credit note.
+/// </summary>
+public class Refund
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int OrderId { get; set; }
+    public int PaymentId { get; set; }
+    public required string Method { get; set; }
+    public decimal Amount { get; set; }
+    public required string Currency { get; set; }
+    public RefundStatus Status { get; set; }
+    public required string Reason { get; set; }
+    /// <summary>True when the provider sends the money back; false when staff hand it back.</summary>
+    public bool ByProvider { get; set; }
+    public string? ProviderRefundId { get; set; }
+    public string? LastError { get; set; }
+    public int CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ProcessedAt { get; set; }
+    public string? CreditNoteNumber { get; set; }
+    public string? CreditNoteFor { get; set; }
+    public decimal? CreditNoteTax { get; set; }
+}

@@ -64,5 +64,24 @@ public sealed class KhaltiGateway(HttpClient http, PaymentOptions options) : IPa
         };
     }
 
+    public bool CanRefund => IsConfigured;
+
+    /// <summary>
+    /// Sends a wallet payment back. Leave out the amount for a full refund. Docs: https://docs.khalti.com/api/refund/
+    /// The refund API lives beside v2, at /api/merchant-transaction/{transaction_id}/refund/.
+    /// </summary>
+    public async Task<RefundResult> RefundAsync(Payment payment, decimal amount, bool full, CancellationToken ct = default)
+    {
+        if (payment.TransactionId is null) throw new PaymentException("Khalti gave no transaction id for this payment, so refund it in the Khalti merchant portal.");
+        var url = new Uri(new Uri(O.BaseUrl.TrimEnd('/') + "/"), $"../merchant-transaction/{Uri.EscapeDataString(payment.TransactionId)}/refund/");
+        var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = full ? JsonContent.Create(new { }) : JsonContent.Create(new { amount = Paisa(amount) }) };
+        req.Headers.TryAddWithoutValidation("Authorization", $"Key {O.SecretKey}");
+        using var res = await http.SendAsync(req, ct);
+        var body = await res.Content.ReadAsStringAsync(ct);
+        return res.IsSuccessStatusCode
+            ? new RefundResult(RefundState.Processed, payment.TransactionId)
+            : new RefundResult(RefundState.Failed, Detail: $"Khalti refused the refund ({(int)res.StatusCode}): {Trim(body)}");
+    }
+
     static string Trim(string s) => s.Length > 200 ? s[..200] : s;
 }

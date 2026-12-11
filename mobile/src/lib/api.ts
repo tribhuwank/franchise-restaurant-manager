@@ -33,6 +33,12 @@ export type Invoice = {
   title: string; number: string; fiscalYear: string; localDate: string; buyerName: string | null; buyerTaxId: string | null;
   total: number; currency: string; printCount: number; text: string;
 };
+export type Refund = {
+  id: number; orderId: number; method: string; amount: number; currency: string; status: 'Pending' | 'Processed' | 'Failed';
+  reason: string; byProvider: boolean; instruction: string; error: string | null; createdAt: string;
+  creditNoteNumber: string | null; text: string;
+};
+export type RefundSummary = { paid: number; refunded: number; left: number; currency: string; refunds: Refund[] };
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
@@ -88,6 +94,10 @@ export const api = {
   receipt: (outletId: number, orderId: number) => call<Receipt>(`/api/outlets/${outletId}/orders/${orderId}/receipt`),
   issueInvoice: (outletId: number, orderId: number, buyer: BuyerDetails) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`, buyer),
   invoice: (outletId: number, orderId: number) => call<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`),
+  orders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders`),
+  refunds: (outletId: number, orderId: number) => call<RefundSummary>(`/api/outlets/${outletId}/orders/${orderId}/refunds`),
+  refund: (outletId: number, orderId: number, amount: number | null, reason: string) =>
+    post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason }),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),

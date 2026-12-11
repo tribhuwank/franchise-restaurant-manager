@@ -70,6 +70,9 @@ builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<Khalt
 builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());
 builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<RefundService>();
+builder.Services.AddSingleton<PaymentWatcher>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -101,6 +104,8 @@ Reports.Map(app);
 Receipts.Map(app);
 PaymentEndpoints.Map(app);
 Invoices.Map(app);
+Refunds.Map(app);
+Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))

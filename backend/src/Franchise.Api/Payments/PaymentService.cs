@@ -120,15 +120,21 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
     {
         foreach (var open in await db.Payments.Where(x => x.OrderId == order.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
             open.Status = PaymentStatus.Cancelled;
+        await RestockAsync(order, ct);
+        order.Status = OrderStatus.Cancelled;
+        order.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
+    }
+
+    /// <summary>Puts an order's ingredients back into the outlet's stock.</summary>
+    async Task RestockAsync(Order order, CancellationToken ct)
+    {
         var ids = order.Lines.Select(l => l.MenuItemId).ToList();
         var recipes = await db.RecipeLines.Where(r => ids.Contains(r.MenuItemId)).ToListAsync(ct);
         var back = order.Lines.SelectMany(l => recipes.Where(r => r.MenuItemId == l.MenuItemId).Select(r => (r.IngredientId, Qty: r.Quantity * l.Quantity)))
             .GroupBy(x => x.IngredientId).ToDictionary(x => x.Key, x => x.Sum(y => y.Qty));
         foreach (var s in await db.StockLevels.Where(s => s.OutletId == order.OutletId && back.Keys.Contains(s.IngredientId)).ToListAsync(ct))
             s.Quantity += back[s.IngredientId];
-        order.Status = OrderStatus.Cancelled;
-        order.UpdatedAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(ct);
-        await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }
 }

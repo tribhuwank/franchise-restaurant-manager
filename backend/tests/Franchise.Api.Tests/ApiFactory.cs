@@ -30,6 +30,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Payments:PublicBaseUrl", "https://api.test");
         builder.UseSetting("Payments:Esewa:ProductCode", "EPAYTEST");
         builder.UseSetting("Payments:Esewa:SecretKey", "8gBm/:&EnhH.1/q(");
+        builder.UseSetting("Payments:WatchSeconds", "0");
+        builder.UseSetting("Payments:Razorpay:WebhookSecret", ApiFactory.WebhookSecret);
         builder.UseSetting("Payments:Esewa:FormUrl", "https://rc-epay.esewa.com.np/api/epay/main/v2/form");
         // Khalti and UPI are stood in for by fakes the tests control; eSewa and Fonepay run for real (no network needed).
         builder.ConfigureTestServices(services =>
@@ -52,6 +54,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
     }
 
+    public const string WebhookSecret = "test-webhook-secret";
     public FakeGateway Khalti { get; } = new("Khalti");
     public FakeGateway Upi { get; } = new("UPI") { Configured = false };
 
@@ -91,5 +94,15 @@ public class FakeGateway(string method) : IPaymentGateway
     {
         Checks++;
         return Task.FromResult(new CheckResult(Next, Next == CheckState.Paid ? "TX-1" : null, Next == CheckState.Failed ? "Declined" : null));
+    }
+
+    public bool CanRefund => Configured;
+    public RefundState NextRefund { get; set; } = RefundState.Processed;
+    public List<(decimal Amount, bool Full)> Refunds { get; } = [];
+
+    public Task<RefundResult> RefundAsync(Payment payment, decimal amount, bool full, CancellationToken ct = default)
+    {
+        Refunds.Add((amount, full));
+        return Task.FromResult(new RefundResult(NextRefund, $"rfnd_{Refunds.Count}", NextRefund == RefundState.Failed ? "Refund declined" : null));
     }
 }

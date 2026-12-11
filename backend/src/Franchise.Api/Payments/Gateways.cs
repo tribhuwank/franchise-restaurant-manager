@@ -9,6 +9,10 @@ public record StartResult(string ProviderReference, string? CheckoutUrl, string?
 public enum CheckState { Paid, Pending, Failed }
 public record CheckResult(CheckState State, string? TransactionId = null, string? Detail = null);
 
+public enum RefundState { Processed, Pending, Failed }
+/// <summary>What the provider said about a refund.</summary>
+public record RefundResult(RefundState State, string? ProviderRefundId = null, string? Detail = null);
+
 /// <summary>A wallet or UPI provider. Cash and card don't go through a gateway.</summary>
 public interface IPaymentGateway
 {
@@ -17,6 +21,11 @@ public interface IPaymentGateway
     bool IsConfigured { get; }
     Task<StartResult> StartAsync(Payment payment, Outlet outlet, Order order, CancellationToken ct = default);
     Task<CheckResult> CheckAsync(Payment payment, CancellationToken ct = default);
+
+    /// <summary>True when the money can be sent back through the provider's API. Otherwise staff refund it by hand.</summary>
+    bool CanRefund => false;
+    Task<RefundResult> RefundAsync(Payment payment, decimal amount, bool full, CancellationToken ct = default) =>
+        throw new PaymentException($"{Method} refunds are made in the {Method} merchant portal.");
 }
 
 public class PaymentException(string message) : Exception(message);
@@ -29,6 +38,8 @@ public sealed class PaymentOptions
     public KhaltiOptions Khalti { get; set; } = new();
     public FonepayOptions Fonepay { get; set; } = new();
     public RazorpayOptions Razorpay { get; set; } = new();
+    /// <summary>How often the server checks open wallet payments itself. 0 turns it off.</summary>
+    public int WatchSeconds { get; set; } = 15;
 
     public string Link(string path) => PublicBaseUrl.TrimEnd('/') + path;
 }
@@ -65,4 +76,6 @@ public sealed class RazorpayOptions
     public string BaseUrl { get; set; } = "https://api.razorpay.com/v1/";
     /// <summary>How long a UPI QR code stays open. Razorpay caps single-use codes at 2 hours.</summary>
     public int QrMinutes { get; set; } = 30;
+    /// <summary>The secret set on the webhook in the Razorpay dashboard. Webhooks are refused until it is set.</summary>
+    public string WebhookSecret { get; set; } = "";
 }

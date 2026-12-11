@@ -51,8 +51,46 @@ public sealed class RazorpayUpiGateway(HttpClient http, PaymentOptions options, 
         if (!res.IsSuccessStatusCode) return new CheckResult(CheckState.Pending, Detail: $"Razorpay answered {(int)res.StatusCode}.");
         var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct)).RootElement;
         var received = json.TryGetProperty("payments_amount_received", out var r) ? r.GetInt64() : 0;
-        if (received >= Paise(payment.Amount)) return new CheckResult(CheckState.Paid, payment.ProviderReference);
+        if (received >= Paise(payment.Amount)) return new CheckResult(CheckState.Paid, await PaymentIdAsync(payment.ProviderReference!, ct) ?? payment.ProviderReference);
         var status = json.TryGetProperty("status", out var s) ? s.GetString() : null;
         return status == "closed" ? new CheckResult(CheckState.Failed, Detail: "The UPI QR code closed without a payment.") : new CheckResult(CheckState.Pending);
+    }
+
+    /// <summary>The Razorpay payment (pay_...) made on a QR code. Refunds need it.</summary>
+    async Task<string?> PaymentIdAsync(string qrId, CancellationToken ct)
+    {
+        using var res = await http.SendAsync(Request(HttpMethod.Get, $"payments/qr_codes/{qrId}/payments"), ct);
+        if (!res.IsSuccessStatusCode) return null;
+        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct)).RootElement;
+        return json.TryGetProperty("items", out var items)
+            ? items.EnumerateArray().Where(i => i.TryGetProperty("status", out var st) && st.GetString() == "captured")
+                .Select(i => i.GetProperty("id").GetString()).FirstOrDefault()
+            : null;
+    }
+
+    public bool CanRefund => IsConfigured;
+
+    /// <summary>Refunds a captured UPI payment. Razorpay finishes it later and tells us by webhook (refund.processed). Docs: https://razorpay.com/docs/api/refunds/</summary>
+    public async Task<RefundResult> RefundAsync(Payment payment, decimal amount, bool full, CancellationToken ct = default)
+    {
+        if (payment.TransactionId is null || !payment.TransactionId.StartsWith("pay_"))
+            throw new PaymentException("Razorpay payment id is missing, so refund this one in the Razorpay dashboard.");
+        using var res = await http.SendAsync(Request(HttpMethod.Post, $"payments/{payment.TransactionId}/refund",
+            new { amount = Paise(amount), notes = new { payment = payment.PublicId.ToString() } }), ct);
+        var body = await res.Content.ReadAsStringAsync(ct);
+        if (!res.IsSuccessStatusCode) return new RefundResult(RefundState.Failed, Detail: $"Razorpay refused the refund ({(int)res.StatusCode}).");
+        var json = JsonDocument.Parse(body).RootElement;
+        var status = json.TryGetProperty("status", out var s) ? s.GetString() : null;
+        return new RefundResult(status == "processed" ? RefundState.Processed : status == "failed" ? RefundState.Failed : RefundState.Pending,
+            json.GetProperty("id").GetString());
+    }
+
+    /// <summary>Checks a webhook's X-Razorpay-Signature: hex HMAC-SHA256 of the raw body with the webhook secret.</summary>
+    public static bool ValidSignature(string body, string? signature, string secret)
+    {
+        if (string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(signature)) return false;
+        var mac = System.Security.Cryptography.HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body));
+        var expected = Convert.ToHexStringLower(mac);
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(expected), Encoding.ASCII.GetBytes(signature.Trim().ToLowerInvariant()));
     }
 }

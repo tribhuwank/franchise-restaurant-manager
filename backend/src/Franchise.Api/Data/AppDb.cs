@@ -21,6 +21,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceSeries> InvoiceSeries => Set<InvoiceSeries>();
+    public DbSet<Refund> Refunds => Set<Refund>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -90,6 +91,21 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.FiscalYear).HasMaxLength(10);
             e.Property(x => x.Currency).HasMaxLength(3);
             foreach (var p in new[] { "Taxable", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<Refund>(e =>
+        {
+            e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => x.ProviderRefundId);
+            e.HasIndex(x => new { x.OutletId, x.CreditNoteNumber }).IsUnique().HasFilter("\"CreditNoteNumber\" IS NOT NULL");
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Method).HasMaxLength(20);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.CreditNoteNumber).HasMaxLength(24);
+            e.Property(x => x.CreditNoteFor).HasMaxLength(24);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.CreditNoteTax).HasPrecision(12, 2);
         });
         b.Entity<InvoiceSeries>(e =>
         {
