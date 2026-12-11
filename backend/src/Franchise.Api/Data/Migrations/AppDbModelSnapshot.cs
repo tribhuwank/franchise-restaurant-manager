@@ -152,6 +152,9 @@ namespace Franchise.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<Guid?>("ClientOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -169,6 +172,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -194,6 +200,10 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OutletId", "ClientOrderId")
+                        .IsUnique()
+                        .HasFilter("\"ClientOrderId\" IS NOT NULL");
 
                     b.HasIndex("OutletId", "Number")
                         .IsUnique();

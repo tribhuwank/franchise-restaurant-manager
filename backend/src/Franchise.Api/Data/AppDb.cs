@@ -51,6 +51,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();
             e.HasIndex(x => new { x.OutletId, x.Status });
+            e.HasIndex(x => new { x.OutletId, x.ClientOrderId }).IsUnique().HasFilter("\"ClientOrderId\" IS NOT NULL");
             e.Property(x => x.Type).HasConversion<string>();
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.Currency).HasMaxLength(3);

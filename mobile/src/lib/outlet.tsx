@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Outlet } from './api';
 import { useSession } from './session';
+import { store } from './store';
 
 type Ctx = { outlets: Outlet[]; outlet: Outlet | null; select: (id: number) => void; error: string | null; reload: () => void };
 const OutletContext = createContext<Ctx | null>(null);
@@ -17,9 +18,16 @@ export function OutletProvider({ children }: { children: ReactNode }) {
     setOutlets([]);
     setId(null);
     if (!user) return;
+    // Use the copy saved on the phone if the server can't be reached, so the POS still opens offline.
+    const key = `franchise.outlets.${user.id}`;
+    const use = (list: Outlet[]) => { setOutlets(list); setId(user.outletId ?? list[0]?.id ?? null); };
     api.outlets()
-      .then(list => { setOutlets(list); setId(user.outletId ?? list[0]?.id ?? null); })
-      .catch(e => setError(e instanceof Error ? e.message : String(e)));
+      .then(list => { use(list); store.set(key, list); })
+      .catch(async e => {
+        const cached = await store.get<Outlet[]>(key);
+        if (cached?.length) use(cached);
+        else setError(e instanceof Error ? e.message : String(e));
+      });
   }, [user]);
   useEffect(reload, [reload]);
 

@@ -93,8 +93,13 @@ public class Order
     public decimal Subtotal { get; set; }
     public decimal Tax { get; set; }
     public decimal Total { get; set; }
+    /// <summary>When the order was taken. For an order taken offline, the device's time, within limits.</summary>
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>When the server received it.</summary>
+    public DateTimeOffset ReceivedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+    /// <summary>Id the device made up for this order, so an order sent twice is only saved once.</summary>
+    public Guid? ClientOrderId { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
 }
 

@@ -11,8 +11,14 @@ export type OrderType = 'DineIn' | 'Takeaway' | 'Delivery';
 export type OrderStatus = 'New' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled';
 export type Order = {
   id: number; outletId: number; number: number; type: OrderType; status: OrderStatus; paymentMethod: string;
-  currency: string; subtotal: number; tax: number; total: number; createdAt: string;
+  currency: string; subtotal: number; tax: number; total: number; createdAt: string; clientOrderId: string | null;
   lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
+};
+export type NewOrder = {
+  type: OrderType; paymentMethod: string; lines: { menuItemId: number; quantity: number }[];
+  /** Made up on the device so a resend can't create a second order. */
+  clientOrderId: string;
+  placedAt: string;
 };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
@@ -28,20 +34,25 @@ let onUnauthorized: (() => void) | null = null;
 export function setAuth(t: string | null, onExpired: (() => void) | null) { token = t; onUnauthorized = onExpired; }
 export const getToken = () => token;
 
+/** The server answered with an error. Anything else thrown by fetch means the server couldn't be reached. */
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(API_URL + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) },
   });
   if (res.status === 401 && token) onUnauthorized?.();
-  if (res.status === 403) throw new Error("Your role can't do that.");
+  if (res.status === 403) throw new ApiError("Your role can't do that.", 403);
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try {
       const body = await res.json();
       msg = body?.errors ? Object.values(body.errors).flat().join(' ') : body?.detail ?? body?.title ?? body ?? msg;
     } catch { /* not JSON */ }
-    throw new Error(String(msg));
+    throw new ApiError(String(msg), res.status);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -53,8 +64,7 @@ export const api = {
   outlets: () => call<Outlet[]>('/api/outlets'),
   menu: (outletId: number) => call<MenuItem[]>(`/api/outlets/${outletId}/menu`),
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),
-  placeOrder: (outletId: number, type: OrderType, paymentMethod: string, lines: { menuItemId: number; quantity: number }[]) =>
-    post<Order>(`/api/outlets/${outletId}/orders`, { type, paymentMethod, lines }),
+  placeOrder: (outletId: number, o: NewOrder) => post<Order>(`/api/outlets/${outletId}/orders`, o),
   advance: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),

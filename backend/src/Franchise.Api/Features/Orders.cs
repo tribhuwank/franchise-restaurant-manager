@@ -8,15 +8,23 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Features;
 
 public record OrderLineRequest(int MenuItemId, int Quantity);
-public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines);
+/// <param name="ClientOrderId">Made up by the device. Sending the same id again returns the first order instead of a second one.</param>
+/// <param name="PlacedAt">When the order was taken on the device, for orders sent after being offline.</param>
+public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
-    decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines);
+    decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
-        o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList());
+        o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId);
+
+    /// <summary>How far back a device may date an order it took offline.</summary>
+    public static readonly TimeSpan MaxOfflineAge = TimeSpan.FromHours(72);
+
+    static Task<Order?> Existing(AppDb db, int outletId, Guid clientOrderId) =>
+        db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.OutletId == outletId && o.ClientOrderId == clientOrderId);
 
     static readonly Dictionary<OrderStatus, OrderStatus> Next = new()
     {
@@ -40,6 +48,10 @@ public static class Orders
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             if (outlet is null) return Results.NotFound();
+
+            // A retry of an order already saved (for example a phone that lost signal before the answer arrived).
+            if (req.ClientOrderId is Guid cid && await Existing(db, outletId, cid) is { } seen) return Results.Ok(ToDto(seen));
+
             var country = Countries.Get(outlet.CountryCode);
             var errors = new List<string>();
             if (req.Lines is not { Count: > 0 }) errors.Add("An order needs at least one item.");
@@ -57,6 +69,8 @@ public static class Orders
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = [$"Not sold at this outlet: {string.Join(", ", unavailable)}."] });
 
             var now = clock.GetUtcNow();
+            // Trust the device's time only within limits: not in the future and not older than MaxOfflineAge.
+            var placedAt = req.PlacedAt is { } p && p <= now.AddMinutes(5) && p >= now - MaxOfflineAge ? (p > now ? now : p) : now;
             var lines = req.Lines!.GroupBy(l => l.MenuItemId).Select(grp =>
             {
                 var m = items[grp.Key];
@@ -66,12 +80,14 @@ public static class Orders
             var totals = Billing.Calculate(country, lines.Sum(l => l.UnitPrice * l.Quantity));
 
             await using var tx = await db.Database.BeginTransactionAsync();
+            // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
             var number = (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
             var order = new Order
             {
                 OutletId = outletId, Number = number, Type = req.Type, Status = OrderStatus.New, PaymentMethod = req.PaymentMethod,
                 Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
-                CreatedAt = now, UpdatedAt = now, Lines = lines,
+                CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             };
             db.Orders.Add(order);
 
@@ -81,8 +97,18 @@ public static class Orders
             var stock = await db.StockLevels.Where(s => s.OutletId == outletId && use.Keys.Contains(s.IngredientId)).ToListAsync();
             foreach (var s in stock) s.Quantity = Math.Max(0, s.Quantity - use[s.IngredientId]);
 
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch (DbUpdateException) when (req.ClientOrderId is Guid again)
+            {
+                // Two copies of the same offline order arrived at once; the other one won.
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return await Existing(db, outletId, again) is { } first ? Results.Ok(ToDto(first)) : Results.Conflict("Order could not be saved. Try again.");
+            }
 
             var dto = ToDto(order);
             await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);

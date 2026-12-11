@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
 import { api, billPreview, money, type MenuItem, type OrderType } from '@/lib/api';
+import { shortCode, useOutbox } from '@/lib/outbox';
+import { store } from '@/lib/store';
 import { Redirect } from 'expo-router';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -26,11 +28,16 @@ function PosScreen() {
   const [pay, setPay] = useState('Cash');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const outbox = useOutbox();
 
   useEffect(() => {
     if (!outlet) return;
     setCart({}); setPay('Cash'); setNote(null);
-    api.menu(outlet.id).then(m => { setMenu(m); setCat(m[0]?.category ?? null); }).catch(e => setNote(String(e.message ?? e)));
+    // Show the saved menu at once, then refresh it from the server when it can be reached.
+    const key = `franchise.menu.${outlet.id}`;
+    const use = (m: MenuItem[]) => { setMenu(m); setCat(c => (c && m.some(x => x.category === c) ? c : m[0]?.category ?? null)); };
+    store.get<MenuItem[]>(key).then(m => { if (m) use(m); });
+    api.menu(outlet.id).then(m => { use(m); store.set(key, m); }).catch(() => {});
   }, [outlet]);
 
   const cats = useMemo(() => [...new Set(menu.map(m => m.category))], [menu]);
@@ -49,17 +56,22 @@ function PosScreen() {
     if (!outlet) return;
     setBusy(true);
     try {
-      const o = await api.placeOrder(outlet.id, type, pay, lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })));
+      const o = await outbox.submit(outlet.id,
+        { type, paymentMethod: pay, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
+        { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
-      setNote(`Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`);
+      setNote(o
+        ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`
+        : 'Saved on this phone. It goes to the kitchen as soon as the connection is back.');
     } catch (e) {
-      Alert.alert('Order not sent', e instanceof Error ? e.message : String(e));
+      Alert.alert('Order not saved', e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
   }
 
   return (
     <Screen title="New order">
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
+      <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
         {cats.map(k => (
           <Pressable key={k} onPress={() => setCat(k)} style={[s.pill, { backgroundColor: k === cat ? c.ink : c.soft }]}>
@@ -107,6 +119,32 @@ function PosScreen() {
   );
 }
 
+/** Orders still on this phone: waiting for a connection, or refused by the server and needing a decision. */
+function OutboxPanel({ outletId }: { outletId: number }) {
+  const c = useColors();
+  const { pending, online, retryNow, discard } = useOutbox();
+  const mine = pending.filter(p => p.outletId === outletId);
+  if (!mine.length) return null;
+  const waiting = mine.filter(p => p.state === 'waiting').length;
+  return (
+    <View style={[s.outbox, { borderColor: c.red, backgroundColor: c.soft }]}>
+      <Text style={{ color: c.ink, fontWeight: '700', marginBottom: 6 }}>
+        {waiting ? `${waiting} ${waiting === 1 ? 'order' : 'orders'} waiting to send${online ? '' : ' · offline'}` : 'Orders that need attention'}
+      </Text>
+      {mine.map(p => (
+        <View key={p.clientOrderId} style={s.line}>
+          <Text style={{ color: p.state === 'failed' ? c.bad : c.ink, flex: 1 }}>
+            {shortCode(p.clientOrderId)} · {p.summary.map(x => `${x.quantity}× ${x.name}`).join(', ')} · {money(p.total, p.currency)}
+            {p.error ? `\n${p.error}` : ''}
+          </Text>
+          {p.state === 'failed' && <Btn small label="Discard" onPress={() => discard(p.clientOrderId)} />}
+        </View>
+      ))}
+      <View style={{ marginTop: 8 }}><Btn small label="Send now" onPress={retryNow} /></View>
+    </View>
+  );
+}
+
 function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const c = useColors();
   return (
@@ -119,6 +157,7 @@ function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () =
 
 const s = StyleSheet.create({
   note: { fontWeight: '600', marginBottom: 12 },
+  outbox: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 14 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   pill: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

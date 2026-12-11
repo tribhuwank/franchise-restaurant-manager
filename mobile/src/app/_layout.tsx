@@ -1,6 +1,7 @@
 import { ActivityIndicator, View } from 'react-native';
 import { Tabs } from 'expo-router/tabs';
 import { Login } from '@/components/login';
+import { OutboxProvider } from '@/lib/outbox';
 import { OutletProvider } from '@/lib/outlet';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -8,7 +9,9 @@ import { useColors } from '@/lib/theme';
 export default function Layout() {
   return (
     <SessionProvider>
-      <Gate />
+      <OutboxProvider>
+        <Gate />
+      </OutboxProvider>
     </SessionProvider>
   );
 }
