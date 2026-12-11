@@ -1,6 +1,7 @@
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Payments;
 using Franchise.Api.Realtime;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -13,18 +14,21 @@ public record OrderLineRequest(int MenuItemId, int Quantity);
 public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
-    decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId);
+    decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
+    /// <summary>The latest payment attempt.</summary>
+    PaymentDto? Payment);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
-        o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId);
+        o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
+        o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault());
 
     /// <summary>How far back a device may date an order it took offline.</summary>
     public static readonly TimeSpan MaxOfflineAge = TimeSpan.FromHours(72);
 
     static Task<Order?> Existing(AppDb db, int outletId, Guid clientOrderId) =>
-        db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.OutletId == outletId && o.ClientOrderId == clientOrderId);
+        db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleOrDefaultAsync(o => o.OutletId == outletId && o.ClientOrderId == clientOrderId);
 
     static readonly Dictionary<OrderStatus, OrderStatus> Next = new()
     {
@@ -37,14 +41,15 @@ public static class Orders
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders").ForOutlet(Roles.OutletRoles);
 
-        g.MapGet("/", async (int outletId, bool? open, AppDb db) =>
+        g.MapGet("/", async (int outletId, bool? open, bool? awaitingPayment, AppDb db) =>
         {
-            var q = db.Orders.Include(o => o.Lines).Where(o => o.OutletId == outletId);
+            var q = db.Orders.Include(o => o.Lines).Include(o => o.Payments).Where(o => o.OutletId == outletId);
+            if (awaitingPayment == true) q = q.Where(o => o.Status == OrderStatus.AwaitingPayment);
             if (open == true) q = q.Where(o => o.Status == OrderStatus.New || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.Ready);
             return (await q.OrderByDescending(o => o.CreatedAt).Take(200).ToListAsync()).Select(ToDto);
         });
 
-        g.MapPost("/", async (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
+        g.MapPost("/", async (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, PaymentService payments) =>
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             if (outlet is null) return Results.NotFound();
@@ -85,10 +90,15 @@ public static class Orders
             var number = (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
             var order = new Order
             {
-                OutletId = outletId, Number = number, Type = req.Type, Status = OrderStatus.New, PaymentMethod = req.PaymentMethod,
+                // Wallet and UPI orders wait for the payment before the kitchen sees them.
+                OutletId = outletId, Number = number, Type = req.Type, PaymentMethod = req.PaymentMethod,
+                Status = PaymentService.IsImmediate(req.PaymentMethod) ? OrderStatus.New : OrderStatus.AwaitingPayment,
                 Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
                 CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             };
+            if (PaymentService.IsImmediate(req.PaymentMethod))
+                order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
+                    Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
             db.Orders.Add(order);
 
             // Take each item's recipe out of the outlet's stock. Stock never goes below zero.
@@ -110,14 +120,16 @@ public static class Orders
                 return await Existing(db, outletId, again) is { } first ? Results.Ok(ToDto(first)) : Results.Conflict("Order could not be saved. Try again.");
             }
 
-            var dto = ToDto(order);
-            await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
-            return Results.Created($"/api/outlets/{outletId}/orders/{order.Id}", dto);
+            if (order.Status == OrderStatus.AwaitingPayment)
+                await payments.StartAsync(order, outlet, req.PaymentMethod); // EF adds it to order.Payments
+            else
+                await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", ToDto(order));
+            return Results.Created($"/api/outlets/{outletId}/orders/{order.Id}", ToDto(order));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
         g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
         {
-            var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+            var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
             if (order is null) return Results.NotFound();
             if (!Next.TryGetValue(order.Status, out var next)) return Results.Conflict($"Order is already {order.Status}.");
             order.Status = next;

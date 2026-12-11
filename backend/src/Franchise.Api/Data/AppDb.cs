@@ -18,6 +18,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Shift> Shifts => Set<Shift>();
     public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +64,15 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Username).HasMaxLength(64);
             e.Property(x => x.Role).HasMaxLength(20);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Payment>(e =>
+        {
+            e.HasIndex(x => x.PublicId).IsUnique();
+            e.HasIndex(x => x.ProviderReference);
+            e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Method).HasMaxLength(20);
         });
         b.Entity<OrderLine>().Property(x => x.UnitPrice).HasPrecision(12, 2);
         b.Entity<Staff>(e =>

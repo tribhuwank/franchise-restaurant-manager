@@ -4,6 +4,7 @@ using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Features;
+using Franchise.Api.Payments;
 using Franchise.Api.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -57,6 +58,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         },
     };
 });
+// Payments: wallets and UPI. Each gateway stays switched off until its keys are set.
+var paymentOptions = builder.Configuration.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions();
+builder.Services.AddSingleton(paymentOptions);
+builder.Services.AddHttpClient<EsewaGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<KhaltiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<RazorpayUpiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<FonepayGateway>();
+builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
+builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<KhaltiGateway>());
+builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());
+builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
+builder.Services.AddScoped<PaymentService>();
+
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
 builder.Services.AddRateLimiter(o =>
@@ -85,6 +99,7 @@ Inventory.Map(app);
 People.Map(app);
 Reports.Map(app);
 Receipts.Map(app);
+PaymentEndpoints.Map(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))

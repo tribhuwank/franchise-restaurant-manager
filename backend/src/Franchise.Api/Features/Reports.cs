@@ -26,7 +26,7 @@ public static class Reports
                 var c = Countries.Get(o.CountryCode);
                 var local = TimeZoneInfo.ConvertTime(now, Zone(o.CountryCode));
                 var start = new DateTimeOffset(local.Date, local.Offset).ToUniversalTime();
-                var day = db.Orders.Where(x => x.OutletId == o.Id && x.CreatedAt >= start && x.Status != OrderStatus.Cancelled);
+                var day = db.Orders.Where(x => x.OutletId == o.Id && x.CreatedAt >= start && x.Status != OrderStatus.Cancelled && x.Status != OrderStatus.AwaitingPayment);
                 var sales = await day.SumAsync(x => (decimal?)x.Total) ?? 0;
                 var count = await day.CountAsync();
                 var low = await db.StockLevels.CountAsync(s => s.OutletId == o.Id && s.Quantity < s.ParLevel * 0.4m);

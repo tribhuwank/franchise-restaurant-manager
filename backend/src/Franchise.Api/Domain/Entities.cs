@@ -85,7 +85,8 @@ public class PurchaseOrder
 }
 
 public enum OrderType { DineIn, Takeaway, Delivery }
-public enum OrderStatus { New, Preparing, Ready, Served, Cancelled }
+/// <summary>AwaitingPayment: paid by wallet or UPI and not confirmed yet; the kitchen doesn't see it until it's paid.</summary>
+public enum OrderStatus { AwaitingPayment, New, Preparing, Ready, Served, Cancelled }
 
 public class Order
 {
@@ -107,6 +108,7 @@ public class Order
     /// <summary>Id the device made up for this order, so an order sent twice is only saved once.</summary>
     public Guid? ClientOrderId { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
+    public List<Payment> Payments { get; set; } = [];
 }
 
 public class OrderLine
@@ -152,4 +154,33 @@ public class AppUser
     public int? OutletId { get; set; }
     public bool Active { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public enum PaymentStatus { Pending, Paid, Failed, Cancelled }
+
+/// <summary>One attempt to pay for an order. A failed wallet payment can be followed by a cash one.</summary>
+public class Payment
+{
+    public int Id { get; set; }
+    /// <summary>Unguessable id used in links the customer opens, such as the eSewa checkout page.</summary>
+    public Guid PublicId { get; set; } = Guid.NewGuid();
+    public int OrderId { get; set; }
+    public Order? Order { get; set; }
+    public int OutletId { get; set; }
+    /// <summary>The payment method as the cashier chose it: Cash, Card, UPI, eSewa, Khalti, Fonepay.</summary>
+    public required string Method { get; set; }
+    public decimal Amount { get; set; }
+    public required string Currency { get; set; }
+    public PaymentStatus Status { get; set; }
+    /// <summary>The provider's id for this payment: Khalti pidx, Razorpay QR id, or our own id for eSewa and Fonepay.</summary>
+    public string? ProviderReference { get; set; }
+    /// <summary>The provider's transaction id once paid, or the card terminal's slip number.</summary>
+    public string? TransactionId { get; set; }
+    /// <summary>Link the customer opens (as a QR code) to pay.</summary>
+    public string? CheckoutUrl { get; set; }
+    /// <summary>Image of a ready-made QR code, for providers that give one (Razorpay UPI).</summary>
+    public string? QrImageUrl { get; set; }
+    public string? LastError { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
 }

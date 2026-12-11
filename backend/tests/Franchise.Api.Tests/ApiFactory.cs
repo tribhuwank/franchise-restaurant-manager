@@ -4,6 +4,8 @@ using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Features;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
+using Franchise.Api.Payments;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,19 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:MigrateAndSeedOnStartup", "false");
         builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("Auth:LoginsPerMinute", "10000");
+        builder.UseSetting("Payments:PublicBaseUrl", "https://api.test");
+        builder.UseSetting("Payments:Esewa:ProductCode", "EPAYTEST");
+        builder.UseSetting("Payments:Esewa:SecretKey", "8gBm/:&EnhH.1/q(");
+        builder.UseSetting("Payments:Esewa:FormUrl", "https://rc-epay.esewa.com.np/api/epay/main/v2/form");
+        // Khalti and UPI are stood in for by fakes the tests control; eSewa and Fonepay run for real (no network needed).
+        builder.ConfigureTestServices(services =>
+        {
+            foreach (var d in services.Where(d => d.ServiceType == typeof(IPaymentGateway)).ToList()) services.Remove(d);
+            services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
+            services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
+            services.AddSingleton<IPaymentGateway>(Khalti);
+            services.AddSingleton<IPaymentGateway>(Upi);
+        });
     }
 
     public async Task InitializeAsync()
@@ -36,6 +51,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Seed.RunAsync(db);
         await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
     }
+
+    public FakeGateway Khalti { get; } = new("Khalti");
+    public FakeGateway Upi { get; } = new("UPI") { Configured = false };
 
     readonly Dictionary<string, string> tokens = [];
 
@@ -55,4 +73,23 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+}
+
+/// <summary>A payment provider the test decides the answers of.</summary>
+public class FakeGateway(string method) : IPaymentGateway
+{
+    public string Method => method;
+    public bool Configured { get; set; } = true;
+    public bool IsConfigured => Configured;
+    public CheckState Next { get; set; } = CheckState.Pending;
+    public int Checks { get; private set; }
+
+    public Task<StartResult> StartAsync(Payment payment, Outlet outlet, Order order, CancellationToken ct = default) =>
+        Task.FromResult(new StartResult($"fake-{payment.PublicId}", $"https://pay.test/{payment.PublicId}", null));
+
+    public Task<CheckResult> CheckAsync(Payment payment, CancellationToken ct = default)
+    {
+        Checks++;
+        return Task.FromResult(new CheckResult(Next, Next == CheckState.Paid ? "TX-1" : null, Next == CheckState.Failed ? "Declined" : null));
+    }
 }
