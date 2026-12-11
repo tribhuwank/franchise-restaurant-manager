@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
-import { api, billPreview, money, type MenuItem, type OrderType } from '@/lib/api';
+import { useNetworkState } from 'expo-network';
+import { PaymentSheet } from '@/components/payment-sheet';
+import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type OrderType } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
@@ -31,6 +33,11 @@ function PosScreen() {
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
+  const [paying, setPaying] = useState<Order | null>(null);
+  // Wallets and UPI need the internet to confirm the payment, so only cash and card are offered offline.
+  const net = useNetworkState();
+  const offline = net.isConnected === false || !outbox.online;
+  useEffect(() => { if (offline && !IMMEDIATE.includes(pay)) setPay('Cash'); }, [offline, pay]);
 
   useEffect(() => {
     if (!outlet) return;
@@ -62,6 +69,7 @@ function PosScreen() {
         { type, paymentMethod: pay, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
+      if (o?.status === 'AwaitingPayment') { setPaying(o); setNote(null); setLast(null); return; }
       setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
       setNote(o
         ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`
@@ -114,12 +122,22 @@ function PosScreen() {
         </View>
         <Text style={{ color: c.mute, marginBottom: 12 }}>{bill.taxNote}</Text>
         <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
-        <View style={[s.row, { flexWrap: 'wrap' }]}>{outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} onPress={() => setPay(p)} />)}</View>
+        <View style={[s.row, { flexWrap: 'wrap' }]}>
+          {outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
+        </View>
+        {offline && <Text style={{ color: c.mute, marginBottom: 8 }}>Offline: cash and card only.</Text>}
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label="Clear" onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : 'Send to kitchen'} onPress={send} disabled={!lines.length || busy} /></View>
+          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
+            disabled={!lines.length || busy || (offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
+      {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {
+        setPaying(null);
+        if (o.status === 'Cancelled') { setNote(`Order #${o.number} cancelled.`); return; }
+        setLast({ outletId: o.outletId, id: o.id, number: o.number });
+        setNote(`Order #${o.number} paid by ${o.paymentMethod} and sent to the kitchen · ${money(o.total, o.currency)}`);
+      }} />}
     </Screen>
   );
 }
@@ -150,11 +168,11 @@ function OutboxPanel({ outletId }: { outletId: number }) {
   );
 }
 
-function Seg({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function Seg({ label, on, onPress, disabled }: { label: string; on: boolean; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityState={{ selected: on }}
-      style={[s.seg, { backgroundColor: on ? c.ink : c.card }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityState={{ selected: on, disabled }}
+      style={[s.seg, { backgroundColor: on ? c.ink : c.card, opacity: disabled ? 0.4 : 1 }]}>
       <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text>
     </Pressable>
   );

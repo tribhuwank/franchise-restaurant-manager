@@ -8,12 +8,19 @@ export type Outlet = {
 };
 export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
 export type OrderType = 'DineIn' | 'Takeaway' | 'Delivery';
-export type OrderStatus = 'New' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled';
+export type OrderStatus = 'AwaitingPayment' | 'New' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled';
 export type Order = {
   id: number; outletId: number; number: number; type: OrderType; status: OrderStatus; paymentMethod: string;
   currency: string; subtotal: number; tax: number; total: number; createdAt: string; clientOrderId: string | null;
+  payment: Payment | null;
   lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
 };
+export type Payment = {
+  id: number; method: string; amount: number; currency: string; status: 'Pending' | 'Paid' | 'Failed' | 'Cancelled';
+  checkoutUrl: string | null; qrImageUrl: string | null; transactionId: string | null; error: string | null;
+};
+/** Paid at the counter. Everything else (UPI, eSewa, Khalti, Fonepay) needs a connection to confirm. */
+export const IMMEDIATE = ['Cash', 'Card'];
 export type NewOrder = {
   type: OrderType; paymentMethod: string; lines: { menuItemId: number; quantity: number }[];
   /** Made up on the device so a resend can't create a second order. */
@@ -67,6 +74,11 @@ export const api = {
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),
   placeOrder: (outletId: number, o: NewOrder) => post<Order>(`/api/outlets/${outletId}/orders`, o),
   advance: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance`),
+  checkPayment: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/check`),
+  retryPayment: (outletId: number, orderId: number, method: string) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/retry`, { method }),
+  settle: (outletId: number, orderId: number, method: 'Cash' | 'Card', reference?: string) =>
+    post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/settle`, { method, reference }),
+  cancel: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/cancel`),
   receipt: (outletId: number, orderId: number) => call<Receipt>(`/api/outlets/${outletId}/orders/${orderId}/receipt`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
