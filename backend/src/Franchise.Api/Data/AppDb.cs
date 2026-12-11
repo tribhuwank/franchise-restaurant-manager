@@ -23,6 +23,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<InvoiceSeries> InvoiceSeries => Set<InvoiceSeries>();
     public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
+    public DbSet<DiningTable> Tables => Set<DiningTable>();
+    public DbSet<TableTab> Tabs => Set<TableTab>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -61,7 +63,26 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Type).HasConversion<string>();
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.TabId);
+            e.Property(x => x.TableName).HasMaxLength(20);
+            e.HasOne<TableTab>().WithMany().HasForeignKey(x => x.TabId).OnDelete(DeleteBehavior.Restrict);
             foreach (var p in new[] { "Subtotal", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<DiningTable>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(20);
+            e.Property(x => x.Area).HasMaxLength(30);
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<TableTab>(e =>
+        {
+            // One open tab per table.
+            e.HasIndex(x => x.TableId).IsUnique().HasFilter("\"Status\" = 'Open'");
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasOne<DiningTable>().WithMany().HasForeignKey(x => x.TableId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<AppUser>(e =>
         {

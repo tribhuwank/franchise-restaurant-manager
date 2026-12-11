@@ -14,7 +14,19 @@ export type Order = {
   currency: string; subtotal: number; tax: number; total: number; createdAt: string; clientOrderId: string | null;
   payment: Payment | null;
   lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
+  /** Normal: a counter order. TabRound: a round for a table, paid on its bill. TabBill: a table's bill. */
+  kind: 'Normal' | 'TabRound' | 'TabBill'; tabId: number | null; tableName: string | null;
 };
+export type TableInfo = {
+  id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
+  tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
+};
+export type TabLine = { menuItemId: number; name: string; quantity: number; unitPrice: number };
+export type Tab = {
+  id: number; outletId: number; tableId: number; tableName: string; covers: number; status: 'Open' | 'Closed' | 'Cancelled';
+  openedAt: string; closedAt: string | null; currency: string; rounds: Order[]; remaining: TabLine[]; remainingTotal: number; bills: Order[];
+};
+export type BillRequest = { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
 export type Payment = {
   id: number; method: string; amount: number; currency: string; status: 'Pending' | 'Paid' | 'Failed' | 'Cancelled';
   checkoutUrl: string | null; qrImageUrl: string | null; transactionId: string | null; error: string | null;
@@ -26,6 +38,8 @@ export type NewOrder = {
   /** Made up on the device so a resend can't create a second order. */
   clientOrderId: string;
   placedAt: string;
+  /** A round for this table's tab; payment method "Tab". */
+  tabId?: number;
 };
 export type Receipt = { orderNumber: number; total: number; currency: string; text: string };
 export type Invoice = {
@@ -126,6 +140,14 @@ export const api = {
   copyWeek: (outletId: number, fromWeek: string, toWeek: string) => post<{ copied: number; skipped: number }>(`/api/outlets/${outletId}/rota/copy`, { fromWeek, toWeek }),
   publishWeek: (outletId: number, week: string) => post<{ published: number }>(`/api/outlets/${outletId}/rota/publish`, { week }),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
+  tables: (outletId: number) => call<TableInfo[]>(`/api/outlets/${outletId}/tables`),
+  addTable: (outletId: number, t: { name: string; seats: number; area?: string; sortOrder?: number }) => post<TableInfo>(`/api/outlets/${outletId}/tables`, t),
+  openTab: (outletId: number, tableId: number, covers: number) => post<Tab>(`/api/outlets/${outletId}/tables/${tableId}/tabs`, { covers }),
+  tab: (outletId: number, tabId: number) => call<Tab>(`/api/outlets/${outletId}/tabs/${tabId}`),
+  updateTab: (outletId: number, tabId: number, change: { tableId?: number; covers?: number }) =>
+    call<Tab>(`/api/outlets/${outletId}/tabs/${tabId}`, { method: 'PUT', body: JSON.stringify(change) }),
+  billTab: (outletId: number, tabId: number, bills: BillRequest[]) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/bills`, { bills }),
+  closeTab: (outletId: number, tabId: number, force = false) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/close`, { force }),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
   reorder: (outletId: number, ingredientId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId }),

@@ -11,18 +11,30 @@ namespace Franchise.Api.Features;
 public record OrderLineRequest(int MenuItemId, int Quantity);
 /// <param name="ClientOrderId">Made up by the device. Sending the same id again returns the first order instead of a second one.</param>
 /// <param name="PlacedAt">When the order was taken on the device, for orders sent after being offline.</param>
-public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null);
+/// <param name="TabId">With payment method "Tab": a round for that table's open tab, paid when the bill is settled.</param>
+public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null,
+    int? TabId = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
     /// <summary>The latest payment attempt.</summary>
-    PaymentDto? Payment);
+    PaymentDto? Payment, string Kind = "Normal", int? TabId = null, string? TableName = null);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
-        o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault());
+        o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName);
+
+    /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
+    public const string Tab = "Tab";
+
+    /// <summary>Locks the outlet's order numbers until the transaction ends and returns the next one.</summary>
+    public static async Task<int> NextNumberAsync(AppDb db, int outletId)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
+        return (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
+    }
 
     /// <summary>How far back a device may date an order it took offline.</summary>
     public static readonly TimeSpan MaxOfflineAge = TimeSpan.FromHours(72);
@@ -45,7 +57,9 @@ public static class Orders
         {
             var q = db.Orders.Include(o => o.Lines).Include(o => o.Payments).Where(o => o.OutletId == outletId);
             if (awaitingPayment == true) q = q.Where(o => o.Status == OrderStatus.AwaitingPayment);
-            if (open == true) q = q.Where(o => o.Status == OrderStatus.New || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.Ready);
+            // The kitchen sees counter orders and table rounds, never the bill at the end of a tab.
+            if (open == true) q = q.Where(o => o.Kind != OrderKind.TabBill
+                && (o.Status == OrderStatus.New || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.Ready));
             return (await q.OrderByDescending(o => o.CreatedAt).Take(200).ToListAsync()).Select(ToDto);
         });
 
@@ -60,7 +74,18 @@ public static class Orders
             var country = Countries.Get(outlet.CountryCode);
             var errors = new List<string>();
             if (req.Lines is not { Count: > 0 }) errors.Add("An order needs at least one item.");
-            if (!country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+            var round = req.PaymentMethod == Tab;
+            TableTab? tab = null;
+            string? tableName = null;
+            if (round)
+            {
+                tab = req.TabId is int tid ? await db.Tabs.SingleOrDefaultAsync(t => t.Id == tid && t.OutletId == outletId) : null;
+                if (tab is null) errors.Add("Pick the table this round is for.");
+                else if (tab.Status != TabStatus.Open) return Results.Conflict("This table's bill is already closed. Open the table again.");
+                else tableName = (await db.Tables.FindAsync(tab.TableId))!.Name;
+            }
+            else if (req.TabId is not null) errors.Add("A table is billed from its tab, not with a new order.");
+            else if (!country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
             if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = errors.ToArray() });
 
@@ -86,17 +111,19 @@ public static class Orders
 
             await using var tx = await db.Database.BeginTransactionAsync();
             // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
-            var number = (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
+            var number = await NextNumberAsync(db, outletId);
+            var immediate = round || PaymentService.IsImmediate(req.PaymentMethod);
             var order = new Order
             {
+                // A table round goes straight to the kitchen; it is paid on the bill.
+                Kind = round ? OrderKind.TabRound : OrderKind.Normal, TabId = tab?.Id, TableName = tableName,
                 // Wallet and UPI orders wait for the payment before the kitchen sees them.
-                OutletId = outletId, Number = number, Type = req.Type, PaymentMethod = req.PaymentMethod,
-                Status = PaymentService.IsImmediate(req.PaymentMethod) ? OrderStatus.New : OrderStatus.AwaitingPayment,
+                OutletId = outletId, Number = number, Type = round ? OrderType.DineIn : req.Type, PaymentMethod = req.PaymentMethod,
+                Status = immediate ? OrderStatus.New : OrderStatus.AwaitingPayment,
                 Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
                 CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             };
-            if (PaymentService.IsImmediate(req.PaymentMethod))
+            if (!round && PaymentService.IsImmediate(req.PaymentMethod))
                 order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
                     Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
             db.Orders.Add(order);

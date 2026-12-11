@@ -134,7 +134,7 @@ public static class Rota
             DateTimeOffset Utc(DateOnly d) { var t = d.ToDateTime(TimeOnly.MinValue); return new DateTimeOffset(t, tz.GetUtcOffset(t)).ToUniversalTime(); }
             var (a, b) = (Utc(week.AddDays(-7)), Utc(week));
             lastWeek = await db.Orders.Where(o => o.OutletId == outlet.Id && o.CreatedAt >= a && o.CreatedAt < b
-                && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.AwaitingPayment).SumAsync(o => (decimal?)o.Subtotal) ?? 0;
+                && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.AwaitingPayment && o.Kind != OrderKind.TabRound).SumAsync(o => (decimal?)o.Subtotal) ?? 0;
             share = lastWeek > 0 ? Math.Round(cost.Value / lastWeek.Value, 4) : null;
         }
         return new RotaDto(week, end, c.Currency, shiftDtos, staffDtos, shiftDtos.Sum(x => x.Hours), cost, lastWeek, share,

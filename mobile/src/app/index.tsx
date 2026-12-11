@@ -8,7 +8,7 @@ import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type Ord
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useOutlet } from '@/lib/outlet';
@@ -39,6 +39,10 @@ function PosScreen() {
   const [paying, setPaying] = useState<Order | null>(null);
   const [invoicing, setInvoicing] = useState(false);
   const router = useRouter();
+  // Opened from the Tables tab: this order is a round for that table, paid later on its bill.
+  const params = useLocalSearchParams<{ tab?: string; table?: string }>();
+  const tabId = params.tab ? Number(params.tab) : undefined;
+  const leaveTable = () => router.setParams({ tab: undefined, table: undefined });
   const [printer, setPrinter] = useState<PrinterSettings | null>(null);
   useFocusEffect(useCallback(() => { loadPrinter().then(setPrinter); }, []));
   // Prints the receipt for a paid order when the printer is set to print every order. Cash orders can open the drawer.
@@ -78,9 +82,17 @@ function PosScreen() {
     setBusy(true);
     try {
       const o = await outbox.submit(outlet.id,
-        { type, paymentMethod: pay, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
+        { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
+      if (tabId) {
+        const table = params.table;
+        leaveTable();
+        setLast(null);
+        setNote(o ? `Round for table ${table} sent to the kitchen.` : `Round for table ${table} saved on this phone. It goes to the kitchen when the connection is back.`);
+        router.navigate({ pathname: '/tables', params: { open: String(tabId) } });
+        return;
+      }
       if (o?.status === 'AwaitingPayment') { setPaying(o); setNote(null); setLast(null); return; }
       setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
       if (o) autoPrint(o);
@@ -93,7 +105,13 @@ function PosScreen() {
   }
 
   return (
-    <Screen title="New order">
+    <Screen title={tabId ? `Table ${params.table}` : 'New order'}>
+      {tabId && (
+        <View style={[s.outbox, { borderColor: c.ink, backgroundColor: c.soft }]}>
+          <Text style={{ color: c.ink, fontWeight: '700' }}>Adding a round to table {params.table}. It goes to the kitchen now and is paid on the table's bill.</Text>
+          <Text onPress={leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>Back to a counter order</Text>
+        </View>
+      )}
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
       {last && (
         <View style={{ marginBottom: 12, gap: 8 }}>
@@ -128,7 +146,7 @@ function PosScreen() {
 
       <View style={[s.cart, { backgroundColor: c.soft }]}>
         <Text style={[s.h, { color: c.ink }]}>Current order</Text>
-        <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={l} on={type === k} onPress={() => setType(k)} />)}</View>
+        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={l} on={type === k} onPress={() => setType(k)} />)}</View>}
         {lines.length === 0 && <Text style={{ color: c.mute, paddingVertical: 12 }}>Tap items to add them.</Text>}
         {lines.map(l => (
           <View key={l.item.id} style={s.line}>
@@ -144,15 +162,17 @@ function PosScreen() {
           <Text style={[s.h, { color: c.ink }]}>{money(bill.total, outlet.currency)}</Text>
         </View>
         <Text style={{ color: c.mute, marginBottom: 12 }}>{bill.taxNote}</Text>
-        <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
-        <View style={[s.row, { flexWrap: 'wrap' }]}>
-          {outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
-        </View>
-        {offline && <Text style={{ color: c.mute, marginBottom: 8 }}>Offline: cash and card only.</Text>}
+        {!tabId && <>
+          <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
+          <View style={[s.row, { flexWrap: 'wrap' }]}>
+            {outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
+          </View>
+          {offline && <Text style={{ color: c.mute, marginBottom: 8 }}>Offline: cash and card only.</Text>}
+        </>}
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label="Clear" onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
-            disabled={!lines.length || busy || (offline && !IMMEDIATE.includes(pay))} /></View>
+          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : tabId ? 'Send round to kitchen' : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
+            disabled={!lines.length || busy || (!tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {

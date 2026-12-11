@@ -184,6 +184,8 @@ public static class Invoices
             if (await Live(db, outletId, orderId) is { } existing) return Results.Ok(Build(existing, order));
             if (order.Status is OrderStatus.AwaitingPayment or OrderStatus.Cancelled)
                 return Results.Problem("Only paid orders can get a tax invoice.", statusCode: 409);
+            if (order.Kind == OrderKind.TabRound)
+                return Results.Problem("A table round is invoiced on the table's bill.", statusCode: 409);
             var c = Countries.Get(outlet.CountryCode);
             if (string.IsNullOrWhiteSpace(outlet.TaxRegistration))
                 return Results.Problem($"Head office must set this outlet's {c.TaxRegistrationLabel} before tax invoices can be issued.", statusCode: 409);

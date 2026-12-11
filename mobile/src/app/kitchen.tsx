@@ -52,7 +52,7 @@ export default function Kitchen() {
                 <View key={o.id} style={[s.ticket, { backgroundColor: c.card, borderColor: mins >= LATE_MIN ? c.bad : c.line, borderWidth: mins >= LATE_MIN ? 2 : 1 }]}>
                   <View style={s.meta}>
                     <Text style={{ color: c.ink, fontWeight: '800', fontSize: 18 }}>#{o.number}</Text>
-                    <Text style={{ color: mins >= LATE_MIN ? c.bad : c.mute }}>{o.type} · {mins} min</Text>
+                    <Text style={{ color: mins >= LATE_MIN ? c.bad : c.mute }}>{o.tableName ? `Table ${o.tableName}` : o.type} · {mins} min</Text>
                   </View>
                   {o.lines.map(l => <Text key={l.menuItemId} style={{ color: c.ink, fontSize: 16 }}>{l.quantity} × {l.name}</Text>)}
                   <View style={{ marginTop: 10 }}><Btn primary small label={action} onPress={() => advance(o)} /></View>

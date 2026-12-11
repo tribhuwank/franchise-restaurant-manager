@@ -38,6 +38,7 @@ function Gate() {
           tabBarLabelPosition: 'below-icon',
         }}>
         <Tabs.Screen name="index" options={{ title: 'POS', ...show(can('Manager', 'Cashier')) }} />
+        <Tabs.Screen name="tables" options={{ title: 'Tables', ...show(can('Manager', 'Cashier')) }} />
         <Tabs.Screen name="orders" options={{ title: 'Orders', ...show(can('Manager', 'Cashier')) }} />
         <Tabs.Screen name="kitchen" options={{ title: 'Kitchen' }} />
         <Tabs.Screen name="stock" options={{ title: 'Stock', ...show(can('Manager', 'Cook')) }} />

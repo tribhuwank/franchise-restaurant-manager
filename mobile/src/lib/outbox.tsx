@@ -56,7 +56,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       for (const p of ref.current.filter(x => x.state === 'waiting')) {
         try {
           const order = await api.placeOrder(p.outletId, {
-            type: p.type, paymentMethod: p.paymentMethod, lines: p.lines, clientOrderId: p.clientOrderId, placedAt: p.placedAt,
+            type: p.type, paymentMethod: p.paymentMethod, lines: p.lines, clientOrderId: p.clientOrderId, placedAt: p.placedAt, tabId: p.tabId,
           });
           done.set(p.clientOrderId, order);
           save(ref.current.filter(x => x.clientOrderId !== p.clientOrderId));

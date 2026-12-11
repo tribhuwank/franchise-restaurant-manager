@@ -159,6 +159,16 @@ cd backend && dotnet test     # unit tests for billing rules + API tests against
 
 The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test` database. They drop and recreate it.
 
+## Tables and running bills
+
+Cashiers and managers seat guests from the app's **Tables** tab. Every outlet starts with tables T1 to T8; managers add or rename them through the API.
+
+- Tap a free table and enter the number of guests to open its tab. **Add a round** opens the POS for that table: the round goes straight to the kitchen (with the table on the ticket) and takes stock, but isn't paid yet. Rounds work offline like other orders.
+- **Take the bill** bills everything left, or split it by lowering quantities: that bill takes those items and the rest stays on the table for the next bill. Each bill gets its own order number, receipt and tax invoice, and can be paid by any method, including a wallet QR.
+- The table frees itself when everything is billed and paid. A wallet bill that's cancelled puts its items back on the table.
+- Guests can move tables or change the guest count. Only a manager can cancel a round (its stock goes back) or close a table with items still unbilled.
+- Sales count the bills, not the rounds, so nothing is counted twice.
+
 ## API overview
 
 | Area | Endpoints |
@@ -172,6 +182,7 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 | Refunds | `GET/POST /api/outlets/{id}/orders/{orderId}/refunds`. Razorpay webhook at `POST /webhooks/razorpay` |
 | Tax invoices | `POST/GET /api/outlets/{id}/orders/{orderId}/invoice`, `.../invoice/print`, `.../invoice/cancel`, `GET /api/outlets/{id}/invoices` |
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
+| Tables | `GET/POST /api/outlets/{id}/tables`, `PUT .../tables/{tableId}`, `POST .../tables/{tableId}/tabs`, `GET/PUT .../tabs/{tabId}`, `POST .../tabs/{tabId}/bills`, `POST .../tabs/{tabId}/close`. Rounds are `POST .../orders` with `paymentMethod: "Tab"` and `tabId` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
@@ -183,5 +194,6 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - Password reset by SMS or email (needs a provider).
+- Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
 - Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.

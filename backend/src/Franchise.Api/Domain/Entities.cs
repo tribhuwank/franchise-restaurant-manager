@@ -87,6 +87,16 @@ public class PurchaseOrder
 }
 
 public enum OrderType { DineIn, Takeaway, Delivery }
+
+public enum OrderKind
+{
+    /// <summary>Paid when ordered, at the counter.</summary>
+    Normal,
+    /// <summary>A round of food for a table, sent to the kitchen and paid later on the table's bill. Not counted as a sale itself.</summary>
+    TabRound,
+    /// <summary>The bill (or one part of a split bill) for a table. This is the sale: it is paid, receipted, invoiced and refunded.</summary>
+    TabBill
+}
 /// <summary>AwaitingPayment: paid by wallet or UPI and not confirmed yet; the kitchen doesn't see it until it's paid.</summary>
 public enum OrderStatus { AwaitingPayment, New, Preparing, Ready, Served, Cancelled }
 
@@ -109,6 +119,11 @@ public class Order
     public DateTimeOffset UpdatedAt { get; set; }
     /// <summary>Id the device made up for this order, so an order sent twice is only saved once.</summary>
     public Guid? ClientOrderId { get; set; }
+    public OrderKind Kind { get; set; }
+    /// <summary>The table tab this order belongs to, for a round sent to the kitchen or the bill at the end.</summary>
+    public int? TabId { get; set; }
+    /// <summary>The table's name when the order was made, for kitchen tickets and receipts.</summary>
+    public string? TableName { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }
@@ -283,4 +298,31 @@ public class RotaShift
     public string? Note { get; set; }
     public bool Published { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public class DiningTable
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Name { get; set; }
+    public int Seats { get; set; }
+    /// <summary>For example Inside, Terrace, Rooftop.</summary>
+    public string? Area { get; set; }
+    public int SortOrder { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+public enum TabStatus { Open, Closed, Cancelled }
+
+/// <summary>A table's running bill, from when guests sit down until everything is billed.</summary>
+public class TableTab
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int TableId { get; set; }
+    public int Covers { get; set; }
+    public TabStatus Status { get; set; }
+    public DateTimeOffset OpenedAt { get; set; }
+    public int OpenedByUserId { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
 }

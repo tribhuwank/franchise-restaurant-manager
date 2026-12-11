@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Btn, Screen } from '@/components/screen';
+import { PaymentSheet } from '@/components/payment-sheet';
+import { api, billPreview, IMMEDIATE, money, type Order, type Tab, type TableInfo } from '@/lib/api';
+import { printReceipt } from '@/lib/print';
+import { useOutlet } from '@/lib/outlet';
+import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
+
+const REFRESH_MS = 20_000;
+const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Floor plan of the outlet's tables. Tap a free table to seat guests, or a busy one to add a round or take the bill. */
+export default function Tables() {
+  const c = useColors();
+  const { outlet } = useOutlet();
+  const params = useLocalSearchParams<{ open?: string }>();
+  const router = useRouter();
+  const [tables, setTables] = useState<TableInfo[]>([]);
+  const [seating, setSeating] = useState<TableInfo | null>(null);
+  const [tabId, setTabId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    if (!outlet) return;
+    api.tables(outlet.id).then(t => { setTables(t); setError(null); }).catch(e => setError(err(e)));
+  }, [outlet]);
+  useFocusEffect(useCallback(() => {
+    load();
+    const t = setInterval(load, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]));
+  // Back from the POS after sending a round: show that table again.
+  useEffect(() => {
+    if (params.open) { setTabId(Number(params.open)); router.setParams({ open: undefined }); }
+  }, [params.open, router]);
+  useEffect(() => { setTabId(null); }, [outlet?.id]);
+
+  if (!outlet) return <Screen title="Tables">{null}</Screen>;
+  const areas = [...new Set(tables.filter(t => t.active).map(t => t.area ?? ''))];
+  const busy = tables.filter(t => t.tab).length;
+
+  return (
+    <Screen title="Tables">
+      {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
+      <Text style={{ color: c.mute, marginBottom: 12 }}>{busy} of {tables.filter(t => t.active).length} tables have guests.</Text>
+      {areas.map(area => (
+        <View key={area} style={{ marginBottom: 16 }}>
+          {area !== '' && <Text style={[s.area, { color: c.ink }]}>{area}</Text>}
+          <View style={s.grid}>
+            {tables.filter(t => t.active && (t.area ?? '') === area).map(t => {
+              const mins = t.tab ? Math.floor((Date.now() - Date.parse(t.tab.openedAt)) / 60000) : 0;
+              return (
+                <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`Table ${t.name}, ${t.tab ? `${t.tab.covers} guests` : 'free'}`}
+                  onPress={() => (t.tab ? setTabId(t.tab.id) : setSeating(t))}
+                  style={({ pressed }) => [s.table, { backgroundColor: t.tab ? c.ink : c.soft, opacity: pressed ? 0.8 : 1 }]}>
+                  <Text style={{ color: t.tab ? c.bg : c.ink, fontSize: 20, fontWeight: '800' }}>{t.name}</Text>
+                  {t.tab ? (
+                    <>
+                      <Text style={{ color: c.bg }}>{t.tab.covers} guests · {mins}m</Text>
+                      <Text style={{ color: c.bg, fontWeight: '700' }}>{money(t.tab.total, outlet.currency)}{t.tab.billing ? ' · billing' : ''}</Text>
+                    </>
+                  ) : <Text style={{ color: c.mute }}>Free · {t.seats} seats</Text>}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+      {seating && <SeatSheet table={seating} onClose={() => setSeating(null)} onOpened={tab => { setSeating(null); load(); setTabId(tab.id); }} />}
+      {tabId !== null && <TabSheet tabId={tabId} tables={tables} onClose={() => { setTabId(null); load(); }} />}
+    </Screen>
+  );
+}
+
+function SeatSheet({ table, onClose, onOpened }: { table: TableInfo; onClose: () => void; onOpened: (t: Tab) => void }) {
+  const c = useColors();
+  const { outlet } = useOutlet();
+  const [covers, setCovers] = useState(Math.min(2, table.seats));
+  const [busy, setBusy] = useState(false);
+  async function open() {
+    if (!outlet) return;
+    setBusy(true);
+    try { onOpened(await api.openTab(outlet.id, table.id, covers)); }
+    catch (e) { Alert.alert('Table not opened', err(e)); }
+    finally { setBusy(false); }
+  }
+  return (
+    <Sheet title={`Seat guests at ${table.name}`} onClose={onClose}>
+      <Text style={{ color: c.ink, fontSize: 16 }}>How many guests?</Text>
+      <View style={[s.row, { alignItems: 'center' }]}>
+        <Btn label="−" onPress={() => setCovers(n => Math.max(1, n - 1))} />
+        <Text style={{ color: c.ink, fontSize: 28, fontWeight: '800', minWidth: 48, textAlign: 'center' }}>{covers}</Text>
+        <Btn label="+" onPress={() => setCovers(n => Math.min(100, n + 1))} />
+      </View>
+      {covers > table.seats && <Text style={{ color: c.mute }}>More than the {table.seats} seats at this table.</Text>}
+      <Btn primary label={busy ? 'Opening…' : 'Open table'} onPress={open} disabled={busy} />
+    </Sheet>
+  );
+}
+
+/** One table's running bill: its rounds, what's still to pay, and the bills taken so far. */
+function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo[]; onClose: () => void }) {
+  const c = useColors();
+  const { outlet } = useOutlet();
+  const { can } = useSession();
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [billing, setBilling] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [paying, setPaying] = useState<Order | null>(null);
+  const reload = useCallback(() => {
+    if (outlet) api.tab(outlet.id, tabId).then(setTab).catch(e => Alert.alert('Table not loaded', err(e)));
+  }, [outlet, tabId]);
+  useEffect(reload, [reload]);
+  if (!outlet || !tab) return <Sheet title="Table" onClose={onClose}><Text style={{ color: c.mute }}>Loading…</Text></Sheet>;
+
+  const open = tab.status === 'Open';
+  const run = async (action: () => Promise<Tab>) => {
+    setBusy(true);
+    try { setTab(await action()); } catch (e) { Alert.alert('Not done', err(e)); } finally { setBusy(false); }
+  };
+  const addRound = () => {
+    onClose();
+    router.navigate({ pathname: '/', params: { tab: String(tab.id), table: tab.tableName } });
+  };
+  const cancelRound = (o: Order) => Alert.alert(`Cancel round #${o.number}?`, 'Its items come off the bill and go back into stock.', [
+    { text: 'Keep', style: 'cancel' },
+    { text: 'Cancel round', style: 'destructive', onPress: async () => {
+      try { await api.cancel(outlet.id, o.id); reload(); } catch (e) { Alert.alert('Not cancelled', err(e)); }
+    } },
+  ]);
+  const close = () => {
+    const force = tab.remaining.length > 0;
+    Alert.alert(force ? 'Close without billing?' : 'Free this table?',
+      force ? 'Items not yet billed are written off. Use this only when guests left without paying.' : 'Nothing is left to pay on it.', [
+        { text: 'Keep open', style: 'cancel' },
+        { text: 'Close', style: 'destructive', onPress: () => run(() => api.closeTab(outlet.id, tab.id, force)) },
+      ]);
+  };
+  const live = tab.rounds.filter(r => r.status !== 'Cancelled');
+  const free = tables.filter(t => t.active && !t.tab && t.id !== tab.tableId);
+
+  return (
+    <Sheet title={`Table ${tab.tableName} · ${tab.covers} guests`} onClose={onClose}>
+      {!open && <Text style={{ color: c.ok, fontWeight: '700' }}>{tab.status === 'Closed' ? 'Paid and closed.' : 'Closed without a bill.'}</Text>}
+      {open && (
+        <View style={[s.row, { flexWrap: 'wrap' }]}>
+          <View style={{ flexGrow: 1 }}><Btn primary label="Add a round" onPress={addRound} /></View>
+          <Btn label="Move" onPress={() => setMoving(m => !m)} />
+        </View>
+      )}
+      {open && (
+        <View style={[s.row, { alignItems: 'center' }]}>
+          <Text style={{ color: c.ink, flex: 1 }}>Guests</Text>
+          <Btn small label="−" disabled={busy || tab.covers <= 1} onPress={() => run(() => api.updateTab(outlet.id, tab.id, { covers: tab.covers - 1 }))} />
+          <Text style={{ color: c.ink, width: 32, textAlign: 'center', fontWeight: '700' }}>{tab.covers}</Text>
+          <Btn small label="+" disabled={busy} onPress={() => run(() => api.updateTab(outlet.id, tab.id, { covers: tab.covers + 1 }))} />
+        </View>
+      )}
+      {moving && open && (
+        <View style={[s.row, { flexWrap: 'wrap' }]}>
+          {free.length === 0 && <Text style={{ color: c.mute }}>No free tables.</Text>}
+          {free.map(t => <Btn key={t.id} small label={`To ${t.name}`} onPress={() => { setMoving(false); run(() => api.updateTab(outlet.id, tab.id, { tableId: t.id })); }} />)}
+        </View>
+      )}
+
+      <Text style={[s.h, { color: c.ink }]}>Rounds</Text>
+      {tab.rounds.length === 0 && <Text style={{ color: c.mute }}>Nothing ordered yet.</Text>}
+      {tab.rounds.map(r => (
+        <View key={r.id} style={[s.card, { backgroundColor: c.soft, opacity: r.status === 'Cancelled' ? 0.5 : 1 }]}>
+          <View style={s.between}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>#{r.number} · {r.status === 'Cancelled' ? 'cancelled' : r.status.toLowerCase()}</Text>
+            {open && r.status === 'New' && can('Manager') && <Text onPress={() => cancelRound(r)} accessibilityRole="button" style={{ color: c.bad }}>Cancel</Text>}
+          </View>
+          <Text style={{ color: c.ink }}>{r.lines.map(l => `${l.quantity}× ${l.name}`).join(', ')}</Text>
+        </View>
+      ))}
+
+      {open && tab.remaining.length > 0 && (
+        <>
+          <View style={s.between}>
+            <Text style={[s.h, { color: c.ink }]}>To pay</Text>
+            <Text style={[s.h, { color: c.ink }]}>{money(tab.remainingTotal, tab.currency)}</Text>
+          </View>
+          {tab.remaining.map(l => (
+            <View key={`${l.menuItemId}-${l.unitPrice}`} style={s.between}>
+              <Text style={{ color: c.ink }}>{l.quantity}× {l.name}</Text>
+              <Text style={{ color: c.ink }}>{money(l.unitPrice * l.quantity, tab.currency)}</Text>
+            </View>
+          ))}
+          <View style={{ marginTop: 12 }}><Btn primary label="Take the bill" onPress={() => setBilling(true)} disabled={busy} /></View>
+        </>
+      )}
+
+      {tab.bills.length > 0 && <Text style={[s.h, { color: c.ink }]}>Bills</Text>}
+      {tab.bills.map(b => (
+        <View key={b.id} style={[s.card, { backgroundColor: c.soft, opacity: b.status === 'Cancelled' ? 0.5 : 1 }]}>
+          <View style={s.between}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>#{b.number} · {money(b.total, b.currency)} · {b.paymentMethod}</Text>
+            <Text style={{ color: b.status === 'Served' ? c.ok : c.mute }}>
+              {b.status === 'Served' ? 'Paid' : b.status === 'AwaitingPayment' ? 'Waiting' : 'Cancelled'}
+            </Text>
+          </View>
+          {b.status === 'Served' && <Text onPress={() => printReceipt(b.outletId, b.id).catch(e => Alert.alert('Not printed', err(e)))}
+            accessibilityRole="button" style={{ color: c.red, marginTop: 4, fontWeight: '600' }}>Print receipt</Text>}
+          {b.status === 'AwaitingPayment' && <Text onPress={() => setPaying(b)} accessibilityRole="button"
+            style={{ color: c.red, marginTop: 4, fontWeight: '600' }}>Show payment QR</Text>}
+        </View>
+      ))}
+
+      {open && (live.length === 0 || can('Manager')) && !tab.bills.some(b => b.status === 'AwaitingPayment') && (
+        <Text onPress={close} accessibilityRole="button" style={{ color: c.bad, marginTop: 16 }}>
+          {live.length === 0 || tab.remaining.length === 0 ? 'Free this table' : 'Guests left without paying'}
+        </Text>
+      )}
+
+      {billing && <BillSheet tab={tab} onClose={() => setBilling(false)} onBilled={(next, wallet) => {
+        setBilling(false);
+        setTab(next);
+        if (wallet) setPaying(wallet);
+      }} />}
+      {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={() => { setPaying(null); reload(); }} />}
+    </Sheet>
+  );
+}
+
+/**
+ * Takes one bill at a time. Leave every item ticked to bill the whole table; untick some to split:
+ * this bill takes the ticked items, and the rest stay on the table for the next bill.
+ */
+function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; onBilled: (t: Tab, wallet: Order | null) => void }) {
+  const c = useColors();
+  const { outlet } = useOutlet();
+  const key = (l: { menuItemId: number; unitPrice: number }) => `${l.menuItemId}-${l.unitPrice}`;
+  const [take, setTake] = useState<Record<string, number>>(() => Object.fromEntries(tab.remaining.map(l => [key(l), l.quantity])));
+  const [pay, setPay] = useState('Cash');
+  const [busy, setBusy] = useState(false);
+  if (!outlet) return null;
+
+  const chosen = tab.remaining.map(l => ({ ...l, quantity: take[key(l)] ?? 0 })).filter(l => l.quantity > 0);
+  const everything = chosen.length === tab.remaining.length && chosen.every(l => l.quantity === tab.remaining.find(r => key(r) === key(l))!.quantity);
+  const sum = chosen.reduce((a, l) => a + l.unitPrice * l.quantity, 0);
+  const preview = billPreview(outlet.countryCode, sum);
+  const set = (k: string, n: number, max: number) => setTake(t => ({ ...t, [k]: Math.max(0, Math.min(max, n)) }));
+
+  async function bill() {
+    if (!outlet) return;
+    setBusy(true);
+    try {
+      // An item can be listed twice if its price changed during the meal; the server takes quantities per item.
+      const byItem = new Map<number, number>();
+      for (const l of chosen) byItem.set(l.menuItemId, (byItem.get(l.menuItemId) ?? 0) + l.quantity);
+      const next = await api.billTab(outlet.id, tab.id, [{
+        paymentMethod: pay,
+        lines: everything ? undefined : [...byItem].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
+      }]);
+      const known = new Set(tab.bills.map(b => b.id));
+      const made = next.bills.find(b => !known.has(b.id)) ?? null;
+      onBilled(next, made && made.status === 'AwaitingPayment' ? made : null);
+    } catch (e) { Alert.alert('Bill not made', err(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <Sheet title={everything ? `Bill for ${tab.tableName}` : `Split bill for ${tab.tableName}`} onClose={onClose}>
+      <Text style={{ color: c.mute }}>To split, lower the quantities to what this guest pays for. The rest stays on the table.</Text>
+      {tab.remaining.map(l => {
+        const k = key(l);
+        const n = take[k] ?? 0;
+        return (
+          <View key={k} style={[s.between, { paddingVertical: 4 }]}>
+            <Text style={{ color: c.ink, flex: 1 }}>{l.name}</Text>
+            <Btn small label="−" onPress={() => set(k, n - 1, l.quantity)} />
+            <Text style={{ color: c.ink, minWidth: 64, textAlign: 'center' }} pointerEvents="none">{n} of {l.quantity}</Text>
+            <Btn small label="+" onPress={() => set(k, n + 1, l.quantity)} />
+          </View>
+        );
+      })}
+      <View style={s.between}>
+        <Text style={[s.h, { color: c.ink }]}>This bill</Text>
+        <Text style={[s.h, { color: c.ink }]}>{money(preview.total, outlet.currency)}</Text>
+      </View>
+      <Text style={{ color: c.mute }}>{preview.taxNote}</Text>
+      <View style={[s.row, { flexWrap: 'wrap', marginTop: 8 }]}>
+        {outlet.paymentMethods.map(p => (
+          <Pressable key={p} onPress={() => setPay(p)} accessibilityState={{ selected: pay === p }}
+            style={[s.seg, { backgroundColor: pay === p ? c.ink : c.card }]}>
+            <Text style={{ color: pay === p ? c.bg : c.ink, fontWeight: '600' }}>{p}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Btn primary disabled={busy || chosen.length === 0} onPress={bill}
+        label={busy ? 'Billing…' : IMMEDIATE.includes(pay) ? `Paid by ${pay}` : `Take payment by ${pay}`} />
+    </Sheet>
+  );
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const c = useColors();
+  return (
+    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <View style={s.between}>
+          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
+          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>Close</Text>
+        </View>
+        {children}
+      </ScrollView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  area: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  table: { width: '31%', minWidth: 100, minHeight: 96, padding: 12, borderRadius: 14, justifyContent: 'space-between' },
+  row: { flexDirection: 'row', gap: 8 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  h: { fontSize: 18, fontWeight: '800', marginTop: 12 },
+  card: { padding: 12, borderRadius: 12 },
+  seg: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
+});

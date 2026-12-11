@@ -108,10 +108,12 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
     {
         var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleAsync(o => o.Id == orderId, ct);
         if (order.Status != OrderStatus.AwaitingPayment) return;
-        order.Status = OrderStatus.New;
+        // A table's bill has nothing left to cook: paying it settles it.
+        order.Status = order.Kind == OrderKind.TabBill ? OrderStatus.Served : OrderStatus.New;
         order.PaymentMethod = method;
         order.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
+        if (order.TabId is int tabId) await Tables.CloseIfSettledAsync(db, tabId, clock.GetUtcNow(), ct);
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }
 
@@ -120,7 +122,8 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
     {
         foreach (var open in await db.Payments.Where(x => x.OrderId == order.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
             open.Status = PaymentStatus.Cancelled;
-        await RestockAsync(order, ct);
+        // A table's bill took nothing from stock (its rounds did), so nothing goes back.
+        if (order.Kind != OrderKind.TabBill) await RestockAsync(order, ct);
         order.Status = OrderStatus.Cancelled;
         order.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);

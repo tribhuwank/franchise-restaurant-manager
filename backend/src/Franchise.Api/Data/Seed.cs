@@ -73,9 +73,16 @@ public static class Seed
                 new Staff { OutletId = o.Id, Name = np ? "Sujan Shrestha" : "Ananya Rao", Role = StaffRole.Manager, HourlyRate = np ? 400 : 300 },
                 new Staff { OutletId = o.Id, Name = np ? "Bibek Thapa" : "Kabir Reddy", Role = StaffRole.Cook, HourlyRate = np ? 210 : 190 },
                 new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
+            db.Tables.AddRange(DefaultTables(o.Id));
         }
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Eight tables to start with: six of four inside, two of six on the terrace. Managers rename and add their own.</summary>
+    public static IEnumerable<DiningTable> DefaultTables(int outletId) => Enumerable.Range(1, 8).Select(n => new DiningTable
+    {
+        OutletId = outletId, Name = $"T{n}", Seats = n <= 6 ? 4 : 6, Area = n <= 6 ? "Inside" : "Terrace", SortOrder = n,
+    });
 
     /// <summary>Development and test only: one sign-in per role, all with the same password.</summary>
     public const string DemoPassword = "ChangeMe123!";

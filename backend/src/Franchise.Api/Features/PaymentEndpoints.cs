@@ -64,6 +64,17 @@ public static class PaymentEndpoints
         {
             var order = await Load(db, outletId, orderId);
             if (order is null) return Results.NotFound();
+            if (order.Kind == OrderKind.TabRound)
+            {
+                // A round hasn't been paid for yet, so cancelling it just takes it off the table's bill.
+                if (!http.User.CanUseOutlet(outletId, Roles.Manager)) return Results.Forbid();
+                if (order.Status != OrderStatus.New) return Results.Conflict($"This round is already {order.Status}.");
+                if (await db.Orders.AnyAsync(b => b.TabId == order.TabId && b.Kind == OrderKind.TabBill && b.Status != OrderStatus.Cancelled))
+                    return Results.Conflict("This table has already been billed. Cancel the bill first.");
+                await svc.CancelAsync(order);
+                db.ChangeTracker.Clear();
+                return Results.Ok(Orders.ToDto((await Load(db, outletId, orderId))!));
+            }
             var unpaid = order.Status == OrderStatus.AwaitingPayment;
             if (!unpaid && order.Status != OrderStatus.New) return Results.Conflict($"Order is already {order.Status}.");
             if (!unpaid && !http.User.CanUseOutlet(outletId, Roles.Manager)) return Results.Forbid();
