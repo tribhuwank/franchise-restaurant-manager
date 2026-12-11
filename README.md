@@ -63,6 +63,18 @@ The POS saves every order on the phone first and sends it straight away. If ther
 
 `GET /api/outlets/{id}/orders/{orderId}/receipt` returns the receipt, including a 42-column text version for 80 mm printers. India receipts add 5% GST under the subtotal. Nepal receipts show the 13% VAT inside the total. Head office sets each outlet's legal name, address, GSTIN or PAN and footer with `PUT /api/outlets/{id}/details`. The app prints through the phone's print service (AirPrint, or Android printing). Printing straight to a Bluetooth thermal printer needs a native printer library and an Expo development build, and isn't done yet.
 
+## Tax invoices
+
+A cashier or manager issues a tax invoice for a paid order with `POST /api/outlets/{id}/orders/{orderId}/invoice`. The phone app has a **Tax invoice** button after each order.
+
+- **Numbers** are per outlet and fiscal year, handed out one at a time with no gaps, and never reused, even after a cancel. India: `3/2627/000042` (at most 16 characters, as CGST Rule 46 requires; fiscal year April to March). Nepal: `1/2083-84/000042` (fiscal year from Shrawan 1).
+- **India** (GST tax invoice): seller GSTIN, place of supply (the outlet's state), SAC 996331, taxable value, CGST 2.5% + SGST 2.5%, amount in words. A registered buyer must give a valid GSTIN, name and address. An unregistered buyer must give name, address and state for bills of ₹50,000 or more.
+- **Nepal** (VAT): an abbreviated tax invoice for bills under NPR 10,000 with no buyer PAN. A full tax invoice, showing values before VAT and 13% VAT, when the buyer gives a PAN, asks for one, or the bill is NPR 10,000 or more (buyer PAN required).
+- Seller details are copied onto the invoice when it is issued. Reprints (`.../invoice/print`) are marked "COPY OF ORIGINAL - n". A manager cancels with a reason (`.../invoice/cancel`); the order can then get a new invoice with the next number. `GET /api/outlets/{id}/invoices` lists every number for the accountant.
+- Head office must set the outlet's GSTIN or PAN (and, in India, its state as `region`) with `PUT /api/outlets/{id}/details` first.
+- Nepal fiscal year start dates move each year. Add each new Shrawan 1 date to `Invoicing.NepalFiscalYearStarts`; until then, invoices after the last known year are refused rather than numbered wrongly.
+- Nepal's real-time sync to IRD's CBMS is required only above NPR 20 crore annual turnover, and billing software may need IRD approval. Confirm both with your accountant before launch. Nepali (BS) dates on the invoice are not printed yet.
+
 ## Payments
 
 | Method | Country | How the customer pays | How it's confirmed |
@@ -103,6 +115,7 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 | Central menu (head office) | `GET /api/menu`, `POST /api/menu`, `PUT /api/menu/{id}/prices/{country}` |
 | Outlet menu | `GET /api/outlets/{id}/menu`, `PUT /api/outlets/{id}/menu/{itemId}/availability` |
 | Orders | `GET /api/outlets/{id}/orders?open=true`, `POST /api/outlets/{id}/orders`, `POST /api/outlets/{id}/orders/{orderId}/advance`, `.../cancel`, `.../receipt` |
+| Tax invoices | `POST/GET /api/outlets/{id}/orders/{orderId}/invoice`, `.../invoice/print`, `.../invoice/cancel`, `GET /api/outlets/{id}/invoices` |
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
@@ -116,5 +129,5 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 - A first-run command to create the owner account in production, and password reset by email or SMS.
 - Direct Bluetooth thermal printing, Fonepay dynamic QR, and payment webhooks (the POS checks providers now).
 - Refunds.
-- Tax invoices that meet India GST and Nepal IRD e-billing rules. The Nepal rules need confirming before launch.
+- Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
 - Sales history and trends beyond today, and staff scheduling.

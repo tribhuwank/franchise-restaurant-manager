@@ -13,6 +13,8 @@ public class Outlet
     /// <summary>GSTIN in India, PAN/VAT number in Nepal.</summary>
     public string? TaxRegistration { get; set; }
     public string? ReceiptFooter { get; set; }
+    /// <summary>State (India) or province (Nepal). In India this is the place of supply on tax invoices.</summary>
+    public string? Region { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -183,4 +185,47 @@ public class Payment
     public string? LastError { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+}
+
+/// <summary>
+/// A tax invoice for a paid order. Seller details are copied in when it is issued, so a later change to the
+/// outlet never changes an invoice already given to a customer. Numbers are never reused, even when cancelled.
+/// </summary>
+public class Invoice
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int OrderId { get; set; }
+    public InvoiceKind Kind { get; set; }
+    public InvoiceStatus Status { get; set; }
+    public required string Number { get; set; }
+    public required string FiscalYear { get; set; }
+    public int Sequence { get; set; }
+    public DateTimeOffset IssuedAt { get; set; }
+    public int IssuedByUserId { get; set; }
+    public required string SellerName { get; set; }
+    public string? SellerAddress { get; set; }
+    public required string SellerTaxId { get; set; }
+    public string? PlaceOfSupply { get; set; }
+    public string? BuyerName { get; set; }
+    public string? BuyerAddress { get; set; }
+    public string? BuyerTaxId { get; set; }
+    public string? BuyerState { get; set; }
+    public required string Currency { get; set; }
+    public decimal Taxable { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Total { get; set; }
+    /// <summary>How many times it has been printed. The first print is the original; later ones are marked as copies.</summary>
+    public int PrintCount { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTimeOffset? CancelledAt { get; set; }
+    public int? CancelledByUserId { get; set; }
+}
+
+/// <summary>The next invoice sequence number for an outlet in a fiscal year.</summary>
+public class InvoiceSeries
+{
+    public int OutletId { get; set; }
+    public required string FiscalYear { get; set; }
+    public int Next { get; set; } = 1;
 }

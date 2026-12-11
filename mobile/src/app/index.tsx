@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
 import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
+import { InvoiceSheet } from '@/components/invoice-sheet';
 import { api, billPreview, IMMEDIATE, money, type MenuItem, type Order, type OrderType } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
@@ -34,6 +35,7 @@ function PosScreen() {
   const outbox = useOutbox();
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
   const [paying, setPaying] = useState<Order | null>(null);
+  const [invoicing, setInvoicing] = useState(false);
   // Wallets and UPI need the internet to confirm the payment, so only cash and card are offered offline.
   const net = useNetworkState();
   const offline = net.isConnected === false || !outbox.online;
@@ -82,8 +84,15 @@ function PosScreen() {
   return (
     <Screen title="New order">
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
-      {last && <View style={{ marginBottom: 12 }}><Btn label={`Print receipt for #${last.number}`} onPress={() =>
-        printReceipt(last.outletId, last.id).catch(e => Alert.alert('Not printed', e instanceof Error ? e.message : String(e)))} /></View>}
+      {last && (
+        <View style={{ marginBottom: 12, gap: 8 }}>
+          <Btn label={`Print receipt for #${last.number}`} onPress={() =>
+            printReceipt(last.outletId, last.id).catch(e => Alert.alert('Not printed', e instanceof Error ? e.message : String(e)))} />
+          <Btn label={`Tax invoice for #${last.number}`} onPress={() => setInvoicing(true)} />
+        </View>
+      )}
+      {last && invoicing && <InvoiceSheet outletId={last.outletId} orderId={last.id} orderNumber={last.number}
+        countryCode={outlet.countryCode} onClose={() => setInvoicing(false)} />}
       <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
         {cats.map(k => (

@@ -100,6 +100,7 @@ People.Map(app);
 Reports.Map(app);
 Receipts.Map(app);
 PaymentEndpoints.Map(app);
+Invoices.Map(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))

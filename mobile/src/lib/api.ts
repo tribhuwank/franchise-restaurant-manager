@@ -28,6 +28,12 @@ export type NewOrder = {
   placedAt: string;
 };
 export type Receipt = { orderNumber: number; total: number; currency: string; text: string };
+export type Invoice = {
+  id: number; orderId: number; orderNumber: number; kind: 'TaxInvoice' | 'AbbreviatedTaxInvoice'; status: 'Issued' | 'Cancelled';
+  title: string; number: string; fiscalYear: string; localDate: string; buyerName: string | null; buyerTaxId: string | null;
+  total: number; currency: string; printCount: number; text: string;
+};
+export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
@@ -80,6 +86,9 @@ export const api = {
     post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/settle`, { method, reference }),
   cancel: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/cancel`),
   receipt: (outletId: number, orderId: number) => call<Receipt>(`/api/outlets/${outletId}/orders/${orderId}/receipt`),
+  issueInvoice: (outletId: number, orderId: number, buyer: BuyerDetails) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`, buyer),
+  invoice: (outletId: number, orderId: number) => call<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`),
+  reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
   reorder: (outletId: number, ingredientId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId }),

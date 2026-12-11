@@ -14,7 +14,7 @@ public record ReceiptDto(
     decimal Subtotal, string TaxLabel, decimal Tax, decimal Total, string Currency, string PaymentMethod, string? Footer,
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
-public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter);
+public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null);
 
 public static class Receipts
 {
@@ -114,6 +114,7 @@ public static class Receipts
             o.Address = Clean(req.Address, 200);
             o.TaxRegistration = Clean(req.TaxRegistration, 30);
             o.ReceiptFooter = Clean(req.ReceiptFooter, 120);
+            if (req.Region is not null) o.Region = Clean(req.Region, 40);
             await db.SaveChangesAsync();
             return Results.NoContent();
         }).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);
