@@ -18,16 +18,28 @@ export type Stock = { ingredientId: number; name: string; unit: string; quantity
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
 
+export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook';
+export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean };
+export type LoginResponse = { token: string; expiresAt: string; user: User };
+
+let token: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+/** Called by the session on sign-in and sign-out. */
+export function setAuth(t: string | null, onExpired: (() => void) | null) { token = t; onUnauthorized = onExpired; }
+export const getToken = () => token;
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(API_URL + path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) },
   });
+  if (res.status === 401 && token) onUnauthorized?.();
+  if (res.status === 403) throw new Error("Your role can't do that.");
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try {
       const body = await res.json();
-      msg = body?.errors ? Object.values(body.errors).flat().join(' ') : body?.title ?? body ?? msg;
+      msg = body?.errors ? Object.values(body.errors).flat().join(' ') : body?.detail ?? body?.title ?? body ?? msg;
     } catch { /* not JSON */ }
     throw new Error(String(msg));
   }
@@ -37,6 +49,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T,>(path: string, body?: unknown) => call<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
+  login: (username: string, password: string) => post<LoginResponse>('/api/auth/login', { username, password }),
   outlets: () => call<Outlet[]>('/api/outlets'),
   menu: (outletId: number) => call<MenuItem[]>(`/api/outlets/${outletId}/menu`),
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),

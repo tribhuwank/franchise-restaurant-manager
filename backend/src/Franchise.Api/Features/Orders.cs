@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Realtime;
@@ -26,7 +27,7 @@ public static class Orders
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders");
+        var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders").ForOutlet(Roles.OutletRoles);
 
         g.MapGet("/", async (int outletId, bool? open, AppDb db) =>
         {
@@ -86,7 +87,7 @@ public static class Orders
             var dto = ToDto(order);
             await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
             return Results.Created($"/api/outlets/{outletId}/orders/{order.Id}", dto);
-        });
+        }).ForOutlet(Roles.Manager, Roles.Cashier);
 
         g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
         {

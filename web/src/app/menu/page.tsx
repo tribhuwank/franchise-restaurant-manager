@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { call, money, pct, type CentralMenuItem } from "@/lib/api";
+import { call, money, pct, SignedOut, type CentralMenuItem } from "@/lib/api";
 
 // Margin after tax and food cost. Nepal prices include 13% VAT; food cost is in INR (1 INR = 1.6 NPR).
 const margin = (m: CentralMenuItem, cc: "IN" | "NP") => {
@@ -12,7 +12,7 @@ const margin = (m: CentralMenuItem, cc: "IN" | "NP") => {
 export default function MenuPage() {
   const [items, setItems] = useState<CentralMenuItem[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
-  const load = useCallback(() => { call<CentralMenuItem[]>("/api/menu").then(setItems).catch(e => setMsg(String(e.message ?? e))); }, []);
+  const load = useCallback(() => { call<CentralMenuItem[]>("/api/menu").then(setItems).catch(e => { if (!(e instanceof SignedOut)) setMsg(String(e.message ?? e)); }); }, []);
   useEffect(load, [load]);
 
   async function save(id: number, cc: "IN" | "NP", value: string) {

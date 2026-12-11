@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Btn, Screen } from '@/components/screen';
-import { API_URL, api, type Order, type OrderStatus } from '@/lib/api';
+import { API_URL, api, getToken, type Order, type OrderStatus } from '@/lib/api';
 import { useOutlet } from '@/lib/outlet';
 import { useColors } from '@/lib/theme';
 
@@ -22,7 +22,7 @@ export default function Kitchen() {
     if (!outlet) return;
     load();
     // Live updates: the API pushes every new or changed order to this outlet's group.
-    const hub = new HubConnectionBuilder().withUrl(`${API_URL}/hubs/kitchen`).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
+    const hub = new HubConnectionBuilder().withUrl(`${API_URL}/hubs/kitchen`, { accessTokenFactory: () => getToken() ?? '' }).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
     hub.on('orderChanged', (o: Order) => setOrders(cur => [o, ...cur.filter(x => x.id !== o.id)]));
     hub.onreconnected(() => { hub.invoke('JoinOutlet', outlet.id); load(); });
     hub.onclose(() => setLive(false));

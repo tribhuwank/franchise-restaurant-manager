@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,6 @@ public static class Reports
             }
             return new FranchiseDayDto(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Zone("IN")).Date), "INR",
                 rows.Sum(r => r.SalesInr), rows.Sum(r => r.TargetInr), rows.Sum(r => r.Orders), rows);
-        }).WithTags("Reports");
+        }).WithTags("Reports").RequireAuthorization(Access.HeadOfficePolicy);
     }
 }

@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public static class Inventory
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Inventory");
+        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Inventory").ForOutlet(Roles.Manager, Roles.Cook);
 
         g.MapGet("/stock", async (int outletId, AppDb db) =>
         {
@@ -27,7 +28,7 @@ public static class Inventory
 
         g.MapGet("/purchase-orders", async (int outletId, AppDb db) =>
             (await db.PurchaseOrders.Include(p => p.Ingredient).Where(p => p.OutletId == outletId)
-                .OrderByDescending(p => p.OrderedAt).Take(100).ToListAsync()).Select(ToDto));
+                .OrderByDescending(p => p.OrderedAt).Take(100).ToListAsync()).Select(ToDto)).ForOutlet(Roles.Manager);
 
         // Orders from the central kitchen. With no quantity given, tops the item up to its par level.
         g.MapPost("/purchase-orders", async (int outletId, CreatePurchaseOrder req, AppDb db, TimeProvider clock) =>
@@ -41,7 +42,7 @@ public static class Inventory
             db.PurchaseOrders.Add(po);
             await db.SaveChangesAsync();
             return Results.Created($"/api/outlets/{outletId}/purchase-orders/{po.Id}", ToDto(po));
-        });
+        }).ForOutlet(Roles.Manager);
 
         g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, AppDb db, TimeProvider clock) =>
         {
@@ -54,6 +55,6 @@ public static class Inventory
             po.ReceivedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(po));
-        });
+        }).ForOutlet(Roles.Manager);
     }
 }

@@ -7,10 +7,13 @@ using Franchise.Api.Features;
 namespace Franchise.Api.Tests;
 
 [Collection("db")]
-public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
+public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
-    readonly HttpClient http = factory.CreateClient();
+    // Head office can use every endpoint; role limits are covered in AccessTests.
+    HttpClient http = null!;
+    public async Task InitializeAsync() => http = await factory.As("owner");
+    public Task DisposeAsync() => Task.CompletedTask;
 
     async Task<OutletDto> Outlet(string country) =>
         (await http.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.First(o => o.CountryCode == country);

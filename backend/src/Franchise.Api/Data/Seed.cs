@@ -1,4 +1,6 @@
 using Franchise.Api.Domain;
+using Franchise.Api.Auth;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Data;
@@ -72,6 +74,32 @@ public static class Seed
                 new Staff { OutletId = o.Id, Name = np ? "Bibek Thapa" : "Kabir Reddy", Role = StaffRole.Cook, HourlyRate = np ? 210 : 190 },
                 new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
         }
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Development and test only: one sign-in per role, all with the same password.</summary>
+    public const string DemoPassword = "ChangeMe123!";
+
+    public static async Task DemoUsersAsync(AppDb db, IPasswordHasher<AppUser> hasher)
+    {
+        if (await db.Users.AnyAsync()) return;
+        var users = new List<AppUser>
+        {
+            new() { Username = "owner", DisplayName = "Franchise owner", Role = Roles.Owner, PasswordHash = "" },
+            new() { Username = "hq", DisplayName = "Head office", Role = Roles.HeadOffice, PasswordHash = "" },
+        };
+        foreach (var o in await db.Outlets.OrderBy(o => o.Id).ToListAsync())
+        {
+            var slug = new string(o.Name.ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
+            foreach (var role in Roles.OutletRoles)
+                users.Add(new() { Username = $"{slug}.{role.ToLowerInvariant()}", DisplayName = $"{o.Name} {role.ToLowerInvariant()}", Role = role, OutletId = o.Id, PasswordHash = "" });
+        }
+        foreach (var u in users)
+        {
+            u.PasswordHash = hasher.HashPassword(u, DemoPassword);
+            u.CreatedAt = DateTimeOffset.UtcNow;
+        }
+        db.Users.AddRange(users);
         await db.SaveChangesAsync();
     }
 }

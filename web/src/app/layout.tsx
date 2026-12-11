@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Gate } from "@/components/gate";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Franchise head office", description: "Head office dashboard for the franchise" };
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/menu">Central menu</Link>
           </nav>
         </header>
-        <main>{children}</main>
+        <main><Gate>{children}</Gate></main>
       </body>
     </html>
   );

@@ -7,9 +7,36 @@ export type OutletDay = {
 export type FranchiseDay = { date: string; reportingCurrency: string; salesInr: number; targetInr: number; orders: number; outlets: OutletDay[] };
 export type CentralMenuItem = { id: number; name: string; category: string; foodCostInr: number; active: boolean; prices: Record<string, number> };
 
+export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null };
+const KEY = "franchise.session";
+
+/** The session lives for this browser tab only. */
+export const session = {
+  get: (): { token: string; expiresAt: string; user: User } | null => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+      return s && Date.parse(s.expiresAt) > Date.now() ? s : null;
+    } catch { return null; }
+  },
+  set: (v: unknown) => sessionStorage.setItem(KEY, JSON.stringify(v)),
+  clear: () => sessionStorage.removeItem(KEY),
+};
+
+export class SignedOut extends Error {}
+
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(API_URL + path, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  const token = session.get()?.token;
+  const res = await fetch(API_URL + path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    cache: "no-store",
+  });
+  if (res.status === 401 && token) { session.clear(); throw new SignedOut("Signed out"); }
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { const b = await res.json(); msg = b.detail ?? b.title ?? msg; } catch { /* not JSON */ }
+    throw new Error(msg);
+  }
   return res.status === 204 ? (undefined as T) : res.json();
 }
 

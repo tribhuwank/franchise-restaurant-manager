@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -16,9 +17,16 @@ public static class Outlets
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets").WithTags("Outlets");
-        g.MapGet("/", async (AppDb db) => (await db.Outlets.OrderBy(o => o.Id).ToListAsync()).Select(ToDto));
-        g.MapGet("/{id:int}", async (int id, AppDb db) =>
-            await db.Outlets.FindAsync(id) is { } o ? Results.Ok(ToDto(o)) : Results.NotFound());
+        var g = app.MapGroup("/api/outlets").WithTags("Outlets").RequireAuthorization();
+        // Outlet staff see only their own outlet; head office sees all.
+        g.MapGet("/", async (HttpContext http, AppDb db) =>
+        {
+            var q = db.Outlets.AsQueryable();
+            if (!Roles.IsHeadOffice(http.User.Role())) q = q.Where(o => o.Id == http.User.OutletId());
+            return (await q.OrderBy(o => o.Id).ToListAsync()).Select(ToDto);
+        });
+        g.MapGet("/{id:int}", async (int id, HttpContext http, AppDb db) =>
+            !http.User.CanUseOutlet(id, Roles.OutletRoles) ? Results.Forbid()
+            : await db.Outlets.FindAsync(id) is { } o ? Results.Ok(ToDto(o)) : Results.NotFound());
     }
 }

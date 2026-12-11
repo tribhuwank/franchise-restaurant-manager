@@ -128,3 +128,17 @@ public class Shift
     public DateTimeOffset ClockIn { get; set; }
     public DateTimeOffset? ClockOut { get; set; }
 }
+
+public class AppUser
+{
+    public int Id { get; set; }
+    /// <summary>Sign-in name, stored lower case.</summary>
+    public required string Username { get; set; }
+    public required string DisplayName { get; set; }
+    public required string PasswordHash { get; set; }
+    public required string Role { get; set; }
+    /// <summary>The outlet this person works at. Empty for head office roles.</summary>
+    public int? OutletId { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+}

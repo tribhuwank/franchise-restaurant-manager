@@ -24,3 +24,10 @@ button { font: inherit; min-height: 40px; padding: 0 14px; border: 0; border-rad
 .err { color: var(--bad); }
 .pill { padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--soft); }
 @media (max-width: 600px) { .bar { grid-template-columns: minmax(0, 1fr) 6.5em; } .bar .track { grid-column: 1 / -1; grid-row: 2; } }
+
+.login { max-width: 380px; margin: 8vh auto; display: grid; gap: 14px; }
+.login label { display: grid; gap: 6px; font-weight: 600; }
+.login input { width: 100%; min-height: 44px; }
+.pri { background: var(--red); color: #fff; min-height: 44px; }
+.who { text-align: right; color: var(--mute); margin: 0 0 8px; }
+.who button { min-height: 32px; padding: 0 10px; }

@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ public static class People
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}/staff").WithTags("Staff");
+        var g = app.MapGroup("/api/outlets/{outletId:int}/staff").WithTags("Staff").ForOutlet(Roles.Manager);
 
         g.MapGet("/", async (int outletId, AppDb db) =>
         {

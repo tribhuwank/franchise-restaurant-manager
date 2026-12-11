@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { call, money, pct, type FranchiseDay } from "@/lib/api";
+import { call, money, pct, SignedOut, type FranchiseDay } from "@/lib/api";
 
 export default function Today() {
   const [day, setDay] = useState<FranchiseDay | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const load = () => call<FranchiseDay>("/api/reports/today").then(d => { setDay(d); setError(null); }).catch(e => setError(String(e.message ?? e)));
+    const load = () => call<FranchiseDay>("/api/reports/today").then(d => { setDay(d); setError(null); }).catch(e => { if (!(e instanceof SignedOut)) setError(String(e.message ?? e)); });
     load();
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);

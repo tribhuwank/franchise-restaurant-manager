@@ -1,8 +1,14 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
+using Franchise.Api.Domain;
 using Franchise.Api.Features;
 using Franchise.Api.Realtime;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,13 +22,62 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
+// Sign-in: username and password give a signed token that carries the user's role and outlet.
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<TokenIssuer>();
+builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = jwt.Issuer,
+        ValidAudience = jwt.Audience,
+        IssuerSigningKey = jwt.SigningKey(),
+        RoleClaimType = "role",
+        NameClaimType = "unique_name",
+        ClockSkew = TimeSpan.FromMinutes(1),
+    };
+    o.Events = new JwtBearerEvents
+    {
+        // Browsers and SignalR clients can't set headers on WebSocket connections, so the hub reads the token from the query string.
+        OnMessageReceived = ctx =>
+        {
+            if (ctx.HttpContext.Request.Path.StartsWithSegments("/hubs") && ctx.Request.Query["access_token"] is { Count: > 0 } t)
+                ctx.Token = t;
+            return Task.CompletedTask;
+        },
+        // A disabled account stops working at once, not when its token runs out.
+        OnTokenValidated = async ctx =>
+        {
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDb>();
+            if (!int.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || !await db.Users.AnyAsync(u => u.Id == id && u.Active))
+                ctx.Fail("Account is disabled.");
+        },
+    };
+});
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(AuthEndpoints.LoginRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Auth:LoginsPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+AuthEndpoints.Map(app);
 Outlets.Map(app);
 Menu.Map(app);
 Orders.Map(app);
@@ -37,6 +92,8 @@ if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.MigrateAsync();
     await Seed.RunAsync(db);
+    if (app.Configuration.GetValue<bool>("Database:SeedDemoUsers"))
+        await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
 }
 
 app.Run();

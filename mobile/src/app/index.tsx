@@ -2,12 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
 import { api, billPreview, money, type MenuItem, type OrderType } from '@/lib/api';
+import { Redirect } from 'expo-router';
 import { useOutlet } from '@/lib/outlet';
+import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
 
 const TYPES: [OrderType, string][] = [['DineIn', 'Dine in'], ['Takeaway', 'Takeaway'], ['Delivery', 'Delivery']];
 
 export default function Pos() {
+  const { can } = useSession();
+  // Cooks open on the kitchen display; the POS tab is hidden for them.
+  if (!can('Manager', 'Cashier')) return <Redirect href="/kitchen" />;
+  return <PosScreen />;
+}
+
+function PosScreen() {
   const c = useColors();
   const { outlet } = useOutlet();
   const [menu, setMenu] = useState<MenuItem[]>([]);

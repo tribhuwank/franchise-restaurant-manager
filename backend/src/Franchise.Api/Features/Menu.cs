@@ -1,3 +1,4 @@
+using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ public static class Menu
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var hq = app.MapGroup("/api/menu").WithTags("Menu");
+        var hq = app.MapGroup("/api/menu").WithTags("Menu").RequireAuthorization(Access.HeadOfficePolicy);
 
         hq.MapGet("/", async (AppDb db) =>
             (await db.MenuItems.Include(m => m.Prices).OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync())
@@ -54,7 +55,7 @@ public static class Menu
             return Results.NoContent();
         });
 
-        var outlet = app.MapGroup("/api/outlets/{outletId:int}/menu").WithTags("Menu");
+        var outlet = app.MapGroup("/api/outlets/{outletId:int}/menu").WithTags("Menu").ForOutlet(Roles.OutletRoles);
 
         outlet.MapGet("/", async (int outletId, AppDb db) =>
         {
@@ -78,6 +79,6 @@ public static class Menu
             if (!req.Available && row is null) db.MenuExclusions.Add(new OutletMenuExclusion { OutletId = outletId, MenuItemId = itemId });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        });
+        }).ForOutlet(Roles.Manager);
     }
 }

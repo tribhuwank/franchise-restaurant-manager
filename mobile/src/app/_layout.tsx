@@ -1,9 +1,26 @@
+import { ActivityIndicator, View } from 'react-native';
 import { Tabs } from 'expo-router/tabs';
+import { Login } from '@/components/login';
 import { OutletProvider } from '@/lib/outlet';
+import { SessionProvider, useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
 
 export default function Layout() {
+  return (
+    <SessionProvider>
+      <Gate />
+    </SessionProvider>
+  );
+}
+
+function Gate() {
   const c = useColors();
+  const { user, ready, can } = useSession();
+  if (!ready) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator /></View>;
+  if (!user) return <Login />;
+
+  // Each tab shows only for the roles the API lets use it. href: null hides a tab.
+  const show = (ok: boolean) => (ok ? {} : { href: null });
   return (
     <OutletProvider>
       <Tabs
@@ -16,10 +33,10 @@ export default function Layout() {
           tabBarLabelStyle: { fontSize: 15, fontWeight: '600' },
           tabBarLabelPosition: 'below-icon',
         }}>
-        <Tabs.Screen name="index" options={{ title: 'POS' }} />
+        <Tabs.Screen name="index" options={{ title: 'POS', ...show(can('Manager', 'Cashier')) }} />
         <Tabs.Screen name="kitchen" options={{ title: 'Kitchen' }} />
-        <Tabs.Screen name="stock" options={{ title: 'Stock' }} />
-        <Tabs.Screen name="staff" options={{ title: 'Staff' }} />
+        <Tabs.Screen name="stock" options={{ title: 'Stock', ...show(can('Manager', 'Cook')) }} />
+        <Tabs.Screen name="staff" options={{ title: 'Staff', ...show(can('Manager')) }} />
       </Tabs>
     </OutletProvider>
   );
