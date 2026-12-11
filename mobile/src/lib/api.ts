@@ -20,6 +20,7 @@ export type NewOrder = {
   clientOrderId: string;
   placedAt: string;
 };
+export type Receipt = { orderNumber: number; total: number; currency: string; text: string };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
@@ -66,6 +67,7 @@ export const api = {
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),
   placeOrder: (outletId: number, o: NewOrder) => post<Order>(`/api/outlets/${outletId}/orders`, o),
   advance: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance`),
+  receipt: (outletId: number, orderId: number) => call<Receipt>(`/api/outlets/${outletId}/orders/${orderId}/receipt`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),
   reorder: (outletId: number, ingredientId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId }),

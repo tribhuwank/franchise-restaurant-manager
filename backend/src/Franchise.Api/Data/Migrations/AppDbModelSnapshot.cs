@@ -253,6 +253,9 @@ namespace Franchise.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text");
@@ -266,8 +269,17 @@ namespace Franchise.Api.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("LegalName")
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ReceiptFooter")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TaxRegistration")
                         .HasColumnType("text");
 
                     b.HasKey("Id");

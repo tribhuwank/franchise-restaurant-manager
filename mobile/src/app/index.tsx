@@ -4,6 +4,7 @@ import { Btn, Screen } from '@/components/screen';
 import { api, billPreview, money, type MenuItem, type OrderType } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
+import { printReceipt } from '@/lib/print';
 import { Redirect } from 'expo-router';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -29,6 +30,7 @@ function PosScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
+  const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
 
   useEffect(() => {
     if (!outlet) return;
@@ -60,6 +62,7 @@ function PosScreen() {
         { type, paymentMethod: pay, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
+      setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
       setNote(o
         ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}`
         : 'Saved on this phone. It goes to the kitchen as soon as the connection is back.');
@@ -71,6 +74,8 @@ function PosScreen() {
   return (
     <Screen title="New order">
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
+      {last && <View style={{ marginBottom: 12 }}><Btn label={`Print receipt for #${last.number}`} onPress={() =>
+        printReceipt(last.outletId, last.id).catch(e => Alert.alert('Not printed', e instanceof Error ? e.message : String(e)))} /></View>}
       <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
         {cats.map(k => (

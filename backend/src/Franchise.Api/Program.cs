@@ -84,6 +84,7 @@ Orders.Map(app);
 Inventory.Map(app);
 People.Map(app);
 Reports.Map(app);
+Receipts.Map(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))

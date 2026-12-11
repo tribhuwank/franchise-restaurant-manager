@@ -7,6 +7,12 @@ public class Outlet
     public required string City { get; set; }
     public required string CountryCode { get; set; }
     public decimal DailyTarget { get; set; }
+    /// <summary>Registered business name printed on receipts.</summary>
+    public string? LegalName { get; set; }
+    public string? Address { get; set; }
+    /// <summary>GSTIN in India, PAN/VAT number in Nepal.</summary>
+    public string? TaxRegistration { get; set; }
+    public string? ReceiptFooter { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 

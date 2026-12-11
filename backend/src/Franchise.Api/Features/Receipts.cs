@@ -1,0 +1,121 @@
+using System.Globalization;
+using System.Text;
+using Franchise.Api.Auth;
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Features;
+
+public record ReceiptLine(string Name, int Quantity, decimal UnitPrice, decimal Amount);
+public record ReceiptDto(
+    string Title, string OutletName, string? LegalName, string? Address, string? TaxRegistrationLabel, string? TaxRegistration,
+    int OrderNumber, string LocalTime, string OrderType, IReadOnlyList<ReceiptLine> Lines,
+    decimal Subtotal, string TaxLabel, decimal Tax, decimal Total, string Currency, string PaymentMethod, string? Footer,
+    /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
+    string Text);
+public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter);
+
+public static class Receipts
+{
+    public const int Width = 42;
+
+    public static ReceiptDto Build(Outlet outlet, Order order)
+    {
+        var c = Countries.Get(outlet.CountryCode);
+        var local = TimeZoneInfo.ConvertTime(order.CreatedAt, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone));
+        var taxLabel = c.TaxMode == TaxMode.Inclusive
+            ? $"{c.TaxName} {c.TaxRate * 100:0.##}% (included)"
+            : $"{c.TaxName} {c.TaxRate * 100:0.##}%";
+        var lines = order.Lines.Select(l => new ReceiptLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
+        var type = order.Type switch { OrderType.DineIn => "Dine in", OrderType.Takeaway => "Takeaway", _ => "Delivery" };
+        var r = new ReceiptDto("Receipt", outlet.Name, outlet.LegalName, outlet.Address,
+            string.IsNullOrWhiteSpace(outlet.TaxRegistration) ? null : c.TaxRegistrationLabel, outlet.TaxRegistration,
+            order.Number, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture), type, lines,
+            order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter, "");
+        return r with { Text = ToText(r, c) };
+    }
+
+    static string Money(decimal v) => v.ToString("#,##0.00", CultureInfo.InvariantCulture);
+
+    static string ToText(ReceiptDto r, CountryRules c)
+    {
+        var sb = new StringBuilder();
+        void Center(string? s) { if (string.IsNullOrWhiteSpace(s)) return; foreach (var part in Wrap(s, Width)) sb.AppendLine(part.PadLeft((Width + part.Length) / 2)); }
+        void Pair(string left, string right)
+        {
+            var room = Width - right.Length - 1;
+            var parts = Wrap(left, Math.Max(room, 10)).ToList();
+            for (var i = 0; i < parts.Count - 1; i++) sb.AppendLine(parts[i]);
+            sb.AppendLine(parts[^1].PadRight(Width - right.Length) + right);
+        }
+        var rule = new string('-', Width);
+
+        Center(r.LegalName ?? r.OutletName);
+        if (r.LegalName is not null) Center(r.OutletName);
+        Center(r.Address);
+        if (r.TaxRegistration is not null) Center($"{r.TaxRegistrationLabel}: {r.TaxRegistration}");
+        sb.AppendLine(rule);
+        Pair($"Order #{r.OrderNumber}", r.OrderType);
+        sb.AppendLine(r.LocalTime);
+        sb.AppendLine(rule);
+        foreach (var l in r.Lines)
+        {
+            sb.AppendLine(l.Name.Length <= Width ? l.Name : l.Name[..Width]);
+            Pair($"  {l.Quantity} x {Money(l.UnitPrice)}", Money(l.Amount));
+        }
+        sb.AppendLine(rule);
+        if (c.TaxMode == TaxMode.Exclusive)
+        {
+            Pair("Subtotal", Money(r.Subtotal));
+            Pair(r.TaxLabel, Money(r.Tax));
+        }
+        Pair($"Total {r.Currency}", Money(r.Total));
+        if (c.TaxMode == TaxMode.Inclusive)
+        {
+            Pair($"  Taxable amount", Money(r.Subtotal));
+            Pair($"  {r.TaxLabel}", Money(r.Tax));
+        }
+        Pair("Paid by", r.PaymentMethod);
+        sb.AppendLine(rule);
+        Center(r.Footer ?? "Thank you");
+        return sb.ToString();
+    }
+
+    static IEnumerable<string> Wrap(string text, int width)
+    {
+        var line = new StringBuilder();
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var w = word;
+            while (w.Length > width) { if (line.Length > 0) { yield return line.ToString(); line.Clear(); } yield return w[..width]; w = w[width..]; }
+            if (line.Length > 0 && line.Length + 1 + w.Length > width) { yield return line.ToString(); line.Clear(); }
+            if (line.Length > 0) line.Append(' ');
+            line.Append(w);
+        }
+        if (line.Length > 0) yield return line.ToString();
+    }
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/outlets/{outletId:int}/orders/{orderId:int}/receipt", async (int outletId, int orderId, AppDb db) =>
+        {
+            var outlet = await db.Outlets.FindAsync(outletId);
+            var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+            return outlet is null || order is null ? Results.NotFound() : Results.Ok(Build(outlet, order));
+        }).WithTags("Orders").ForOutlet(Roles.Manager, Roles.Cashier);
+
+        app.MapPut("/api/outlets/{id:int}/details", async (int id, UpdateOutletDetails req, AppDb db) =>
+        {
+            var o = await db.Outlets.FindAsync(id);
+            if (o is null) return Results.NotFound();
+            static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
+            o.LegalName = Clean(req.LegalName, 120);
+            o.Address = Clean(req.Address, 200);
+            o.TaxRegistration = Clean(req.TaxRegistration, 30);
+            o.ReceiptFooter = Clean(req.ReceiptFooter, 120);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);
+    }
+}

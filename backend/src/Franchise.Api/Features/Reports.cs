@@ -12,7 +12,7 @@ public record FranchiseDayDto(DateOnly Date, string ReportingCurrency, decimal S
 public static class Reports
 {
     // Each outlet's business day runs on its own local clock.
-    static TimeZoneInfo Zone(string country) => TimeZoneInfo.FindSystemTimeZoneById(country == "NP" ? "Asia/Kathmandu" : "Asia/Kolkata");
+    static TimeZoneInfo Zone(string country) => TimeZoneInfo.FindSystemTimeZoneById(Countries.Get(country).TimeZone);
 
     public static void Map(IEndpointRouteBuilder app)
     {
