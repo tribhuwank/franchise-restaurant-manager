@@ -47,6 +47,15 @@ export type SalesSummary = {
   topItems: { name: string; quantity: number }[];
   hours: { hour: number; orders: number }[];
 };
+export type Attendance = { status: 'Upcoming' | 'OnShift' | 'OnTime' | 'Late' | 'NotIn' | 'NoShow'; clockIn: string | null; lateMinutes: number | null; workedHours: number | null };
+export type RotaShift = { id: number; staffId: number; staffName: string; date: string; start: string; end: string; breakMinutes: number; hours: number;
+  note: string | null; published: boolean; attendance: Attendance };
+export type Rota = {
+  weekStart: string; weekEnd: string; currency: string; shifts: RotaShift[];
+  staff: { id: number; name: string; role: string; hours: number; cost: number | null; warnings: string[] }[];
+  hours: number; labourCost: number | null; lastWeekSales: number | null; labourShare: number | null; unpublished: number; warnings: string[];
+};
+export type ShiftInput = { staffId: number; date: string; start: string; end: string; breakMinutes: number; note?: string };
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
 export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
 export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' };
@@ -111,6 +120,11 @@ export const api = {
   refund: (outletId: number, orderId: number, amount: number | null, reason: string) =>
     post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason }),
   sales: (outletId: number, from: string, to: string) => call<SalesSummary>(`/api/reports/sales?outletId=${outletId}&from=${from}&to=${to}&groupBy=Day`),
+  rota: (outletId: number, week?: string) => call<Rota>(`/api/outlets/${outletId}/rota${week ? `?week=${week}` : ''}`),
+  addShift: (outletId: number, s: ShiftInput) => post<{ id: number }>(`/api/outlets/${outletId}/rota/shifts`, s),
+  removeShift: (outletId: number, id: number) => call<void>(`/api/outlets/${outletId}/rota/shifts/${id}`, { method: 'DELETE' }),
+  copyWeek: (outletId: number, fromWeek: string, toWeek: string) => post<{ copied: number; skipped: number }>(`/api/outlets/${outletId}/rota/copy`, { fromWeek, toWeek }),
+  publishWeek: (outletId: number, week: string) => post<{ published: number }>(`/api/outlets/${outletId}/rota/publish`, { week }),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),

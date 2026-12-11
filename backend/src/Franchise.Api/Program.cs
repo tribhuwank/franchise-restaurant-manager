@@ -114,6 +114,7 @@ Inventory.Map(app);
 People.Map(app);
 Reports.Map(app);
 SalesReport.Map(app);
+Rota.Map(app);
 Receipts.Map(app);
 PaymentEndpoints.Map(app);
 Invoices.Map(app);

@@ -22,6 +22,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceSeries> InvoiceSeries => Set<InvoiceSeries>();
     public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -107,6 +108,14 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.CreditNoteFor).HasMaxLength(24);
             e.Property(x => x.Amount).HasPrecision(12, 2);
             e.Property(x => x.CreditNoteTax).HasPrecision(12, 2);
+        });
+        b.Entity<RotaShift>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Date });
+            e.HasIndex(x => new { x.StaffId, x.Date });
+            e.HasOne<Staff>().WithMany().HasForeignKey(x => x.StaffId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Note).HasMaxLength(120);
         });
         b.Entity<InvoiceSeries>(e =>
         {

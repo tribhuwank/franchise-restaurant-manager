@@ -121,6 +121,16 @@ None of these have been tried against the live providers yet. Test each one in i
 
 The head office site has a **Sales** page with date presets, an outlet filter and charts. The phone app has a **Sales** tab for managers.
 
+## Staff rota
+
+Managers plan each week in the app's **Rota** tab (`/api/outlets/{id}/rota?week=2027-01-04`). Times are the outlet's local time, and an end before the start means the shift runs past midnight.
+
+- Add, move or remove shifts, with an optional break and note. The API refuses double-booking someone and shifts over 14 hours.
+- **Copy last week** makes drafts and skips any that would clash. **Publish** shows the week to cashiers and cooks, who see only published shifts and no pay.
+- Warnings (they don't block saving): more than 8 hours in a day, more than 48 in a week (the usual limits before overtime in Nepal and India), or under 10 hours off between shifts.
+- Labour cost for the week from hourly rates, and its share of last week's sales before tax.
+- Planned against actual from clock-ins: on time, late (more than 10 minutes), not in yet, or no-show.
+
 ## Refunds and webhooks
 
 A manager refunds all or part of a paid order from the **Orders** tab, with a reason (`POST /api/outlets/{id}/orders/{orderId}/refunds`). The API never lets refunds add up to more than was paid.
@@ -154,6 +164,7 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 | Tax invoices | `POST/GET /api/outlets/{id}/orders/{orderId}/invoice`, `.../invoice/print`, `.../invoice/cancel`, `GET /api/outlets/{id}/invoices` |
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
+| Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
 | Reports | `GET /api/reports/today` (each outlet's day uses its local time zone), `GET /api/reports/sales`, `GET /api/reports/sales.csv` |
 | Live | SignalR hub at `/hubs/kitchen` (send the token as `access_token`). Call `JoinOutlet(id)` and listen for `orderChanged` |
@@ -165,4 +176,3 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 - Password reset by SMS or email (needs a provider).
 - Direct Bluetooth thermal printing, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
-- Staff scheduling.

@@ -266,3 +266,21 @@ public class Refund
     public string? CreditNoteFor { get; set; }
     public decimal? CreditNoteTax { get; set; }
 }
+
+/// <summary>
+/// A planned shift on the outlet's rota, in the outlet's local time. An end time at or before the start means the shift
+/// runs past midnight. Staff see a shift once the manager publishes the week.
+/// </summary>
+public class RotaShift
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int StaffId { get; set; }
+    public DateOnly Date { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public int BreakMinutes { get; set; }
+    public string? Note { get; set; }
+    public bool Published { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
