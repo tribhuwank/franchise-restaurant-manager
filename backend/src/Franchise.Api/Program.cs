@@ -53,8 +53,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         OnTokenValidated = async ctx =>
         {
             var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDb>();
-            if (!int.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || !await db.Users.AnyAsync(u => u.Id == id && u.Active))
-                ctx.Fail("Account is disabled.");
+            // A changed password also ends every session that signed in with the old one.
+            var stamp = Guid.TryParse(ctx.Principal?.FindFirst(Claims.SecurityStamp)?.Value, out var g) ? g : Guid.Empty;
+            if (!int.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || !await db.Users.AnyAsync(u => u.Id == id && u.Active && u.SecurityStamp == stamp))
+                ctx.Fail("Account is disabled or its password has changed.");
         },
     };
 });
@@ -90,6 +92,16 @@ app.UseExceptionHandler();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+// Until a user replaces a password someone else set, only sign-in and password endpoints work.
+app.Use(async (http, next) =>
+{
+    if (http.User.HasClaim(Claims.MustChangePassword, "1") && !http.Request.Path.StartsWithSegments("/api/auth"))
+    {
+        await Results.Problem("Change your password first.", statusCode: StatusCodes.Status403Forbidden).ExecuteAsync(http);
+        return;
+    }
+    await next(http);
+});
 app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
@@ -116,6 +128,13 @@ if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
     await Seed.RunAsync(db);
     if (app.Configuration.GetValue<bool>("Database:SeedDemoUsers"))
         await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
+}
+
+// First run in production: dotnet Franchise.Api.dll create-owner <username> "<Display name>"
+if (args is ["create-owner", ..])
+{
+    Environment.ExitCode = await OwnerSetup.RunAsync(app.Services, args[1..], Console.In, Console.Out);
+    return;
 }
 
 app.Run();

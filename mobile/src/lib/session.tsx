@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { api, setAuth, type Role, type User } from './api';
+import { api, setAuth, type LoginResponse, type Role, type User } from './api';
 
 const KEY = 'franchise.session';
 type Saved = { token: string; expiresAt: string; user: User };
@@ -16,6 +16,8 @@ const store = {
 type Ctx = {
   user: User | null; ready: boolean;
   signIn: (username: string, password: string) => Promise<void>;
+  /** Takes over a fresh session, for example after a password change or a reset with a code. */
+  adopt: (res: LoginResponse) => Promise<void>;
   signOut: () => void;
   can: (...roles: Role[]) => boolean;
 };
@@ -41,17 +43,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }).catch(() => {}).finally(() => setReady(true));
   }, [signOut]);
 
-  const signIn = useCallback(async (username: string, password: string) => {
-    const res = await api.login(username, password);
+  const adopt = useCallback(async (res: LoginResponse) => {
     setAuth(res.token, signOut);
     setUser(res.user);
     await store.set(JSON.stringify(res)).catch(() => {});
   }, [signOut]);
 
+  const signIn = useCallback(async (username: string, password: string) => adopt(await api.login(username, password)), [adopt]);
+
   // Head office can do everything an outlet role can.
   const can = useCallback((...roles: Role[]) => !!user && (user.role === 'Owner' || user.role === 'HeadOffice' || roles.includes(user.role)), [user]);
 
-  return <SessionContext.Provider value={{ user, ready, signIn, signOut, can }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ user, ready, signIn, adopt, signOut, can }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

@@ -7,7 +7,8 @@ export type OutletDay = {
 export type FranchiseDay = { date: string; reportingCurrency: string; salesInr: number; targetInr: number; orders: number; outlets: OutletDay[] };
 export type CentralMenuItem = { id: number; name: string; category: string; foodCostInr: number; active: boolean; prices: Record<string, number> };
 
-export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null };
+export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean };
+export type Session = { token: string; expiresAt: string; user: User };
 const KEY = "franchise.session";
 
 /** The session lives for this browser tab only. */

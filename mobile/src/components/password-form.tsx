@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Btn } from '@/components/screen';
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
+
+/** Change your own password. Other phones signed in as you are signed out; this one gets a fresh session. */
+export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () => void }) {
+  const c = useColors();
+  const { adopt } = useSession();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    if (next !== again) { setError("The new passwords don't match."); return; }
+    setBusy(true);
+    setError(null);
+    try { await adopt(await api.changePassword(current, next)); onDone?.(); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  }
+
+  const input = [s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }];
+  return (
+    <View style={{ gap: 12 }}>
+      {intro && <Text style={{ color: c.ink }}>{intro}</Text>}
+      <TextInput style={input} placeholder="Current password" placeholderTextColor={c.mute} secureTextEntry value={current} onChangeText={setCurrent}
+        textContentType="password" autoComplete="current-password" accessibilityLabel="Current password" />
+      <TextInput style={input} placeholder="New password (8 or more characters)" placeholderTextColor={c.mute} secureTextEntry value={next} onChangeText={setNext}
+        textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password" />
+      <TextInput style={input} placeholder="New password again" placeholderTextColor={c.mute} secureTextEntry value={again} onChangeText={setAgain}
+        textContentType="newPassword" autoComplete="new-password" onSubmitEditing={submit} accessibilityLabel="New password again" />
+      {error && <Text style={{ color: c.bad }}>{error}</Text>}
+      <Btn primary label={busy ? 'Saving…' : 'Save new password'} onPress={submit} disabled={busy || !current || !next || !again} />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({ input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 } });

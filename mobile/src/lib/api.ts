@@ -45,7 +45,7 @@ export type PurchaseOrder = { id: number; ingredientId: number; ingredient: stri
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
 
 export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook';
-export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean };
+export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean };
 export type LoginResponse = { token: string; expiresAt: string; user: User };
 
 let token: string | null = null;
@@ -81,6 +81,10 @@ const post = <T,>(path: string, body?: unknown) => call<T>(path, { method: 'POST
 
 export const api = {
   login: (username: string, password: string) => post<LoginResponse>('/api/auth/login', { username, password }),
+  changePassword: (currentPassword: string, newPassword: string) => post<LoginResponse>('/api/auth/password', { currentPassword, newPassword }),
+  resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
+  users: () => call<User[]>('/api/users'),
+  resetCode: (userId: number) => post<{ code: string; expiresAt: string }>(`/api/users/${userId}/reset-code`),
   outlets: () => call<Outlet[]>('/api/outlets'),
   menu: (outletId: number) => call<MenuItem[]>(`/api/outlets/${outletId}/menu`),
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),

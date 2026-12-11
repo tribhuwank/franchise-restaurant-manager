@@ -31,3 +31,5 @@ button { font: inherit; min-height: 40px; padding: 0 14px; border: 0; border-rad
 .pri { background: var(--red); color: #fff; min-height: 44px; }
 .who { text-align: right; color: var(--mute); margin: 0 0 8px; }
 .who button { min-height: 32px; padding: 0 10px; }
+.linkish { background: none; padding: 0; min-height: 0; color: var(--red); text-decoration: underline; }
+.code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }

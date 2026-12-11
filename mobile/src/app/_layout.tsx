@@ -1,6 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
 import { Tabs } from 'expo-router/tabs';
-import { Login } from '@/components/login';
+import { Login, MustChangePassword } from '@/components/login';
 import { OutboxProvider } from '@/lib/outbox';
 import { OutletProvider } from '@/lib/outlet';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -21,6 +21,7 @@ function Gate() {
   const { user, ready, can } = useSession();
   if (!ready) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator /></View>;
   if (!user) return <Login />;
+  if (user.mustChangePassword) return <MustChangePassword />;
 
   // Each tab shows only for the roles the API lets use it. href: null hides a tab.
   const show = (ok: boolean) => (ok ? {} : { href: null });

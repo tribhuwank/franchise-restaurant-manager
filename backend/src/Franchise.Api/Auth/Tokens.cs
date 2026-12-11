@@ -32,7 +32,9 @@ public sealed class TokenIssuer(JwtOptions options, TimeProvider clock)
             new(JwtRegisteredClaimNames.UniqueName, user.Username),
             new(Claims.DisplayName, user.DisplayName),
             new("role", user.Role),
+            new(Claims.SecurityStamp, user.SecurityStamp.ToString()),
         };
+        if (user.MustChangePassword) claims.Add(new(Claims.MustChangePassword, "1"));
         if (user.OutletId is int o) claims.Add(new(Claims.OutletId, o.ToString()));
         var now = clock.GetUtcNow();
         var expires = now.AddHours(options.Hours);

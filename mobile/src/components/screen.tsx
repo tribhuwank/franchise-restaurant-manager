@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PasswordForm } from '@/components/password-form';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -10,6 +12,7 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
   const c = useColors();
   const { outlets, outlet, select, error, reload } = useOutlet();
   const { user, signOut } = useSession();
+  const [changing, setChanging] = useState(false);
   const body = error ? (
     <View style={s.center}>
       <Text style={{ color: c.ink, fontSize: 16, textAlign: 'center' }}>Can't reach the server.{'\n'}{error}</Text>
@@ -22,9 +25,14 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
       <View style={[s.head, { backgroundColor: c.red }]}>
         <View style={s.titleRow}>
           <Text style={s.title}>{title}</Text>
-          <Pressable onPress={signOut} accessibilityRole="button" style={s.out}>
-            <Text style={{ color: '#fff', fontSize: 14 }}>{user?.displayName} · Sign out</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 12, flexShrink: 1 }}>
+            <Pressable onPress={() => setChanging(true)} accessibilityRole="button" style={s.out}>
+              <Text style={{ color: '#fff', fontSize: 14 }}>Password</Text>
+            </Pressable>
+            <Pressable onPress={signOut} accessibilityRole="button" style={s.out}>
+              <Text style={{ color: '#fff', fontSize: 14 }}>{user?.displayName} · Sign out</Text>
+            </Pressable>
+          </View>
         </View>
         {outlets.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {outlets.map(o => (
@@ -36,6 +44,15 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
         </ScrollView>}
       </View>
       {scroll ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>{body}</ScrollView> : <View style={{ flex: 1 }}>{body}</View>}
+      {changing && (
+        <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setChanging(false)}>
+          <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
+            <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>Change password</Text>
+            <PasswordForm intro="Other phones signed in as you will be signed out." onDone={() => setChanging(false)} />
+            <Btn label="Close" onPress={() => setChanging(false)} />
+          </ScrollView>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }

@@ -7,18 +7,21 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Features;
 
 public record LoginRequest(string Username, string Password);
-public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active);
+public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active, bool MustChangePassword);
 public record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User);
 public record CreateUser(string Username, string DisplayName, string Password, string Role, int? OutletId);
 public record SetActive(bool Active);
 public record SetPassword(string Password);
+public record ChangePassword(string CurrentPassword, string NewPassword);
+public record ResetWithCode(string Username, string Code, string NewPassword);
+public record ResetCodeDto(string Code, DateTimeOffset ExpiresAt);
 
 public static class AuthEndpoints
 {
     public const string LoginRateLimit = "login";
-    public const int MinPasswordLength = 8;
+    public const int MinPasswordLength = Passwords.MinLength;
 
-    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active);
+    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active, u.MustChangePassword);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -32,6 +35,43 @@ public static class AuthEndpoints
             if (user is null || !user.Active || string.IsNullOrEmpty(req.Password)
                 || hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
                 return Results.Problem("Wrong username or password.", statusCode: StatusCodes.Status401Unauthorized);
+            var (token, expires) = tokens.Issue(user);
+            return Results.Ok(new LoginResponse(token, expires, ToDto(user)));
+        }).AllowAnonymous().RequireRateLimiting(LoginRateLimit);
+
+        // Signed-in users change their own password. Every other device signed in as them is signed out.
+        auth.MapPost("/password", async (ChangePassword req, HttpContext http, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens) =>
+        {
+            var user = await db.Users.FindAsync(http.User.UserId());
+            if (user is null) return Results.Unauthorized();
+            if (string.IsNullOrEmpty(req.CurrentPassword) || hasher.VerifyHashedPassword(user, user.PasswordHash, req.CurrentPassword) == PasswordVerificationResult.Failed)
+                return Results.Problem("Your current password is wrong.", statusCode: StatusCodes.Status400BadRequest);
+            if (req.NewPassword == req.CurrentPassword) return Results.Problem("Pick a password you haven't just used.", statusCode: StatusCodes.Status400BadRequest);
+            if (Passwords.Problem(req.NewPassword, user.Username) is { } problem) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+            SetNewPassword(user, req.NewPassword, hasher, mustChange: false);
+            await db.SaveChangesAsync();
+            var (token, expires) = tokens.Issue(user);
+            return Results.Ok(new LoginResponse(token, expires, ToDto(user)));
+        }).RequireAuthorization().RequireRateLimiting(LoginRateLimit);
+
+        // Forgot password: a manager or head office reads out a one-time code, and the user picks a new password with it.
+        auth.MapPost("/reset", async (ResetWithCode req, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens, TimeProvider clock) =>
+        {
+            var name = (req.Username ?? "").Trim().ToLowerInvariant();
+            var user = await db.Users.SingleOrDefaultAsync(u => u.Username == name);
+            var wrong = Results.Problem("That code is wrong or has expired. Ask your manager for a new one.", statusCode: StatusCodes.Status400BadRequest);
+            if (user is null || !user.Active || user.ResetCodeHash is null || user.ResetCodeExpires < clock.GetUtcNow()) return wrong;
+            var code = new string((req.Code ?? "").Where(char.IsAsciiDigit).ToArray());
+            if (hasher.VerifyHashedPassword(user, user.ResetCodeHash, code) == PasswordVerificationResult.Failed)
+            {
+                // A few tries only, then the code is gone.
+                if (++user.ResetAttempts >= Passwords.ResetCodeTries) { user.ResetCodeHash = null; user.ResetCodeExpires = null; }
+                await db.SaveChangesAsync();
+                return wrong;
+            }
+            if (Passwords.Problem(req.NewPassword, user.Username) is { } problem) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
+            SetNewPassword(user, req.NewPassword, hasher, mustChange: false);
+            await db.SaveChangesAsync();
             var (token, expires) = tokens.Issue(user);
             return Results.Ok(new LoginResponse(token, expires, ToDto(user)));
         }).AllowAnonymous().RequireRateLimiting(LoginRateLimit);
@@ -56,7 +96,7 @@ public static class AuthEndpoints
             if (username.Length is < 3 or > 64 || !username.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '@'))
                 errors.Add("Username must be 3 to 64 letters, digits, dots, dashes, underscores or @.");
             if (string.IsNullOrWhiteSpace(req.DisplayName)) errors.Add("A display name is required.");
-            if ((req.Password ?? "").Length < MinPasswordLength) errors.Add($"Password must be at least {MinPasswordLength} characters.");
+            if (Passwords.Problem(req.Password, username) is { } weak) errors.Add(weak);
             if (!Roles.All.Contains(req.Role)) errors.Add($"Role must be one of: {string.Join(", ", Roles.All)}.");
             if (Roles.OutletRoles.Contains(req.Role) && req.OutletId is null) errors.Add("Outlet staff need an outlet.");
             if (Roles.HeadOfficeRoles.Contains(req.Role) && req.OutletId is not null) errors.Add("Head office users don't belong to an outlet.");
@@ -69,6 +109,7 @@ public static class AuthEndpoints
             var user = new AppUser { Username = username, DisplayName = req.DisplayName.Trim(), PasswordHash = "", Role = req.Role,
                 OutletId = req.OutletId, CreatedAt = clock.GetUtcNow() };
             user.PasswordHash = hasher.HashPassword(user, req.Password!);
+            user.MustChangePassword = true; // the person who made the account knows it
             db.Users.Add(user);
             await db.SaveChangesAsync();
             return Results.Created($"/api/users/{user.Id}", ToDto(user));
@@ -90,11 +131,37 @@ public static class AuthEndpoints
             var user = await db.Users.FindAsync(id);
             if (user is null) return Results.NotFound();
             if (!CanManage(http, user.Role, user.OutletId)) return Results.Forbid();
-            if ((req.Password ?? "").Length < MinPasswordLength) return Results.BadRequest($"Password must be at least {MinPasswordLength} characters.");
-            user.PasswordHash = hasher.HashPassword(user, req.Password!);
+            if (Passwords.Problem(req.Password, user.Username) is { } problem) return Results.BadRequest(problem);
+            // Someone else chose it, so the user must replace it at their next sign-in. Their open sessions end now.
+            SetNewPassword(user, req.Password, hasher, mustChange: user.Id != http.User.UserId());
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+
+        users.MapPost("/{id:int}/reset-code", async (int id, HttpContext http, AppDb db, IPasswordHasher<AppUser> hasher, TimeProvider clock) =>
+        {
+            var user = await db.Users.FindAsync(id);
+            if (user is null) return Results.NotFound();
+            if (user.Id == http.User.UserId()) return Results.BadRequest("Change your own password from your account instead.");
+            if (!CanManage(http, user.Role, user.OutletId)) return Results.Forbid();
+            if (!user.Active) return Results.BadRequest("This account is disabled. Turn it back on first.");
+            var code = Passwords.NewResetCode();
+            user.ResetCodeHash = hasher.HashPassword(user, code);
+            user.ResetCodeExpires = clock.GetUtcNow() + Passwords.ResetCodeLife;
+            user.ResetAttempts = 0;
+            await db.SaveChangesAsync();
+            return Results.Ok(new ResetCodeDto(code, user.ResetCodeExpires.Value));
+        });
+    }
+
+    static void SetNewPassword(AppUser user, string password, IPasswordHasher<AppUser> hasher, bool mustChange)
+    {
+        user.PasswordHash = hasher.HashPassword(user, password);
+        user.MustChangePassword = mustChange;
+        user.SecurityStamp = Guid.NewGuid();
+        user.ResetCodeHash = null;
+        user.ResetCodeExpires = null;
+        user.ResetAttempts = 0;
     }
 
     /// <summary>

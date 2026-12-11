@@ -156,6 +156,14 @@ public class AppUser
     public int? OutletId { get; set; }
     public bool Active { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>Set when someone else chose the password; the user must pick their own before doing anything else.</summary>
+    public bool MustChangePassword { get; set; }
+    /// <summary>Changes whenever the password does, which signs out every device still holding an older token.</summary>
+    public Guid SecurityStamp { get; set; } = Guid.NewGuid();
+    /// <summary>Hash of a one-time reset code given out by a manager or head office.</summary>
+    public string? ResetCodeHash { get; set; }
+    public DateTimeOffset? ResetCodeExpires { get; set; }
+    public int ResetAttempts { get; set; }
 }
 
 public enum PaymentStatus { Pending, Paid, Failed, Cancelled }

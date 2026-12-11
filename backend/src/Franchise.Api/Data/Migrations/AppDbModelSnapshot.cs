@@ -40,6 +40,9 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("OutletId")
                         .HasColumnType("integer");
 
@@ -47,10 +50,22 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("ResetAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ResetCodeExpires")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResetCodeHash")
+                        .HasColumnType("text");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("SecurityStamp")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Username")
                         .IsRequired()

@@ -53,7 +53,25 @@ The mobile app shows only the tabs a role can use. The head office web site only
 
 In Development the API seeds demo accounts, all with the password `ChangeMe123!`: `owner`, `hq`, and for each outlet `<outlet>.manager`, `<outlet>.cashier`, `<outlet>.cook` (for example `thamel.cashier`, `connaughtplace.manager`). These are never created outside Development.
 
-Outside Development, set `Jwt__Key` to a random secret of at least 32 characters, and create the first owner account directly in the database or with a one-off seed. There's no sign-up page on purpose.
+Outside Development, set `Jwt__Key` to a random secret of at least 32 characters. There's no sign-up page on purpose.
+
+### First owner account
+
+On a new server, create the owner once from the command line. The password is typed in (or read from `OWNER_PASSWORD`), never passed as an argument, so it stays out of shell history:
+
+```bash
+dotnet Franchise.Api.dll create-owner anita "Anita Shrestha"
+```
+
+It applies database migrations first, and refuses to run once any owner exists. The owner then adds head office users, who add outlet managers, who add cashiers and cooks.
+
+### Passwords
+
+- At least 8 characters, not a common password, and not containing the username.
+- A new account, or a password set by someone else, must be changed at the next sign-in. Until then the API only allows the sign-in and password endpoints.
+- **Change password:** `POST /api/auth/password`. Every other device signed in as that user is signed out.
+- **Forgot password:** a manager (for cashiers and cooks) or head office (for anyone but the owner; the owner can reset head office too) creates a one-time 8-digit code with `POST /api/users/{id}/reset-code`, in the app's Staff tab or the web Users page, and reads it out. The user enters it under "Forgot password?" (`POST /api/auth/reset`). Codes last 30 minutes, work once, and stop after 5 wrong tries. Self-service reset by SMS or email can be added once an SMS or email provider is chosen.
+- Updating to this version signs everyone out once.
 
 ## Offline POS
 
@@ -120,8 +138,8 @@ The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test
 
 | Area | Endpoints |
 | --- | --- |
-| Sign-in | `POST /api/auth/login`, `GET /api/auth/me` |
-| Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}/active`, `PUT /api/users/{id}/password` |
+| Sign-in | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/password`, `POST /api/auth/reset` |
+| Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}/active`, `PUT /api/users/{id}/password`, `POST /api/users/{id}/reset-code` |
 | Outlets | `GET /api/outlets`, `GET /api/outlets/{id}` |
 | Central menu (head office) | `GET /api/menu`, `POST /api/menu`, `PUT /api/menu/{id}/prices/{country}` |
 | Outlet menu | `GET /api/outlets/{id}/menu`, `PUT /api/outlets/{id}/menu/{itemId}/availability` |
@@ -138,7 +156,7 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 
 ## Not built yet
 
-- A first-run command to create the owner account in production, and password reset by email or SMS.
+- Password reset by SMS or email (needs a provider).
 - Direct Bluetooth thermal printing, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
 - Sales history and trends beyond today, and staff scheduling.
