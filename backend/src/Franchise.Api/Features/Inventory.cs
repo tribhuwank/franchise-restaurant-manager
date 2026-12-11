@@ -1,0 +1,59 @@
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Features;
+
+public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder);
+public record CreatePurchaseOrder(int IngredientId, decimal? Quantity);
+public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt);
+
+public static class Inventory
+{
+    static PurchaseOrderDto ToDto(PurchaseOrder p) =>
+        new(p.Id, p.IngredientId, p.Ingredient?.Name ?? "", p.Quantity, p.Status.ToString(), p.OrderedAt, p.ReceivedAt);
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Inventory");
+
+        g.MapGet("/stock", async (int outletId, AppDb db) =>
+        {
+            var onOrder = await db.PurchaseOrders.Where(p => p.OutletId == outletId && p.Status == PurchaseOrderStatus.Ordered)
+                .GroupBy(p => p.IngredientId).Select(x => new { x.Key, Qty = x.Sum(p => p.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+            return (await db.StockLevels.Include(s => s.Ingredient).Where(s => s.OutletId == outletId).OrderBy(s => s.Ingredient!.Name).ToListAsync())
+                .Select(s => new StockDto(s.IngredientId, s.Ingredient!.Name, s.Ingredient.Unit, s.Quantity, s.ParLevel, s.IsLow, onOrder.GetValueOrDefault(s.IngredientId)));
+        });
+
+        g.MapGet("/purchase-orders", async (int outletId, AppDb db) =>
+            (await db.PurchaseOrders.Include(p => p.Ingredient).Where(p => p.OutletId == outletId)
+                .OrderByDescending(p => p.OrderedAt).Take(100).ToListAsync()).Select(ToDto));
+
+        // Orders from the central kitchen. With no quantity given, tops the item up to its par level.
+        g.MapPost("/purchase-orders", async (int outletId, CreatePurchaseOrder req, AppDb db, TimeProvider clock) =>
+        {
+            var stock = await db.StockLevels.Include(s => s.Ingredient).SingleOrDefaultAsync(s => s.OutletId == outletId && s.IngredientId == req.IngredientId);
+            if (stock is null) return Results.NotFound();
+            var qty = req.Quantity ?? Math.Ceiling(stock.ParLevel - stock.Quantity);
+            if (qty <= 0) return Results.BadRequest("Stock is already at or above par.");
+            var po = new PurchaseOrder { OutletId = outletId, IngredientId = req.IngredientId, Ingredient = stock.Ingredient, Quantity = qty,
+                Status = PurchaseOrderStatus.Ordered, OrderedAt = clock.GetUtcNow() };
+            db.PurchaseOrders.Add(po);
+            await db.SaveChangesAsync();
+            return Results.Created($"/api/outlets/{outletId}/purchase-orders/{po.Id}", ToDto(po));
+        });
+
+        g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, AppDb db, TimeProvider clock) =>
+        {
+            var po = await db.PurchaseOrders.Include(p => p.Ingredient).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
+            if (po is null) return Results.NotFound();
+            if (po.Status == PurchaseOrderStatus.Received) return Results.Conflict("Already received.");
+            var stock = await db.StockLevels.FindAsync(outletId, po.IngredientId);
+            stock!.Quantity += po.Quantity;
+            po.Status = PurchaseOrderStatus.Received;
+            po.ReceivedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(po));
+        });
+    }
+}

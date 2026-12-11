@@ -1,0 +1,104 @@
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Franchise.Api.Realtime;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Features;
+
+public record OrderLineRequest(int MenuItemId, int Quantity);
+public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines);
+public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
+public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
+    decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines);
+
+public static class Orders
+{
+    public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
+        o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList());
+
+    static readonly Dictionary<OrderStatus, OrderStatus> Next = new()
+    {
+        [OrderStatus.New] = OrderStatus.Preparing,
+        [OrderStatus.Preparing] = OrderStatus.Ready,
+        [OrderStatus.Ready] = OrderStatus.Served,
+    };
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders");
+
+        g.MapGet("/", async (int outletId, bool? open, AppDb db) =>
+        {
+            var q = db.Orders.Include(o => o.Lines).Where(o => o.OutletId == outletId);
+            if (open == true) q = q.Where(o => o.Status == OrderStatus.New || o.Status == OrderStatus.Preparing || o.Status == OrderStatus.Ready);
+            return (await q.OrderByDescending(o => o.CreatedAt).Take(200).ToListAsync()).Select(ToDto);
+        });
+
+        g.MapPost("/", async (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
+        {
+            var outlet = await db.Outlets.FindAsync(outletId);
+            if (outlet is null) return Results.NotFound();
+            var country = Countries.Get(outlet.CountryCode);
+            var errors = new List<string>();
+            if (req.Lines is not { Count: > 0 }) errors.Add("An order needs at least one item.");
+            if (!country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+            if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
+            if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = errors.ToArray() });
+
+            var ids = req.Lines!.Select(l => l.MenuItemId).Distinct().ToList();
+            var off = await db.MenuExclusions.Where(x => x.OutletId == outletId && ids.Contains(x.MenuItemId)).Select(x => x.MenuItemId).ToListAsync();
+            var items = await db.MenuItems.Include(m => m.Prices).Include(m => m.Recipe)
+                .Where(m => ids.Contains(m.Id) && m.Active).ToDictionaryAsync(m => m.Id);
+            var unavailable = ids.Where(id => !items.ContainsKey(id) || off.Contains(id)
+                || items[id].Prices.All(p => p.CountryCode != outlet.CountryCode)).ToList();
+            if (unavailable.Count > 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["lines"] = [$"Not sold at this outlet: {string.Join(", ", unavailable)}."] });
+
+            var now = clock.GetUtcNow();
+            var lines = req.Lines!.GroupBy(l => l.MenuItemId).Select(grp =>
+            {
+                var m = items[grp.Key];
+                return new OrderLine { MenuItemId = m.Id, Name = m.Name, Quantity = grp.Sum(l => l.Quantity),
+                    UnitPrice = m.Prices.Single(p => p.CountryCode == outlet.CountryCode).Price };
+            }).ToList();
+            var totals = Billing.Calculate(country, lines.Sum(l => l.UnitPrice * l.Quantity));
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var number = (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
+            var order = new Order
+            {
+                OutletId = outletId, Number = number, Type = req.Type, Status = OrderStatus.New, PaymentMethod = req.PaymentMethod,
+                Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
+                CreatedAt = now, UpdatedAt = now, Lines = lines,
+            };
+            db.Orders.Add(order);
+
+            // Take each item's recipe out of the outlet's stock. Stock never goes below zero.
+            var use = lines.SelectMany(l => items[l.MenuItemId].Recipe.Select(r => (r.IngredientId, Qty: r.Quantity * l.Quantity)))
+                .GroupBy(x => x.IngredientId).ToDictionary(x => x.Key, x => x.Sum(y => y.Qty));
+            var stock = await db.StockLevels.Where(s => s.OutletId == outletId && use.Keys.Contains(s.IngredientId)).ToListAsync();
+            foreach (var s in stock) s.Quantity = Math.Max(0, s.Quantity - use[s.IngredientId]);
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            var dto = ToDto(order);
+            await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
+            return Results.Created($"/api/outlets/{outletId}/orders/{order.Id}", dto);
+        });
+
+        g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
+        {
+            var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+            if (order is null) return Results.NotFound();
+            if (!Next.TryGetValue(order.Status, out var next)) return Results.Conflict($"Order is already {order.Status}.");
+            order.Status = next;
+            order.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            var dto = ToDto(order);
+            await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
+            return Results.Ok(dto);
+        });
+    }
+}

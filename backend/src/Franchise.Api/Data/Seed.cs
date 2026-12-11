@@ -1,0 +1,77 @@
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Data;
+
+/// <summary>Sample data for development: two outlets in Nepal, two in India.</summary>
+public static class Seed
+{
+    public static async Task RunAsync(AppDb db)
+    {
+        if (await db.Outlets.AnyAsync()) return;
+
+        var outlets = new[]
+        {
+            new Outlet { Name = "Thamel", City = "Kathmandu", CountryCode = "NP", DailyTarget = 150000 },
+            new Outlet { Name = "Lakeside", City = "Pokhara", CountryCode = "NP", DailyTarget = 110000 },
+            new Outlet { Name = "Connaught Place", City = "Delhi", CountryCode = "IN", DailyTarget = 95000 },
+            new Outlet { Name = "Koramangala", City = "Bengaluru", CountryCode = "IN", DailyTarget = 88000 },
+        };
+        db.Outlets.AddRange(outlets);
+
+        var ing = new Dictionary<string, (Ingredient I, decimal Par)>
+        {
+            ["bun"] = (new() { Name = "Burger buns", Unit = "pcs" }, 120),
+            ["patty"] = (new() { Name = "Veg patties", Unit = "pcs" }, 100),
+            ["chicken"] = (new() { Name = "Chicken", Unit = "kg" }, 25),
+            ["paneer"] = (new() { Name = "Paneer", Unit = "kg" }, 15),
+            ["dough"] = (new() { Name = "Pizza dough", Unit = "balls" }, 80),
+            ["cheese"] = (new() { Name = "Cheese", Unit = "kg" }, 20),
+            ["rice"] = (new() { Name = "Basmati rice", Unit = "kg" }, 40),
+            ["fries"] = (new() { Name = "Frozen fries", Unit = "kg" }, 30),
+            ["milk"] = (new() { Name = "Milk", Unit = "L" }, 30),
+            ["coffee"] = (new() { Name = "Coffee beans", Unit = "kg" }, 6),
+        };
+        db.Ingredients.AddRange(ing.Values.Select(v => v.I));
+
+        (string Name, string Cat, decimal Inr, decimal Cost, (string, decimal)[] Recipe)[] menu =
+        [
+            ("Classic veg burger", "Burgers", 189, 62, [("bun", 1), ("patty", 1), ("cheese", 0.03m)]),
+            ("Crispy chicken burger", "Burgers", 239, 88, [("bun", 1), ("chicken", 0.15m)]),
+            ("Paneer tikka burger", "Burgers", 219, 79, [("bun", 1), ("paneer", 0.12m)]),
+            ("Margherita pizza", "Pizza", 299, 84, [("dough", 1), ("cheese", 0.12m)]),
+            ("Chicken tikka pizza", "Pizza", 379, 121, [("dough", 1), ("cheese", 0.1m), ("chicken", 0.12m)]),
+            ("Chicken biryani bowl", "Bowls", 279, 96, [("rice", 0.2m), ("chicken", 0.15m)]),
+            ("Paneer rice bowl", "Bowls", 249, 82, [("rice", 0.2m), ("paneer", 0.12m)]),
+            ("Peri peri fries", "Sides", 129, 31, [("fries", 0.18m)]),
+            ("Cold coffee", "Drinks", 149, 38, [("milk", 0.25m), ("coffee", 0.02m)]),
+        ];
+        foreach (var m in menu)
+        {
+            db.MenuItems.Add(new MenuItem
+            {
+                Name = m.Name, Category = m.Cat, FoodCostInr = m.Cost,
+                Prices =
+                [
+                    new MenuPrice { CountryCode = "IN", Price = m.Inr },
+                    // Nepal menu price includes VAT; rounded to the nearest 10 rupees.
+                    new MenuPrice { CountryCode = "NP", Price = Math.Round(m.Inr * 1.6m * 1.13m / 10) * 10 },
+                ],
+                Recipe = m.Recipe.Select(r => new RecipeLine { Ingredient = ing[r.Item1].I, Quantity = r.Item2 }).ToList(),
+            });
+        }
+        await db.SaveChangesAsync();
+
+        foreach (var o in outlets)
+        {
+            foreach (var (i, par) in ing.Values)
+                db.StockLevels.Add(new StockLevel { OutletId = o.Id, IngredientId = i.Id, ParLevel = par, Quantity = par });
+            var np = o.CountryCode == "NP";
+            db.Staff.AddRange(
+                new Staff { OutletId = o.Id, Name = np ? "Sujan Shrestha" : "Ananya Rao", Role = StaffRole.Manager, HourlyRate = np ? 400 : 300 },
+                new Staff { OutletId = o.Id, Name = np ? "Bibek Thapa" : "Kabir Reddy", Role = StaffRole.Cook, HourlyRate = np ? 210 : 190 },
+                new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
+        }
+        await db.SaveChangesAsync();
+    }
+}

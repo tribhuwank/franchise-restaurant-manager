@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+
+export const metadata: Metadata = { title: "Franchise head office", description: "Head office dashboard for the franchise" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <header>
+          <strong>Franchise head office</strong>
+          <nav>
+            <Link href="/">Today</Link>
+            <Link href="/menu">Central menu</Link>
+          </nav>
+        </header>
+        <main>{children}</main>
+      </body>
+    </html>
+  );
+}

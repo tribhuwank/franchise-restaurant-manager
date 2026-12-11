@@ -1,0 +1,65 @@
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Data;
+
+public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<Outlet> Outlets => Set<Outlet>();
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
+    public DbSet<MenuPrice> MenuPrices => Set<MenuPrice>();
+    public DbSet<OutletMenuExclusion> MenuExclusions => Set<OutletMenuExclusion>();
+    public DbSet<Ingredient> Ingredients => Set<Ingredient>();
+    public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
+    public DbSet<StockLevel> StockLevels => Set<StockLevel>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<Staff> Staff => Set<Staff>();
+    public DbSet<Shift> Shifts => Set<Shift>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Outlet>(e =>
+        {
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.DailyTarget).HasPrecision(12, 2);
+        });
+        b.Entity<MenuItem>().Property(x => x.FoodCostInr).HasPrecision(12, 2);
+        b.Entity<MenuPrice>(e =>
+        {
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Price).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.MenuItemId, x.CountryCode }).IsUnique();
+        });
+        b.Entity<OutletMenuExclusion>().HasKey(x => new { x.OutletId, x.MenuItemId });
+        b.Entity<RecipeLine>().Property(x => x.Quantity).HasPrecision(10, 3);
+        b.Entity<StockLevel>(e =>
+        {
+            e.HasKey(x => new { x.OutletId, x.IngredientId });
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.Property(x => x.ParLevel).HasPrecision(12, 3);
+            e.Ignore(x => x.IsLow);
+        });
+        b.Entity<PurchaseOrder>(e =>
+        {
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.Property(x => x.Status).HasConversion<string>();
+        });
+        b.Entity<Order>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.Property(x => x.Type).HasConversion<string>();
+            e.Property(x => x.Status).HasConversion<string>();
+            e.Property(x => x.Currency).HasMaxLength(3);
+            foreach (var p in new[] { "Subtotal", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<OrderLine>().Property(x => x.UnitPrice).HasPrecision(12, 2);
+        b.Entity<Staff>(e =>
+        {
+            e.Property(x => x.Role).HasConversion<string>();
+            e.Property(x => x.HourlyRate).HasPrecision(10, 2);
+        });
+    }
+}
