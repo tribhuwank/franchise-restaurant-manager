@@ -201,6 +201,15 @@ Orders from Zomato and Swiggy (India) and Foodmandu and Pathao Food (Nepal) are 
 - The payout report (`GET /api/reports/delivery`) gives each outlet's expected payout per app, to check against the app's statement.
 - No live link to the apps yet: Zomato and Swiggy only connect through approved partners such as UrbanPiper, which needs a partner account.
 
+## Nepali and Hindi
+
+The phone app can be used in English, Nepali or Hindi. The EN · नेपाली · हिन्दी buttons sit on the sign-in page and under each screen's title; the choice is kept on that phone.
+
+- Translated: sign-in and passwords, tab names, the POS (including offers, loyalty and delivery apps), the kitchen display and tables with split bills.
+- Still in English: the manager screens (orders, stock, rota, sales, staff, printer), the payment QR, refund and tax invoice sheets, the HQ website, and anything the server sends (menu names, categories, error messages). Receipts stay in English because most receipt printers can't print Devanagari.
+- The words live in `mobile/src/lib/strings.ts`, keyed by the English text. Show text with `const { t } = useT()` and `t('Table {name}', { name })`. `npm test` fails if a `t('...')` has no Nepali or Hindi, or if a translation drops a `{gap}`.
+- The translations are a first draft. Have staff who speak each language read them before launch.
+
 ## API overview
 
 | Area | Endpoints |

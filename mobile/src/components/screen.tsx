@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PasswordForm } from '@/components/password-form';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LangSwitch, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -13,10 +14,11 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
   const { outlets, outlet, select, error, reload } = useOutlet();
   const { user, signOut } = useSession();
   const [changing, setChanging] = useState(false);
+  const { t } = useT();
   const body = error ? (
     <View style={s.center}>
-      <Text style={{ color: c.ink, fontSize: 16, textAlign: 'center' }}>Can't reach the server.{'\n'}{error}</Text>
-      <Btn label="Try again" onPress={reload} />
+      <Text style={{ color: c.ink, fontSize: 16, textAlign: 'center' }}>{t("Can't reach the server.")}{'\n'}{error}</Text>
+      <Btn label={t('Try again')} onPress={reload} />
     </View>
   ) : !outlet ? <ActivityIndicator style={{ marginTop: 40 }} /> : children;
 
@@ -27,13 +29,14 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
           <Text style={s.title}>{title}</Text>
           <View style={{ flexDirection: 'row', gap: 12, flexShrink: 1 }}>
             <Pressable onPress={() => setChanging(true)} accessibilityRole="button" style={s.out}>
-              <Text style={{ color: '#fff', fontSize: 14 }}>Password</Text>
+              <Text style={{ color: '#fff', fontSize: 14 }}>{t('Password')}</Text>
             </Pressable>
             <Pressable onPress={signOut} accessibilityRole="button" style={s.out}>
-              <Text style={{ color: '#fff', fontSize: 14 }}>{user?.displayName} · Sign out</Text>
+              <Text style={{ color: '#fff', fontSize: 14 }}>{user?.displayName} · {t('Sign out')}</Text>
             </Pressable>
           </View>
         </View>
+        <LangSwitch />
         {outlets.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {outlets.map(o => (
             <Pressable key={o.id} onPress={() => select(o.id)} accessibilityRole="button" accessibilityState={{ selected: o.id === outlet?.id }}
@@ -47,9 +50,9 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
       {changing && (
         <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setChanging(false)}>
           <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>Change password</Text>
-            <PasswordForm intro="Other phones signed in as you will be signed out." onDone={() => setChanging(false)} />
-            <Btn label="Close" onPress={() => setChanging(false)} />
+            <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{t('Change password')}</Text>
+            <PasswordForm intro={t('Other phones signed in as you will be signed out.')} onDone={() => setChanging(false)} />
+            <Btn label={t('Close')} onPress={() => setChanging(false)} />
           </ScrollView>
         </Modal>
       )}

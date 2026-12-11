@@ -185,12 +185,12 @@ const SYMBOL: Record<string, string> = { INR: '₹', NPR: 'Rs' };
 export const money = (n: number, currency: string) =>
   `${SYMBOL[currency] ?? currency} ${Math.round(n).toLocaleString('en-IN')}`;
 
-/** Mirrors the API's billing rules, so the cart can show the total before the order is placed. */
+/** Mirrors the API's billing rules, so the cart can show the total before the order is placed. taxNote is a text key: show it with t(taxNote, { amount }). */
 export function billPreview(countryCode: 'NP' | 'IN', menuSum: number) {
   if (countryCode === 'IN') {
     const tax = Math.round(menuSum * 0.05 * 100) / 100;
-    return { total: menuSum + tax, taxNote: `Includes 5% GST of ${money(tax, 'INR')}` };
+    return { total: menuSum + tax, tax, taxNote: 'Includes 5% GST of {amount}' };
   }
   const tax = menuSum - Math.round((menuSum / 1.13) * 100) / 100;
-  return { total: menuSum, taxNote: `Includes 13% VAT of ${money(tax, 'NPR')}. No service charge.` };
+  return { total: menuSum, tax, taxNote: 'Includes 13% VAT of {amount}. No service charge.' };
 }

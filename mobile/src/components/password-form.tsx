@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn } from '@/components/screen';
 import { api } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
 
@@ -9,6 +10,7 @@ import { useColors } from '@/lib/theme';
 export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () => void }) {
   const c = useColors();
   const { adopt } = useSession();
+  const { t } = useT();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
@@ -16,7 +18,7 @@ export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () =>
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    if (next !== again) { setError("The new passwords don't match."); return; }
+    if (next !== again) { setError(t("The new passwords don't match.")); return; }
     setBusy(true);
     setError(null);
     try { await adopt(await api.changePassword(current, next)); onDone?.(); }
@@ -28,14 +30,14 @@ export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () =>
   return (
     <View style={{ gap: 12 }}>
       {intro && <Text style={{ color: c.ink }}>{intro}</Text>}
-      <TextInput style={input} placeholder="Current password" placeholderTextColor={c.mute} secureTextEntry value={current} onChangeText={setCurrent}
+      <TextInput style={input} placeholder={t('Current password')} placeholderTextColor={c.mute} secureTextEntry value={current} onChangeText={setCurrent}
         textContentType="password" autoComplete="current-password" accessibilityLabel="Current password" />
-      <TextInput style={input} placeholder="New password (8 or more characters)" placeholderTextColor={c.mute} secureTextEntry value={next} onChangeText={setNext}
+      <TextInput style={input} placeholder={t('New password (8 or more characters)')} placeholderTextColor={c.mute} secureTextEntry value={next} onChangeText={setNext}
         textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password" />
-      <TextInput style={input} placeholder="New password again" placeholderTextColor={c.mute} secureTextEntry value={again} onChangeText={setAgain}
+      <TextInput style={input} placeholder={t('New password again')} placeholderTextColor={c.mute} secureTextEntry value={again} onChangeText={setAgain}
         textContentType="newPassword" autoComplete="new-password" onSubmitEditing={submit} accessibilityLabel="New password again" />
       {error && <Text style={{ color: c.bad }}>{error}</Text>}
-      <Btn primary label={busy ? 'Saving…' : 'Save new password'} onPress={submit} disabled={busy || !current || !next || !again} />
+      <Btn primary label={busy ? t('Saving…') : t('Save new password')} onPress={submit} disabled={busy || !current || !next || !again} />
     </View>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn } from '@/components/screen';
 import { ApiError, api, MIN_REDEEM, money, offerAmount, POINT_VALUE, type Customer, type Discount, type OfferFields, type Outlet } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { store } from '@/lib/store';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -44,6 +45,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
   const c = useColors();
   const { can } = useSession();
   const [looking, setLooking] = useState(false);
+  const { t } = useT();
   const [note, setNote] = useState<string | null>(null);
   const priced = priceOffer(offer, discounts, menuSum);
 
@@ -53,14 +55,14 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
     try { onChange({ ...offer, member: await api.member(outlet.id, offer.phone) }); }
     catch (e) {
       onChange({ ...offer, member: null, usePoints: false });
-      setNote(e instanceof ApiError && e.status === 404 ? 'New member. They join with this order and start earning points.'
+      setNote(e instanceof ApiError && e.status === 404 ? t('New member. They join with this order and start earning points.')
         : e instanceof Error ? e.message : String(e));
     } finally { setLooking(false); }
   }
 
   return (
     <View style={{ marginBottom: 8 }}>
-      {discounts.length > 0 && <Text style={[s.label, { color: c.ink }]}>Offer</Text>}
+      {discounts.length > 0 && <Text style={[s.label, { color: c.ink }]}>{t('Offer')}</Text>}
       <View style={[s.row, { flexWrap: 'wrap' }]}>
         {discounts.map(d => {
           const on = offer.discountId === d.id;
@@ -69,42 +71,42 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
             <Pressable key={d.id} disabled={locked} accessibilityState={{ selected: on, disabled: locked }}
               onPress={() => onChange({ ...offer, discountId: on ? undefined : d.id })}
               style={[s.chip, { backgroundColor: on ? c.ink : c.card, opacity: locked ? 0.4 : 1 }]}>
-              <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600' }}>{d.name}{locked ? ' · manager' : ''}</Text>
+              <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600' }}>{d.name}{locked ? ` · ${t('manager')}` : ''}</Text>
             </Pressable>
           );
         })}
       </View>
       {priced.ruleBlocked && priced.rule && <Text style={{ color: c.bad, marginBottom: 6 }}>
-        {priced.rule.name} needs a bill of {money(priced.rule.minSpend, outlet.currency)}.</Text>}
+        {t('{name} needs a bill of {amount}.', { name: priced.rule.name, amount: money(priced.rule.minSpend, outlet.currency) })}</Text>}
 
-      <Text style={[s.label, { color: c.ink }]}>Loyalty member</Text>
+      <Text style={[s.label, { color: c.ink }]}>{t('Loyalty member')}</Text>
       <View style={[s.row, { alignItems: 'center' }]}>
         <TextInput value={offer.phone} onChangeText={phone => onChange({ ...offer, phone, member: null, usePoints: false })}
-          placeholder="Mobile number" placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel="Member mobile number"
+          placeholder={t('Mobile number')} placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel="Member mobile number"
           style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
-        <Btn small label={looking ? '…' : 'Find'} onPress={lookup} disabled={looking || offline || offer.phone.trim().length < 10} />
+        <Btn small label={looking ? '…' : t('Find')} onPress={lookup} disabled={looking || offline || offer.phone.trim().length < 10} />
       </View>
       {offer.member ? (
         <View style={{ marginBottom: 6 }}>
-          <Text style={{ color: c.ink }}>{offer.member.name ?? 'Member'} · {offer.member.points} points · {offer.member.visits} visits</Text>
+          <Text style={{ color: c.ink }}>{offer.member.name ?? t('Member')} · {t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
           {offer.member.canRedeem && (
             <Pressable onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} accessibilityRole="checkbox"
               accessibilityState={{ checked: offer.usePoints }} style={[s.chip, { backgroundColor: offer.usePoints ? c.ink : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
               <Text style={{ color: offer.usePoints ? c.bg : c.ink, fontWeight: '600' }}>
-                {offer.usePoints ? `Using ${priced.redeem} points (${money(priced.redeem * POINT_VALUE, outlet.currency)} off)` : 'Use points'}
+                {offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * POINT_VALUE, outlet.currency) }) : t('Use points')}
               </Text>
             </Pressable>
           )}
-          {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>The bill is too small to use {MIN_REDEEM} points.</Text>}
+          {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: MIN_REDEEM })}</Text>}
         </View>
       ) : offer.phone.trim() !== '' && (
         <>
           {note && <Text style={{ color: c.mute, marginBottom: 6 }}>{note}</Text>}
-          <TextInput value={offer.name} onChangeText={name => onChange({ ...offer, name })} placeholder="Name (optional)" placeholderTextColor={c.mute}
+          <TextInput value={offer.name} onChangeText={name => onChange({ ...offer, name })} placeholder={t('Name (optional)')} placeholderTextColor={c.mute}
             accessibilityLabel="Member name" style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card, marginBottom: 6 }]} />
         </>
       )}
-      {priced.discount > 0 && <Text style={{ color: c.ok, fontWeight: '600' }}>Discount {money(priced.discount, outlet.currency)}</Text>}
+      {priced.discount > 0 && <Text style={{ color: c.ok, fontWeight: '600' }}>{t('Discount {amount}', { amount: money(priced.discount, outlet.currency) })}</Text>}
     </View>
   );
 }

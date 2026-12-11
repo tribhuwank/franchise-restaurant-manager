@@ -12,6 +12,7 @@ import { printReceipt } from '@/lib/print';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { loadPrinter, type PrinterSettings } from '@/lib/printer';
+import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -36,6 +37,7 @@ function PosScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
+  const { t } = useT();
   const discounts = useDiscounts(outlet?.id);
   const [offer, setOffer] = useState<OfferState>(emptyOffer);
   // Delivery app orders: the app has been paid, so there's no payment to take here.
@@ -55,7 +57,7 @@ function PosScreen() {
   // Prints the receipt for a paid order when the printer is set to print every order. Cash orders can open the drawer.
   const autoPrint = (o: { outletId: number; id: number; paymentMethod: string }) => {
     if (printer?.autoPrint) printReceipt(o.outletId, o.id, { openDrawer: o.paymentMethod === 'Cash' })
-      .catch(e => Alert.alert('Receipt not printed', e instanceof Error ? e.message : String(e)));
+      .catch(e => Alert.alert(t('Receipt not printed'), e instanceof Error ? e.message : String(e)));
   };
   // Wallets and UPI need the internet to confirm the payment, so only cash and card are offered offline.
   const net = useNetworkState();
@@ -79,7 +81,7 @@ function PosScreen() {
   const cats = useMemo(() => [...new Set(menu.map(m => m.category))], [menu]);
   const lines = Object.entries(cart).map(([id, qty]) => ({ item: menu.find(m => m.id === +id)!, qty })).filter(l => l.item);
   const sum = lines.reduce((a, l) => a + l.item.price * l.qty, 0);
-  if (!outlet) return <Screen title="New order">{null}</Screen>;
+  if (!outlet) return <Screen title={t('New order')}>{null}</Screen>;
   // Table rounds carry no offers: those go on the table's bill.
   const fromApp = !tabId && type === 'Delivery' && channel ? channels.find(x => x.code === channel) ?? null : null;
   const priced = priceOffer(tabId || fromApp ? emptyOffer : offer, discounts, sum);
@@ -107,7 +109,7 @@ function PosScreen() {
         const table = params.table;
         leaveTable();
         setLast(null);
-        setNote(o ? `Round for table ${table} sent to the kitchen.` : `Round for table ${table} saved on this phone. It goes to the kitchen when the connection is back.`);
+        setNote(o ? t('Round for table {name} sent to the kitchen.', { name: table ?? '' }) : t('Round for table {name} saved on this phone. It goes to the kitchen when the connection is back.', { name: table ?? '' }));
         router.navigate({ pathname: '/tables', params: { open: String(tabId) } });
         return;
       }
@@ -115,33 +117,34 @@ function PosScreen() {
       setLast(o ? { outletId: o.outletId, id: o.id, number: o.number } : null);
       if (o) autoPrint(o);
       setNote(o
-        ? `Order #${o.number} sent to the kitchen · ${money(o.total, o.currency)} by ${o.paymentMethod}${o.pointsEarned ? ` · ${o.pointsEarned} points earned` : ''}`
-        : 'Saved on this phone. It goes to the kitchen as soon as the connection is back.');
+        ? t('Order #{n} sent to the kitchen · {amount} by {method}', { n: o.number, amount: money(o.total, o.currency), method: t(o.paymentMethod) })
+          + (o.pointsEarned ? ` · ${t('{n} points earned', { n: o.pointsEarned })}` : '')
+        : t('Saved on this phone. It goes to the kitchen as soon as the connection is back.'));
     } catch (e) {
-      Alert.alert('Order not saved', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Order not saved'), e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
   }
 
   return (
-    <Screen title={tabId ? `Table ${params.table}` : 'New order'}>
+    <Screen title={tabId ? t('Table {name}', { name: params.table ?? '' }) : t('New order')}>
       {tabId && (
         <View style={[s.outbox, { borderColor: c.ink, backgroundColor: c.soft }]}>
-          <Text style={{ color: c.ink, fontWeight: '700' }}>Adding a round to table {params.table}. It goes to the kitchen now and is paid on the table's bill.</Text>
-          <Text onPress={leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>Back to a counter order</Text>
+          <Text style={{ color: c.ink, fontWeight: '700' }}>{t("Adding a round to table {name}. It goes to the kitchen now and is paid on the table's bill.", { name: params.table ?? '' })}</Text>
+          <Text onPress={leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>{t('Back to a counter order')}</Text>
         </View>
       )}
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
       {last && (
         <View style={{ marginBottom: 12, gap: 8 }}>
-          <Btn label={`Print receipt for #${last.number}`} onPress={() =>
-            printReceipt(last.outletId, last.id).catch(e => Alert.alert('Not printed', e instanceof Error ? e.message : String(e)))} />
-          <Btn label={`Tax invoice for #${last.number}`} onPress={() => setInvoicing(true)} />
+          <Btn label={t('Print receipt for #{n}', { n: last.number })} onPress={() =>
+            printReceipt(last.outletId, last.id).catch(e => Alert.alert(t('Not printed'), e instanceof Error ? e.message : String(e)))} />
+          <Btn label={t('Tax invoice for #{n}', { n: last.number })} onPress={() => setInvoicing(true)} />
         </View>
       )}
       {last && invoicing && <InvoiceSheet outletId={last.outletId} orderId={last.id} orderNumber={last.number}
         countryCode={outlet.countryCode} onClose={() => setInvoicing(false)} />}
       <Text onPress={() => router.push('/printer')} accessibilityRole="link" style={{ color: c.mute, marginBottom: 8 }}>
-        🖨 {printer ? `${printer.name}${printer.autoPrint ? ' · prints every order' : ''}` : 'No receipt printer · set one up'}
+        🖨 {printer ? `${printer.name}${printer.autoPrint ? ` · ${t('prints every order')}` : ''}` : t('No receipt printer · set one up')}
       </Text>
       <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
@@ -156,27 +159,27 @@ function PosScreen() {
           <Pressable key={m.id} disabled={!m.available} onPress={() => add(m.id, 1)}
             style={({ pressed }) => [s.item, { backgroundColor: c.soft, opacity: !m.available ? 0.4 : pressed ? 0.75 : 1 }]}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{m.name}</Text>
-            <Text style={{ color: c.mute }}>{m.available ? money(m.price, m.currency) : 'Not sold here'}</Text>
+            <Text style={{ color: c.mute }}>{m.available ? money(m.price, m.currency) : t('Not sold here')}</Text>
             {cart[m.id] ? <Text style={[s.badge, { backgroundColor: c.red }]}>{cart[m.id]}</Text> : null}
           </Pressable>
         ))}
       </View>
 
       <View style={[s.cart, { backgroundColor: c.soft }]}>
-        <Text style={[s.h, { color: c.ink }]}>Current order</Text>
-        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={l} on={type === k} onPress={() => setType(k)} />)}</View>}
+        <Text style={[s.h, { color: c.ink }]}>{t('Current order')}</Text>
+        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={t(l)} on={type === k} onPress={() => setType(k)} />)}</View>}
         {!tabId && type === 'Delivery' && channels.length > 0 && (
           <View style={{ marginBottom: 8 }}>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
-              <Seg label="Our delivery" on={!channel} onPress={() => setChannel(null)} />
+              <Seg label={t('Our delivery')} on={!channel} onPress={() => setChannel(null)} />
               {channels.map(x => <Seg key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
             </View>
-            {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={`${fromApp.name} order number`}
+            {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={t('{app} order number', { app: fromApp.name })}
               placeholderTextColor={c.mute} accessibilityLabel="Delivery app order number" autoCapitalize="characters"
               style={{ minHeight: 44, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
           </View>
         )}
-        {lines.length === 0 && <Text style={{ color: c.mute, paddingVertical: 12 }}>Tap items to add them.</Text>}
+        {lines.length === 0 && <Text style={{ color: c.mute, paddingVertical: 12 }}>{t('Tap items to add them.')}</Text>}
         {lines.map(l => (
           <View key={l.item.id} style={s.line}>
             <Text style={{ color: c.ink, flex: 1 }}>{l.item.name}</Text>
@@ -187,31 +190,31 @@ function PosScreen() {
           </View>
         ))}
         <View style={s.total}>
-          <Text style={[s.h, { color: c.ink }]}>Total</Text>
+          <Text style={[s.h, { color: c.ink }]}>{t('Total')}</Text>
           <Text style={[s.h, { color: c.ink }]}>{money(bill.total, outlet.currency)}</Text>
         </View>
-        <Text style={{ color: c.mute, marginBottom: 12 }}>{bill.taxNote}</Text>
-        {fromApp && <Text style={{ color: c.mute, marginBottom: 8 }}>Paid through {fromApp.name}.{fromApp.collectsTax ? ` ${fromApp.name} pays the GST on this order.` : ''}</Text>}
+        <Text style={{ color: c.mute, marginBottom: 12 }}>{t(bill.taxNote, { amount: money(bill.tax, outlet.currency) })}</Text>
+        {fromApp && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('Paid through {app}.', { app: fromApp.name })}{fromApp.collectsTax ? ` ${t('{app} pays the GST on this order.', { app: fromApp.name })}` : ''}</Text>}
         {!tabId && !fromApp && <>
           <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} />
-          <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Payment</Text>
+          <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>{t('Payment')}</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
-            {outlet.paymentMethods.map(p => <Seg key={p} label={p} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
+            {outlet.paymentMethods.map(p => <Seg key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
           </View>
-          {offline && <Text style={{ color: c.mute, marginBottom: 8 }}>Offline: cash and card only.</Text>}
+          {offline && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('Offline: cash and card only.')}</Text>}
         </>}
         <View style={[s.row, { marginTop: 12 }]}>
-          <Btn label="Clear" onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? 'Sending…' : tabId ? 'Send round to kitchen' : fromApp ? `Send ${fromApp.name} order to kitchen` : IMMEDIATE.includes(pay) ? 'Send to kitchen' : `Take payment by ${pay}`} onPress={send}
+          <Btn label={t('Clear')} onPress={() => setCart({})} disabled={!lines.length || busy} />
+          <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
             disabled={!lines.length || busy || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {
         setPaying(null);
-        if (o.status === 'Cancelled') { setNote(`Order #${o.number} cancelled.`); return; }
+        if (o.status === 'Cancelled') { setNote(t('Order #{n} cancelled.', { n: o.number })); return; }
         setLast({ outletId: o.outletId, id: o.id, number: o.number });
         autoPrint(o);
-        setNote(`Order #${o.number} paid by ${o.paymentMethod} and sent to the kitchen · ${money(o.total, o.currency)}`);
+        setNote(t('Order #{n} paid by {method} and sent to the kitchen · {amount}', { n: o.number, method: t(o.paymentMethod), amount: money(o.total, o.currency) }));
       }} />}
     </Screen>
   );
@@ -221,13 +224,14 @@ function PosScreen() {
 function OutboxPanel({ outletId }: { outletId: number }) {
   const c = useColors();
   const { pending, online, retryNow, discard } = useOutbox();
+  const { t } = useT();
   const mine = pending.filter(p => p.outletId === outletId);
   if (!mine.length) return null;
   const waiting = mine.filter(p => p.state === 'waiting').length;
   return (
     <View style={[s.outbox, { borderColor: c.red, backgroundColor: c.soft }]}>
       <Text style={{ color: c.ink, fontWeight: '700', marginBottom: 6 }}>
-        {waiting ? `${waiting} ${waiting === 1 ? 'order' : 'orders'} waiting to send${online ? '' : ' · offline'}` : 'Orders that need attention'}
+        {waiting ? `${waiting === 1 ? t('1 order waiting to send') : t('{n} orders waiting to send', { n: waiting })}${online ? '' : ` · ${t('offline')}`}` : t('Orders that need attention')}
       </Text>
       {mine.map(p => (
         <View key={p.clientOrderId} style={s.line}>
@@ -235,10 +239,10 @@ function OutboxPanel({ outletId }: { outletId: number }) {
             {shortCode(p.clientOrderId)} · {p.summary.map(x => `${x.quantity}× ${x.name}`).join(', ')} · {money(p.total, p.currency)}
             {p.error ? `\n${p.error}` : ''}
           </Text>
-          {p.state === 'failed' && <Btn small label="Discard" onPress={() => discard(p.clientOrderId)} />}
+          {p.state === 'failed' && <Btn small label={t('Discard')} onPress={() => discard(p.clientOrderId)} />}
         </View>
       ))}
-      <View style={{ marginTop: 8 }}><Btn small label="Send now" onPress={retryNow} /></View>
+      <View style={{ marginTop: 8 }}><Btn small label={t('Send now')} onPress={retryNow} /></View>
     </View>
   );
 }
