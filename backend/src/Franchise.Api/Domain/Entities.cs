@@ -384,3 +384,47 @@ public class LoyaltyEntry
     public required string Reason { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>What a franchised outlet pays head office. Rates are shares of net sales before tax.</summary>
+public class FranchiseAgreement
+{
+    public int OutletId { get; set; }
+    public required string FranchiseeName { get; set; }
+    public decimal RoyaltyRate { get; set; }
+    /// <summary>Contribution to the shared marketing fund.</summary>
+    public decimal MarketingRate { get; set; }
+    /// <summary>Fixed fee each month, in the outlet's currency (for example software and support).</summary>
+    public decimal MonthlyFee { get; set; }
+    /// <summary>Tax head office charges on these fees: GST in India, VAT in Nepal. Confirm the rate with an accountant.</summary>
+    public decimal FeeTaxRate { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+}
+
+public enum StatementStatus { Draft, Issued, Paid }
+
+/// <summary>One outlet's royalty bill for one calendar month on its local clock.</summary>
+public class RoyaltyStatement
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    /// <summary>First day of the month.</summary>
+    public DateOnly Month { get; set; }
+    public required string Currency { get; set; }
+    public int Orders { get; set; }
+    /// <summary>Sales before tax, less refunds before tax.</summary>
+    public decimal NetSales { get; set; }
+    public decimal RoyaltyRate { get; set; }
+    public decimal Royalty { get; set; }
+    public decimal MarketingRate { get; set; }
+    public decimal Marketing { get; set; }
+    public decimal Fee { get; set; }
+    public decimal FeeTaxRate { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Total { get; set; }
+    public StatementStatus Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? IssuedAt { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
+    public string? PaymentReference { get; set; }
+}

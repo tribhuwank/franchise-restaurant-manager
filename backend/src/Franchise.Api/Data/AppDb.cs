@@ -28,6 +28,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
+    public DbSet<FranchiseAgreement> Agreements => Set<FranchiseAgreement>();
+    public DbSet<RoyaltyStatement> RoyaltyStatements => Set<RoyaltyStatement>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -82,6 +84,24 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(20);
             e.Property(x => x.Area).HasMaxLength(30);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<FranchiseAgreement>(e =>
+        {
+            e.HasKey(x => x.OutletId);
+            e.HasOne<Outlet>().WithOne().HasForeignKey<FranchiseAgreement>(x => x.OutletId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.FranchiseeName).HasMaxLength(120);
+            foreach (var p in new[] { "RoyaltyRate", "MarketingRate", "FeeTaxRate" }) e.Property(p).HasPrecision(6, 4);
+            e.Property(x => x.MonthlyFee).HasPrecision(12, 2);
+        });
+        b.Entity<RoyaltyStatement>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Month }).IsUnique();
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.PaymentReference).HasMaxLength(80);
+            foreach (var p in new[] { "RoyaltyRate", "MarketingRate", "FeeTaxRate" }) e.Property(p).HasPrecision(6, 4);
+            foreach (var p in new[] { "NetSales", "Royalty", "Marketing", "Fee", "Tax", "Total" }) e.Property(p).HasPrecision(14, 2);
         });
         b.Entity<Discount>(e =>
         {

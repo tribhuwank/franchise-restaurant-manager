@@ -178,6 +178,14 @@ Head office sets up offers on the web **Offers** page: a percent off (with an op
 - Members earn 1 point for every 100 rupees paid, once the bill is paid. They spend at least 100 points at a time, each worth 1 rupee off. Using points needs a connection; earning works offline.
 - A cancelled unpaid bill gives back the points spent on it. A refund takes back the points it earned, in proportion.
 
+## Royalties and fees
+
+Each franchised outlet has terms: royalty and marketing fund as shares of net sales, a fixed monthly fee, and the tax head office charges on those (18% GST in India and 13% VAT in Nepal to start; confirm with your accountant). Head office sets them with `PUT /api/outlets/{id}/agreement`.
+
+- On the web **Royalties** page, pick a finished month and work out statements. Net sales are sales before tax on the outlet's local calendar, less refunds before tax, so they match the sales report. Table rounds, cancelled and unpaid orders don't count.
+- Drafts are worked out again each time. **Issue** fixes a statement and shows it to that outlet's manager (`GET /api/outlets/{id}/royalties`). **Mark paid** records the payment reference.
+- Totals across countries are shown in INR at the fixed rate.
+
 ## API overview
 
 | Area | Endpoints |
@@ -193,6 +201,7 @@ Head office sets up offers on the web **Offers** page: a percent off (with an op
 | Payments | `POST /api/outlets/{id}/orders/{orderId}/payment/check`, `.../payment/retry`, `.../payment/settle`. Customer pages under `/pay/...` |
 | Tables | `GET/POST /api/outlets/{id}/tables`, `PUT .../tables/{tableId}`, `POST .../tables/{tableId}/tabs`, `GET/PUT .../tabs/{tabId}`, `POST .../tabs/{tabId}/bills`, `POST .../tabs/{tabId}/close`. Rounds are `POST .../orders` with `paymentMethod: "Tab"` and `tabId` |
 | Offers and loyalty | `GET/POST /api/discounts`, `PUT /api/discounts/{id}`, `GET /api/customers` (head office). `GET /api/outlets/{id}/discounts`, `GET .../customers/lookup?phone=`, `GET .../customers/{customerId}/history`. Orders and table bills take `discountId`, `customerPhone`, `customerName`, `redeemPoints` |
+| Royalties | `GET /api/agreements`, `PUT /api/outlets/{id}/agreement`, `POST /api/royalties/generate`, `GET /api/royalties?month=`, `POST /api/royalties/{id}/issue`, `.../paid`, `GET /api/outlets/{id}/royalties` (manager) |
 | Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
@@ -204,6 +213,7 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 ## Not built yet
 
 - Password reset by SMS or email (needs a provider).
+- Editing franchise terms on the web page (they are set through the API for now), and withholding tax on royalty payments.
 - Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
 - Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.

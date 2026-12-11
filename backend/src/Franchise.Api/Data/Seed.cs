@@ -74,6 +74,11 @@ public static class Seed
                 new Staff { OutletId = o.Id, Name = np ? "Bibek Thapa" : "Kabir Reddy", Role = StaffRole.Cook, HourlyRate = np ? 210 : 190 },
                 new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
             db.Tables.AddRange(DefaultTables(o.Id));
+            db.Agreements.Add(new FranchiseAgreement
+            {
+                OutletId = o.Id, FranchiseeName = $"{o.City} Foods Pvt Ltd", RoyaltyRate = 0.06m, MarketingRate = 0.02m,
+                MonthlyFee = np ? 15000 : 10000, FeeTaxRate = np ? 0.13m : 0.18m, StartDate = new DateOnly(2026, 1, 1),
+            });
         }
         db.Discounts.AddRange(
             new Discount { Name = "Staff meal 50%", Kind = DiscountKind.Percent, Value = 50, ManagerOnly = true },
