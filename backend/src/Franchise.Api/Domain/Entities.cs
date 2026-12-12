@@ -141,6 +141,12 @@ public class DeliveryZone
     public int Minutes { get; set; } = 45;
     public bool Active { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>The area drawn on the map, as JSON [[lat,lng],…]. Null when it isn't drawn.</summary>
+    public string? Shape { get; set; }
+    /// <summary>Furthest road distance from the outlet this area covers.</summary>
+    public double? MaxKm { get; set; }
+    /// <summary>Added to Fee for each road km, when the customer's spot is known.</summary>
+    public decimal FeePerKm { get; set; }
 }
 
 public enum DeliveryStatus { Waiting, Assigned, OnTheWay, Delivered, Failed }

@@ -1,6 +1,7 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@/components/live-map";
 import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopOutlet, type Track } from "@/lib/shop";
 
 type Basket = Record<number, number>;
@@ -66,10 +67,26 @@ export default function OrderPage() {
   // Ask the server for the exact bill whenever the basket or area changes.
   useEffect(() => {
     if (!outlet || step !== "checkout" || lines.length === 0) return;
-    const t = setTimeout(() => shop<Quote>(`/outlets/${outlet.id}/quote`, { method: "POST", body: { lines, zoneId: delivery ? zoneId : null } })
-      .then(setQuote).catch(e => setError(e.message)), 250);
+    const at = delivery && spot ? { latitude: spot.lat, longitude: spot.lng } : {};
+    const t = setTimeout(() => shop<Quote>(`/outlets/${outlet.id}/quote`, { method: "POST", body: { lines, zoneId: delivery ? zoneId : null, ...at } })
+      .then(q => {
+        setQuote(q);
+        // With a spot shared, the area is the one the spot is in.
+        if (delivery && spot && q.zoneId !== null && q.zoneId !== zoneId) setZoneId(q.zoneId);
+      }).catch(e => setError(e.message)), 250);
     return () => clearTimeout(t);
-  }, [outlet, step, lines, zoneId, delivery]);
+  }, [outlet, step, lines, zoneId, delivery, spot]);
+
+  const mapped = !!outlet && outlet.latitude !== null && outlet.longitude !== null && outlet.zones.some(z => z.shape || z.maxKm);
+  const areas = useMemo<MapArea[]>(() => !outlet || outlet.latitude === null || outlet.longitude === null ? [] : outlet.zones.map((z, i) => ({
+    label: z.name, color: AREA_COLORS[i % AREA_COLORS.length], points: z.shape,
+    center: [outlet.latitude!, outlet.longitude!] as [number, number], radiusKm: z.maxKm ? z.maxKm / 1.4 : null })), [outlet]);
+  const pins = useMemo<MapPin[]>(() => {
+    const p: MapPin[] = [];
+    if (outlet?.latitude != null && outlet.longitude != null) p.push({ lat: outlet.latitude, lng: outlet.longitude, kind: "outlet", label: outlet.name });
+    if (spot) p.push({ lat: spot.lat, lng: spot.lng, kind: "drop", label: "You" });
+    return p;
+  }, [outlet, spot]);
 
   if (error && !outlet) return <p className="err">{error}</p>;
   if (!outlet) return <p className="muted">Loading the menu…</p>;
@@ -164,12 +181,19 @@ export default function OrderPage() {
         {(["Delivery", "Pickup"] as const).map(t => <button key={t} className={`chip ${type === t ? "on" : ""}`} onClick={() => setType(t)}>{t === "Delivery" ? "Deliver to me" : "I'll pick it up"}</button>)}
       </div>
       {delivery && (outlet.zones.length === 0 ? <p className="err">This restaurant isn&apos;t delivering right now. Choose pickup.</p> : <>
-        <p className="muted">How far are you from {outlet.name}?</p>
+        {mapped && <>
+          <p className="muted">Tap the map where we should deliver, or share your location. We&apos;ll pick your area and charge.</p>
+          <LiveMap pins={pins} areas={areas} height={240} label="Tap where we should deliver" onPick={(lat, lng) => { setSpot({ lat, lng }); setLocating(null); }} />
+          {spot && quote && (quote.zoneId !== null
+            ? <p className="muted">📍 Your spot is in <b>{outlet.zones.find(z => z.id === quote.zoneId)?.name}</b>{quote.km !== null ? `, about ${quote.km} km by road` : ""}.</p>
+            : quote.problem && <p className="err">{quote.problem}</p>)}
+        </>}
+        <p className="muted">{mapped ? "Or pick your area:" : `How far are you from ${outlet.name}?`}</p>
         {outlet.zones.map(z => (
           <label key={z.id} className={`radio ${zoneId === z.id ? "on" : ""}`}>
             <input type="radio" name="zone" checked={zoneId === z.id} onChange={() => setZoneId(z.id)} style={{ width: "auto", minHeight: 0 }} />
             <span style={{ flex: 1 }}>{z.name}<br /><span className="muted">About {z.minutes} min · minimum {money(z.minOrder)}</span></span>
-            <b>{z.fee > 0 ? money(z.fee) : "Free"}</b>
+            <b>{z.fee > 0 || z.feePerKm > 0 ? `${money(z.fee)}${z.feePerKm > 0 ? ` + ${money(z.feePerKm)}/km` : ""}` : "Free"}</b>
           </label>
         ))}
         {account && account.addresses.length > 0 && <>

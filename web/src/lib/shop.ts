@@ -3,12 +3,15 @@ import { API_URL } from "@/lib/api";
 // The customer website. No sign-in: the API's /api/shop endpoints are public.
 export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean };
 export type ShopItem = { id: number; name: string; category: string; price: number };
-export type ShopZone = { id: number; name: string; fee: number; minOrder: number; minutes: number };
+export type ShopZone = { id: number; name: string; fee: number; minOrder: number; minutes: number;
+  shape: [number, number][] | null; maxKm: number | null; feePerKm: number };
 export type ShopOutlet = ShopOutletSummary & {
   currency: string; taxMode: "Inclusive" | "Exclusive"; taxRate: number; taxName: string;
   menu: ShopItem[]; zones: ShopZone[]; paymentMethods: string[]; tipChoices: number[] | null;
+  latitude: number | null; longitude: number | null;
 };
-export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null };
+export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null;
+  zoneId: number | null; km: number | null };
 export type Track = {
   code: string; outletId: number; outletName: string; outletCity: string; outletPhone: string | null; number: number; type: "Delivery" | "Pickup"; status: string;
   currency: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];

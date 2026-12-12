@@ -316,3 +316,11 @@ when both positions are known.
 - Customers can tip on the website at checkout (Delivery only; choices Rs 20/50/100 or ₹10/20/50, capped at Rs 1,000 / ₹500, all placeholders). The tip is not on the bill or invoice and carries no tax, but it is paid with the order: payments and cash to collect are Total + Tip. A refund only reverses tax on the part up to the invoice total.
 - Riders hand in all the cash they collect (tips included); the outlet pays riders their delivery pay and tips through a payout (`POST /api/outlets/{id}/riders/{userId}/payouts`), recorded with the method (Cash, Bank, eSewa, Khalti, UPI). Payouts are records only; no money is sent from the app.
 - Riders see "My pay" on their Deliveries tab. HQ sees pay, tips, paid and owed per rider on the web Delivery page (`GET /api/reports/rider-pay`).
+
+### Delivery areas on the map
+
+- Head office draws each outlet's delivery areas on the HQ web **Delivery areas** page: click the map to add corners, and/or set a furthest road distance. Areas are checked in their order; the first that contains the customer's spot wins.
+- An area's charge can add an amount per road km (straight-line × 1.4 from the outlet), rounded to whole rupees, when the customer's spot is known. Without a spot (for example orders taken at the till, including offline), the flat charge applies, the same as before.
+- On the website checkout, customers tap the map or share their location; the quote picks their area and charge, or says the spot is outside every area. An order whose picked area doesn't contain the shared spot is refused.
+- Managers can still add areas and change charges, per-km amounts and the distance limit on the phone; only head office draws shapes.
+- Tiles come from OpenStreetMap by default; set `NEXT_PUBLIC_MAP_TILES` for a paid tile service at higher traffic.

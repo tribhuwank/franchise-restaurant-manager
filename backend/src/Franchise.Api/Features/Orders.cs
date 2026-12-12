@@ -111,8 +111,20 @@ public static class Orders
         string? deliveryPhone = null;
         if (own)
         {
-            zone = req.DeliveryZoneId is int zid ? await db.DeliveryZones.SingleOrDefaultAsync(z => z.Id == zid && z.OutletId == outletId && z.Active) : null;
-            if (zone is null) errors.Add("Pick the delivery area.");
+            var geo = Geo.Valid(req.DeliveryLatitude, req.DeliveryLongitude);
+            if (req.DeliveryZoneId is int zid)
+            {
+                zone = await db.DeliveryZones.SingleOrDefaultAsync(z => z.Id == zid && z.OutletId == outletId && z.Active);
+                // An area drawn on the map must contain the customer's spot, when they shared one.
+                if (zone is not null && geo && Areas.Mapped(zone) && !Areas.Covers(zone, outlet, req.DeliveryLatitude!.Value, req.DeliveryLongitude!.Value))
+                    errors.Add($"That spot is outside {zone.Name}. Pick the area it's in.");
+            }
+            else if (geo)
+            {
+                zone = Areas.Find(await db.DeliveryZones.Where(z => z.OutletId == outletId).ToListAsync(), outlet, req.DeliveryLatitude!.Value, req.DeliveryLongitude!.Value);
+                if (zone is null) errors.Add("We don't deliver to that spot yet. Choose pickup, or call the restaurant.");
+            }
+            if (zone is null && (req.DeliveryZoneId is not null || !geo)) errors.Add("Pick the delivery area.");
             if (string.IsNullOrWhiteSpace(req.DeliveryAddress) || req.DeliveryAddress.Trim().Length is < 5 or > 200) errors.Add("Enter the delivery address.");
             if (req.DeliveryNote?.Trim().Length > 200) errors.Add("Keep the directions under 200 characters.");
             deliveryPhone = Loyalty.NormalizePhone(outlet.CountryCode, req.CustomerPhone);
@@ -144,13 +156,15 @@ public static class Orders
             new OfferRequest(req.DiscountId, req.CustomerPhone, req.CustomerName, req.RedeemPoints), now);
         if (priced is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = [offerError!] });
         var totals = priced.Totals;
+        decimal deliveryFee = 0;
         if (zone is not null)
         {
             var basis = country.TaxMode == TaxMode.Inclusive ? totals.Total : totals.Subtotal;
             if (basis < zone.MinOrder)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [$"Delivery to {zone.Name} needs an order of at least {zone.MinOrder:0.##} {country.Currency}."] });
             // The delivery charge is taxed like the food it brings.
-            if (zone.Fee > 0) totals = Billing.Calculate(country, basis + zone.Fee);
+            deliveryFee = Areas.Fee(zone, outlet, req.DeliveryLatitude, req.DeliveryLongitude);
+            if (deliveryFee > 0) totals = Billing.Calculate(country, basis + deliveryFee);
         }
         if (totals.Total == 0 && !round && !PaymentService.IsImmediate(req.PaymentMethod))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
@@ -169,7 +183,7 @@ public static class Orders
             Channel = channel?.Code, ChannelOrderId = req.ChannelOrderId?.Trim(), TaxPaidByPlatform = channel?.CollectsTax == true,
             Commission = channel is null ? 0 : Math.Round(totals.Subtotal * channel.CommissionRate, 2, MidpointRounding.AwayFromZero),
             Status = immediate ? OrderStatus.New : OrderStatus.AwaitingPayment,
-            Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total, DeliveryFee = zone?.Fee ?? 0,
+            Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total, DeliveryFee = deliveryFee,
             CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             TrackingCode = online?.TrackingCode ?? (zone is not null ? Shop.NewCode() : null), Online = online is not null,
             ContactName = online?.Name, ContactPhone = online?.Phone, AccountId = online?.AccountId, Tip = zone is null ? 0 : online?.Tip ?? 0,

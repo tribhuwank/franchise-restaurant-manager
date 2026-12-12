@@ -94,6 +94,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Note).HasMaxLength(200);
             foreach (var p in new[] { "Pay", "Tips", "Total" }) e.Property(p).HasPrecision(12, 2); });
         b.Entity<Order>().Property(x => x.Tip).HasPrecision(12, 2);
+        b.Entity<DeliveryZone>(e => { e.Property(x => x.FeePerKm).HasPrecision(12, 2); e.Property(x => x.Shape).HasMaxLength(4000); });
         b.Entity<Outlet>(e => { e.Property(x => x.RiderBasePay).HasPrecision(12, 2); e.Property(x => x.RiderPerKm).HasPrecision(12, 2); });
         b.Entity<Order>(e =>
         {

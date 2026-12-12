@@ -112,7 +112,9 @@ export type WasteList = { currency: string; cost: number; unpricedEntries: numbe
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
 
 export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
-export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number };
+export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number;
+  /** Drawn on the head office website; the phone keeps it as it is. */
+  shape?: [number, number][] | null; maxKm?: number | null; feePerKm?: number };
 export type DeliveryStatus = 'Waiting' | 'Assigned' | 'OnTheWay' | 'Delivered' | 'Failed';
 export type Delivery = {
   id: number; orderId: number; orderNumber: number; orderStatus: OrderStatus; items: string; total: number; currency: string; paymentMethod: string;

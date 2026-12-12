@@ -60,3 +60,4 @@ td.num, th.num { white-space: nowrap; }
 .live-map .pin { background: none; border: 0; }
 .live-map .pin span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-size: 19px; }
 .live-map .pin .pin-rider { background: #8a3d14; }
+.live-map.pickable { cursor: crosshair; }

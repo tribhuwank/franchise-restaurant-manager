@@ -12,13 +12,16 @@ namespace Franchise.Api.Features;
 
 public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open);
 public record ShopMenuItem(int Id, string Name, string Category, decimal Price);
-public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes);
+public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes,
+    IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0);
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
     string TaxMode, decimal TaxRate, string TaxName, IReadOnlyList<ShopMenuItem> Menu, IReadOnlyList<ShopZone> Zones, IReadOnlyList<string> PaymentMethods,
     /// <summary>Tip amounts offered at checkout for delivery; the rider gets all of it.</summary>
-    IReadOnlyList<decimal>? TipChoices = null);
-public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId);
-public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem);
+    IReadOnlyList<decimal>? TipChoices = null, double? Latitude = null, double? Longitude = null);
+public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId, double? Latitude = null, double? Longitude = null);
+public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem,
+    /// <summary>The area the customer's spot is in (picked for them when they shared a spot), and its road distance.</summary>
+    int? ZoneId = null, double? Km = null);
 /// <param name="Type">"Delivery" or "Pickup".</param>
 public record ShopOrderRequest(string Type, List<OrderLineRequest> Lines, string Name, string Phone, string PaymentMethod,
     int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null, double? Latitude = null, double? Longitude = null, decimal Tip = 0);
@@ -151,10 +154,10 @@ public static class Shop
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             var c = Countries.Get(o.CountryCode);
-            var zones = await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee)
-                .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes)).ToListAsync();
+            var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
+                .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
             return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(o.CountryCode)));
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(o.CountryCode), o.Latitude, o.Longitude));
         });
 
         // The bill before ordering, worked out the same way the till does.
@@ -167,12 +170,20 @@ public static class Shop
             var lines = req.Lines ?? [];
             if (lines.Any(l => l.Quantity < 1 || !menu.ContainsKey(l.MenuItemId))) return Problem("lines", "Something in your basket isn't available now.");
             var items = lines.Sum(l => menu[l.MenuItemId].Price * l.Quantity);
+            var geo = Geo.Valid(req.Latitude, req.Longitude);
             DeliveryZone? zone = req.ZoneId is int zid ? await db.DeliveryZones.SingleOrDefaultAsync(z => z.Id == zid && z.OutletId == outletId && z.Active) : null;
             if (req.ZoneId is not null && zone is null) return Problem("zone", "We don't deliver to that area from here.");
-            var fee = zone?.Fee ?? 0;
+            string? problem = null;
+            if (geo && (zone is null || (Areas.Mapped(zone) && !Areas.Covers(zone, o, req.Latitude!.Value, req.Longitude!.Value))))
+            {
+                // The customer shared a spot: the area is the one it's in.
+                zone = Areas.Find(await db.DeliveryZones.Where(z => z.OutletId == outletId).ToListAsync(), o, req.Latitude!.Value, req.Longitude!.Value);
+                if (zone is null) problem = "We don't deliver to that spot yet. Choose pickup, or call the restaurant.";
+            }
+            var fee = zone is null ? 0 : Areas.Fee(zone, o, req.Latitude, req.Longitude);
             var t = Billing.Calculate(c, items + fee);
-            var problem = zone is not null && items < zone.MinOrder ? $"Delivery to {zone.Name} needs an order of at least {zone.MinOrder:0.##} {c.Currency}." : null;
-            return Results.Ok(new ShopQuote(items, fee, t.Subtotal, t.Tax, t.Total, c.Currency, problem));
+            problem ??= zone is not null && items < zone.MinOrder ? $"Delivery to {zone.Name} needs an order of at least {zone.MinOrder:0.##} {c.Currency}." : null;
+            return Results.Ok(new ShopQuote(items, fee, t.Subtotal, t.Tax, t.Total, c.Currency, problem, zone?.Id, Areas.RoadKm(o, req.Latitude, req.Longitude)));
         });
 
         g.MapPost("/outlets/{outletId:int}/orders", async (int outletId, ShopOrderRequest req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,

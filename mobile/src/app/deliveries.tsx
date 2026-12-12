@@ -210,7 +210,7 @@ export default function Deliveries() {
           {zones.map(z => (
             <Pressable key={z.id} onPress={() => setEditing(z)} accessibilityRole="button" style={[s.between, { paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line, opacity: z.active ? 1 : 0.5 }]}>
               <Text style={{ color: c.ink, fontWeight: '600', flex: 1 }}>{z.name}</Text>
-              <Text style={{ color: c.mute }}>{money(z.fee, outlet.currency)} · {t('min {amount}', { amount: money(z.minOrder, outlet.currency) })} · {t('{n} min', { n: z.minutes })}</Text>
+              <Text style={{ color: c.mute }}>{money(z.fee, outlet.currency)}{z.feePerKm ? ` + ${t('{amount}/km', { amount: money(z.feePerKm, outlet.currency) })}` : ''} · {t('min {amount}', { amount: money(z.minOrder, outlet.currency) })} · {t('{n} min', { n: z.minutes })}{z.shape ? ' · 🗺' : ''}</Text>
             </Pressable>
           ))}
           <View style={{ marginTop: 10 }}><Btn label={t('Add an area')} onPress={() => setEditing({ name: '', fee: 0, minOrder: 0, minutes: 45, active: true })} /></View>
@@ -285,8 +285,9 @@ function ReasonSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => v
 function ZoneSheet({ zone, currency, onClose, onSave }: { zone: Partial<Zone>; currency: string; onClose: () => void; onSave: (z: Partial<Zone>) => void }) {
   const c = useColors();
   const { t } = useT();
-  const [z, setZ] = useState({ ...zone, fee: String(zone.fee ?? 0), minOrder: String(zone.minOrder ?? 0), minutes: String(zone.minutes ?? 45) });
-  const field = (label: string, key: 'fee' | 'minOrder' | 'minutes') => (
+  const [z, setZ] = useState({ ...zone, fee: String(zone.fee ?? 0), minOrder: String(zone.minOrder ?? 0), minutes: String(zone.minutes ?? 45),
+    feePerKm: String(zone.feePerKm ?? 0), maxKm: zone.maxKm == null ? '' : String(zone.maxKm) });
+  const field = (label: string, key: 'fee' | 'minOrder' | 'minutes' | 'feePerKm' | 'maxKm') => (
     <View style={s.between}>
       <Text style={{ color: c.ink, flex: 1 }}>{label}</Text>
       <TextInput value={z[key]} onChangeText={v => setZ({ ...z, [key]: v })} keyboardType="decimal-pad" accessibilityLabel={label}
@@ -300,12 +301,15 @@ function ZoneSheet({ zone, currency, onClose, onSave }: { zone: Partial<Zone>; c
       {field(t('Delivery charge ({currency})', { currency }), 'fee')}
       {field(t('Smallest order ({currency})', { currency }), 'minOrder')}
       {field(t('Promised minutes'), 'minutes')}
+      {field(t('Extra per road km ({currency})', { currency }), 'feePerKm')}
+      {field(t('Furthest road km (empty for no limit)'), 'maxKm')}
+      <Text style={{ color: c.mute }}>{zone.shape ? t('This area is drawn on the map. Head office changes the shape on the website.') : t('Head office can draw this area on the map on the website.')}</Text>
       <View style={s.between}>
         <Text style={{ color: c.ink, flex: 1 }}>{t('In use')}</Text>
         <Switch value={z.active ?? true} onValueChange={active => setZ({ ...z, active })} accessibilityLabel={t('In use')} />
       </View>
       <Btn primary label={t('Save')} disabled={!z.name?.trim()}
-        onPress={() => onSave({ ...z, fee: Number(z.fee), minOrder: Number(z.minOrder), minutes: Number(z.minutes) })} />
+        onPress={() => onSave({ ...z, fee: Number(z.fee), minOrder: Number(z.minOrder), minutes: Number(z.minutes), feePerKm: Number(z.feePerKm || 0), maxKm: z.maxKm.trim() ? Number(z.maxKm) : null })} />
     </Sheet>
   );
 }

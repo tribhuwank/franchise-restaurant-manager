@@ -6,8 +6,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Features;
 
-public record ZoneDto(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder);
-public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder = 0);
+public record ZoneDto(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder,
+    IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0);
+/// <summary>Shape, MaxKm and FeePerKm are optional; a save without Shape keeps the drawn area unless ClearShape is set.</summary>
+public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder = 0,
+    IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0, bool ClearShape = false);
 public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStatus, string Items, decimal Total, string Currency, string PaymentMethod,
     string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
     decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
@@ -32,7 +35,7 @@ public record OwnDeliveryReport(DateOnly From, DateOnly To, IReadOnlyList<OwnDel
 /// <summary>Deliveries by the outlet's own riders: delivery areas and charges, assigning riders, and the cash they bring back.</summary>
 public static class OwnDelivery
 {
-    static ZoneDto ToDto(DeliveryZone z) => new(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, z.Active, z.SortOrder);
+    static ZoneDto ToDto(DeliveryZone z) => new(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, z.Active, z.SortOrder, Areas.Points(z), z.MaxKm, z.FeePerKm);
 
     static DeliveryDto ToDto(DeliveryJob j) => new(j.Id, j.OrderId, j.Order!.Number, j.Order.Status.ToString(),
         string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
@@ -320,6 +323,10 @@ public static class OwnDelivery
         if (name.Length is 0 or > 40) return Invalid("Name the area in up to 40 characters.");
         if (req.Fee is < 0 or > 100_000 || req.MinOrder is < 0 or > 1_000_000) return Invalid("Charge and minimum order can't be negative.");
         if (req.Minutes is < 5 or > 240) return Invalid("Promise between 5 and 240 minutes.");
+        if (req.MaxKm is <= 0 or > 50) return Invalid("The furthest distance is between 0 and 50 km.");
+        if (req.FeePerKm is < 0 or > 1_000) return Invalid("The charge per km is between 0 and 1,000.");
+        var (shape, shapeError) = Areas.Clean(req.Shape);
+        if (shapeError is not null) return Invalid(shapeError);
         if (await db.DeliveryZones.AnyAsync(z => z.OutletId == outletId && z.Name == name && z.Id != id)) return Results.Conflict("There is already an area with that name.");
         DeliveryZone z;
         if (id is int existing)
@@ -330,6 +337,8 @@ public static class OwnDelivery
         }
         else db.DeliveryZones.Add(z = new DeliveryZone { OutletId = outletId, Name = name });
         (z.Name, z.Fee, z.MinOrder, z.Minutes, z.Active, z.SortOrder) = (name, req.Fee, req.MinOrder, req.Minutes, req.Active, req.SortOrder);
+        (z.MaxKm, z.FeePerKm) = (req.MaxKm, req.FeePerKm);
+        if (shape is not null || req.ClearShape) z.Shape = shape;
         await db.SaveChangesAsync();
         return id is null ? Results.Created($"/api/outlets/{outletId}/delivery-zones/{z.Id}", ToDto(z)) : Results.Ok(ToDto(z));
     }

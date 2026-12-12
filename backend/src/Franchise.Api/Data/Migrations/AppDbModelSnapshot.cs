@@ -447,6 +447,13 @@ namespace Franchise.Api.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<decimal>("FeePerKm")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<double?>("MaxKm")
+                        .HasColumnType("double precision");
+
                     b.Property<decimal>("MinOrder")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -461,6 +468,10 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<int>("OutletId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Shape")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
