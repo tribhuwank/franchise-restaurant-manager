@@ -21,6 +21,8 @@ export type Order = {
   channel: string | null; channelOrderId: string | null; commission: number; taxPaidByPlatform: boolean;
   /** Our own delivery: the delivery charge, included in subtotal, tax and total. */
   deliveryFee: number;
+  /** Placed by the customer on the website, and who placed it. */
+  online: boolean; contactName: string | null; contactPhone: string | null;
 };
 export type Channel = { id: number; code: string; name: string; countryCode: string; commissionRate: number; collectsTax: boolean };
 export type Discount = {
@@ -159,6 +161,8 @@ export const api = {
   resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
   users: () => call<User[]>('/api/users'),
   addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number }) => post<User>('/api/users', body),
+  onlineOrdering: (outletId: number) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`),
+  setOnlineOrdering: (outletId: number, open: boolean) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`, { method: 'PUT', body: JSON.stringify({ open }) }),
   zones: (outletId: number) => call<Zone[]>(`/api/outlets/${outletId}/delivery-zones`),
   saveZone: (outletId: number, z: Omit<Zone, 'id'> & { id?: number }) => z.id
     ? call<Zone>(`/api/outlets/${outletId}/delivery-zones/${z.id}`, { method: 'PUT', body: JSON.stringify(z) })

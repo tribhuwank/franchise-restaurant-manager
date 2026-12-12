@@ -8,10 +8,12 @@ import { printReceipt } from '@/lib/print';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
+import { useT } from '@/lib/i18n';
 
 /** Recent orders at this outlet: reprint a receipt, issue a tax invoice, or (managers) refund. */
 export default function OrdersScreen() {
   const c = useColors();
+  const { t } = useT();
   const { outlet } = useOutlet();
   const { can } = useSession();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -35,6 +37,7 @@ export default function OrdersScreen() {
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>
               #{o.number} · {money(o.total, o.currency)} · {o.paymentMethod}
             </Text>
+            {o.online && <Text style={{ color: c.red, fontWeight: '700' }}>{t('Website order')} · {o.contactName} · {o.contactPhone}</Text>}
             <Text style={{ color: o.status === 'Cancelled' ? c.bad : c.mute }}>
               {new Date(o.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {o.status}
               {' · '}{o.lines.map(l => `${l.quantity}× ${l.name}`).join(', ')}

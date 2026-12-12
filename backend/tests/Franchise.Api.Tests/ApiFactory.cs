@@ -27,6 +27,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:MigrateAndSeedOnStartup", "false");
         builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("Auth:LoginsPerMinute", "10000");
+        builder.UseSetting("Shop:RequestsPerMinute", "10000");
+        builder.UseSetting("Shop:PublicUrl", "https://shop.test");
         builder.UseSetting("Payments:PublicBaseUrl", "https://api.test");
         builder.UseSetting("Payments:Esewa:ProductCode", "EPAYTEST");
         builder.UseSetting("Payments:Esewa:SecretKey", "8gBm/:&EnhH.1/q(");

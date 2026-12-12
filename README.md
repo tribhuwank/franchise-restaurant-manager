@@ -262,3 +262,13 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 - Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
 - Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
 - Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
+
+## Online ordering (customer website)
+
+Customers order at `/order` on the web app (no sign-in): pick an outlet, add items, choose delivery (area, address) or pickup, and pay
+cash on delivery/at the counter, or online with eSewa, Khalti, Fonepay (Nepal) or UPI (India). Card isn't offered online.
+Orders go to the till, the kitchen and the riders list like any other; online-paid orders wait for the payment first.
+Each order gets a tracking link `/track/<code>`; payment providers send customers back there when `Shop:PublicUrl` is set.
+A manager pauses website orders on the Deliveries tab. New outlets start paused (`Outlet.OnlineOrdering`).
+Public endpoints are under `/api/shop`, rate-limited per address (`Shop:RequestsPerMinute`), and a phone number can have at most
+3 unfinished website orders. Add the website's address to `Cors:Origins` in production.

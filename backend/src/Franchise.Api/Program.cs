@@ -84,6 +84,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(AuthEndpoints.LoginRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Auth:LoginsPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
+    // The customer website: placing orders and checking payments, per address.
+    o.AddPolicy(Shop.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        "shop:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Shop:RequestsPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -127,6 +131,7 @@ Audit.Map(app);
 Delivery.Map(app);
 Suppliers.Map(app);
 OwnDelivery.Map(app);
+Shop.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

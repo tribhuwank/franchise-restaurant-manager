@@ -15,6 +15,8 @@ public class Outlet
     public string? ReceiptFooter { get; set; }
     /// <summary>State (India) or province (Nepal). In India this is the place of supply on tax invoices.</summary>
     public string? Region { get; set; }
+    /// <summary>Customers can order from this outlet on the website. A manager can pause it when the kitchen is too busy.</summary>
+    public bool OnlineOrdering { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -240,6 +242,11 @@ public class Order
     public decimal DeliveryFee { get; set; }
     /// <summary>The app collects and pays the tax on this order (India, GST section 9(5)), so the outlet doesn't.</summary>
     public bool TaxPaidByPlatform { get; set; }
+    /// <summary>Set for orders customers placed on the website: the code in their tracking link.</summary>
+    public string? TrackingCode { get; set; }
+    /// <summary>Who placed a website order, so staff can call them about a pickup.</summary>
+    public string? ContactName { get; set; }
+    public string? ContactPhone { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }

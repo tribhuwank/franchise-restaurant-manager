@@ -1,0 +1,146 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Franchise.Api.Features;
+using Franchise.Api.Payments;
+
+namespace Franchise.Api.Tests;
+
+[Collection("db")]
+public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    async Task<ShopOutlet> Outlet(HttpClient anon, string name)
+    {
+        var all = (await anon.GetFromJsonAsync<List<ShopOutletSummary>>("/api/shop/outlets", Json))!;
+        return (await anon.GetFromJsonAsync<ShopOutlet>($"/api/shop/outlets/{all.Single(o => o.Name == name).Id}", Json))!;
+    }
+
+    static Task<HttpResponseMessage> Order(HttpClient anon, ShopOutlet o, object body) =>
+        anon.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/orders", body, Json);
+
+    static object Delivery(ShopOutlet o, int qty, string phone, string pay = "Cash", Guid? clientId = null) => new
+    {
+        type = "Delivery", name = "Asha Shrestha", phone, paymentMethod = pay, zoneId = o.Zones.Single(z => z.Name == "Within 3 km").Id,
+        address = "House 12, Jyatha Marg", note = "Blue gate", clientOrderId = clientId,
+        lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = qty } },
+    };
+
+    [Fact]
+    public async Task Customers_see_the_menu_areas_and_a_quote_without_signing_in()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Koramangala");
+        Assert.True(o.Open);
+        Assert.Equal("INR", o.Currency);
+        Assert.Equal(["Cash", "UPI"], o.PaymentMethods); // no card online
+        Assert.NotEmpty(o.Menu);
+        var near = o.Zones.Single(z => z.Name == "Within 3 km");
+
+        var item = o.Menu[0];
+        var q = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/quote", new { lines = new[] { new { menuItemId = item.Id, quantity = 2 } }, zoneId = near.Id }, Json))
+            .Content.ReadFromJsonAsync<ShopQuote>(Json))!;
+        Assert.Equal(item.Price * 2, q.Items);
+        Assert.Equal(30m, q.DeliveryFee);
+        Assert.Equal(Math.Round((item.Price * 2 + 30) * 0.05m, 2), q.Tax);
+        Assert.Equal(q.Problem is null, item.Price * 2 >= near.MinOrder);
+
+        var far = o.Zones.Single(z => z.Name == "3 to 6 km");
+        var small = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/quote", new { lines = new[] { new { menuItemId = o.Menu.MinBy(m => m.Price)!.Id, quantity = 1 } }, zoneId = far.Id }, Json))
+            .Content.ReadFromJsonAsync<ShopQuote>(Json))!;
+        Assert.Contains("at least", small.Problem);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync("/api/shop/track/nope12345")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_cash_delivery_order_goes_to_the_kitchen_and_the_riders_and_can_be_tracked()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Thamel");
+        var clientId = Guid.NewGuid();
+        var res = await Order(anon, o, Delivery(o, 3, "9841111111", clientId: clientId));
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var t = (await res.Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal(10, t.Code.Length);
+        Assert.Equal("New", t.Status);
+        Assert.Equal("Delivery", t.Type);
+        Assert.Equal(100m, t.DeliveryFee);
+        Assert.Equal(o.Menu[0].Price * 3 + 100, t.Total); // Nepal: VAT is inside the price
+        Assert.Equal("Waiting", t.Delivery!.Status);
+        Assert.Equal("Asha", t.Name); // first name only on a public link
+
+        // Sending the same order again (a phone that lost signal) doesn't make a second one.
+        var again = (await (await Order(anon, o, Delivery(o, 3, "9841111111", clientId: clientId))).Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal(t.Code, again.Code);
+
+        var cashier = await factory.As("thamel.cashier");
+        var orders = (await cashier.GetFromJsonAsync<List<OrderDto>>($"/api/outlets/{t.OutletId}/orders?open=true", Json))!;
+        var mine = orders.Single(x => x.Number == t.Number);
+        Assert.True(mine.Online);
+        Assert.Equal("Asha Shrestha", mine.ContactName);
+        Assert.Equal("9841111111", mine.ContactPhone);
+        var jobs = (await cashier.GetFromJsonAsync<List<DeliveryDto>>($"/api/outlets/{t.OutletId}/deliveries", Json))!;
+        Assert.Contains(jobs, j => j.OrderNumber == t.Number && j.Address == "House 12, Jyatha Marg");
+
+        // A few open orders per number at most.
+        Assert.Equal(HttpStatusCode.Created, (await Order(anon, o, Delivery(o, 3, "9841111111"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Order(anon, o, Delivery(o, 3, "9841111111"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Order(anon, o, Delivery(o, 3, "9841111111"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Bad_orders_are_refused_and_a_manager_can_pause_online_orders()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Lakeside");
+        Assert.Equal(HttpStatusCode.BadRequest, (await Order(anon, o, Delivery(o, 3, "9841222222", pay: "Card"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Order(anon, o, Delivery(o, 3, "12345"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Order(anon, o, new { type = "Pickup", name = "Ram", phone = "9841222222", paymentMethod = "Cash", address = "Somewhere 1", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 1 } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Order(anon, o, new { type = "Delivery", name = "Ram", phone = "9841222222", paymentMethod = "Cash", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } } })).StatusCode); // no area
+
+        var cashier = await factory.As("lakeside.cashier");
+        Assert.Equal(HttpStatusCode.Forbidden, (await cashier.PutAsJsonAsync($"/api/outlets/{o.Id}/online-ordering", new { open = false }, Json)).StatusCode);
+        var manager = await factory.As("lakeside.manager");
+        (await manager.PutAsJsonAsync($"/api/outlets/{o.Id}/online-ordering", new { open = false }, Json)).EnsureSuccessStatusCode();
+        Assert.False((await Outlet(anon, "Lakeside")).Open);
+        var paused = await Order(anon, o, Delivery(o, 3, "9841222222"));
+        Assert.Equal(HttpStatusCode.BadRequest, paused.StatusCode);
+        Assert.Contains("isn't taking online orders", await paused.Content.ReadAsStringAsync());
+        (await manager.PutAsJsonAsync($"/api/outlets/{o.Id}/online-ordering", new { open = true }, Json)).EnsureSuccessStatusCode();
+        Assert.True((await cashier.GetFromJsonAsync<SetOnline>($"/api/outlets/{o.Id}/online-ordering", Json))!.Open);
+    }
+
+    [Fact]
+    public async Task An_esewa_pickup_waits_for_payment_then_sends_the_customer_back_to_their_tracking_page()
+    {
+        var anon = factory.CreateClient(new() { AllowAutoRedirect = false });
+        var o = await Outlet(anon, "Thamel");
+        var res = await Order(anon, o, new { type = "Pickup", name = "Ram Thapa", phone = "9851333333", paymentMethod = "eSewa", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 1 } } });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var t = (await res.Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal("AwaitingPayment", t.Status);
+        Assert.Equal("Pickup", t.Type);
+        Assert.Null(t.Delivery);
+        Assert.Equal("Pending", t.Payment!.Status);
+
+        var uuid = new Uri(t.Payment.CheckoutUrl!).Segments[^1];
+        var total = t.Total.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        var names = "transaction_code,status,total_amount,transaction_uuid,product_code,signed_field_names";
+        var sig = EsewaGateway.Sign("8gBm/:&EnhH.1/q(", $"transaction_code=000Y,status=COMPLETE,total_amount={total},transaction_uuid={uuid},product_code=EPAYTEST,signed_field_names={names}");
+        var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["transaction_code"] = "000Y", ["status"] = "COMPLETE", ["total_amount"] = total, ["transaction_uuid"] = uuid,
+            ["product_code"] = "EPAYTEST", ["signed_field_names"] = names, ["signature"] = sig,
+        })));
+        var back = await anon.GetAsync($"/pay/esewa/return?data={Uri.EscapeDataString(data)}");
+        Assert.Equal(HttpStatusCode.Redirect, back.StatusCode);
+        Assert.Equal($"https://shop.test/track/{t.Code}", back.Headers.Location!.ToString());
+
+        var after = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.Equal("New", after.Status);
+        Assert.Equal("Paid", after.Payment!.Status);
+    }
+}

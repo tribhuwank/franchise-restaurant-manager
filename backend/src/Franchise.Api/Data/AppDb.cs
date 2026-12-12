@@ -86,6 +86,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => new { x.OutletId, x.Channel, x.ChannelOrderId }).IsUnique().HasFilter("\"ChannelOrderId\" IS NOT NULL");
             e.Property(x => x.DiscountLabel).HasMaxLength(80);
             e.Property(x => x.DeliveryFee).HasPrecision(12, 2);
+            e.Property(x => x.TrackingCode).HasMaxLength(16);
+            e.HasIndex(x => x.TrackingCode).IsUnique().HasFilter("\"TrackingCode\" IS NOT NULL");
+            e.Property(x => x.ContactName).HasMaxLength(80);
+            e.Property(x => x.ContactPhone).HasMaxLength(20);
             e.HasIndex(x => x.CustomerId);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Discount>().WithMany().HasForeignKey(x => x.DiscountId).OnDelete(DeleteBehavior.Restrict);

@@ -1,0 +1,192 @@
+"use client";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { methodLabel, remembered, rupees, shop, type Quote, type ShopOutlet, type Track } from "@/lib/shop";
+
+type Basket = Record<number, number>;
+type Contact = { name: string; phone: string; address: string; note: string };
+
+/** The menu, the basket and checkout for one outlet. */
+export default function OrderPage() {
+  const { outletId } = useParams<{ outletId: string }>();
+  const router = useRouter();
+  const [outlet, setOutlet] = useState<ShopOutlet | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cat, setCat] = useState<string | null>(null);
+  const [basket, setBasket] = useState<Basket>({});
+  const [step, setStep] = useState<"menu" | "checkout">("menu");
+  const [type, setType] = useState<"Delivery" | "Pickup">("Delivery");
+  const [zoneId, setZoneId] = useState<number | null>(null);
+  const [contact, setContact] = useState<Contact>({ name: "", phone: "", address: "", note: "" });
+  const [pay, setPay] = useState("Cash");
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [busy, setBusy] = useState(false);
+  // One id per checkout, so pressing the button twice or retrying after a dropped connection places one order.
+  const [clientOrderId, setClientOrderId] = useState(() => crypto.randomUUID());
+
+  useEffect(() => {
+    shop<ShopOutlet>(`/outlets/${outletId}`).then(o => {
+      setOutlet(o);
+      setCat(o.menu[0]?.category ?? null);
+      const saved = remembered.get<Basket>(`basket.${o.id}`, {});
+      setBasket(Object.fromEntries(Object.entries(saved).filter(([id]) => o.menu.some(m => m.id === Number(id)))));
+      setContact(remembered.get<Contact>("contact", { name: "", phone: "", address: "", note: "" }));
+      setZoneId(remembered.get<number | null>(`zone.${o.id}`, null));
+    }).catch(e => setError(e.message));
+  }, [outletId]);
+
+  useEffect(() => { if (outlet) remembered.set(`basket.${outlet.id}`, basket); }, [outlet, basket]);
+
+  const lines = useMemo(() => Object.entries(basket).filter(([, q]) => q > 0).map(([id, q]) => ({ menuItemId: Number(id), quantity: q })), [basket]);
+  const count = lines.reduce((n, l) => n + l.quantity, 0);
+  const itemsTotal = outlet ? lines.reduce((n, l) => n + (outlet.menu.find(m => m.id === l.menuItemId)?.price ?? 0) * l.quantity, 0) : 0;
+  const zone = outlet?.zones.find(z => z.id === zoneId) ?? null;
+  const delivery = type === "Delivery";
+
+  // Ask the server for the exact bill whenever the basket or area changes.
+  useEffect(() => {
+    if (!outlet || step !== "checkout" || lines.length === 0) return;
+    const t = setTimeout(() => shop<Quote>(`/outlets/${outlet.id}/quote`, { method: "POST", body: { lines, zoneId: delivery ? zoneId : null } })
+      .then(setQuote).catch(e => setError(e.message)), 250);
+    return () => clearTimeout(t);
+  }, [outlet, step, lines, zoneId, delivery]);
+
+  if (error && !outlet) return <p className="err">{error}</p>;
+  if (!outlet) return <p className="muted">Loading the menu…</p>;
+
+  const cats = [...new Set(outlet.menu.map(m => m.category))];
+  const add = (id: number, d: number) => setBasket(b => ({ ...b, [id]: Math.max(0, Math.min(50, (b[id] ?? 0) + d)) }));
+  const money = (n: number) => rupees(n, outlet.currency);
+  const taxNote = outlet.taxMode === "Inclusive" ? `Prices include ${outlet.taxRate * 100}% ${outlet.taxName}. No service charge.` : `${outlet.taxRate * 100}% ${outlet.taxName} is added at checkout.`;
+  const set = (k: keyof Contact) => (e: { target: { value: string } }) => setContact(c => ({ ...c, [k]: e.target.value }));
+  const ready = outlet.open && count > 0 && contact.name.trim().length >= 2 && contact.phone.trim().length >= 10
+    && (!delivery || (zone !== null && contact.address.trim().length >= 5)) && !quote?.problem && !busy;
+
+  async function place() {
+    if (!outlet) return;
+    setBusy(true); setError(null);
+    try {
+      remembered.set("contact", contact);
+      if (zoneId) remembered.set(`zone.${outlet.id}`, zoneId);
+      const t = await shop<Track>(`/outlets/${outlet.id}/orders`, { method: "POST", body: {
+        type, lines, name: contact.name, phone: contact.phone, paymentMethod: pay, clientOrderId,
+        zoneId: delivery ? zoneId : null, address: delivery ? contact.address : null, note: delivery ? contact.note : null,
+      } });
+      remembered.set(`basket.${outlet.id}`, {});
+      const orders = remembered.get<string[]>("orders", []);
+      remembered.set("orders", [t.code, ...orders.filter(c => c !== t.code)].slice(0, 20));
+      if (t.payment?.status === "Pending" && t.payment.checkoutUrl) window.location.href = t.payment.checkoutUrl;
+      else router.push(`/track/${t.code}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setClientOrderId(crypto.randomUUID());
+      setBusy(false);
+    }
+  }
+
+  if (step === "menu") return (
+    <>
+      <h1>{outlet.name}</h1>
+      <p className="muted">{outlet.address ?? outlet.city} · {taxNote}</p>
+      {!outlet.open && <p className="card err">This restaurant isn&apos;t taking online orders right now. You can still look at the menu.</p>}
+      <div className="chips" role="tablist">
+        {cats.map(c => <button key={c} role="tab" aria-selected={c === cat} className={`chip ${c === cat ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}
+      </div>
+      <div className="items">
+        {outlet.menu.filter(m => m.category === cat).map(m => (
+          <div key={m.id} className="card item">
+            <span><b>{m.name}</b><span className="muted">{money(m.price)}</span></span>
+            {basket[m.id] ? (
+              <span className="qty">
+                <button aria-label={`One less ${m.name}`} onClick={() => add(m.id, -1)}>−</button>
+                <b aria-live="polite">{basket[m.id]}</b>
+                <button aria-label={`One more ${m.name}`} onClick={() => add(m.id, 1)}>+</button>
+              </span>
+            ) : <button className="add" onClick={() => add(m.id, 1)} aria-label={`Add ${m.name}`}>Add</button>}
+          </div>
+        ))}
+      </div>
+      {count > 0 && (
+        <div className="cta"><div>
+          <button className="go" onClick={() => { setStep("checkout"); window.scrollTo(0, 0); }}>
+            <span>{count} item{count === 1 ? "" : "s"} · Checkout</span><span>{money(itemsTotal)}</span>
+          </button>
+        </div></div>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <button className="chip" onClick={() => setStep("menu")}>← Back to menu</button>
+      <h1>Your order from {outlet.name}</h1>
+      <div className="card rows">
+        {lines.map(l => {
+          const m = outlet.menu.find(x => x.id === l.menuItemId)!;
+          return (
+            <div key={l.menuItemId} className="item">
+              <span><b>{m.name}</b><span className="muted">{money(m.price)} each</span></span>
+              <span className="qty">
+                <button aria-label={`One less ${m.name}`} onClick={() => add(m.id, -1)}>−</button>
+                <b>{l.quantity}</b>
+                <button aria-label={`One more ${m.name}`} onClick={() => add(m.id, 1)}>+</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <h2>Delivery or pickup</h2>
+      <div className="chips">
+        {(["Delivery", "Pickup"] as const).map(t => <button key={t} className={`chip ${type === t ? "on" : ""}`} onClick={() => setType(t)}>{t === "Delivery" ? "Deliver to me" : "I'll pick it up"}</button>)}
+      </div>
+      {delivery && (outlet.zones.length === 0 ? <p className="err">This restaurant isn&apos;t delivering right now. Choose pickup.</p> : <>
+        <p className="muted">How far are you from {outlet.name}?</p>
+        {outlet.zones.map(z => (
+          <label key={z.id} className={`radio ${zoneId === z.id ? "on" : ""}`}>
+            <input type="radio" name="zone" checked={zoneId === z.id} onChange={() => setZoneId(z.id)} style={{ width: "auto", minHeight: 0 }} />
+            <span style={{ flex: 1 }}>{z.name}<br /><span className="muted">About {z.minutes} min · minimum {money(z.minOrder)}</span></span>
+            <b>{z.fee > 0 ? money(z.fee) : "Free"}</b>
+          </label>
+        ))}
+        <label className="field">Delivery address
+          <textarea value={contact.address} onChange={set("address")} maxLength={200} autoComplete="street-address" placeholder="House, street, area" />
+        </label>
+        <label className="field">Directions for the rider <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+          <input value={contact.note} onChange={set("note")} maxLength={200} placeholder="Landmark, gate colour, floor" />
+        </label>
+      </>)}
+
+      <h2>Your details</h2>
+      <label className="field">Name<input value={contact.name} onChange={set("name")} maxLength={80} autoComplete="name" /></label>
+      <label className="field">Mobile number<input value={contact.phone} onChange={set("phone")} inputMode="tel" autoComplete="tel" maxLength={16}
+        placeholder={outlet.countryCode === "NP" ? "98XXXXXXXX" : "10-digit mobile"} /></label>
+
+      <h2>Payment</h2>
+      {outlet.paymentMethods.map(m => (
+        <label key={m} className={`radio ${pay === m ? "on" : ""}`}>
+          <input type="radio" name="pay" checked={pay === m} onChange={() => setPay(m)} style={{ width: "auto", minHeight: 0 }} />
+          <span>{methodLabel(m, delivery)}</span>
+        </label>
+      ))}
+
+      <h2>Bill</h2>
+      <div className="card rows">
+        {quote ? <>
+          <div className="row"><span>Items</span><span>{money(quote.items)}</span></div>
+          {delivery && <div className="row"><span>Delivery charge</span><span>{money(quote.deliveryFee)}</span></div>}
+          {outlet.taxMode === "Exclusive" && <div className="row"><span>{outlet.taxName} {outlet.taxRate * 100}%</span><span>{money(quote.tax)}</span></div>}
+          <div className="row total"><span>To pay</span><span>{money(quote.total)}</span></div>
+          {outlet.taxMode === "Inclusive" && <span className="muted">Includes {outlet.taxName} of {money(quote.tax)}.</span>}
+          {quote.problem && <span className="err">{quote.problem}</span>}
+        </> : <span className="muted">Working out your bill…</span>}
+      </div>
+      {error && <p className="err" role="alert">{error}</p>}
+      <div className="cta"><div>
+        <button className="go" disabled={!ready} onClick={place}>
+          <span>{busy ? "Placing your order…" : pay === "Cash" ? "Place order" : `Pay with ${pay}`}</span><span>{quote ? money(quote.total) : ""}</span>
+        </button>
+      </div></div>
+    </>
+  );
+}

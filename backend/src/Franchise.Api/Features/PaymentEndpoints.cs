@@ -118,26 +118,26 @@ public static class PaymentEndpoints
                 """, "text/html");
         });
 
-        pay.MapGet("/esewa/return", async (string data, AppDb db, PaymentService svc) =>
+        pay.MapGet("/esewa/return", async (string data, AppDb db, PaymentService svc, IConfiguration cfg) =>
         {
             var r = svc.Gateway<EsewaGateway>().ReadReturn(data);
             if (r is null || !Guid.TryParse(r.TransactionUuid, out _)) return Page("We couldn't confirm this payment", "Show this screen to the cashier.");
-            var p = await db.Payments.SingleOrDefaultAsync(x => x.ProviderReference == r.TransactionUuid && x.Method == "eSewa");
+            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.TransactionUuid && x.Method == "eSewa");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             if (r.Status == "COMPLETE" && decimal.TryParse(r.TotalAmount.Replace(",", ""), System.Globalization.CultureInfo.InvariantCulture, out var paid) && paid == p.Amount)
                 await svc.ApplyAsync(p, new CheckResult(CheckState.Paid, r.TransactionCode));
             else await svc.CheckAsync(p);
-            return p.Status == PaymentStatus.Paid ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");
+            return Finished(p, cfg);
         });
 
         pay.MapGet("/esewa/failed/{publicId:guid}", () => Page("Payment not finished", "Nothing was charged. Ask the cashier to try again or pay another way."));
 
-        pay.MapGet("/khalti/return", async (string? pidx, AppDb db, PaymentService svc) =>
+        pay.MapGet("/khalti/return", async (string? pidx, AppDb db, PaymentService svc, IConfiguration cfg) =>
         {
-            var p = pidx is null ? null : await db.Payments.SingleOrDefaultAsync(x => x.ProviderReference == pidx && x.Method == "Khalti");
+            var p = pidx is null ? null : await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == pidx && x.Method == "Khalti");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             await svc.CheckAsync(p); // Never trust the return link alone: ask Khalti.
-            return p.Status == PaymentStatus.Paid ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");
+            return Finished(p, cfg);
         });
 
         pay.MapGet("/fonepay/{publicId:guid}", async (Guid publicId, AppDb db, PaymentService svc, TimeProvider clock) =>
@@ -147,19 +147,28 @@ public static class PaymentEndpoints
             return Results.Redirect(svc.Gateway<FonepayGateway>().RedirectUrl(p, p.Order!, clock.GetUtcNow()));
         });
 
-        pay.MapGet("/fonepay/return", async (HttpContext http, AppDb db, PaymentService svc) =>
+        pay.MapGet("/fonepay/return", async (HttpContext http, AppDb db, PaymentService svc, IConfiguration cfg) =>
         {
             var r = svc.Gateway<FonepayGateway>().ReadReturn(k => http.Request.Query[k].FirstOrDefault());
             if (r is null) return Page("We couldn't confirm this payment", "Show this screen to the cashier.");
-            var p = await db.Payments.SingleOrDefaultAsync(x => x.ProviderReference == r.Prn && x.Method == "Fonepay");
+            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.Prn && x.Method == "Fonepay");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             var ok = r.Success && decimal.TryParse(r.PaidAmount, System.Globalization.CultureInfo.InvariantCulture, out var paid) && paid == p.Amount;
             await svc.ApplyAsync(p, ok ? new CheckResult(CheckState.Paid, r.TransactionId) : new CheckResult(CheckState.Failed, Detail: "Fonepay payment failed."));
-            return ok ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");
+            return Finished(p, cfg);
         });
     }
 
     static string Enc(string s) => WebUtility.HtmlEncode(s);
+
+    /// <summary>Where the provider sends the customer back: website orders go to their tracking page, till orders get a short page.</summary>
+    static IResult Finished(Payment p, IConfiguration cfg)
+    {
+        var site = cfg["Shop:PublicUrl"];
+        if (p.Order?.TrackingCode is { } code && !string.IsNullOrWhiteSpace(site))
+            return Results.Redirect($"{site.TrimEnd('/')}/track/{code}");
+        return p.Status == PaymentStatus.Paid ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");
+    }
 
     static IResult Page(string title, string text) => Results.Content($"""
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{Enc(title)}</title></head>

@@ -30,12 +30,14 @@ export default function Deliveries() {
   const [finishing, setFinishing] = useState<Delivery | null>(null);
   const [failing, setFailing] = useState<Delivery | null>(null);
   const [editing, setEditing] = useState<Partial<Zone> | null>(null);
+  const [online, setOnline] = useState<boolean | null>(null);
 
   const load = useCallback(() => {
     if (!outlet) return;
     api.deliveries(outlet.id).then(x => { setList(x); setError(null); }).catch(e => setError(err(e)));
     if (desk) api.riders(outlet.id).then(setRiders).catch(() => {});
     if (manager) api.zones(outlet.id).then(setZones).catch(() => {});
+    if (desk) api.onlineOrdering(outlet.id).then(x => setOnline(x.open)).catch(() => {});
   }, [outlet, desk, manager]);
   useFocusEffect(useCallback(() => {
     load();
@@ -54,6 +56,13 @@ export default function Deliveries() {
   return (
     <Screen title={t('Deliveries')}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
+      {desk && online !== null && (
+        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
+          <Text style={{ color: online ? c.ok : c.bad, fontWeight: '700', flex: 1 }}>{online ? t('Website orders are open') : t('Website orders are paused')}</Text>
+          {manager && <Btn small primary={!online} label={online ? t('Pause') : t('Open')}
+            onPress={() => act(api.setOnlineOrdering(outlet.id, !online).then(x => setOnline(x.open)))} />}
+        </View>
+      )}
       {desk && riders.length === 0 && <Text style={{ color: c.mute, marginBottom: 12 }}>{t('No riders yet. A manager adds them on the Staff tab.')}</Text>}
       {desk && riders.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
