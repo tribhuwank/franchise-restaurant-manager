@@ -28,6 +28,7 @@ var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOp
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<TokenIssuer>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddSingleton<IPasswordHasher<CustomerAccount>, PasswordHasher<CustomerAccount>>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -134,6 +135,7 @@ Suppliers.Map(app);
 OwnDelivery.Map(app);
 Shop.Map(app);
 Dispatcher.Map(app);
+Customers.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

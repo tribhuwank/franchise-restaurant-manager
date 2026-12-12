@@ -190,6 +190,7 @@ const T: Record<string, [string, string]> = {
   'Assign riders automatically': ['राइडर आफैँ तोक्नुहोस्', 'राइडर अपने आप तय करें'],
   'Assign now': ['अहिले तोक्नुहोस्', 'अभी तय करें'],
   "Can't take it": ['लिन सक्दिनँ', 'नहीं ले सकता'],
+  '{n} from customers (30 days)': ['ग्राहकबाट {n} (३० दिन)', 'ग्राहकों से {n} (30 दिन)'],
   'Not done': ['भएन', 'नहीं हुआ'],
   'Cancel round #{n}?': ['अर्डर #{n} रद्द गर्ने?', 'राउंड #{n} रद्द करें?'],
   'Its items come off the bill and go back into stock.': ['यसका परिकार बिलबाट हट्छन् र स्टकमा फर्कन्छन्।', 'इसके आइटम बिल से हटकर स्टॉक में वापस जाएँगे।'],

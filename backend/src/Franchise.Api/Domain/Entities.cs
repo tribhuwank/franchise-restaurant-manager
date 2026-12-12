@@ -143,6 +143,53 @@ public class DeliveryZone
 public enum DeliveryStatus { Waiting, Assigned, OnTheWay, Delivered, Failed }
 
 /// <summary>One of the outlet's own deliveries: where it goes, who takes it and the cash they bring back.</summary>
+/// <summary>A customer's sign-in on the ordering website. Separate from staff accounts and from loyalty members.</summary>
+public class CustomerAccount
+{
+    public int Id { get; set; }
+    public required string CountryCode { get; set; }
+    /// <summary>Normalised mobile number, unique per country.</summary>
+    public required string Phone { get; set; }
+    public required string Name { get; set; }
+    public required string PasswordHash { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public List<SavedAddress> Addresses { get; set; } = [];
+}
+
+public class SavedAddress
+{
+    public int Id { get; set; }
+    public int AccountId { get; set; }
+    /// <summary>Home, Work and so on.</summary>
+    public required string Label { get; set; }
+    public required string Address { get; set; }
+    public string? Note { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+}
+
+/// <summary>A signed-in website session. Only a hash of the token is kept.</summary>
+public class CustomerSession
+{
+    public int Id { get; set; }
+    public int AccountId { get; set; }
+    public required string TokenHash { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+}
+
+/// <summary>The customer's stars for a finished order: the food, and the rider for a delivery.</summary>
+public class OrderRating
+{
+    public int OrderId { get; set; }
+    public int OutletId { get; set; }
+    public int Food { get; set; }
+    public int? Rider { get; set; }
+    public int? RiderId { get; set; }
+    public string? Comment { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
 /// <summary>Whether a rider is working now and can be given deliveries.</summary>
 public class RiderDuty
 {
@@ -287,6 +334,8 @@ public class Order
     /// <summary>Who placed a website order, so staff can call them about a pickup.</summary>
     public string? ContactName { get; set; }
     public string? ContactPhone { get; set; }
+    /// <summary>The website account it was placed with, or claimed into.</summary>
+    public int? AccountId { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }

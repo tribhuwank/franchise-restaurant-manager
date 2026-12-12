@@ -104,6 +104,7 @@ export default function Deliveries() {
             <View key={r.userId} style={[s.rider, { backgroundColor: c.soft }]}>
               <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name} <Text style={{ color: r.onDuty ? c.ok : c.mute, fontWeight: '600' }}>· {r.onDuty ? t('On duty') : t('Off duty')}</Text></Text>
               <Text style={{ color: c.mute }}>{r.active ? t('{n} out now', { n: r.active }) : t('Free')} · {t('{n} delivered today', { n: r.deliveredToday })}</Text>
+              {r.stars !== null && <Text style={{ color: c.ink }}>★ {t('{n} from customers (30 days)', { n: r.stars.toFixed(1) })}</Text>}
               {r.cashHeld > 0 && <Text style={{ color: c.ink }}>{t('Holding {amount} cash', { amount: money(r.cashHeld, outlet.currency) })}</Text>}
               {r.seenAt && r.latitude !== null && r.longitude !== null && Date.now() - Date.parse(r.seenAt) < 10 * 60_000 && (
                 <Text onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`)} accessibilityRole="link"

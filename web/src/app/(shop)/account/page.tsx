@@ -1,0 +1,123 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { customerToken, remembered, rupees, shop, type Account, type PastOrder } from "@/lib/shop";
+
+type Mode = "signin" | "register";
+const STATUS: Record<string, string> = { AwaitingPayment: "Waiting for payment", New: "Received", Preparing: "Cooking", Ready: "Ready", Served: "Done", Cancelled: "Cancelled" };
+
+/** Sign in or sign up, then saved addresses and past orders with reorder. */
+export default function AccountPage() {
+  const router = useRouter();
+  const [me, setMe] = useState<Account | null | undefined>(undefined);
+  const [orders, setOrders] = useState<PastOrder[]>([]);
+  const [mode, setMode] = useState<Mode>("signin");
+  const [form, setForm] = useState({ countryCode: "NP", phone: "", name: "", password: "" });
+  const [addr, setAddr] = useState({ label: "Home", address: "", note: "" });
+  const [claim, setClaim] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    if (!customerToken.get()) { Promise.resolve().then(() => setMe(null)); return; }
+    shop<Account>("/account").then(a => { setMe(a); return shop<PastOrder[]>("/account/orders"); }).then(setOrders).catch(() => setMe(null));
+  }, []);
+  useEffect(load, [load]);
+
+  async function run(e: FormEvent | null, action: () => Promise<void>) {
+    e?.preventDefault();
+    setError(null); setNote(null);
+    try { await action(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+  }
+  const signIn = (e: FormEvent) => run(e, async () => {
+    const r = await shop<{ token: string; account: Account }>(`/account/${mode === "signin" ? "login" : "register"}`, { method: "POST", body: form });
+    customerToken.set(r.token);
+    remembered.set("contact", { ...remembered.get("contact", { name: "", phone: "", address: "", note: "" }), name: r.account.name, phone: r.account.phone });
+    setForm({ ...form, password: "" });
+    load();
+  });
+  const signOut = () => run(null, async () => { await shop("/account/logout", { method: "POST" }); customerToken.set(null); setMe(null); setOrders([]); });
+  const addAddress = (e: FormEvent) => run(e, async () => { setMe(await shop<Account>("/account/addresses", { method: "POST", body: addr })); setAddr({ label: "Home", address: "", note: "" }); });
+  const removeAddress = (id: number) => run(null, async () => setMe(await shop<Account>(`/account/addresses/${id}`, { method: "DELETE" })));
+  const claimOrder = (e: FormEvent) => run(e, async () => { await shop("/account/claim", { method: "POST", body: { code: claim } }); setClaim(""); setNote("Added to your orders."); load(); });
+  function reorder(o: PastOrder) {
+    remembered.set(`basket.${o.outletId}`, Object.fromEntries(o.lines.map(l => [l.menuItemId, l.quantity])));
+    router.push(`/order/${o.outletId}`);
+  }
+
+  if (me === undefined) return <p className="muted">Loading…</p>;
+
+  if (!me) return (
+    <>
+      <h1>{mode === "signin" ? "Sign in" : "Create an account"}</h1>
+      <p className="muted">Keep your addresses, see past orders and order again in two taps.</p>
+      <div className="tabs">
+        <button className={`chip ${mode === "signin" ? "on" : ""}`} onClick={() => setMode("signin")}>Sign in</button>
+        <button className={`chip ${mode === "register" ? "on" : ""}`} onClick={() => setMode("register")}>New here</button>
+      </div>
+      <form onSubmit={signIn} className="card">
+        <div className="chips">
+          {[["NP", "Nepal"], ["IN", "India"]].map(([c, n]) => (
+            <button type="button" key={c} className={`chip ${form.countryCode === c ? "on" : ""}`} onClick={() => setForm({ ...form, countryCode: c })}>{n}</button>
+          ))}
+        </div>
+        <label className="field">Mobile number<input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} inputMode="tel" autoComplete="tel" /></label>
+        {mode === "register" && <label className="field">Name<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoComplete="name" /></label>}
+        <label className="field">Password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
+          autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder={mode === "register" ? "8 or more characters" : ""} /></label>
+        {error && <p className="err" role="alert">{error}</p>}
+        <button className="go" style={{ width: "100%" }}><span>{mode === "signin" ? "Sign in" : "Create account"}</span><span>→</span></button>
+      </form>
+      <p className="muted">Forgot your password? Call your Nepali Grains restaurant and order as a guest for now.</p>
+    </>
+  );
+
+  return (
+    <>
+      <h1>Namaste, {me.name.split(" ")[0]}</h1>
+      <p className="muted">{me.phone} · <button className="chip" onClick={signOut}>Sign out</button></p>
+      {error && <p className="err" role="alert">{error}</p>}
+      {note && <p className="muted" role="status">{note}</p>}
+
+      <h2>Your orders</h2>
+      {orders.length === 0 && <p className="muted">No orders yet. <Link href="/order">Order now</Link></p>}
+      <div className="items">
+        {orders.map(o => (
+          <div key={o.code} className="card rows">
+            <div className="row"><b>{o.outletName} · #{o.number}</b><span>{rupees(o.total, o.currency)}</span></div>
+            <span className="muted">{new Date(o.createdAt).toLocaleDateString([], { day: "numeric", month: "short" })} · {o.type} · {o.delivered ? "Delivered" : STATUS[o.status] ?? o.status}{o.food ? ` · ${"★".repeat(o.food)}` : ""}</span>
+            <span>{o.lines.map(l => `${l.quantity} × ${l.name}`).join(", ")}</span>
+            <div className="chips">
+              <button className="chip on" onClick={() => reorder(o)}>Order again</button>
+              <Link className="chip" href={`/track/${o.code}`}>{o.status === "Served" || o.delivered || o.status === "Cancelled" ? "Details" : "Track"}</Link>
+            </div>
+          </div>
+        ))}
+      </div>
+      <form onSubmit={claimOrder} className="card" style={{ marginTop: 12 }}>
+        <label className="field">Ordered before signing up? Paste its tracking link
+          <input value={claim} onChange={e => setClaim(e.target.value)} placeholder="…/track/abcd2345ef" /></label>
+        <button className="chip" disabled={!claim.trim()}>Add to my orders</button>
+      </form>
+
+      <h2>Saved addresses</h2>
+      <div className="items">
+        {me.addresses.map(a => (
+          <div key={a.id} className="card item">
+            <span><b>{a.label}</b><span className="muted">{a.address}{a.note ? ` · ${a.note}` : ""}</span></span>
+            <button className="chip" style={{ flexShrink: 0 }} onClick={() => removeAddress(a.id)} aria-label={`Remove ${a.label}`}>Remove</button>
+          </div>
+        ))}
+      </div>
+      <form onSubmit={addAddress} className="card" style={{ marginTop: 12 }}>
+        <div className="chips">
+          {["Home", "Work", "Other"].map(l => <button type="button" key={l} className={`chip ${addr.label === l ? "on" : ""}`} onClick={() => setAddr({ ...addr, label: l })}>{l}</button>)}
+        </div>
+        <label className="field">Address<textarea value={addr.address} onChange={e => setAddr({ ...addr, address: e.target.value })} maxLength={200} /></label>
+        <label className="field">Directions for the rider<input value={addr.note} onChange={e => setAddr({ ...addr, note: e.target.value })} maxLength={200} /></label>
+        <button className="chip on" disabled={addr.address.trim().length < 5}>Save address</button>
+      </form>
+    </>
+  );
+}

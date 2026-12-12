@@ -62,7 +62,7 @@ public static class Orders
     };
 
     /// <summary>A customer ordering on the website: their name and phone, and the code for their tracking link.</summary>
-    public record OnlineOrder(string Name, string Phone, string TrackingCode);
+    public record OnlineOrder(string Name, string Phone, string TrackingCode, int? AccountId = null);
 
     /// <summary>Saves a new order: checks it, prices it, takes stock and starts any wallet payment. Used by the till and the website.</summary>
     public static async Task<IResult> PlaceAsync(int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,
@@ -172,7 +172,7 @@ public static class Orders
             Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total, DeliveryFee = zone?.Fee ?? 0,
             CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             TrackingCode = online?.TrackingCode ?? (zone is not null ? Shop.NewCode() : null), Online = online is not null,
-            ContactName = online?.Name, ContactPhone = online?.Phone,
+            ContactName = online?.Name, ContactPhone = online?.Phone, AccountId = online?.AccountId,
         };
         if (!round && (channel is not null || PaymentService.IsImmediate(req.PaymentMethod)))
             order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,

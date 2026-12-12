@@ -1,6 +1,8 @@
 .shop { --cream: #f8f4eb; --brown: #8a3d14; --deep: #5c2a12; min-height: 100vh; background: light-dark(var(--cream), #140c0a); }
 .shop-head { background: var(--brown); padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
-.shop-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 20px; max-width: 720px; margin: 0 auto; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shop-account { color: #fff; font-weight: 700; text-decoration: none; padding: 8px 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; white-space: nowrap; }
+.shop-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 20px; }
 .shop-brand img { width: 40px; height: 40px; border-radius: 8px; background: var(--cream); }
 .shop-brand small { display: block; font-weight: 500; font-size: 12px; opacity: .85; letter-spacing: .04em; }
 .shop-body { max-width: 720px; margin: 0 auto; padding: 16px 16px 120px; }
@@ -44,3 +46,8 @@
 .shop .steps li.now { color: var(--ink); font-weight: 800; } .shop .steps li.now::before { border-color: var(--brown); box-shadow: 0 0 0 4px light-dark(#f1e2d3, #3a2420); }
 .shop .big { font-size: 22px; font-weight: 800; }
 .shop .qr { width: 220px; height: 220px; display: block; margin: 12px auto; background: #fff; border-radius: 12px; }
+
+.shop .stars { display: flex; gap: 4px; }
+.shop .stars button { min-width: 44px; min-height: 44px; font-size: 28px; background: none; border: 0; cursor: pointer; padding: 0; color: #c9a227; }
+.shop .stars button.off { color: light-dark(#d8cfc0, #4a3a30); }
+.shop .tabs { display: flex; gap: 8px; margin: 12px 0; }

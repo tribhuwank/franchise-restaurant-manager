@@ -39,6 +39,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DeliveryJob> DeliveryJobs => Set<DeliveryJob>();
     public DbSet<RiderPosition> RiderPositions => Set<RiderPosition>();
     public DbSet<RiderDuty> RiderDuties => Set<RiderDuty>();
+    public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
+    public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
+    public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
+    public DbSet<OrderRating> OrderRatings => Set<OrderRating>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -70,6 +74,18 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.UnitPrice).HasPrecision(12, 2);
         });
         b.Entity<RiderPosition>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => x.OutletId); });
+        b.Entity<CustomerAccount>(e =>
+        {
+            e.HasIndex(x => new { x.CountryCode, x.Phone }).IsUnique();
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.HasMany(x => x.Addresses).WithOne().HasForeignKey(a => a.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SavedAddress>(e => { e.Property(x => x.Label).HasMaxLength(30); e.Property(x => x.Address).HasMaxLength(200); e.Property(x => x.Note).HasMaxLength(200); });
+        b.Entity<CustomerSession>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => x.AccountId); });
+        b.Entity<OrderRating>(e => { e.HasKey(x => x.OrderId); e.HasIndex(x => new { x.OutletId, x.At }); e.HasIndex(x => x.RiderId); e.Property(x => x.Comment).HasMaxLength(500); });
+        b.Entity<Order>().HasIndex(x => x.AccountId);
         b.Entity<RiderDuty>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => new { x.OutletId, x.OnDuty }); });
         b.Entity<DeliveryJob>().Property(x => x.DeclinedBy).HasMaxLength(200);
         b.Entity<Order>(e =>

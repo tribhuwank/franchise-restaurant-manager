@@ -31,7 +31,9 @@ public record TrackStep(string Label, DateTimeOffset? At);
 public record Track(string Code, int OutletId, string OutletName, string OutletCity, string? OutletPhone, int Number, string Type, string Status,
     string Currency, IReadOnlyList<OrderLineDto> Lines, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total,
     string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name,
-    IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel, TrackMap? Map = null);
+    IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel, TrackMap? Map = null,
+    /// <summary>The customer's stars, once given; CanRate when the order is finished and not rated yet.</summary>
+    RatingDto? Rating = null, bool CanRate = false);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -85,6 +87,7 @@ public static class Shop
                 ? await db.RiderPositions.SingleOrDefaultAsync(x => x.UserId == carrier && x.At >= now.AddMinutes(-RiderFreshMinutes)) : null;
             map = new TrackMap(outlet.Latitude, outlet.Longitude, job.Latitude, job.Longitude, pos?.Latitude, pos?.Longitude, pos?.At);
         }
+        var rating = await db.OrderRatings.FindAsync(o.Id);
         var paidAt = o.Payments.Where(x => x.Status == PaymentStatus.Paid).Select(x => x.PaidAt).FirstOrDefault();
         var received = o.Status == OrderStatus.AwaitingPayment ? (DateTimeOffset?)null : o.Online && o.PaymentMethod != "Cash" ? paidAt ?? o.ReceivedAt : o.ReceivedAt;
 
@@ -124,7 +127,8 @@ public static class Shop
             o.Currency, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.DeliveryFee, o.Subtotal, o.Tax, o.Total,
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
-            Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map);
+            Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map,
+            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null);
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -169,6 +173,7 @@ public static class Shop
         g.MapPost("/outlets/{outletId:int}/orders", async (int outletId, ShopOrderRequest req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,
             PaymentService payments, HttpContext http) =>
         {
+            var account = await Customers.CurrentAsync(http, db, clock.GetUtcNow());
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             if (!o.OnlineOrdering) return Problem("outlet", $"{o.Name} isn't taking online orders right now. Please try again later or call the restaurant.");
@@ -196,7 +201,7 @@ public static class Shop
                 ClientOrderId: req.ClientOrderId, CustomerPhone: phone, CustomerName: name,
                 DeliveryZoneId: delivery ? req.ZoneId : null, DeliveryAddress: delivery ? req.Address : null, DeliveryNote: delivery ? req.Note : null,
                 DeliveryLatitude: delivery ? req.Latitude : null, DeliveryLongitude: delivery ? req.Longitude : null),
-                db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code));
+                db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code, account?.CountryCode == o.CountryCode ? account.Id : null));
             return result switch
             {
                 Created<OrderDto> => Results.Created($"/api/shop/track/{code}", await TrackAsync(db, code, clock.GetUtcNow())),

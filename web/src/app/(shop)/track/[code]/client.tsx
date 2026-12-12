@@ -5,6 +5,46 @@ import { useEffect, useState } from "react";
 import { LiveMap, type MapPin } from "@/components/live-map";
 import { rupees, shop, type Track } from "@/lib/shop";
 
+function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <div className="stars" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map(n => (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} star${n === 1 ? "" : "s"}`}
+          className={n <= value ? "" : "off"} onClick={() => onChange(n)}>★</button>
+      ))}
+    </div>
+  );
+}
+
+/** Stars for the food and the rider, once the order is finished. */
+function RateOrder({ t, onDone }: { t: Track; onDone: (t: Track) => void }) {
+  const [food, setFood] = useState(0);
+  const [rider, setRider] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const delivered = t.type === "Delivery" && t.delivery?.riderName != null;
+  async function send() {
+    setBusy(true); setError(null);
+    try {
+      onDone(await shop<Track>(`/track/${t.code}/rate`, { method: "POST", body: { food, rider: delivered && rider > 0 ? rider : null, comment: comment.trim() || null } }));
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  }
+  return (
+    <div className="card rows">
+      <b>How was your order?</b>
+      <span className="muted">The food</span>
+      <Stars value={food} onChange={setFood} label="Stars for the food" />
+      {delivered && <><span className="muted">Rider {t.delivery?.riderName}</span><Stars value={rider} onChange={setRider} label="Stars for the rider" /></>}
+      <label className="field">Anything to tell the restaurant? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+        <textarea value={comment} onChange={e => setComment(e.target.value)} maxLength={500} />
+      </label>
+      {error && <span className="err" role="alert">{error}</span>}
+      <button className="go" disabled={food === 0 || busy} onClick={send}><span>{busy ? "Sending…" : "Send rating"}</span><span /></button>
+    </div>
+  );
+}
+
 const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /** The customer's tracking page: the link they keep after ordering. */
@@ -108,6 +148,12 @@ export default function TrackPage() {
         <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? "Pay the rider" : "Pay at the counter") : "Total"}</span><span>{money(t.total)}</span></div>
         <span className="muted">{t.paymentMethod === "Cash" ? "Cash" : t.paymentMethod}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? " · paid" : ""}</span>
       </div>
+      {t.canRate && <RateOrder t={t} onDone={setT} />}
+      {t.rating && <div className="card rows">
+        <b>Thanks for rating this order</b>
+        <span>Food {"★".repeat(t.rating.food)}{t.rating.rider ? ` · Rider ${"★".repeat(t.rating.rider)}` : ""}</span>
+        {t.rating.comment && <span className="muted">“{t.rating.comment}”</span>}
+      </div>}
       {t.canCancel && <button className="chip" style={{ marginTop: 16 }} onClick={cancel}>Cancel order</button>}
       <p className="muted">Keep this page to follow your order. <Link href={`/order/${t.outletId}`}>Order again</Link></p>
     </>

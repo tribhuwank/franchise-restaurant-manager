@@ -16,7 +16,7 @@ public record AssignDelivery(int? RiderId);
 public record FinishDelivery(decimal? CashCollected);
 public record FailDelivery(string Reason);
 public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld,
-    double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null, bool OnDuty = false);
+    double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null, bool OnDuty = false, double? Stars = null);
 public record RiderLocation(double Latitude, double Longitude, double? Accuracy);
 public record MapRider(int UserId, string Name, int OutletId, double Latitude, double Longitude, DateTimeOffset At, int Active);
 public record MapOutlet(int Id, string Name, string City, double? Latitude, double? Longitude);
@@ -227,6 +227,9 @@ public static class OwnDelivery
             var ids = riders.Select(r => r.Id).ToList();
             var since = now.AddDays(-3);
             var seen = await db.RiderPositions.Where(p => ids.Contains(p.UserId)).ToDictionaryAsync(p => p.UserId);
+            var monthAgo = now.AddDays(-30);
+            var stars = await db.OrderRatings.Where(r => r.RiderId != null && ids.Contains(r.RiderId.Value) && r.Rider != null && r.At >= monthAgo)
+                .GroupBy(r => r.RiderId!.Value).Select(g => new { Id = g.Key, Avg = g.Average(r => r.Rider!.Value) }).ToDictionaryAsync(x => x.Id, x => Math.Round(x.Avg, 1));
             var duty = await db.RiderDuties.Where(d => ids.Contains(d.UserId) && d.OnDuty && d.OutletId == outletId).Select(d => d.UserId).ToListAsync();
             var jobs = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.RiderId != null && ids.Contains(j.RiderId.Value)
                 && (Open.Contains(j.Status) || j.FinishedAt >= since || (j.CashCollected > 0 && j.CashHandedInAt == null))).ToListAsync();
@@ -236,7 +239,7 @@ public static class OwnDelivery
                 return new RiderDto(r.Id, r.DisplayName, mine.Count(j => Open.Contains(j.Status)),
                     mine.Count(j => j.Status == DeliveryStatus.Delivered && LocalDate(c, j.FinishedAt!.Value) == today),
                     mine.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0),
-                    seen.GetValueOrDefault(r.Id)?.Latitude, seen.GetValueOrDefault(r.Id)?.Longitude, seen.GetValueOrDefault(r.Id)?.At, duty.Contains(r.Id));
+                    seen.GetValueOrDefault(r.Id)?.Latitude, seen.GetValueOrDefault(r.Id)?.Longitude, seen.GetValueOrDefault(r.Id)?.At, duty.Contains(r.Id), stars.TryGetValue(r.Id, out var st) ? st : null);
             }));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 

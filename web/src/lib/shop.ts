@@ -21,16 +21,33 @@ export type Track = {
   etaAt: string | null; late: boolean; canCancel: boolean;
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null;
     riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
+  rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean;
+};
+export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
+export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[] };
+export type PastOrder = { code: string; outletId: number; outletName: string; number: number; type: string; status: string; total: number; currency: string;
+  createdAt: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[]; food: number | null; delivered: boolean };
+
+const TOKEN = "ng.token";
+/** The customer's sign-in on this browser, kept until they sign out. */
+export const customerToken = {
+  get: () => { try { return localStorage.getItem(TOKEN); } catch { return null; } },
+  set: (t: string | null) => { try { if (t) localStorage.setItem(TOKEN, t); else localStorage.removeItem(TOKEN); } catch { /* private mode */ } },
 };
 
 /** Calls the public shop API and turns a validation problem into a plain sentence. */
 export async function shop<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const token = customerToken.get();
+  const headers: Record<string, string> = {};
+  if (init?.body !== undefined) headers["content-type"] = "application/json";
+  if (token) headers["X-Customer-Token"] = token;
   const res = await fetch(`${API_URL}/api/shop${path}`, {
     method: init?.method ?? "GET",
-    headers: init?.body === undefined ? undefined : { "content-type": "application/json" },
+    headers,
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
   if (!res.ok) {
+    if (res.status === 401 && path.startsWith("/account") && path !== "/account/login") customerToken.set(null);
     let msg = res.status === 429 ? "Too many tries. Please wait a minute." : res.status === 404 ? "Not found." : "Something went wrong. Please try again.";
     try {
       const b = await res.json();
@@ -39,7 +56,7 @@ export async function shop<T>(path: string, init?: { method?: string; body?: unk
     } catch { /* not JSON */ }
     throw new Error(msg);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>;
 }
 
 export const rupees = (n: number, currency: string) =>

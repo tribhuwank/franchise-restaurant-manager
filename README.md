@@ -299,3 +299,12 @@ together; a rider already on the road gets nothing new. Riders can hand an autom
 offered to them again. The dispatcher runs on new orders, when riders come on duty or finish, and every
 `Delivery:DispatchSeconds` (default 20). Arrival estimates use outlet-to-customer distance (×1.4 road factor, 20 km/h, +3 min)
 when both positions are known.
+
+### Customer accounts and ratings
+
+- Customers sign up on the website (`/account`) with country, mobile number, name and a password. Sessions are separate from staff sign-in (`X-Customer-Token` header, 90 days, only a hash is stored), so a customer token can never reach staff endpoints.
+- Signed-in checkout fills in name and number, offers saved addresses (up to 10, labelled Home/Work/Other) and can save a new one.
+- Past orders show only orders placed while signed in, or orders claimed with their tracking link when the order's phone matches the account. There is no SMS check of the number yet (needs an SMS provider), so loyalty points are not shown in the account.
+- "Order again" refills the basket from a past order.
+- After an order is delivered or collected, the tracking page asks for 1–5 stars for the food and, for deliveries, the rider, plus an optional comment. One rating per order.
+- HQ and managers see averages per outlet and rider plus the latest comments on the HQ web **Ratings** page (`GET /api/reports/ratings`). The mobile Deliveries tab shows each rider's average over 30 days.

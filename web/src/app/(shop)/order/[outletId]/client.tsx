@@ -1,7 +1,7 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { methodLabel, remembered, rupees, shop, type Quote, type ShopOutlet, type Track } from "@/lib/shop";
+import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopOutlet, type Track } from "@/lib/shop";
 
 type Basket = Record<number, number>;
 type Contact = { name: string; phone: string; address: string; note: string };
@@ -23,6 +23,9 @@ export default function OrderPage() {
   const [busy, setBusy] = useState(false);
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [saveAddress, setSaveAddress] = useState(false);
+  const [label, setLabel] = useState("Home");
   function locate() {
     if (!navigator.geolocation) { setLocating("This browser can't share a location. The address is enough."); return; }
     setLocating("Finding you…");
@@ -42,6 +45,12 @@ export default function OrderPage() {
       setBasket(Object.fromEntries(Object.entries(saved).filter(([id]) => o.menu.some(m => m.id === Number(id)))));
       setContact(remembered.get<Contact>("contact", { name: "", phone: "", address: "", note: "" }));
       setZoneId(remembered.get<number | null>(`zone.${o.id}`, null));
+      if (customerToken.get()) shop<Account>("/account").then(a => {
+        // A signed-in customer's own name and number win over what this browser remembered.
+        if (a.countryCode !== o.countryCode) return;
+        setAccount(a);
+        setContact(c => ({ ...c, name: a.name, phone: a.phone }));
+      }).catch(() => {});
     }).catch(e => setError(e.message));
   }, [outletId]);
 
@@ -84,6 +93,8 @@ export default function OrderPage() {
         latitude: delivery ? spot?.lat ?? null : null, longitude: delivery ? spot?.lng ?? null : null,
       } });
       remembered.set(`basket.${outlet.id}`, {});
+      if (account && delivery && saveAddress) await shop<Account>("/account/addresses", { method: "POST", body: {
+        label, address: contact.address, note: contact.note || null, latitude: spot?.lat ?? null, longitude: spot?.lng ?? null } }).catch(() => {});
       const orders = remembered.get<string[]>("orders", []);
       remembered.set("orders", [t.code, ...orders.filter(c => c !== t.code)].slice(0, 20));
       if (t.payment?.status === "Pending" && t.payment.checkoutUrl) window.location.href = t.payment.checkoutUrl;
@@ -160,6 +171,17 @@ export default function OrderPage() {
             <b>{z.fee > 0 ? money(z.fee) : "Free"}</b>
           </label>
         ))}
+        {account && account.addresses.length > 0 && <>
+          <p className="muted">Your saved addresses</p>
+          <div className="chips">
+            {account.addresses.map(a => (
+              <button key={a.id} type="button" className={`chip ${contact.address === a.address ? "on" : ""}`} onClick={() => {
+                setContact(c => ({ ...c, address: a.address, note: a.note ?? "" }));
+                setSpot(a.latitude != null && a.longitude != null ? { lat: a.latitude, lng: a.longitude } : null);
+              }}>{a.label}</button>
+            ))}
+          </div>
+        </>}
         <label className="field">Delivery address
           <textarea value={contact.address} onChange={set("address")} maxLength={200} autoComplete="street-address" placeholder="House, street, area" />
         </label>
@@ -168,9 +190,20 @@ export default function OrderPage() {
         </label>
         <button type="button" className={`chip ${spot ? "on" : ""}`} onClick={locate}>{spot ? "📍 Location shared with the rider" : "📍 Share my location with the rider"}</button>
         {locating && <p className="muted">{locating}</p>}
+        {account && !account.addresses.some(a => a.address === contact.address.trim()) && contact.address.trim().length >= 5 && <>
+          <label className="radio" style={{ marginTop: 12 }}>
+            <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} style={{ width: "auto", minHeight: 0 }} />
+            <span>Save this address to my account</span>
+          </label>
+          {saveAddress && <div className="chips">
+            {["Home", "Work", "Other"].map(l => <button key={l} type="button" className={`chip ${label === l ? "on" : ""}`} onClick={() => setLabel(l)}>{l}</button>)}
+          </div>}
+        </>}
       </>)}
 
       <h2>Your details</h2>
+      {account ? <p className="muted">Signed in as {account.name}. This order will show in <a href="/account">your account</a>.</p>
+        : <p className="muted"><a href="/account">Sign in</a> to save addresses and see your past orders.</p>}
       <label className="field">Name<input value={contact.name} onChange={set("name")} maxLength={80} autoComplete="name" /></label>
       <label className="field">Mobile number<input value={contact.phone} onChange={set("phone")} inputMode="tel" autoComplete="tel" maxLength={16}
         placeholder={outlet.countryCode === "NP" ? "98XXXXXXXX" : "10-digit mobile"} /></label>

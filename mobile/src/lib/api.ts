@@ -128,7 +128,7 @@ export type Delivery = {
 };
 export type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number;
   /** Last position the rider's phone shared, and when. */
-  latitude: number | null; longitude: number | null; seenAt: string | null; onDuty: boolean };
+  latitude: number | null; longitude: number | null; seenAt: string | null; onDuty: boolean; stars: number | null };
 export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean; phone: string | null };
 /** The customer ordering website, for tracking links. Set EXPO_PUBLIC_SHOP_URL in production. */
 export const SHOP_URL = (process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
