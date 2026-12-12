@@ -10,12 +10,15 @@ export type ShopOutlet = ShopOutletSummary & {
 };
 export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null };
 export type Track = {
-  code: string; outletId: number; outletName: string; outletCity: string; number: number; type: "Delivery" | "Pickup"; status: string;
+  code: string; outletId: number; outletName: string; outletCity: string; outletPhone: string | null; number: number; type: "Delivery" | "Pickup"; status: string;
   currency: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
   deliveryFee: number; subtotal: number; tax: number; total: number; paymentMethod: string;
   payment: { method: string; status: string; checkoutUrl: string | null; qrImageUrl: string | null; error: string | null } | null;
   createdAt: string; name: string;
-  delivery: { status: string; zone: string; address: string; promisedMinutes: number; riderName: string | null } | null;
+  delivery: { status: string; zone: string; address: string; promisedMinutes: number; riderName: string | null; riderPhone: string | null; failReason: string | null } | null;
+  /** Progress, with the time each step happened; step is the one the order is at now. */
+  steps: { label: string; at: string | null }[]; step: number;
+  etaAt: string | null; late: boolean; canCancel: boolean;
 };
 
 /** Calls the public shop API and turns a validation problem into a plain sentence. */

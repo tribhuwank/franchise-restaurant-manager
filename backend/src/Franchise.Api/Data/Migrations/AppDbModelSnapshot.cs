@@ -50,6 +50,9 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
+
                     b.Property<int>("ResetAttempts")
                         .HasColumnType("integer");
 
@@ -800,6 +803,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("Online")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("OutletId")
                         .HasColumnType("integer");
 
@@ -813,7 +819,13 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("PointsRedeemed")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
@@ -864,6 +876,9 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("TrackingCode")
                         .IsUnique()
                         .HasFilter("\"TrackingCode\" IS NOT NULL");
+
+                    b.HasIndex("ContactPhone", "CreatedAt")
+                        .HasFilter("\"Online\"");
 
                     b.HasIndex("OutletId", "ClientOrderId")
                         .IsUnique()
@@ -948,6 +963,9 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<bool>("OnlineOrdering")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text");
 
                     b.Property<string>("ReceiptFooter")
                         .HasColumnType("text");

@@ -17,6 +17,8 @@ public class Outlet
     public string? Region { get; set; }
     /// <summary>Customers can order from this outlet on the website. A manager can pause it when the kitchen is too busy.</summary>
     public bool OnlineOrdering { get; set; }
+    /// <summary>The number customers call, shown on their tracking page.</summary>
+    public string? Phone { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -244,6 +246,11 @@ public class Order
     public bool TaxPaidByPlatform { get; set; }
     /// <summary>Set for orders customers placed on the website: the code in their tracking link.</summary>
     public string? TrackingCode { get; set; }
+    /// <summary>Placed by the customer on the website (own-delivery orders from the till get a tracking code too).</summary>
+    public bool Online { get; set; }
+    /// <summary>When the kitchen started it and when it was ready, for the customer's tracking page.</summary>
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? ReadyAt { get; set; }
     /// <summary>Who placed a website order, so staff can call them about a pickup.</summary>
     public string? ContactName { get; set; }
     public string? ContactPhone { get; set; }
@@ -299,6 +306,8 @@ public class AppUser
     /// <summary>The outlet this person works at. Empty for head office roles.</summary>
     public int? OutletId { get; set; }
     public bool Active { get; set; } = true;
+    /// <summary>Work mobile number. A rider's is shown to the customer they're delivering to.</summary>
+    public string? Phone { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>Set when someone else chose the password; the user must pick their own before doing anything else.</summary>
     public bool MustChangePassword { get; set; }

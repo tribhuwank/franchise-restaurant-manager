@@ -21,10 +21,15 @@ public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, de
 public record ShopOrderRequest(string Type, List<OrderLineRequest> Lines, string Name, string Phone, string PaymentMethod,
     int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null);
 public record TrackPayment(string Method, string Status, string? CheckoutUrl, string? QrImageUrl, string? Error);
-public record TrackDelivery(string Status, string Zone, string Address, int PromisedMinutes, string? RiderName);
-public record Track(string Code, int OutletId, string OutletName, string OutletCity, int Number, string Type, string Status,
+public record TrackDelivery(string Status, string Zone, string Address, int PromisedMinutes, string? RiderName, string? RiderPhone, string? FailReason);
+/// <summary>One step of the order's progress. At is empty for steps still to come.</summary>
+public record TrackStep(string Label, DateTimeOffset? At);
+/// <param name="EtaAt">Best guess of when the food arrives (delivery) or is ready (pickup); empty once finished.</param>
+/// <param name="CanCancel">The customer can still cancel it themselves: unpaid, or cash and the kitchen hasn't started.</param>
+public record Track(string Code, int OutletId, string OutletName, string OutletCity, string? OutletPhone, int Number, string Type, string Status,
     string Currency, IReadOnlyList<OrderLineDto> Lines, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total,
-    string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name);
+    string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name,
+    IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -51,18 +56,60 @@ public static class Shop
 
     static string Mask(string? name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim().Split(' ')[0];
 
-    public static async Task<Track?> TrackAsync(AppDb db, string code)
+    /// <summary>Minutes a rider usually takes on the road, as a share of the area's promised time.</summary>
+    static int RideMinutes(DeliveryJob job) => Math.Max(10, job.PromisedMinutes / 3);
+    /// <summary>Minutes the kitchen usually needs for an order it hasn't finished.</summary>
+    const int KitchenMinutes = 15;
+
+    public static async Task<Track?> TrackAsync(AppDb db, string code, DateTimeOffset now)
     {
         var o = await db.Orders.Include(x => x.Lines).Include(x => x.Payments).SingleOrDefaultAsync(x => x.TrackingCode == code);
         if (o is null) return null;
         var outlet = (await db.Outlets.FindAsync(o.OutletId))!;
         var job = await db.DeliveryJobs.SingleOrDefaultAsync(j => j.OrderId == o.Id);
+        var riderPhone = job?.RiderId is int rid && job.Status is DeliveryStatus.Assigned or DeliveryStatus.OnTheWay
+            ? await db.Users.Where(u => u.Id == rid).Select(u => u.Phone).SingleOrDefaultAsync() : null;
         var p = o.Payments.OrderByDescending(x => x.Id).FirstOrDefault();
-        return new Track(code, outlet.Id, outlet.Name, outlet.City, o.Number, o.Type == OrderType.Delivery ? "Delivery" : "Pickup", o.Status.ToString(),
+        var paidAt = o.Payments.Where(x => x.Status == PaymentStatus.Paid).Select(x => x.PaidAt).FirstOrDefault();
+        var received = o.Status == OrderStatus.AwaitingPayment ? (DateTimeOffset?)null : o.Online && o.PaymentMethod != "Cash" ? paidAt ?? o.ReceivedAt : o.ReceivedAt;
+
+        // The steps the customer sees, with the time each one happened.
+        List<TrackStep> steps = job is not null
+            ? [new("Order received", received), new("Cooking", o.StartedAt ?? o.ReadyAt), new("Packed, waiting for the rider", o.ReadyAt ?? job.PickedUpAt),
+               new("On the way", job.PickedUpAt), new("Delivered", job.Status == DeliveryStatus.Delivered ? job.FinishedAt : null)]
+            : [new("Order received", received), new("Cooking", o.StartedAt ?? o.ReadyAt), new("Ready to collect", o.ReadyAt),
+               new("Collected", o.Status == OrderStatus.Served ? o.UpdatedAt : null)];
+        var done = steps.FindLastIndex(s => s.At is not null);
+        // An order the kitchen hasn't started is still "cooking" from the customer's side once it's in.
+        var step = done < 0 ? 0 : done == steps.Count - 1 ? done : Math.Max(done, 1);
+
+        var finished = steps[^1].At is not null || o.Status == OrderStatus.Cancelled || job?.Status == DeliveryStatus.Failed || o.Status == OrderStatus.AwaitingPayment;
+        DateTimeOffset? eta = null;
+        var late = false;
+        if (!finished)
+        {
+            var kitchenLeft = o.ReadyAt is not null || job?.PickedUpAt is not null ? 0 : KitchenMinutes;
+            if (job is not null)
+            {
+                var promised = o.CreatedAt.AddMinutes(job.PromisedMinutes);
+                var guess = job.PickedUpAt is { } up ? up.AddMinutes(RideMinutes(job)) : now.AddMinutes(kitchenLeft + RideMinutes(job));
+                eta = guess > promised ? guess : promised;
+                late = eta > promised.AddMinutes(5);
+            }
+            else
+            {
+                var promised = o.CreatedAt.AddMinutes(KitchenMinutes);
+                eta = o.ReadyAt ?? (now.AddMinutes(kitchenLeft) > promised ? now.AddMinutes(kitchenLeft) : promised);
+            }
+        }
+        var canCancel = o.Status == OrderStatus.AwaitingPayment
+            || (o.Online && o.Status == OrderStatus.New && o.PaymentMethod == "Cash" && job?.Status is null or DeliveryStatus.Waiting or DeliveryStatus.Assigned);
+
+        return new Track(code, outlet.Id, outlet.Name, outlet.City, outlet.Phone, o.Number, o.Type == OrderType.Delivery ? "Delivery" : "Pickup", o.Status.ToString(),
             o.Currency, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.DeliveryFee, o.Subtotal, o.Tax, o.Total,
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
-            job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName)),
-            Mask(o.ContactName));
+            job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
+            Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel);
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -122,10 +169,10 @@ public static class Shop
             if (!delivery && (req.ZoneId is not null || !string.IsNullOrWhiteSpace(req.Address))) return Problem("type", "A pickup order has no delivery address.");
 
             // A retry of an order already placed returns it, before the open-orders limit counts it.
-            if (req.ClientOrderId is Guid cid && await db.Orders.SingleOrDefaultAsync(x => x.OutletId == outletId && x.ClientOrderId == cid && x.TrackingCode != null) is { } seen)
-                return Results.Ok(await TrackAsync(db, seen.TrackingCode!));
+            if (req.ClientOrderId is Guid cid && await db.Orders.SingleOrDefaultAsync(x => x.OutletId == outletId && x.ClientOrderId == cid && x.Online) is { } seen)
+                return Results.Ok(await TrackAsync(db, seen.TrackingCode!, clock.GetUtcNow()));
             var since = clock.GetUtcNow().AddHours(-12);
-            var open = await db.Orders.CountAsync(x => x.ContactPhone == phone && x.TrackingCode != null && x.CreatedAt >= since
+            var open = await db.Orders.CountAsync(x => x.Online && x.ContactPhone == phone && x.CreatedAt >= since
                 && (x.Status == OrderStatus.AwaitingPayment || x.Status == OrderStatus.New || x.Status == OrderStatus.Preparing || x.Status == OrderStatus.Ready));
             if (open >= OpenOrdersPerPhone) return Problem("phone", "This number already has several orders on the way. Please wait for them, or call the restaurant.");
 
@@ -136,22 +183,49 @@ public static class Shop
                 db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code));
             return result switch
             {
-                Created<OrderDto> => Results.Created($"/api/shop/track/{code}", await TrackAsync(db, code)),
+                Created<OrderDto> => Results.Created($"/api/shop/track/{code}", await TrackAsync(db, code, clock.GetUtcNow())),
                 _ => result,
             };
         }).RequireRateLimiting(RateLimit);
 
-        g.MapGet("/track/{code}", async (string code, AppDb db) =>
-            code.Length is > 0 and <= 16 && await TrackAsync(db, code) is { } t ? Results.Ok(t) : Results.NotFound());
+        g.MapGet("/track/{code}", async (string code, AppDb db, TimeProvider clock) =>
+            code.Length is > 0 and <= 16 && await TrackAsync(db, code, clock.GetUtcNow()) is { } t ? Results.Ok(t) : Results.NotFound());
 
         // The tracking page asks this while a wallet or UPI payment is open, in case the customer paid without coming back.
-        g.MapPost("/track/{code}/check", async (string code, AppDb db, PaymentService svc) =>
+        g.MapPost("/track/{code}/check", async (string code, AppDb db, PaymentService svc, TimeProvider clock) =>
         {
             if (code.Length is 0 or > 16) return Results.NotFound();
             var o = await db.Orders.Include(x => x.Payments).SingleOrDefaultAsync(x => x.TrackingCode == code);
             if (o is null) return Results.NotFound();
             if (o.Payments.OrderByDescending(x => x.Id).FirstOrDefault() is { Status: PaymentStatus.Pending } p) await svc.CheckAsync(p);
-            return Results.Ok(await TrackAsync(db, code));
+            return Results.Ok(await TrackAsync(db, code, clock.GetUtcNow()));
+        }).RequireRateLimiting(RateLimit);
+
+        // The customer changes their mind: allowed before any money is taken, or for cash before the kitchen starts.
+        g.MapPost("/track/{code}/cancel", async (string code, AppDb db, PaymentService svc, TimeProvider clock) =>
+        {
+            if (code.Length is 0 or > 16) return Results.NotFound();
+            var t = await TrackAsync(db, code, clock.GetUtcNow());
+            if (t is null) return Results.NotFound();
+            if (!t.CanCancel) return Results.Conflict("The kitchen has started on this order. Please call the restaurant to change it.");
+            var o = await db.Orders.Include(x => x.Lines).Include(x => x.Payments).SingleAsync(x => x.TrackingCode == code);
+            if (o.Status == OrderStatus.AwaitingPayment)
+            {
+                foreach (var p in o.Payments.Where(p => p.Status == PaymentStatus.Pending).ToList()) await svc.CheckAsync(p);
+                if (o.Payments.Any(p => p.Status == PaymentStatus.Paid))
+                    return Results.Conflict("Your payment just went through, so the order went to the kitchen. Please call the restaurant to cancel it.");
+            }
+            // Cash on delivery was never collected, so nothing is owed back.
+            foreach (var p in o.Payments.Where(p => p.Method == "Cash" && p.Status == PaymentStatus.Paid)) p.Status = PaymentStatus.Cancelled;
+            if (await db.DeliveryJobs.SingleOrDefaultAsync(j => j.OrderId == o.Id) is { } job)
+            {
+                job.Status = DeliveryStatus.Failed;
+                job.FailReason = "Cancelled by the customer";
+                job.CashToCollect = 0;
+                job.FinishedAt = clock.GetUtcNow();
+            }
+            await svc.CancelAsync(o);
+            return Results.Ok(await TrackAsync(db, code, clock.GetUtcNow()));
         }).RequireRateLimiting(RateLimit);
 
         // A manager pauses website orders when the kitchen is overloaded.

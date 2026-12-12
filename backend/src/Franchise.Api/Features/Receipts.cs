@@ -17,7 +17,9 @@ public record ReceiptDto(
     string? DeliverTo,
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
-public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null);
+public record OutletDetails(int Id, string Name, string City, string CountryCode, string? LegalName, string? Address, string? TaxRegistration,
+    string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering);
+public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null);
 
 public static class Receipts
 {
@@ -121,6 +123,11 @@ public static class Receipts
             return Results.Ok(Build(outlet, order, await db.DeliveryJobs.SingleOrDefaultAsync(j => j.OrderId == orderId)));
         }).WithTags("Orders").ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
+        app.MapGet("/api/outlets/{id:int}/details", async (int id, AppDb db) =>
+            await db.Outlets.FindAsync(id) is { } o
+                ? Results.Ok(new OutletDetails(o.Id, o.Name, o.City, o.CountryCode, o.LegalName, o.Address, o.TaxRegistration, o.ReceiptFooter, o.Region, o.Phone, o.OnlineOrdering))
+                : Results.NotFound()).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);
+
         app.MapPut("/api/outlets/{id:int}/details", async (int id, UpdateOutletDetails req, AppDb db) =>
         {
             var o = await db.Outlets.FindAsync(id);
@@ -131,6 +138,7 @@ public static class Receipts
             o.TaxRegistration = Clean(req.TaxRegistration, 30);
             o.ReceiptFooter = Clean(req.ReceiptFooter, 120);
             if (req.Region is not null) o.Region = Clean(req.Region, 40);
+            if (req.Phone is not null) o.Phone = Clean(req.Phone, 20);
             await db.SaveChangesAsync();
             return Results.NoContent();
         }).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);

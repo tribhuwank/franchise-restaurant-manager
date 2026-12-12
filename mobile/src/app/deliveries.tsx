@@ -1,8 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
-import { api, money, type Delivery, type DeliveryStatus, type Rider, type Zone } from '@/lib/api';
+import { api, money, type Delivery, type DeliveryStatus, type Rider, type Zone, trackingLink } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -101,6 +101,10 @@ export default function Deliveries() {
                     <Text onPress={() => Linking.openURL(`tel:${d.phone}`)} accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>📞 {d.phone}</Text>
                     <Text onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}
                       accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {t('Map')}</Text>
+                    {desk && d.trackingCode && d.status !== 'Delivered' && d.status !== 'Failed' && (
+                      <Text onPress={() => Share.share({ message: t('Follow your Nepali Grains order: {link}', { link: trackingLink(d.trackingCode!) }) })}
+                        accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🔗 {t('Send link')}</Text>
+                    )}
                   </View>
                   <Text style={{ color: c.mute }}>{d.items}</Text>
                   <Text style={{ color: c.ink, fontWeight: '700' }}>

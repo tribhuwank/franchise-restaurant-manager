@@ -4,21 +4,6 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { rupees, shop, type Track } from "@/lib/shop";
 
-const DELIVERY_STEPS = ["Order received", "Cooking", "Packed, waiting for the rider", "On the way", "Delivered"];
-const PICKUP_STEPS = ["Order received", "Cooking", "Ready to collect", "Collected"];
-
-/** Where the order has got to. 0 is received; the last step means finished. */
-function stepOf(t: Track): number {
-  if (t.delivery?.status === "Delivered") return 4;
-  if (t.delivery?.status === "OnTheWay") return 3;
-  switch (t.status) {
-    case "New": case "Preparing": return 1;
-    case "Ready": return 2;
-    case "Served": return t.type === "Pickup" ? 3 : 2;
-    default: return 0;
-  }
-}
-
 const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /** The customer's tracking page: the link they keep after ordering. */
@@ -46,21 +31,33 @@ export default function TrackPage() {
   if (!t) return error ? <><h1>Order not found</h1><p className="muted">Check the link, or <Link href="/order">start a new order</Link>.</p></> : <p className="muted">Loading your order…</p>;
 
   const money = (n: number) => rupees(n, t.currency);
-  const steps = t.type === "Delivery" ? DELIVERY_STEPS : PICKUP_STEPS;
-  const now = stepOf(t);
-  const done = now === steps.length - 1;
+  const steps = t.steps;
+  const now = t.step;
+  const done = steps[steps.length - 1].at !== null;
   const cancelled = t.status === "Cancelled";
   const failed = t.delivery?.status === "Failed";
   const waitingPay = t.status === "AwaitingPayment";
-  const due = t.delivery ? new Date(Date.parse(t.createdAt) + t.delivery.promisedMinutes * 60_000) : null;
+  const due = t.etaAt ? new Date(t.etaAt) : null;
+  async function cancel() {
+    if (!window.confirm("Cancel this order?")) return;
+    try { setT(await shop<Track>(`/track/${code}/cancel`, { method: "POST" })); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+  }
 
   return (
     <>
       <p className="muted">Order #{t.number} · {t.outletName}, {t.outletCity}</p>
       <h1>{cancelled ? "This order was cancelled" : failed ? "We couldn't deliver this order" : waitingPay ? "Waiting for your payment"
-        : done ? (t.type === "Delivery" ? "Delivered. Enjoy your meal!" : "Collected. Enjoy your meal!") : `Thanks${t.name ? `, ${t.name}` : ""}! ${steps[now]}`}</h1>
-      {!cancelled && !failed && !waitingPay && !done && due && <p className="big">Expected by {time(due)}</p>}
-      {failed && <p>The restaurant will call you. If you paid online, the money will be returned.</p>}
+        : done ? (t.type === "Delivery" ? "Delivered. Enjoy your meal!" : "Collected. Enjoy your meal!") : `Thanks${t.name ? `, ${t.name}` : ""}! ${steps[now].label}`}</h1>
+      {!cancelled && !failed && !waitingPay && !done && due && <p className="big">{t.type === "Delivery" ? "Arriving by" : "Ready by"} {time(due)}</p>}
+      {t.late && !done && <p className="muted">Running a little late. Sorry! You can call the restaurant below.</p>}
+      {failed && t.delivery?.failReason !== "Cancelled by the customer" && <p>The restaurant will call you. If you paid online, the money will be returned.</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+      {(t.outletPhone || t.delivery?.riderPhone) && !done && !cancelled && (
+        <div className="chips">
+          {t.delivery?.riderPhone && <a className="chip on" href={`tel:${t.delivery.riderPhone}`}>📞 Call rider{t.delivery.riderName ? ` ${t.delivery.riderName}` : ""}</a>}
+          {t.outletPhone && <a className="chip" href={`tel:${t.outletPhone}`}>📞 Call restaurant</a>}
+        </div>
+      )}
 
       {waitingPay && t.payment && (
         <div className="card">
@@ -78,7 +75,11 @@ export default function TrackPage() {
 
       {!cancelled && !waitingPay && (
         <ol className="steps" aria-label="Order progress">
-          {steps.map((s, i) => <li key={s} className={i < now || done ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}>{s}</li>)}
+          {steps.map((s, i) => (
+            <li key={s.label} className={i < now || done ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}>
+              <span>{s.label}{s.at && <span className="muted" style={{ fontWeight: 400 }}> · {time(new Date(s.at))}</span>}</span>
+            </li>
+          ))}
         </ol>
       )}
 
@@ -96,6 +97,7 @@ export default function TrackPage() {
         <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? "Pay the rider" : "Pay at the counter") : "Total"}</span><span>{money(t.total)}</span></div>
         <span className="muted">{t.paymentMethod === "Cash" ? "Cash" : t.paymentMethod}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? " · paid" : ""}</span>
       </div>
+      {t.canCancel && <button className="chip" style={{ marginTop: 16 }} onClick={cancel}>Cancel order</button>}
       <p className="muted">Keep this page to follow your order. <Link href={`/order/${t.outletId}`}>Order again</Link></p>
     </>
   );

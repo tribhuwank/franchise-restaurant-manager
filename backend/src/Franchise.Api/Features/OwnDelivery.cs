@@ -11,7 +11,7 @@ public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, 
 public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStatus, string Items, decimal Total, string Currency, string PaymentMethod,
     string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
     decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
-    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason);
+    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null);
 public record AssignDelivery(int? RiderId);
 public record FinishDelivery(decimal? CashCollected);
 public record FailDelivery(string Reason);
@@ -30,7 +30,7 @@ public static class OwnDelivery
     static DeliveryDto ToDto(DeliveryJob j) => new(j.Id, j.OrderId, j.Order!.Number, j.Order.Status.ToString(),
         string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
         j.ZoneName, j.CustomerName, j.Phone, j.Address, j.Note, j.Status.ToString(), j.RiderId, j.RiderName,
-        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason);
+        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode);
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = [message] });
 

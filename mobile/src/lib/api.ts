@@ -119,9 +119,14 @@ export type Delivery = {
   zone: string | null; customerName: string | null; phone: string; address: string; note: string | null; status: DeliveryStatus;
   riderId: number | null; riderName: string | null; cashToCollect: number; cashCollected: number | null; cashHandedIn: boolean; promisedMinutes: number;
   createdAt: string; assignedAt: string | null; pickedUpAt: string | null; finishedAt: string | null; failReason: string | null;
+  /** The code in the customer's tracking link. */
+  trackingCode: string | null;
 };
 export type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number };
-export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean };
+export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean; phone: string | null };
+/** The customer ordering website, for tracking links. Set EXPO_PUBLIC_SHOP_URL in production. */
+export const SHOP_URL = (process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+export const trackingLink = (code: string) => `${SHOP_URL}/track/${code}`;
 export type LoginResponse = { token: string; expiresAt: string; user: User };
 
 let token: string | null = null;
@@ -160,7 +165,8 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) => post<LoginResponse>('/api/auth/password', { currentPassword, newPassword }),
   resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
   users: () => call<User[]>('/api/users'),
-  addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number }) => post<User>('/api/users', body),
+  addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number; phone?: string }) => post<User>('/api/users', body),
+  setUserPhone: (userId: number, phone: string) => call<User>(`/api/users/${userId}/phone`, { method: 'PUT', body: JSON.stringify({ phone }) }),
   onlineOrdering: (outletId: number) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`),
   setOnlineOrdering: (outletId: number, open: boolean) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`, { method: 'PUT', body: JSON.stringify({ open }) }),
   zones: (outletId: number) => call<Zone[]>(`/api/outlets/${outletId}/delivery-zones`),

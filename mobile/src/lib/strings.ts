@@ -172,6 +172,8 @@ const T: Record<string, [string, string]> = {
   'Website orders are paused': ['वेबसाइट अर्डर रोकिएको छ', 'वेबसाइट ऑर्डर रुके हुए हैं'],
   'Pause': ['रोक्नुहोस्', 'रोकें'],
   'Open': ['खोल्नुहोस्', 'चालू करें'],
+  'Send link': ['लिङ्क पठाउनुहोस्', 'लिंक भेजें'],
+  'Follow your Nepali Grains order: {link}': ['आफ्नो Nepali Grains अर्डर हेर्नुहोस्: {link}', 'अपना Nepali Grains ऑर्डर देखें: {link}'],
   'Not done': ['भएन', 'नहीं हुआ'],
   'Cancel round #{n}?': ['अर्डर #{n} रद्द गर्ने?', 'राउंड #{n} रद्द करें?'],
   'Its items come off the bill and go back into stock.': ['यसका परिकार बिलबाट हट्छन् र स्टकमा फर्कन्छन्।', 'इसके आइटम बिल से हटकर स्टॉक में वापस जाएँगे।'],

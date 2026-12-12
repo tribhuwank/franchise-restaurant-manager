@@ -7,9 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Features;
 
 public record LoginRequest(string Username, string Password);
-public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active, bool MustChangePassword);
+public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active, bool MustChangePassword, string? Phone = null);
 public record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User);
-public record CreateUser(string Username, string DisplayName, string Password, string Role, int? OutletId);
+public record CreateUser(string Username, string DisplayName, string Password, string Role, int? OutletId, string? Phone = null);
+public record SetPhone(string? Phone);
 public record SetActive(bool Active);
 public record SetPassword(string Password);
 public record ChangePassword(string CurrentPassword, string NewPassword);
@@ -21,7 +22,16 @@ public static class AuthEndpoints
     public const string LoginRateLimit = "login";
     public const int MinPasswordLength = Passwords.MinLength;
 
-    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active, u.MustChangePassword);
+    /// <summary>Digits only (a leading + kept), 10 to 15 of them, or nothing.</summary>
+    static string? CleanPhone(string? p)
+    {
+        if (string.IsNullOrWhiteSpace(p)) return null;
+        var t = p.Trim();
+        var digits = new string(t.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length is >= 10 and <= 15 ? (t.StartsWith('+') ? "+" : "") + digits : null;
+    }
+
+    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active, u.MustChangePassword, u.Phone);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -107,12 +117,23 @@ public static class AuthEndpoints
             if (await db.Users.AnyAsync(u => u.Username == username)) return Results.Conflict("That username is taken.");
 
             var user = new AppUser { Username = username, DisplayName = req.DisplayName.Trim(), PasswordHash = "", Role = req.Role,
-                OutletId = req.OutletId, CreatedAt = clock.GetUtcNow() };
+                OutletId = req.OutletId, CreatedAt = clock.GetUtcNow(), Phone = CleanPhone(req.Phone) };
             user.PasswordHash = hasher.HashPassword(user, req.Password!);
             user.MustChangePassword = true; // the person who made the account knows it
             db.Users.Add(user);
             await db.SaveChangesAsync();
             return Results.Created($"/api/users/{user.Id}", ToDto(user));
+        });
+
+        users.MapPut("/{id:int}/phone", async (int id, SetPhone req, HttpContext http, AppDb db) =>
+        {
+            var user = await db.Users.FindAsync(id);
+            if (user is null) return Results.NotFound();
+            if (!CanManage(http, user.Role, user.OutletId) && user.Id != http.User.UserId()) return Results.Forbid();
+            if (!string.IsNullOrWhiteSpace(req.Phone) && CleanPhone(req.Phone) is null) return Results.BadRequest("Enter a mobile number with 10 to 15 digits.");
+            user.Phone = CleanPhone(req.Phone);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(user));
         });
 
         users.MapPut("/{id:int}/active", async (int id, SetActive req, HttpContext http, AppDb db) =>

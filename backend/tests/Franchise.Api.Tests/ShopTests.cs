@@ -143,4 +143,82 @@ public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("New", after.Status);
         Assert.Equal("Paid", after.Payment!.Status);
     }
+
+    [Fact]
+    public async Task The_tracking_page_follows_kitchen_and_rider_with_times_phones_and_an_estimate()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Lakeside");
+        var hq = await factory.As("hq");
+        (await hq.PutAsJsonAsync($"/api/outlets/{o.Id}/details", new { phone = "061-123456" }, Json)).EnsureSuccessStatusCode();
+        var manager = await factory.As("lakeside.manager");
+        var riderUser = (await manager.GetFromJsonAsync<List<UserDto>>("/api/users", Json))!.Single(u => u.Username == "lakeside.rider");
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync($"/api/users/{riderUser.Id}/phone", new { phone = "12" }, Json)).StatusCode);
+        (await manager.PutAsJsonAsync($"/api/users/{riderUser.Id}/phone", new { phone = "98 4677 7777" }, Json)).EnsureSuccessStatusCode();
+
+        var t = (await (await Order(anon, o, Delivery(o, 3, "9846444444"))).Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal("061-123456", t.OutletPhone);
+        Assert.Equal(1, t.Step);
+        Assert.NotNull(t.Steps[0].At);
+        Assert.Null(t.Steps[1].At);
+        Assert.True(t.EtaAt >= t.CreatedAt.AddMinutes(t.Delivery!.PromisedMinutes));
+        Assert.True(t.CanCancel);
+        Assert.Null(t.Delivery.RiderPhone);
+
+        var cook = await factory.As("lakeside.cook");
+        var order = (await manager.GetFromJsonAsync<List<OrderDto>>($"/api/outlets/{o.Id}/orders?open=true", Json))!.Single(x => x.TrackingCode == t.Code);
+        await cook.PostAsync($"/api/outlets/{o.Id}/orders/{order.Id}/advance", null);
+        var cooking = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.NotNull(cooking.Steps[1].At);
+        Assert.False(cooking.CanCancel); // the kitchen has started
+        Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsync($"/api/shop/track/{t.Code}/cancel", null)).StatusCode);
+        await cook.PostAsync($"/api/outlets/{o.Id}/orders/{order.Id}/advance", null);
+
+        var rider = await factory.As("lakeside.rider");
+        var job = (await rider.GetFromJsonAsync<List<DeliveryDto>>($"/api/outlets/{o.Id}/deliveries", Json))!.Single(d => d.OrderId == order.Id);
+        Assert.Equal(t.Code, job.TrackingCode);
+        var url = $"/api/outlets/{o.Id}/deliveries/{job.Id}";
+        (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
+        var assigned = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.Equal(2, assigned.Step);
+        Assert.Equal("Lakeside", assigned.Delivery!.RiderName); // first word of "Lakeside rider"
+        Assert.Equal("9846777777", assigned.Delivery.RiderPhone);
+        (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
+        var onTheWay = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.Equal(3, onTheWay.Step);
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        var done = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.Equal(4, done.Step);
+        Assert.All(done.Steps, s => Assert.NotNull(s.At));
+        Assert.Null(done.EtaAt);
+        Assert.Null(done.Delivery!.RiderPhone); // not shown once the job is over
+    }
+
+    [Fact]
+    public async Task A_customer_can_cancel_a_cash_order_before_cooking_and_till_delivery_orders_get_a_link_too()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Koramangala");
+        var t = (await (await Order(anon, o, Delivery(o, 3, "9876500000"))).Content.ReadFromJsonAsync<Track>(Json))!;
+        var cancelled = (await (await anon.PostAsync($"/api/shop/track/{t.Code}/cancel", null)).Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal("Cancelled", cancelled.Status);
+        Assert.Equal("Failed", cancelled.Delivery!.Status);
+        Assert.Equal("Cancelled by the customer", cancelled.Delivery.FailReason);
+        Assert.False(cancelled.CanCancel);
+
+        // An own-delivery order taken at the till: trackable, but not a website order.
+        var cashier = await factory.As("koramangala.cashier");
+        var zone = o.Zones.Single(z => z.Name == "Within 3 km");
+        var res = await cashier.PostAsJsonAsync($"/api/outlets/{o.Id}/orders", new
+        {
+            type = "Delivery", paymentMethod = "Cash", deliveryZoneId = zone.Id, deliveryAddress = "12 MG Road", customerPhone = "9876511111", customerName = "Priya Rao",
+            lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
+        }, Json);
+        var till = (await res.Content.ReadFromJsonAsync<OrderDto>(Json))!;
+        Assert.False(till.Online);
+        Assert.NotNull(till.TrackingCode);
+        var tracked = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{till.TrackingCode}", Json))!;
+        Assert.Equal("Priya", tracked.Name);
+        Assert.False(tracked.CanCancel); // only website orders cancel themselves
+    }
 }

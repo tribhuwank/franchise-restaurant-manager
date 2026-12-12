@@ -272,3 +272,11 @@ Each order gets a tracking link `/track/<code>`; payment providers send customer
 A manager pauses website orders on the Deliveries tab. New outlets start paused (`Outlet.OnlineOrdering`).
 Public endpoints are under `/api/shop`, rate-limited per address (`Shop:RequestsPerMinute`), and a phone number can have at most
 3 unfinished website orders. Add the website's address to `Cors:Origins` in production.
+
+### Tracking link
+
+Website orders and own-delivery orders taken at the till get a tracking code; the link is `<Shop:PublicUrl>/track/<code>`
+(phone app: set `EXPO_PUBLIC_SHOP_URL`, the Deliveries tab has "Send link"). The page shows each step with its time, an arrival
+estimate (promised time, pushed later when the kitchen or rider runs behind), call buttons for the rider (their phone, set on the
+Staff tab, shown only while they carry the order) and the restaurant (outlet phone, set on HQ web > Outlets), and lets the customer
+cancel a website order while it is unpaid, or cash and not yet started by the kitchen.

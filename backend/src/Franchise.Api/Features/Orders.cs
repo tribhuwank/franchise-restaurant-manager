@@ -25,7 +25,9 @@ public record OrderDto(int Id, int OutletId, int Number, string Type, string Sta
     decimal Discount = 0, string? DiscountLabel = null, int? CustomerId = null, int PointsRedeemed = 0, int PointsEarned = 0,
     string? Channel = null, string? ChannelOrderId = null, decimal Commission = 0, bool TaxPaidByPlatform = false, decimal DeliveryFee = 0,
     /// <summary>Placed by the customer on the website.</summary>
-    bool Online = false, string? ContactName = null, string? ContactPhone = null);
+    bool Online = false, string? ContactName = null, string? ContactPhone = null,
+    /// <summary>The code in the customer's tracking link, for website and own-delivery orders.</summary>
+    string? TrackingCode = null);
 
 public static class Orders
 {
@@ -33,7 +35,7 @@ public static class Orders
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
         o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
         o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform, o.DeliveryFee,
-        o.TrackingCode is not null, o.ContactName, o.ContactPhone);
+        o.Online, o.ContactName, o.ContactPhone, o.TrackingCode);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -168,7 +170,8 @@ public static class Orders
             Status = immediate ? OrderStatus.New : OrderStatus.AwaitingPayment,
             Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total, DeliveryFee = zone?.Fee ?? 0,
             CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
-            TrackingCode = online?.TrackingCode, ContactName = online?.Name, ContactPhone = online?.Phone,
+            TrackingCode = online?.TrackingCode ?? (zone is not null ? Shop.NewCode() : null), Online = online is not null,
+            ContactName = online?.Name, ContactPhone = online?.Phone,
         };
         if (!round && (channel is not null || PaymentService.IsImmediate(req.PaymentMethod)))
             order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
@@ -237,6 +240,8 @@ public static class Orders
             if (!Next.TryGetValue(order.Status, out var next)) return Results.Conflict($"Order is already {order.Status}.");
             order.Status = next;
             order.UpdatedAt = clock.GetUtcNow();
+            if (next == OrderStatus.Preparing) order.StartedAt = order.UpdatedAt;
+            if (next == OrderStatus.Ready) order.ReadyAt = order.UpdatedAt;
             await db.SaveChangesAsync();
             var dto = ToDto(order);
             await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
