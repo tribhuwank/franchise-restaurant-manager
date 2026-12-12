@@ -1187,6 +1187,16 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("AutoReorder")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("BookingHours")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("BookingMaxParty")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Bookings")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1684,6 +1694,75 @@ namespace Franchise.Api.Data.Migrations
                         .HasFilter("\"CreditNoteNumber\" IS NOT NULL");
 
                     b.ToTable("Refunds");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.Reservation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TabId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TableId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("OutletId", "At");
+
+                    b.ToTable("Reservations");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderDuty", b =>
@@ -2194,6 +2273,65 @@ namespace Franchise.Api.Data.Migrations
                     b.ToTable("Tabs");
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.WaitEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTimeOffset?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PartySize")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<int>("QuoteMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TabId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TableId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("OutletId", "Status");
+
+                    b.ToTable("WaitList");
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.WasteEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -2471,6 +2609,15 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.Reservation", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.Outlet", null)
+                        .WithMany()
+                        .HasForeignKey("OutletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.RotaShift", b =>
                 {
                     b.HasOne("Franchise.Api.Domain.Outlet", null)
@@ -2560,6 +2707,15 @@ namespace Franchise.Api.Data.Migrations
                     b.HasOne("Franchise.Api.Domain.DiningTable", null)
                         .WithMany()
                         .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.WaitEntry", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.Outlet", null)
+                        .WithMany()
+                        .HasForeignKey("OutletId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -361,3 +361,11 @@ All alert channels are free and open source; nothing needs a paid account.
 - Orders only go through while staff have the table open on the till, so a photo of a code can't send food to an empty table. **New code** on the HQ page makes the old printed code stop working.
 - Calls show as 🔔 on the phone's Tables tab with a **Seen** button, and push to the outlet's manager and cashier phones (one call a minute per table).
 - Managers can switch table ordering off for their outlet on the Tables tab (`PUT /api/outlets/{id}/qr-ordering`). Guest API: `/api/shop/table/{code}` (GET, `/order`, `/pay`, `/check`, `/call`), rate limited like the rest of the shop.
+
+## Bookings and waitlist
+
+- Guests book on the website at `/book`: pick a restaurant, party size, day (up to 30 days ahead) and a half-hour time. Each booking holds the smallest free table that fits for 90 minutes, so a time shows as full once no table fits. One live booking per phone around the same time.
+- Texts go through the outlet's own Android phone running SMS Gateway for Android (set up on the phone's Deliveries tab), so there's no SMS bill beyond the SIM plan: a confirmation with a link to see or cancel (`/booking/<code>`), and a reminder two hours before (`BookingSweeper`, every `Bookings:SweepMinutes`, default 5; `Bookings:ReminderHours`, default 2).
+- Staff use **Tables → Bookings and waitlist** on the phone: the day's bookings (Seat opens the table's bill, No-show, Cancel), phone bookings, and the walk-in waitlist. Walk-ins get a text with their place in line (`/wait/<code>`), then **Table ready** texts them to come to the desk. The first wait quote is 15 minutes plus 10 for each party ahead (a starting guess).
+- Managers set online bookings on or off, the first and last booking time (default 11:00-21:30) and the biggest online party (default 10).
+- API: `/api/outlets/{id}/bookings`, `/waitlist`, `/booking-settings`; guests: `/api/shop/outlets/{id}/booking-slots`, `/api/shop/outlets/{id}/bookings`, `/api/shop/bookings/{code}`, `/api/shop/wait/{code}`.

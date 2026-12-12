@@ -42,6 +42,12 @@ export function offerAmount(d: Discount, menuSum: number): number | null {
   if (d.kind === 'Percent' && d.maxAmount > 0) off = Math.min(off, d.maxAmount);
   return Math.min(off, menuSum);
 }
+export type Booking = { id: number; code: string; name: string; phone: string; partySize: number; at: string; minutes: number; tableId: number | null;
+  table: string | null; note: string | null; status: 'Booked' | 'Seated' | 'Cancelled' | 'NoShow'; source: string; reminded: boolean; link: string };
+export type WaitEntry = { id: number; code: string; name: string; phone: string | null; partySize: number; quoteMinutes: number; status: 'Waiting' | 'Notified' | 'Seated' | 'Left';
+  addedAt: string; notifiedAt: string | null; position: number; link: string };
+export type BookingSettings = { bookings: boolean; hours: string; maxParty: number; sms: boolean };
+export type BookingDay = { date: string; bookings: Booking[]; waiting: WaitEntry[]; settings: BookingSettings };
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
@@ -269,6 +275,18 @@ export const api = {
   publishWeek: (outletId: number, week: string) => post<{ published: number }>(`/api/outlets/${outletId}/rota/publish`, { week }),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   tables: (outletId: number) => call<TableInfo[]>(`/api/outlets/${outletId}/tables`),
+  bookings: (outletId: number, date: string) => call<BookingDay>(`/api/outlets/${outletId}/bookings?date=${date}`),
+  addBooking: (outletId: number, b: { name: string; phone: string; partySize: number; at: string; tableId?: number | null; note?: string | null }) =>
+    post<Booking>(`/api/outlets/${outletId}/bookings`, b),
+  seatBooking: (outletId: number, id: number, tableId?: number | null) => post<Booking>(`/api/outlets/${outletId}/bookings/${id}/seat`, { tableId: tableId ?? null }),
+  cancelBooking: (outletId: number, id: number) => post<Booking>(`/api/outlets/${outletId}/bookings/${id}/cancel`),
+  noShow: (outletId: number, id: number) => post<Booking>(`/api/outlets/${outletId}/bookings/${id}/no-show`),
+  addWait: (outletId: number, w: { name: string; phone: string | null; partySize: number; quoteMinutes?: number | null }) => post<WaitEntry>(`/api/outlets/${outletId}/waitlist`, w),
+  waitReady: (outletId: number, id: number) => post<{ entry: WaitEntry; texted: boolean }>(`/api/outlets/${outletId}/waitlist/${id}/ready`),
+  seatWait: (outletId: number, id: number, tableId: number) => post<WaitEntry>(`/api/outlets/${outletId}/waitlist/${id}/seat`, { tableId }),
+  waitLeft: (outletId: number, id: number) => post<WaitEntry>(`/api/outlets/${outletId}/waitlist/${id}/left`),
+  setBookingSettings: (outletId: number, b: { bookings: boolean; hours: string | null; maxParty: number | null }) =>
+    call<BookingSettings>(`/api/outlets/${outletId}/booking-settings`, { method: 'PUT', body: JSON.stringify(b) }),
   callDone: (outletId: number, tableId: number) => post<void>(`/api/outlets/${outletId}/tables/${tableId}/call/done`),
   qrOrdering: (outletId: number) => call<{ qrOrdering: boolean }>(`/api/outlets/${outletId}/table-qr`),
   setQrOrdering: (outletId: number, on: boolean) => call<unknown>(`/api/outlets/${outletId}/qr-ordering`, { method: 'PUT', body: JSON.stringify({ on }) }),

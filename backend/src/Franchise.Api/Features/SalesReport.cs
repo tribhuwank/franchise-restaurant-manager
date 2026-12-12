@@ -212,19 +212,22 @@ public static class SalesReport
     static async Task<(IReadOnlyList<Outlet>? Outlets, DateOnly From, DateOnly To, IResult? Error)> Scope(
         AppDb db, ClaimsPrincipal user, DateOnly? from, DateOnly? to, int? outletId, TimeProvider clock)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(Countries.India.TimeZone)).DateTime);
+        if (!Roles.IsHeadOffice(user.Role()))
+        {
+            if (outletId is int asked && asked != user.OutletId()) return (null, default, default, Results.Forbid());
+            outletId = user.OutletId();
+        }
+        var outlets = await db.Outlets.Where(o => outletId == null || o.Id == outletId).OrderBy(o => o.Id).ToListAsync();
+        if (outletId is not null && outlets.Count == 0) return (null, default, default, Results.NotFound());
+
+        // "Today" is the outlets' own local date; across countries, the latest one, so nothing sold today is left out.
+        var now = clock.GetUtcNow();
+        var zones = outlets.Count > 0 ? outlets.Select(o => Countries.Get(o.CountryCode).TimeZone).Distinct() : [Countries.India.TimeZone];
+        var today = zones.Max(z => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(z)).DateTime));
         var t = to ?? today;
         var f = from ?? t.AddDays(-29);
         if (f > t) return (null, f, t, Results.BadRequest("The start date is after the end date."));
         if (t.DayNumber - f.DayNumber + 1 > MaxDays) return (null, f, t, Results.BadRequest($"Pick at most {MaxDays} days."));
-
-        if (!Roles.IsHeadOffice(user.Role()))
-        {
-            if (outletId is int asked && asked != user.OutletId()) return (null, f, t, Results.Forbid());
-            outletId = user.OutletId();
-        }
-        var outlets = await db.Outlets.Where(o => outletId == null || o.Id == outletId).OrderBy(o => o.Id).ToListAsync();
-        if (outletId is not null && outlets.Count == 0) return (null, f, t, Results.NotFound());
         return (outlets, f, t, null);
     }
 

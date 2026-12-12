@@ -38,6 +38,12 @@ public class Outlet
     public bool AutoReorder { get; set; } = true;
     /// <summary>Guests can order and pay from their phone by scanning the QR code on their table, once staff have seated them.</summary>
     public bool QrOrdering { get; set; } = true;
+    /// <summary>Guests can book a table on the website.</summary>
+    public bool Bookings { get; set; } = true;
+    /// <summary>When bookings can start, local time, as "11:00-21:30". Null means 11:00 to 21:30.</summary>
+    public string? BookingHours { get; set; }
+    /// <summary>The biggest party the website takes; bigger groups are asked to call. Null means 10.</summary>
+    public int? BookingMaxParty { get; set; }
     /// <summary>Overtime and contribution rules for payroll as JSON (<see cref="PayrollTerms"/>). Null means the country's starting values.</summary>
     public string? PayrollTerms { get; set; }
     public List<Staff> Staff { get; set; } = [];
@@ -846,4 +852,50 @@ public class DeliveryChannel
     /// <summary>The app pays the order's tax to the government itself (India's rule for food delivery apps).</summary>
     public bool CollectsTax { get; set; }
     public bool Active { get; set; } = true;
+}
+
+public enum BookingStatus { Booked, Seated, Cancelled, NoShow }
+
+/// <summary>A table booked for a time, by the guest on the website or by staff on the phone.</summary>
+public class Reservation
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    /// <summary>The secret in the guest's link to see or cancel the booking.</summary>
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Ten digits, without the country code.</summary>
+    public required string Phone { get; set; }
+    public int PartySize { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>How long the table is held.</summary>
+    public int Minutes { get; set; } = 90;
+    public int? TableId { get; set; }
+    public int? TabId { get; set; }
+    public string? Note { get; set; }
+    public BookingStatus Status { get; set; }
+    /// <summary>"web" or "staff".</summary>
+    public required string Source { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ReminderSentAt { get; set; }
+}
+
+public enum WaitStatus { Waiting, Notified, Seated, Left }
+
+/// <summary>A walk-in party waiting for a table. They get a text with a link to see their place, and another when the table is ready.</summary>
+public class WaitEntry
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public string? Phone { get; set; }
+    public int PartySize { get; set; }
+    public int QuoteMinutes { get; set; }
+    public WaitStatus Status { get; set; }
+    public DateTimeOffset AddedAt { get; set; }
+    public DateTimeOffset? NotifiedAt { get; set; }
+    public DateTimeOffset? DoneAt { get; set; }
+    public int? TableId { get; set; }
+    public int? TabId { get; set; }
 }

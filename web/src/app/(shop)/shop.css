@@ -56,3 +56,7 @@
 .shop .ar-card { background: var(--bg, #f8f4eb); width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px 18px 24px; }
 .shop .ar-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .shop .ar-head h2 { margin: 0; }
+.shop .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.shop .slots .chip { justify-content: center; }
+.shop .chip:disabled { opacity: .35; text-decoration: line-through; cursor: default; }
+.shop .chips > * { flex-shrink: 0; }

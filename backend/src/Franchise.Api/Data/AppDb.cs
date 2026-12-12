@@ -27,6 +27,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<WaitEntry> WaitList => Set<WaitEntry>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
@@ -97,6 +99,13 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<OrderRating>(e => { e.HasKey(x => x.OrderId); e.HasIndex(x => new { x.OutletId, x.At }); e.HasIndex(x => x.RiderId); e.Property(x => x.Comment).HasMaxLength(500); });
         b.Entity<Order>().HasIndex(x => x.AccountId);
         b.Entity<DiningTable>(e => { e.HasIndex(x => x.QrToken).IsUnique(); e.Property(x => x.QrToken).HasMaxLength(24); e.Property(x => x.CallKind).HasMaxLength(10); });
+        b.Entity<Reservation>(e => { e.HasIndex(x => x.Code).IsUnique(); e.HasIndex(x => new { x.OutletId, x.At }); e.Property(x => x.Code).HasMaxLength(24);
+            e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(15); e.Property(x => x.Note).HasMaxLength(300); e.Property(x => x.Source).HasMaxLength(10);
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<WaitEntry>(e => { e.HasIndex(x => x.Code).IsUnique(); e.HasIndex(x => new { x.OutletId, x.Status }); e.Property(x => x.Code).HasMaxLength(24);
+            e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(15);
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<Outlet>().Property(x => x.BookingHours).HasMaxLength(20);
         b.Entity<RiderDuty>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => new { x.OutletId, x.OnDuty }); });
         b.Entity<DeliveryJob>(e => { e.Property(x => x.DeclinedBy).HasMaxLength(200); e.Property(x => x.RiderPay).HasPrecision(12, 2); e.Property(x => x.Tip).HasPrecision(12, 2);
             e.HasIndex(x => new { x.OutletId, x.RiderId, x.PayoutId }); });

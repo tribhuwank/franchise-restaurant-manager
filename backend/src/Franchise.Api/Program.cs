@@ -95,6 +95,7 @@ builder.Services.AddSingleton<PaymentWatcher>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
 builder.Services.AddHostedService<DispatchSweeper>();
 builder.Services.AddHostedService<ReorderSweeper>();
+builder.Services.AddHostedService<BookingSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -160,6 +161,7 @@ AlertEndpoints.Map(app);
 PayrollEndpoints.Map(app);
 Costing.Map(app);
 TableQr.Map(app);
+Bookings.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

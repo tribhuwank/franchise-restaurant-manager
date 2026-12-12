@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } f
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
+import { BookingsPanel } from '@/components/bookings-panel';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type Order, type Tab, type TableInfo } from '@/lib/api';
 import { printReceipt } from '@/lib/print';
@@ -29,6 +30,7 @@ export default function Tables() {
   const { user } = useSession();
   const manager = user?.role === 'Manager';
   const [qr, setQr] = useState<boolean | null>(null);
+  const [view, setView] = useState<'floor' | 'bookings'>('floor');
 
   const load = useCallback(() => {
     if (!outlet) return;
@@ -58,6 +60,11 @@ export default function Tables() {
   return (
     <Screen title={t('Tables')}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
+      <View style={[s.row, { marginBottom: 12 }]}>
+        <Btn small primary={view === 'floor'} label={t('Floor')} onPress={() => setView('floor')} />
+        <Btn small primary={view === 'bookings'} label={t('Bookings and waitlist')} onPress={() => setView('bookings')} />
+      </View>
+      {view === 'bookings' ? <BookingsPanel tables={tables} manager={manager} onSeated={load} /> : <>
       <Text style={{ color: c.mute, marginBottom: 12 }}>{t('{busy} of {all} tables have guests.', { busy, all: tables.filter(x => x.active).length })}</Text>
       {calls.map(x => (
         <View key={x.id} style={[s.call, { backgroundColor: c.soft, borderColor: c.red }]} accessibilityLiveRegion="polite">
@@ -97,6 +104,7 @@ export default function Tables() {
           </View>
         </View>
       ))}
+      </>}
       {seating && <SeatSheet table={seating} onClose={() => setSeating(null)} onOpened={tab => { setSeating(null); load(); setTabId(tab.id); }} />}
       {tabId !== null && <TabSheet tabId={tabId} tables={tables} onClose={() => { setTabId(null); load(); }} />}
     </Screen>
