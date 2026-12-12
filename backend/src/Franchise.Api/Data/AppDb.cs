@@ -37,6 +37,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<WasteEntry> Waste => Set<WasteEntry>();
     public DbSet<DeliveryZone> DeliveryZones => Set<DeliveryZone>();
     public DbSet<DeliveryJob> DeliveryJobs => Set<DeliveryJob>();
+    public DbSet<RiderPosition> RiderPositions => Set<RiderPosition>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -67,6 +68,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.UnitPrice).HasPrecision(12, 2);
         });
+        b.Entity<RiderPosition>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => x.OutletId); });
         b.Entity<Order>(e =>
         {
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();

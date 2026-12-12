@@ -46,7 +46,13 @@
           "bluetoothAlwaysPermission": "Allow $(PRODUCT_NAME) to connect to your Bluetooth receipt printer"
         }
       ],
-      "expo-dev-client"
+      "expo-dev-client",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Nepali Grains shares your position with the customer and your manager while you are delivering an order."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

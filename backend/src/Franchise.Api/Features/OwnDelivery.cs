@@ -11,11 +11,17 @@ public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, 
 public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStatus, string Items, decimal Total, string Currency, string PaymentMethod,
     string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
     decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
-    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null);
+    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null, double? Latitude = null, double? Longitude = null);
 public record AssignDelivery(int? RiderId);
 public record FinishDelivery(decimal? CashCollected);
 public record FailDelivery(string Reason);
-public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld);
+public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld,
+    double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null);
+public record RiderLocation(double Latitude, double Longitude, double? Accuracy);
+public record MapRider(int UserId, string Name, int OutletId, double Latitude, double Longitude, DateTimeOffset At, int Active);
+public record MapOutlet(int Id, string Name, string City, double? Latitude, double? Longitude);
+public record MapDrop(int OrderNumber, int OutletId, string Status, string Address, double Latitude, double Longitude, string? RiderName);
+public record DeliveryMap(IReadOnlyList<MapOutlet> Outlets, IReadOnlyList<MapRider> Riders, IReadOnlyList<MapDrop> Drops);
 public record CashIn(int Deliveries, decimal Amount, string Currency);
 public record LastAddress(string? CustomerName, string Address, string? Note, int? ZoneId);
 public record OwnDeliveryRow(int OutletId, string Outlet, string Currency, int Orders, int Delivered, int Failed, decimal Fees, decimal FeesInr,
@@ -30,7 +36,7 @@ public static class OwnDelivery
     static DeliveryDto ToDto(DeliveryJob j) => new(j.Id, j.OrderId, j.Order!.Number, j.Order.Status.ToString(),
         string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
         j.ZoneName, j.CustomerName, j.Phone, j.Address, j.Note, j.Status.ToString(), j.RiderId, j.RiderName,
-        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode);
+        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode, j.Latitude, j.Longitude);
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = [message] });
 
@@ -172,6 +178,22 @@ public static class OwnDelivery
             return Results.Ok(ToDto(job));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
+        // The rider app sends its position every half minute or so while the rider has deliveries.
+        g.MapPost("/rider-location", async (int outletId, RiderLocation req, HttpContext http, AppDb db, TimeProvider clock) =>
+        {
+            if (!Geo.Valid(req.Latitude, req.Longitude)) return Invalid("That isn't a position on the map.");
+            var id = http.User.UserId();
+            var pos = await db.RiderPositions.FindAsync(id);
+            if (pos is null) db.RiderPositions.Add(pos = new RiderPosition { UserId = id });
+            pos.OutletId = outletId;
+            pos.Latitude = req.Latitude;
+            pos.Longitude = req.Longitude;
+            pos.Accuracy = req.Accuracy is >= 0 and < 100_000 ? req.Accuracy : null;
+            pos.At = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).ForOutlet(Roles.Rider);
+
         g.MapGet("/riders", async (int outletId, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
@@ -182,6 +204,7 @@ public static class OwnDelivery
             var riders = await db.Users.Where(u => u.OutletId == outletId && u.Role == Roles.Rider && u.Active).OrderBy(u => u.DisplayName).ToListAsync();
             var ids = riders.Select(r => r.Id).ToList();
             var since = now.AddDays(-3);
+            var seen = await db.RiderPositions.Where(p => ids.Contains(p.UserId)).ToDictionaryAsync(p => p.UserId);
             var jobs = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.RiderId != null && ids.Contains(j.RiderId.Value)
                 && (Open.Contains(j.Status) || j.FinishedAt >= since || (j.CashCollected > 0 && j.CashHandedInAt == null))).ToListAsync();
             return Results.Ok(riders.Select(r =>
@@ -189,7 +212,8 @@ public static class OwnDelivery
                 var mine = jobs.Where(j => j.RiderId == r.Id).ToList();
                 return new RiderDto(r.Id, r.DisplayName, mine.Count(j => Open.Contains(j.Status)),
                     mine.Count(j => j.Status == DeliveryStatus.Delivered && LocalDate(c, j.FinishedAt!.Value) == today),
-                    mine.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0));
+                    mine.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0),
+                    seen.GetValueOrDefault(r.Id)?.Latitude, seen.GetValueOrDefault(r.Id)?.Longitude, seen.GetValueOrDefault(r.Id)?.At);
             }));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
@@ -208,6 +232,27 @@ public static class OwnDelivery
         }).ForOutlet(Roles.Manager);
 
         // Head office sees every outlet; a manager sees their own.
+        // Head office (all outlets) or a manager (their own): outlets, riders seen lately, and open drop-offs with a position.
+        app.MapGet("/api/delivery-map", async (int? outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var hq = Roles.IsHeadOffice(user.Role());
+            var only = hq ? outletId : user.OutletId();
+            if (!hq && (only is null || !user.CanUseOutlet(only.Value, Roles.Manager, Roles.Cashier))) return Results.Forbid();
+            var since = clock.GetUtcNow().AddMinutes(-Shop.RiderFreshMinutes);
+            var outlets = await db.Outlets.Where(o => only == null || o.Id == only).OrderBy(o => o.Name)
+                .Select(o => new MapOutlet(o.Id, o.Name, o.City, o.Latitude, o.Longitude)).ToListAsync();
+            var ids = outlets.Select(o => o.Id).ToList();
+            var positions = await db.RiderPositions.Where(p => ids.Contains(p.OutletId) && p.At >= since).ToListAsync();
+            var riderIds = positions.Select(p => p.UserId).ToList();
+            var names = await db.Users.Where(u => riderIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
+            var open = await db.DeliveryJobs.Include(j => j.Order).Where(j => ids.Contains(j.OutletId) && Open.Contains(j.Status)).ToListAsync();
+            return Results.Ok(new DeliveryMap(outlets,
+                positions.Select(p => new MapRider(p.UserId, names.GetValueOrDefault(p.UserId) ?? "Rider", p.OutletId, p.Latitude, p.Longitude, p.At,
+                    open.Count(j => j.RiderId == p.UserId))).ToList(),
+                open.Where(j => j.Latitude is not null && j.Longitude is not null)
+                    .Select(j => new MapDrop(j.Order!.Number, j.OutletId, j.Status.ToString(), j.Address, j.Latitude!.Value, j.Longitude!.Value, j.RiderName)).ToList()));
+        }).WithTags("Own delivery").RequireAuthorization();
+
         app.MapGet("/api/reports/own-delivery", async (DateOnly? from, DateOnly? to, int? outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var today = Countries.All.Values.Max(c => Loyalty.Today(c, clock.GetUtcNow()));

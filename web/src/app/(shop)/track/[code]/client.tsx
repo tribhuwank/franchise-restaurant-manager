@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LiveMap, type MapPin } from "@/components/live-map";
 import { rupees, shop, type Track } from "@/lib/shop";
 
 const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -38,6 +39,11 @@ export default function TrackPage() {
   const failed = t.delivery?.status === "Failed";
   const waitingPay = t.status === "AwaitingPayment";
   const due = t.etaAt ? new Date(t.etaAt) : null;
+  const pins: MapPin[] = [];
+  if (t.map?.outletLat != null && t.map.outletLng != null) pins.push({ lat: t.map.outletLat, lng: t.map.outletLng, kind: "outlet", label: t.outletName });
+  if (t.map?.dropLat != null && t.map.dropLng != null) pins.push({ lat: t.map.dropLat, lng: t.map.dropLng, kind: "drop", label: "You" });
+  if (t.map?.riderLat != null && t.map.riderLng != null) pins.push({ lat: t.map.riderLat, lng: t.map.riderLng, kind: "rider", label: t.delivery?.riderName ? `Rider ${t.delivery.riderName}` : "Your rider" });
+  const showMap = !done && !cancelled && !failed && t.delivery?.status === "OnTheWay" && pins.length > 0;
   async function cancel() {
     if (!window.confirm("Cancel this order?")) return;
     try { setT(await shop<Track>(`/track/${code}/cancel`, { method: "POST" })); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -73,6 +79,11 @@ export default function TrackPage() {
         </div>
       )}
 
+      {showMap && <>
+        <LiveMap pins={pins} />
+        {t.map?.riderAt ? <p className="muted">Rider&apos;s position from {time(new Date(t.map.riderAt))}. Updates by itself.</p>
+          : <p className="muted">Your rider&apos;s position will show once their phone shares it.</p>}
+      </>}
       {!cancelled && !waitingPay && (
         <ol className="steps" aria-label="Order progress">
           {steps.map((s, i) => (

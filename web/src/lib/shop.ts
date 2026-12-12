@@ -19,6 +19,8 @@ export type Track = {
   /** Progress, with the time each step happened; step is the one the order is at now. */
   steps: { label: string; at: string | null }[]; step: number;
   etaAt: string | null; late: boolean; canCancel: boolean;
+  map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null;
+    riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
 };
 
 /** Calls the public shop API and turns a validation problem into a plain sentence. */

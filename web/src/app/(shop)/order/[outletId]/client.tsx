@@ -21,6 +21,16 @@ export default function OrderPage() {
   const [pay, setPay] = useState("Cash");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
+  const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState<string | null>(null);
+  function locate() {
+    if (!navigator.geolocation) { setLocating("This browser can't share a location. The address is enough."); return; }
+    setLocating("Finding you…");
+    navigator.geolocation.getCurrentPosition(
+      p => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(null); },
+      () => setLocating("Location wasn't shared. The address is enough."),
+      { enableHighAccuracy: true, timeout: 15_000 });
+  }
   // One id per checkout, so pressing the button twice or retrying after a dropped connection places one order.
   const [clientOrderId, setClientOrderId] = useState(() => crypto.randomUUID());
 
@@ -71,6 +81,7 @@ export default function OrderPage() {
       const t = await shop<Track>(`/outlets/${outlet.id}/orders`, { method: "POST", body: {
         type, lines, name: contact.name, phone: contact.phone, paymentMethod: pay, clientOrderId,
         zoneId: delivery ? zoneId : null, address: delivery ? contact.address : null, note: delivery ? contact.note : null,
+        latitude: delivery ? spot?.lat ?? null : null, longitude: delivery ? spot?.lng ?? null : null,
       } });
       remembered.set(`basket.${outlet.id}`, {});
       const orders = remembered.get<string[]>("orders", []);
@@ -155,6 +166,8 @@ export default function OrderPage() {
         <label className="field">Directions for the rider <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
           <input value={contact.note} onChange={set("note")} maxLength={200} placeholder="Landmark, gate colour, floor" />
         </label>
+        <button type="button" className={`chip ${spot ? "on" : ""}`} onClick={locate}>{spot ? "📍 Location shared with the rider" : "📍 Share my location with the rider"}</button>
+        {locating && <p className="muted">{locating}</p>}
       </>)}
 
       <h2>Your details</h2>

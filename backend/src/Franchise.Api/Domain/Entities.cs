@@ -19,6 +19,9 @@ public class Outlet
     public bool OnlineOrdering { get; set; }
     /// <summary>The number customers call, shown on their tracking page.</summary>
     public string? Phone { get; set; }
+    /// <summary>Where the outlet is, for the delivery map.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -138,9 +141,24 @@ public class DeliveryZone
 public enum DeliveryStatus { Waiting, Assigned, OnTheWay, Delivered, Failed }
 
 /// <summary>One of the outlet's own deliveries: where it goes, who takes it and the cash they bring back.</summary>
+/// <summary>A rider's last known position, sent by the rider app while they have deliveries.</summary>
+public class RiderPosition
+{
+    public int UserId { get; set; }
+    public int OutletId { get; set; }
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    /// <summary>How sure the phone is, in metres.</summary>
+    public double? Accuracy { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
 public class DeliveryJob
 {
     public int Id { get; set; }
+    /// <summary>The drop-off point, when the customer shared their location.</summary>
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
     public int OutletId { get; set; }
     public int OrderId { get; set; }
     public Order? Order { get; set; }

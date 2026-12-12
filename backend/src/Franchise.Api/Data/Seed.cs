@@ -14,10 +14,10 @@ public static class Seed
 
         var outlets = new[]
         {
-            new Outlet { Name = "Thamel", City = "Kathmandu", Region = "Bagmati", CountryCode = "NP", DailyTarget = 150000, OnlineOrdering = true },
-            new Outlet { Name = "Lakeside", City = "Pokhara", Region = "Gandaki", CountryCode = "NP", DailyTarget = 110000, OnlineOrdering = true },
-            new Outlet { Name = "Connaught Place", City = "Delhi", Region = "Delhi", CountryCode = "IN", DailyTarget = 95000, OnlineOrdering = true },
-            new Outlet { Name = "Koramangala", City = "Bengaluru", Region = "Karnataka", CountryCode = "IN", DailyTarget = 88000, OnlineOrdering = true },
+            new Outlet { Name = "Thamel", City = "Kathmandu", Region = "Bagmati", CountryCode = "NP", DailyTarget = 150000, OnlineOrdering = true, Latitude = 27.7154, Longitude = 85.3123 },
+            new Outlet { Name = "Lakeside", City = "Pokhara", Region = "Gandaki", CountryCode = "NP", DailyTarget = 110000, OnlineOrdering = true, Latitude = 28.2096, Longitude = 83.9586 },
+            new Outlet { Name = "Connaught Place", City = "Delhi", Region = "Delhi", CountryCode = "IN", DailyTarget = 95000, OnlineOrdering = true, Latitude = 28.6315, Longitude = 77.2167 },
+            new Outlet { Name = "Koramangala", City = "Bengaluru", Region = "Karnataka", CountryCode = "IN", DailyTarget = 88000, OnlineOrdering = true, Latitude = 12.9352, Longitude = 77.6245 },
         };
         db.Outlets.AddRange(outlets);
 

@@ -221,4 +221,52 @@ public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("Priya", tracked.Name);
         Assert.False(tracked.CanCancel); // only website orders cancel themselves
     }
+
+    [Fact]
+    public async Task The_rider_position_shows_on_the_customer_map_only_while_they_carry_the_order()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Connaught Place");
+        var manager = await factory.As("connaughtplace.manager");
+        (await manager.PutAsJsonAsync($"/api/outlets/{o.Id}/online-ordering", new { open = true }, Json)).EnsureSuccessStatusCode();
+        var res = await Order(anon, o, new
+        {
+            type = "Delivery", name = "Aman Verma", phone = "9811100000", paymentMethod = "Cash", zoneId = o.Zones.Single(z => z.Name == "Within 3 km").Id,
+            address = "B-12, Barakhamba Road", latitude = 28.6290, longitude = 77.2240, lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
+        });
+        var t = (await res.Content.ReadFromJsonAsync<Track>(Json))!;
+        Assert.Equal(28.6315, t.Map!.OutletLat);
+        Assert.Equal(28.6290, t.Map.DropLat);
+        Assert.Null(t.Map.RiderLat);
+
+        var rider = await factory.As("connaughtplace.rider");
+        Assert.Equal(HttpStatusCode.BadRequest, (await rider.PostAsJsonAsync($"/api/outlets/{o.Id}/rider-location", new { latitude = 0, longitude = 0 }, Json)).StatusCode);
+        (await rider.PostAsJsonAsync($"/api/outlets/{o.Id}/rider-location", new { latitude = 28.6300, longitude = 77.2200, accuracy = 12 }, Json)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync($"/api/outlets/{o.Id}/rider-location", new { latitude = 28.63, longitude = 77.22 }, Json)).StatusCode);
+
+        var job = (await rider.GetFromJsonAsync<List<DeliveryDto>>($"/api/outlets/{o.Id}/deliveries", Json))!.Single(d => d.TrackingCode == t.Code);
+        Assert.Equal(77.2240, job.Longitude);
+        var url = $"/api/outlets/{o.Id}/deliveries/{job.Id}";
+        (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
+        Assert.Null((await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!.Map!.RiderLat); // not on the way yet
+        var cook = await factory.As("connaughtplace.cook");
+        var order = (await manager.GetFromJsonAsync<List<OrderDto>>($"/api/outlets/{o.Id}/orders?open=true", Json))!.Single(x => x.TrackingCode == t.Code);
+        await cook.PostAsync($"/api/outlets/{o.Id}/orders/{order.Id}/advance", null);
+        await cook.PostAsync($"/api/outlets/{o.Id}/orders/{order.Id}/advance", null);
+        (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
+        var moving = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
+        Assert.Equal(28.6300, moving.Map!.RiderLat);
+
+        // The manager's and head office's maps.
+        var riders = (await manager.GetFromJsonAsync<List<RiderDto>>($"/api/outlets/{o.Id}/riders", Json))!;
+        Assert.Equal(77.2200, riders.Single().Longitude);
+        var map = (await manager.GetFromJsonAsync<DeliveryMap>("/api/delivery-map", Json))!;
+        Assert.Single(map.Outlets);
+        Assert.Contains(map.Riders, r => r.Active == 1);
+        Assert.Contains(map.Drops, d => d.OrderNumber == t.Number && d.Status == "OnTheWay");
+        var hq = await factory.As("hq");
+        Assert.Equal(4, (await hq.GetFromJsonAsync<DeliveryMap>("/api/delivery-map", Json))!.Outlets.Count);
+        var cashierElsewhere = await factory.As("thamel.cashier");
+        Assert.DoesNotContain((await cashierElsewhere.GetFromJsonAsync<DeliveryMap>("/api/delivery-map", Json))!.Outlets, x => x.Id == o.Id);
+    }
 }

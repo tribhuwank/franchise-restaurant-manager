@@ -19,7 +19,9 @@ public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId);
 public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem);
 /// <param name="Type">"Delivery" or "Pickup".</param>
 public record ShopOrderRequest(string Type, List<OrderLineRequest> Lines, string Name, string Phone, string PaymentMethod,
-    int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null);
+    int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null, double? Latitude = null, double? Longitude = null);
+/// <summary>Points for the customer's map. Rider is only there while they carry this order and the position is fresh.</summary>
+public record TrackMap(double? OutletLat, double? OutletLng, double? DropLat, double? DropLng, double? RiderLat, double? RiderLng, DateTimeOffset? RiderAt);
 public record TrackPayment(string Method, string Status, string? CheckoutUrl, string? QrImageUrl, string? Error);
 public record TrackDelivery(string Status, string Zone, string Address, int PromisedMinutes, string? RiderName, string? RiderPhone, string? FailReason);
 /// <summary>One step of the order's progress. At is empty for steps still to come.</summary>
@@ -29,7 +31,7 @@ public record TrackStep(string Label, DateTimeOffset? At);
 public record Track(string Code, int OutletId, string OutletName, string OutletCity, string? OutletPhone, int Number, string Type, string Status,
     string Currency, IReadOnlyList<OrderLineDto> Lines, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total,
     string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name,
-    IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel);
+    IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel, TrackMap? Map = null);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -60,6 +62,8 @@ public static class Shop
     static int RideMinutes(DeliveryJob job) => Math.Max(10, job.PromisedMinutes / 3);
     /// <summary>Minutes the kitchen usually needs for an order it hasn't finished.</summary>
     const int KitchenMinutes = 15;
+    /// <summary>A rider position older than this isn't shown: the app may have closed.</summary>
+    public const int RiderFreshMinutes = 10;
 
     public static async Task<Track?> TrackAsync(AppDb db, string code, DateTimeOffset now)
     {
@@ -70,6 +74,13 @@ public static class Shop
         var riderPhone = job?.RiderId is int rid && job.Status is DeliveryStatus.Assigned or DeliveryStatus.OnTheWay
             ? await db.Users.Where(u => u.Id == rid).Select(u => u.Phone).SingleOrDefaultAsync() : null;
         var p = o.Payments.OrderByDescending(x => x.Id).FirstOrDefault();
+        TrackMap? map = null;
+        if (job is not null)
+        {
+            var pos = job.Status == DeliveryStatus.OnTheWay && job.RiderId is int carrier
+                ? await db.RiderPositions.SingleOrDefaultAsync(x => x.UserId == carrier && x.At >= now.AddMinutes(-RiderFreshMinutes)) : null;
+            map = new TrackMap(outlet.Latitude, outlet.Longitude, job.Latitude, job.Longitude, pos?.Latitude, pos?.Longitude, pos?.At);
+        }
         var paidAt = o.Payments.Where(x => x.Status == PaymentStatus.Paid).Select(x => x.PaidAt).FirstOrDefault();
         var received = o.Status == OrderStatus.AwaitingPayment ? (DateTimeOffset?)null : o.Online && o.PaymentMethod != "Cash" ? paidAt ?? o.ReceivedAt : o.ReceivedAt;
 
@@ -109,7 +120,7 @@ public static class Shop
             o.Currency, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.DeliveryFee, o.Subtotal, o.Tax, o.Total,
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
-            Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel);
+            Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map);
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -179,7 +190,8 @@ public static class Shop
             var code = NewCode();
             var result = await Orders.PlaceAsync(outletId, new CreateOrder(delivery ? OrderType.Delivery : OrderType.Takeaway, req.PaymentMethod, req.Lines,
                 ClientOrderId: req.ClientOrderId, CustomerPhone: phone, CustomerName: name,
-                DeliveryZoneId: delivery ? req.ZoneId : null, DeliveryAddress: delivery ? req.Address : null, DeliveryNote: delivery ? req.Note : null),
+                DeliveryZoneId: delivery ? req.ZoneId : null, DeliveryAddress: delivery ? req.Address : null, DeliveryNote: delivery ? req.Note : null,
+                DeliveryLatitude: delivery ? req.Latitude : null, DeliveryLongitude: delivery ? req.Longitude : null),
                 db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code));
             return result switch
             {

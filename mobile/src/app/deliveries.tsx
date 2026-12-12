@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
 import { api, money, type Delivery, type DeliveryStatus, type Rider, type Zone, trackingLink } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { useShareLocation } from '@/lib/share-location';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -31,6 +32,7 @@ export default function Deliveries() {
   const [failing, setFailing] = useState<Delivery | null>(null);
   const [editing, setEditing] = useState<Partial<Zone> | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
+  const sharing = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
 
   const load = useCallback(() => {
     if (!outlet) return;
@@ -56,6 +58,13 @@ export default function Deliveries() {
   return (
     <Screen title={t('Deliveries')}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
+      {rider && sharing !== 'off' && (
+        <Text style={{ color: sharing === 'on' ? c.ok : c.bad, fontWeight: '600', marginBottom: 10 }}>
+          {sharing === 'on' ? t('📍 Sharing your location with the customer while you deliver.')
+            : sharing === 'denied' ? t('📍 Allow location for Nepali Grains in your phone settings so customers can see you coming.')
+            : t("📍 This phone can't share its location.")}
+        </Text>
+      )}
       {desk && online !== null && (
         <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
           <Text style={{ color: online ? c.ok : c.bad, fontWeight: '700', flex: 1 }}>{online ? t('Website orders are open') : t('Website orders are paused')}</Text>
@@ -71,6 +80,10 @@ export default function Deliveries() {
               <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name}</Text>
               <Text style={{ color: c.mute }}>{r.active ? t('{n} out now', { n: r.active }) : t('Free')} · {t('{n} delivered today', { n: r.deliveredToday })}</Text>
               {r.cashHeld > 0 && <Text style={{ color: c.ink }}>{t('Holding {amount} cash', { amount: money(r.cashHeld, outlet.currency) })}</Text>}
+              {r.seenAt && r.latitude !== null && r.longitude !== null && Date.now() - Date.parse(r.seenAt) < 10 * 60_000 && (
+                <Text onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${r.latitude},${r.longitude}`)} accessibilityRole="link"
+                  style={{ color: c.red, fontWeight: '600' }}>📍 {t('Seen {n} min ago', { n: Math.max(0, Math.round((Date.now() - Date.parse(r.seenAt)) / 60_000)) })}</Text>
+              )}
               {manager && r.cashHeld > 0 && <Btn small label={t('Cash received')} onPress={() => cashIn(r)} />}
             </View>
           ))}
@@ -99,8 +112,10 @@ export default function Deliveries() {
                   {d.note && <Text style={{ color: c.mute }}>{d.note}</Text>}
                   <View style={[s.between, { justifyContent: 'flex-start', gap: 16 }]}>
                     <Text onPress={() => Linking.openURL(`tel:${d.phone}`)} accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>📞 {d.phone}</Text>
-                    <Text onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}
-                      accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {t('Map')}</Text>
+                    <Text onPress={() => Linking.openURL(d.latitude !== null && d.longitude !== null
+                        ? `https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}&travelmode=two-wheeler`
+                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}
+                      accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {d.latitude !== null ? t('Directions') : t('Map')}</Text>
                     {desk && d.trackingCode && d.status !== 'Delivered' && d.status !== 'Failed' && (
                       <Text onPress={() => Share.share({ message: t('Follow your Nepali Grains order: {link}', { link: trackingLink(d.trackingCode!) }) })}
                         accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🔗 {t('Send link')}</Text>

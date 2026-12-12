@@ -75,6 +75,8 @@ public static class Audit
     static readonly HashSet<string> Writes = ["POST", "PUT", "PATCH", "DELETE"];
 
     /// <summary>Records the request once it has finished. A failure to record is logged and never breaks the request.</summary>
+    static readonly HashSet<string> NotAudited = ["POST /api/outlets/{outletId:int}/rider-location"];
+
     public static async Task Middleware(HttpContext http, Func<Task> next)
     {
         await next();
@@ -83,6 +85,8 @@ public static class Audit
         var route = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? http.Request.Path.Value ?? "";
         if (route.Length > 1) route = route.TrimEnd('/');
         var key = $"{http.Request.Method} {route}";
+        // Rider positions arrive every half minute: routine, not something anyone needs to audit.
+        if (NotAudited.Contains(key)) return;
         int? outletId = http.Request.RouteValues.TryGetValue("outletId", out var v) && int.TryParse(v?.ToString(), out var o) ? o : http.User.OutletId();
         var entry = new AuditEntry
         {

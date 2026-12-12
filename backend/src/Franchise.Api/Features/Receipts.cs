@@ -18,8 +18,8 @@ public record ReceiptDto(
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
 public record OutletDetails(int Id, string Name, string City, string CountryCode, string? LegalName, string? Address, string? TaxRegistration,
-    string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering);
-public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null);
+    string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering, double? Latitude = null, double? Longitude = null);
+public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null, double? Latitude = null, double? Longitude = null);
 
 public static class Receipts
 {
@@ -125,7 +125,7 @@ public static class Receipts
 
         app.MapGet("/api/outlets/{id:int}/details", async (int id, AppDb db) =>
             await db.Outlets.FindAsync(id) is { } o
-                ? Results.Ok(new OutletDetails(o.Id, o.Name, o.City, o.CountryCode, o.LegalName, o.Address, o.TaxRegistration, o.ReceiptFooter, o.Region, o.Phone, o.OnlineOrdering))
+                ? Results.Ok(new OutletDetails(o.Id, o.Name, o.City, o.CountryCode, o.LegalName, o.Address, o.TaxRegistration, o.ReceiptFooter, o.Region, o.Phone, o.OnlineOrdering, o.Latitude, o.Longitude))
                 : Results.NotFound()).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);
 
         app.MapPut("/api/outlets/{id:int}/details", async (int id, UpdateOutletDetails req, AppDb db) =>
@@ -139,6 +139,11 @@ public static class Receipts
             o.ReceiptFooter = Clean(req.ReceiptFooter, 120);
             if (req.Region is not null) o.Region = Clean(req.Region, 40);
             if (req.Phone is not null) o.Phone = Clean(req.Phone, 20);
+            if (req.Latitude is not null || req.Longitude is not null)
+            {
+                if (!Geo.Valid(req.Latitude, req.Longitude)) return Results.BadRequest("Enter the outlet's position as latitude and longitude, for example 27.7154, 85.3123.");
+                (o.Latitude, o.Longitude) = (req.Latitude, req.Longitude);
+            }
             await db.SaveChangesAsync();
             return Results.NoContent();
         }).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);

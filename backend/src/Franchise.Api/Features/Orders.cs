@@ -16,7 +16,8 @@ public record OrderLineRequest(int MenuItemId, int Quantity);
 public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null,
     int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0,
     string? Channel = null, string? ChannelOrderId = null,
-    int? DeliveryZoneId = null, string? DeliveryAddress = null, string? DeliveryNote = null);
+    int? DeliveryZoneId = null, string? DeliveryAddress = null, string? DeliveryNote = null,
+    double? DeliveryLatitude = null, double? DeliveryLongitude = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
@@ -184,6 +185,8 @@ public static class Orders
                 OutletId = outletId, Order = order, ZoneId = zone.Id, ZoneName = zone.Name, Phone = deliveryPhone!,
                 CustomerName = string.IsNullOrWhiteSpace(req.CustomerName) ? null : req.CustomerName.Trim()[..Math.Min(req.CustomerName.Trim().Length, 80)],
                 Address = req.DeliveryAddress!.Trim(), Note = string.IsNullOrWhiteSpace(req.DeliveryNote) ? null : req.DeliveryNote.Trim(),
+                Latitude = Geo.Valid(req.DeliveryLatitude, req.DeliveryLongitude) ? req.DeliveryLatitude : null,
+                Longitude = Geo.Valid(req.DeliveryLatitude, req.DeliveryLongitude) ? req.DeliveryLongitude : null,
                 CashToCollect = req.PaymentMethod == "Cash" ? totals.Total : 0, PromisedMinutes = zone.Minutes, CreatedAt = placedAt.ToUniversalTime(),
             });
 

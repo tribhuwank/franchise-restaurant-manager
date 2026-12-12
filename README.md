@@ -280,3 +280,12 @@ Website orders and own-delivery orders taken at the till get a tracking code; th
 estimate (promised time, pushed later when the kitchen or rider runs behind), call buttons for the rider (their phone, set on the
 Staff tab, shown only while they carry the order) and the restaurant (outlet phone, set on HQ web > Outlets), and lets the customer
 cancel a website order while it is unpaid, or cash and not yet started by the kitchen.
+
+### Live rider map
+
+The rider app sends its position every ~30 s (expo-location, foreground only: the app must stay open) while the rider has an
+order assigned or on the way. Customers see the rider, the outlet and their home on the tracking page while the order is on
+the way; HQ web has a Live map (`/live`), and managers see "Seen n min ago" on each rider card. Positions older than 10 minutes
+are hidden. Customers can share their location at checkout, which gives the rider turn-by-turn directions in Google Maps.
+Set each outlet's position on HQ web > Outlets. Map tiles come from tile.openstreetmap.org (fine for light use; set
+`NEXT_PUBLIC_MAP_TILES` to a tile provider's URL template for heavy traffic). Pings are not written to the audit log.
