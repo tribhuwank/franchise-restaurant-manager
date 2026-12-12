@@ -51,3 +51,8 @@
 .shop .stars button { min-width: 44px; min-height: 44px; font-size: 28px; background: none; border: 0; cursor: pointer; padding: 0; color: #c9a227; }
 .shop .stars button.off { color: light-dark(#d8cfc0, #4a3a30); }
 .shop .tabs { display: flex; gap: 8px; margin: 12px 0; }
+.shop .ar-chip { margin-top: 6px; min-height: 36px; font-size: 14px; align-self: flex-start; }
+.shop .ar-sheet { position: fixed; inset: 0; z-index: 50; background: rgba(30, 20, 10, .55); display: flex; align-items: flex-end; justify-content: center; }
+.shop .ar-card { background: var(--bg, #f8f4eb); width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px 18px 24px; }
+.shop .ar-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.shop .ar-head h2 { margin: 0; }

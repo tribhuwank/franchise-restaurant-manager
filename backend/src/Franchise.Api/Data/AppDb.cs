@@ -52,7 +52,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.CountryCode).HasMaxLength(2);
             e.Property(x => x.DailyTarget).HasPrecision(12, 2);
         });
-        b.Entity<MenuItem>().Property(x => x.FoodCostInr).HasPrecision(12, 2);
+        b.Entity<MenuItem>(e => { e.Property(x => x.FoodCostInr).HasPrecision(12, 2); e.Property(x => x.ArModel).HasMaxLength(80);
+            e.Property(x => x.Aroma).HasMaxLength(200); e.Property(x => x.Taste).HasMaxLength(200); e.Property(x => x.Portion).HasMaxLength(80); });
         b.Entity<MenuPrice>(e =>
         {
             e.Property(x => x.CountryCode).HasMaxLength(2);

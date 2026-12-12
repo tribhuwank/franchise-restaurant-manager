@@ -61,3 +61,12 @@ td.num, th.num { white-space: nowrap; }
 .live-map .pin span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-size: 19px; }
 .live-map .pin .pin-rider { background: #8a3d14; }
 .live-map.pickable { cursor: crosshair; }
+.dish-3d { display: grid; place-items: center; width: 100%; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #fffaf0, #efe4d0); }
+.dish-3d .ar-go { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 12px 20px; font-weight: 700; font-size: 16px; background: #8a3d14; color: #fff; cursor: pointer; }
+.ar-panel .field { display: grid; gap: 4px; margin: 10px 0; font-weight: 600; }
+.ar-panel .field input, .ar-panel .field select { font-weight: 400; }
+@media (max-width: 800px) { .ar-grid { grid-template-columns: 1fr !important; } }
+button.primary, label.primary { background: #8a3d14; color: #fff; }
+label.primary { min-height: 40px; line-height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+.ar-panel .field input { width: 100%; }

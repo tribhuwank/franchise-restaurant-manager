@@ -2,7 +2,8 @@ import { API_URL } from "@/lib/api";
 
 // The customer website. No sign-in: the API's /api/shop endpoints are public.
 export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean };
-export type ShopItem = { id: number; name: string; category: string; price: number };
+export type ShopAr = { modelUrl: string; sizeCm: number | null; aroma: string | null; taste: string | null; spice: number | null; portion: string | null };
+export type ShopItem = { id: number; name: string; category: string; price: number; ar: ShopAr | null };
 export type ShopZone = { id: number; name: string; fee: number; minOrder: number; minutes: number;
   shape: [number, number][] | null; maxKm: number | null; feePerKm: number };
 export type ShopOutlet = ShopOutletSummary & {

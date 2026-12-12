@@ -40,6 +40,17 @@ public class MenuItem
     public bool Active { get; set; } = true;
     public List<MenuPrice> Prices { get; set; } = [];
     public List<RecipeLine> Recipe { get; set; } = [];
+    /// <summary>AR menu: the stored 3D model (.glb) file name, null when none is uploaded.</summary>
+    public string? ArModel { get; set; }
+    /// <summary>Largest side of the model in centimetres, as read from the file, so customers see it life-size.</summary>
+    public double? ArSizeCm { get; set; }
+    /// <summary>Shown to customers in AR only when switched on and a model is uploaded.</summary>
+    public bool ArEnabled { get; set; }
+    /// <summary>Words for what the dish smells and tastes like, its heat (0 mild to 3 very hot) and the portion.</summary>
+    public string? Aroma { get; set; }
+    public string? Taste { get; set; }
+    public int? Spice { get; set; }
+    public string? Portion { get; set; }
 }
 
 /// <summary>The menu price of an item in one country, in that country's currency, as printed on the menu.</summary>

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Features;
 
 public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open);
-public record ShopMenuItem(int Id, string Name, string Category, decimal Price);
+public record ShopMenuItem(int Id, string Name, string Category, decimal Price, ShopAr? Ar = null);
 public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes,
     IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0);
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
@@ -61,9 +61,9 @@ public static class Shop
     {
         var off = await db.MenuExclusions.Where(x => x.OutletId == o.Id).Select(x => x.MenuItemId).ToListAsync();
         var items = await db.MenuItems.Where(m => m.Active && !off.Contains(m.Id))
-            .Select(m => new { m.Id, m.Name, m.Category, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
-            .OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
-        return items.Where(m => m.Price is not null).Select(m => new ShopMenuItem(m.Id, m.Name, m.Category, m.Price!.Value)).ToList();
+            .Select(m => new { Item = m, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
+            .OrderBy(m => m.Item.Category).ThenBy(m => m.Item.Name).ToListAsync();
+        return items.Where(m => m.Price is not null).Select(m => new ShopMenuItem(m.Item.Id, m.Item.Name, m.Item.Category, m.Price!.Value, ArMenu.ForShop(m.Item))).ToList();
     }
 
     static string Mask(string? name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim().Split(' ')[0];

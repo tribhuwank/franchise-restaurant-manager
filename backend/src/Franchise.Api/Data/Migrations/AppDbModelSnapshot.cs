@@ -803,6 +803,20 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ArEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ArModel")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<double?>("ArSizeCm")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Aroma")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasColumnType("text");
@@ -814,6 +828,17 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("Portion")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("Spice")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Taste")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 

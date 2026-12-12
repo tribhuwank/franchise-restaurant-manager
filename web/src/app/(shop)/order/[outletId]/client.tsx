@@ -2,7 +2,9 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@/components/live-map";
-import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopOutlet, type Track } from "@/lib/shop";
+import { Dish3D } from "@/components/dish-3d";
+import { API_URL } from "@/lib/api";
+import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type Track } from "@/lib/shop";
 
 type Basket = Record<number, number>;
 type Contact = { name: string; phone: string; address: string; note: string };
@@ -27,6 +29,7 @@ export default function OrderPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [saveAddress, setSaveAddress] = useState(false);
   const [tip, setTip] = useState(0);
+  const [viewing, setViewing] = useState<ShopItem | null>(null);
   const [label, setLabel] = useState("Home");
   function locate() {
     if (!navigator.geolocation) { setLocating("This browser can't share a location. The address is enough."); return; }
@@ -135,7 +138,8 @@ export default function OrderPage() {
       <div className="items">
         {outlet.menu.filter(m => m.category === cat).map(m => (
           <div key={m.id} className="card item">
-            <span><b>{m.name}</b><span className="muted">{money(m.price)}</span></span>
+            <span><b>{m.name}</b><span className="muted">{money(m.price)}</span>
+              {m.ar && <button className="chip ar-chip" onClick={() => setViewing(m)} aria-label={`See ${m.name} in 3D and on your table`}>🍽 View in 3D</button>}</span>
             {basket[m.id] ? (
               <span className="qty">
                 <button aria-label={`One less ${m.name}`} onClick={() => add(m.id, -1)}>−</button>
@@ -146,6 +150,23 @@ export default function OrderPage() {
           </div>
         ))}
       </div>
+      {viewing?.ar && (
+        <div className="ar-sheet" role="dialog" aria-modal="true" aria-label={`${viewing.name} in 3D`}>
+          <div className="ar-card">
+            <div className="ar-head"><h2>{viewing.name}</h2><button className="chip" onClick={() => setViewing(null)}>Close</button></div>
+            <Dish3D src={API_URL + viewing.ar.modelUrl} alt={`3D model of ${viewing.name}`} height={340}>
+              <button slot="ar-button" className="ar-go">📱 View on your table</button>
+            </Dish3D>
+            <p className="muted">Drag to turn it. On your phone, tap &ldquo;View on your table&rdquo; and point the camera at your table to see it life-size{viewing.ar.sizeCm ? `, about ${Math.round(viewing.ar.sizeCm)} cm across` : ""}.</p>
+            {viewing.ar.aroma && <p><b>Aroma</b><br />{viewing.ar.aroma}</p>}
+            {viewing.ar.taste && <p><b>Taste</b><br />{viewing.ar.taste}</p>}
+            {(viewing.ar.spice != null || viewing.ar.portion) && <p className="muted">
+              {viewing.ar.spice != null && <>{"🌶".repeat(Math.max(1, viewing.ar.spice))} {["Mild", "A little heat", "Hot", "Very hot"][viewing.ar.spice]}</>}
+              {viewing.ar.spice != null && viewing.ar.portion && " · "}{viewing.ar.portion}</p>}
+            <button className="go" style={{ width: "100%", display: "flex", justifyContent: "space-between" }} onClick={() => { add(viewing.id, 1); setViewing(null); }}><span>Add to basket</span><span>{money(viewing.price)}</span></button>
+          </div>
+        </div>
+      )}
       {count > 0 && (
         <div className="cta"><div>
           <button className="go" onClick={() => { setStep("checkout"); window.scrollTo(0, 0); }}>

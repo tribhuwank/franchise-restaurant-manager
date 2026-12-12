@@ -324,3 +324,10 @@ when both positions are known.
 - On the website checkout, customers tap the map or share their location; the quote picks their area and charge, or says the spot is outside every area. An order whose picked area doesn't contain the shared spot is refused.
 - Managers can still add areas and change charges, per-km amounts and the distance limit on the phone; only head office draws shapes.
 - Tiles come from OpenStreetMap by default; set `NEXT_PUBLIC_MAP_TILES` for a paid tile service at higher traffic.
+
+### AR menu
+
+- Head office turns a dish into an AR dish on the HQ web **AR menu** page: upload a 3D model (.glb, glTF 2.0, in metres, under 15 MB), add aroma and taste notes, heat (0–3) and portion, then "Save and show in AR".
+- The server checks the file (glTF header, size, readable shapes) and reads the dish's size from it, warning when it looks like the wrong units. Files are stored under `Storage:LocalPath` (default `data/uploads` next to the API; use mounted cloud storage in production) and served publicly at `/api/shop/ar/{file}` with random names.
+- On the ordering website, AR dishes get a "View in 3D" button. It opens Google's model-viewer (4.4.0): drag to turn the dish, and on AR-capable Android phones and iPhones tap "View on your table" to place it life-size through the camera (Scene Viewer / WebXR on Android, Quick Look on iPhone, converted from the .glb automatically). No app is needed.
+- To make models, scan a plated dish with a phone 3D-scanning app (for example Polycam, or Apple's Object Capture on a Mac) and export .glb. There is no photo-to-3D conversion on our servers.
