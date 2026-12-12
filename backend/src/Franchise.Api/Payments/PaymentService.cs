@@ -25,7 +25,7 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
     /// <summary>Starts a wallet or UPI payment for an order. A provider error leaves a failed attempt the cashier can see.</summary>
     public async Task<Payment> StartAsync(Order order, Outlet outlet, string method, CancellationToken ct = default)
     {
-        var p = new Payment { OrderId = order.Id, OutletId = order.OutletId, Method = method, Amount = order.Total, Currency = order.Currency,
+        var p = new Payment { OrderId = order.Id, OutletId = order.OutletId, Method = method, Amount = order.Total + order.Tip, Currency = order.Currency,
             Status = PaymentStatus.Pending, CreatedAt = clock.GetUtcNow() };
         db.Payments.Add(p);
         await db.SaveChangesAsync(ct);
@@ -95,7 +95,7 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         foreach (var open in await db.Payments.Where(x => x.OrderId == order.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
             open.Status = PaymentStatus.Cancelled;
         var now = clock.GetUtcNow();
-        var p = new Payment { OrderId = order.Id, OutletId = order.OutletId, Method = method, Amount = order.Total, Currency = order.Currency,
+        var p = new Payment { OrderId = order.Id, OutletId = order.OutletId, Method = method, Amount = order.Total + order.Tip, Currency = order.Currency,
             Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now, TransactionId = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim() };
         db.Payments.Add(p);
         await db.SaveChangesAsync(ct);

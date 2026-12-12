@@ -308,3 +308,11 @@ when both positions are known.
 - "Order again" refills the basket from a past order.
 - After an order is delivered or collected, the tracking page asks for 1–5 stars for the food and, for deliveries, the rider, plus an optional comment. One rating per order.
 - HQ and managers see averages per outlet and rider plus the latest comments on the HQ web **Ratings** page (`GET /api/reports/ratings`). The mobile Deliveries tab shows each rider's average over 30 days.
+
+### Rider pay and tips
+
+- Each outlet sets what a rider earns: a fixed amount per delivery plus an amount per road km (straight-line distance × 1.4, when the outlet and the customer both have a position). Starting rates are placeholders: Rs 50 + Rs 15/km in Nepal, ₹30 + ₹8/km in India. Managers change them on the phone (Deliveries tab, Rider pay).
+- A failed delivery earns the fixed amount only if the rider had already left with it.
+- Customers can tip on the website at checkout (Delivery only; choices Rs 20/50/100 or ₹10/20/50, capped at Rs 1,000 / ₹500, all placeholders). The tip is not on the bill or invoice and carries no tax, but it is paid with the order: payments and cash to collect are Total + Tip. A refund only reverses tax on the part up to the invoice total.
+- Riders hand in all the cash they collect (tips included); the outlet pays riders their delivery pay and tips through a payout (`POST /api/outlets/{id}/riders/{userId}/payouts`), recorded with the method (Cash, Bank, eSewa, Khalti, UPI). Payouts are records only; no money is sent from the app.
+- Riders see "My pay" on their Deliveries tab. HQ sees pay, tips, paid and owed per rider on the web Delivery page (`GET /api/reports/rider-pay`).

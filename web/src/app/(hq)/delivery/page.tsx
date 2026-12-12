@@ -8,6 +8,8 @@ type Row = { outletId: number; outlet: string; channel: string; channelName: str
 type Report = { from: string; to: string; rows: Row[]; grossInr: number; commissionInr: number; expectedPayoutInr: number };
 type OwnRow = { outletId: number; outlet: string; currency: string; orders: number; delivered: number; failed: number; fees: number; feesInr: number;
   averageMinutes: number | null; onTime: number; cashNotHandedIn: number };
+type PayRow = { outletId: number; outlet: string; riderId: number; rider: string; currency: string; deliveries: number; km: number; pay: number; tips: number;
+  paid: number; owed: number; totalInr: number };
 
 // The browser's own date, not UTC, so late-evening orders in India and Nepal are included.
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -20,12 +22,14 @@ export default function DeliveryPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [own, setOwn] = useState<OwnRow[]>([]);
+  const [pay, setPay] = useState<PayRow[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const fail = (e: unknown) => { if (!(e instanceof SignedOut)) setMsg(e instanceof Error ? e.message : String(e)); };
   const load = useCallback(() => {
     call<Report>(`/api/reports/delivery?from=${from}&to=${to}`).then(r => { setReport(r); setMsg(null); }).catch(fail);
     call<Channel[]>("/api/channels").then(setChannels).catch(fail);
     call<{ rows: OwnRow[] }>(`/api/reports/own-delivery?from=${from}&to=${to}`).then(r => setOwn(r.rows)).catch(fail);
+    call<{ rows: PayRow[] }>(`/api/reports/rider-pay?from=${from}&to=${to}`).then(r => setPay(r.rows)).catch(fail);
   }, [from, to]);
   useEffect(load, [load]);
 
@@ -84,6 +88,24 @@ export default function DeliveryPage() {
                 <td className="num">{r.averageMinutes ?? "—"}</td>
                 <td className="num">{amt(r.fees, r.currency)}</td>
                 <td className="num">{r.cashNotHandedIn ? <b>{amt(r.cashNotHandedIn, r.currency)}</b> : amt(0, r.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Rider pay</h2>
+      <p className="sub">What riders earned for deliveries finished in these dates: a fixed amount per delivery plus an amount per road km (each outlet&apos;s manager sets the rates on the phone app), and every tip customers gave. Owed is not paid out yet.</p>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>Outlet</th><th>Rider</th><th className="num">Delivered</th><th className="num">Km</th><th className="num">Delivery pay</th><th className="num">Tips</th><th className="num">Paid</th><th className="num">Owed</th></tr></thead>
+          <tbody>
+            {pay.length === 0 && <tr><td colSpan={8} className="sub">No rider pay in these dates.</td></tr>}
+            {pay.map(r => (
+              <tr key={`${r.outletId}-${r.riderId}`}>
+                <td>{r.outlet}</td><td>{r.rider}</td><td className="num">{r.deliveries}</td><td className="num">{r.km.toFixed(1)}</td>
+                <td className="num">{amt(r.pay, r.currency)}</td><td className="num">{amt(r.tips, r.currency)}</td>
+                <td className="num">{amt(r.paid, r.currency)}</td><td className="num">{r.owed ? <b>{amt(r.owed, r.currency)}</b> : amt(0, r.currency)}</td>
               </tr>
             ))}
           </tbody>

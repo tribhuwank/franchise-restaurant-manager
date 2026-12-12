@@ -14,12 +14,14 @@ public record ShopOutletSummary(int Id, string Name, string City, string Country
 public record ShopMenuItem(int Id, string Name, string Category, decimal Price);
 public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes);
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
-    string TaxMode, decimal TaxRate, string TaxName, IReadOnlyList<ShopMenuItem> Menu, IReadOnlyList<ShopZone> Zones, IReadOnlyList<string> PaymentMethods);
+    string TaxMode, decimal TaxRate, string TaxName, IReadOnlyList<ShopMenuItem> Menu, IReadOnlyList<ShopZone> Zones, IReadOnlyList<string> PaymentMethods,
+    /// <summary>Tip amounts offered at checkout for delivery; the rider gets all of it.</summary>
+    IReadOnlyList<decimal>? TipChoices = null);
 public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId);
 public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem);
 /// <param name="Type">"Delivery" or "Pickup".</param>
 public record ShopOrderRequest(string Type, List<OrderLineRequest> Lines, string Name, string Phone, string PaymentMethod,
-    int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null, double? Latitude = null, double? Longitude = null);
+    int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null, double? Latitude = null, double? Longitude = null, decimal Tip = 0);
 /// <summary>Points for the customer's map. Rider is only there while they carry this order and the position is fresh.</summary>
 public record TrackMap(double? OutletLat, double? OutletLng, double? DropLat, double? DropLng, double? RiderLat, double? RiderLng, DateTimeOffset? RiderAt);
 public record TrackPayment(string Method, string Status, string? CheckoutUrl, string? QrImageUrl, string? Error);
@@ -33,7 +35,7 @@ public record Track(string Code, int OutletId, string OutletName, string OutletC
     string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name,
     IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel, TrackMap? Map = null,
     /// <summary>The customer's stars, once given; CanRate when the order is finished and not rated yet.</summary>
-    RatingDto? Rating = null, bool CanRate = false);
+    RatingDto? Rating = null, bool CanRate = false, decimal Tip = 0);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -42,6 +44,9 @@ public static class Shop
     public const string RateLimit = "shop";
     /// <summary>Unpaid or unfinished website orders one phone number can have at once, to keep out prank orders.</summary>
     public const int OpenOrdersPerPhone = 3;
+    /// <summary>Starting tip choices and cap (placeholders until the franchise decides).</summary>
+    public static IReadOnlyList<decimal> TipChoices(string countryCode) => countryCode == "NP" ? [20m, 50m, 100m] : [10m, 20m, 50m];
+    public static decimal MaxTip(string countryCode) => countryCode == "NP" ? 1000m : 500m;
     const string CodeAlphabet = "23456789abcdefghjkmnpqrstuvwxyz";
 
     /// <summary>Wallets and UPI need no card machine, and cash is paid to the rider or at the counter. Card isn't offered online.</summary>
@@ -128,7 +133,7 @@ public static class Shop
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
             Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map,
-            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null);
+            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip);
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -149,7 +154,7 @@ public static class Shop
             var zones = await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee)
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes)).ToListAsync();
             return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c)));
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(o.CountryCode)));
         });
 
         // The bill before ordering, worked out the same way the till does.
@@ -187,6 +192,8 @@ public static class Shop
             if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");
             if (req.Lines is not { Count: > 0 and <= 50 } || req.Lines.Any(l => l.Quantity is < 1 or > 50)) return Problem("lines", "Check the items in your basket.");
             if (!delivery && (req.ZoneId is not null || !string.IsNullOrWhiteSpace(req.Address))) return Problem("type", "A pickup order has no delivery address.");
+            if (req.Tip < 0 || req.Tip > MaxTip(o.CountryCode) || req.Tip != Math.Round(req.Tip, 0)) return Problem("tip", $"A tip can be up to {c.Currency} {MaxTip(o.CountryCode):0}, in whole rupees.");
+            if (!delivery && req.Tip > 0) return Problem("tip", "Tips are for the rider, so only for delivery.");
 
             // A retry of an order already placed returns it, before the open-orders limit counts it.
             if (req.ClientOrderId is Guid cid && await db.Orders.SingleOrDefaultAsync(x => x.OutletId == outletId && x.ClientOrderId == cid && x.Online) is { } seen)
@@ -201,7 +208,7 @@ public static class Shop
                 ClientOrderId: req.ClientOrderId, CustomerPhone: phone, CustomerName: name,
                 DeliveryZoneId: delivery ? req.ZoneId : null, DeliveryAddress: delivery ? req.Address : null, DeliveryNote: delivery ? req.Note : null,
                 DeliveryLatitude: delivery ? req.Latitude : null, DeliveryLongitude: delivery ? req.Longitude : null),
-                db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code, account?.CountryCode == o.CountryCode ? account.Id : null));
+                db, hub, clock, payments, http, new Orders.OnlineOrder(name, phone, code, account?.CountryCode == o.CountryCode ? account.Id : null, req.Tip));
             return result switch
             {
                 Created<OrderDto> => Results.Created($"/api/shop/track/{code}", await TrackAsync(db, code, clock.GetUtcNow())),

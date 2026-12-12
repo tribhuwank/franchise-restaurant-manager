@@ -125,7 +125,15 @@ export type Delivery = {
   latitude: number | null; longitude: number | null;
   /** Given out by automatic assignment; the rider may hand it back. */
   autoAssigned: boolean;
+  /** The customer's tip (all the rider's), and the rider's pay, set when the job finishes. */
+  tip: number; riderPay: number; km: number | null;
 };
+export type PayTerms = { basePay: number; perKm: number; currency: string; default: boolean };
+export type RiderOwed = { riderId: number; name: string; deliveries: number; km: number; pay: number; tips: number; total: number; cashHeld: number;
+  todayDeliveries: number; todayTotal: number };
+export type Payout = { id: number; riderId: number; riderName: string; deliveries: number; km: number; pay: number; tips: number; total: number; currency: string;
+  method: string; note: string | null; paidAt: string };
+export type PaySheet = { terms: PayTerms; riders: RiderOwed[]; unpaid: { jobId: number; orderNumber: number; status: string; finishedAt: string | null; km: number | null; pay: number; tip: number }[]; payouts: Payout[] };
 export type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number;
   /** Last position the rider's phone shared, and when. */
   latitude: number | null; longitude: number | null; seenAt: string | null; onDuty: boolean; stars: number | null };
@@ -195,6 +203,10 @@ export const api = {
   setDuty: (outletId: number, onDuty: boolean) => call<{ onDuty: boolean; since: string | null }>(`/api/outlets/${outletId}/duty`, { method: 'PUT', body: JSON.stringify({ onDuty }) }),
   decline: (outletId: number, id: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/decline`),
   riders: (outletId: number) => call<Rider[]>(`/api/outlets/${outletId}/riders`),
+  riderPay: (outletId: number) => call<PaySheet>(`/api/outlets/${outletId}/rider-pay`),
+  savePayTerms: (outletId: number, basePay: number | null, perKm: number | null) =>
+    call<PayTerms>(`/api/outlets/${outletId}/rider-pay/terms`, { method: 'PUT', body: JSON.stringify({ basePay, perKm }) }),
+  payRider: (outletId: number, userId: number, method: string) => post<Payout>(`/api/outlets/${outletId}/riders/${userId}/payouts`, { method }),
   cashIn: (outletId: number, userId: number) => post<{ deliveries: number; amount: number; currency: string }>(`/api/outlets/${outletId}/riders/${userId}/cash-in`),
   resetCode: (userId: number) => post<{ code: string; expiresAt: string }>(`/api/users/${userId}/reset-code`),
   outlets: () => call<Outlet[]>('/api/outlets'),

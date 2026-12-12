@@ -105,7 +105,8 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         if (series is null) { series = new InvoiceSeries { OutletId = refund.OutletId, FiscalYear = key }; db.InvoiceSeries.Add(series); }
         refund.CreditNoteNumber = $"{refund.OutletId}/C{fy.Code}/{series.Next++:D5}";
         refund.CreditNoteFor = invoice.Number;
-        refund.CreditNoteTax = invoice.Total == 0 ? 0 : Math.Round(refund.Amount * invoice.Tax / invoice.Total, 2, MidpointRounding.AwayFromZero);
+        // A tip is not on the invoice, so only the part of a refund up to the invoice total carries tax back.
+        refund.CreditNoteTax = invoice.Total == 0 ? 0 : Math.Round(Math.Min(refund.Amount, invoice.Total) * invoice.Tax / invoice.Total, 2, MidpointRounding.AwayFromZero);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }

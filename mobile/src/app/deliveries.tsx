@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
-import { api, money, type Delivery, type DeliveryStatus, type Rider, type Zone, trackingLink } from '@/lib/api';
+import { api, money, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type Zone, trackingLink } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useShareLocation } from '@/lib/share-location';
 import { useOutlet } from '@/lib/outlet';
@@ -34,6 +34,8 @@ export default function Deliveries() {
   const [online, setOnline] = useState<boolean | null>(null);
   const [auto, setAuto] = useState<boolean | null>(null);
   const [onDuty, setOnDuty] = useState<boolean | null>(null);
+  const [pay, setPay] = useState<PaySheet | null>(null);
+  const [terms, setTerms] = useState<{ basePay: string; perKm: string } | null>(null);
   const sharing = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
 
   const load = useCallback(() => {
@@ -44,6 +46,7 @@ export default function Deliveries() {
     if (desk) api.onlineOrdering(outlet.id).then(x => setOnline(x.open)).catch(() => {});
     api.dispatch(outlet.id).then(x => setAuto(x.autoAssign)).catch(() => {});
     if (rider) api.duty(outlet.id).then(x => setOnDuty(x.onDuty)).catch(() => {});
+    if (rider || manager) api.riderPay(outlet.id).then(setPay).catch(() => {});
   }, [outlet, desk, manager, rider]);
   useFocusEffect(useCallback(() => {
     load();
@@ -58,6 +61,16 @@ export default function Deliveries() {
     { text: t('Yes, received'), onPress: () => act(api.cashIn(outlet.id, r.userId)) },
   ]);
   const mine = (d: Delivery) => d.riderId === user?.id;
+  const owedTo = (id: number) => pay?.riders.find(r => r.riderId === id);
+  const payOut = (r: Rider) => {
+    const o = owedTo(r.userId);
+    if (!o || o.total <= 0) return;
+    Alert.alert(t('Pay {name}', { name: r.name }), t('{amount} for {n} deliveries, tips included. How did you pay?', { amount: money(o.total, outlet.currency), n: o.deliveries }), [
+      ...(outlet.currency === 'NPR' ? ['Cash', 'eSewa', 'Bank'] : ['Cash', 'UPI', 'Bank']).map(m => ({ text: t(m), onPress: () => act(api.payRider(outlet.id, r.userId, m)) })),
+      { text: t('Not yet'), style: 'cancel' as const },
+    ]);
+  };
+  const me = rider && pay ? pay.riders[0] : undefined;
 
   return (
     <Screen title={t('Deliveries')}>
@@ -68,6 +81,16 @@ export default function Deliveries() {
             : sharing === 'denied' ? t('📍 Allow location for Nepali Grains in your phone settings so customers can see you coming.')
             : t("📍 This phone can't share its location.")}
         </Text>
+      )}
+      {me && (
+        <View style={{ marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft, gap: 2 }}>
+          <Text style={{ color: c.ink, fontWeight: '700' }}>{t('My pay')}</Text>
+          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{money(me.total, outlet.currency)} <Text style={{ color: c.mute, fontSize: 14, fontWeight: '400' }}>{t('to be paid')}</Text></Text>
+          <Text style={{ color: c.mute }}>{t('{n} deliveries · {km} km · tips {amount}', { n: me.deliveries, km: me.km.toFixed(1), amount: money(me.tips, outlet.currency) })}</Text>
+          <Text style={{ color: c.mute }}>{t('Today: {n} delivered, {amount} earned', { n: me.todayDeliveries, amount: money(me.todayTotal, outlet.currency) })}</Text>
+          <Text style={{ color: c.mute }}>{t('{base} a delivery + {perKm} a km', { base: money(pay!.terms.basePay, outlet.currency), perKm: money(pay!.terms.perKm, outlet.currency) })}</Text>
+          {pay!.payouts[0] && <Text style={{ color: c.mute }}>{t('Last paid {amount} on {date}', { amount: money(pay!.payouts[0].total, outlet.currency), date: new Date(pay!.payouts[0].paidAt).toLocaleDateString() })}</Text>}
+        </View>
       )}
       {desk && online !== null && (
         <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
@@ -111,6 +134,7 @@ export default function Deliveries() {
                   style={{ color: c.red, fontWeight: '600' }}>📍 {t('Seen {n} min ago', { n: Math.max(0, Math.round((Date.now() - Date.parse(r.seenAt)) / 60_000)) })}</Text>
               )}
               {manager && r.cashHeld > 0 && <Btn small label={t('Cash received')} onPress={() => cashIn(r)} />}
+              {manager && (owedTo(r.userId)?.total ?? 0) > 0 && <Btn small label={t('Pay {amount}', { amount: money(owedTo(r.userId)!.total, outlet.currency) })} onPress={() => payOut(r)} />}
             </View>
           ))}
         </ScrollView>
@@ -156,6 +180,9 @@ export default function Deliveries() {
                   {d.status === 'Delivered' && d.cashCollected !== null && <Text style={{ color: c.mute }}>
                     {t('Collected {amount}', { amount: money(d.cashCollected, d.currency) })}{d.cashHandedIn ? ` · ${t('handed in')}` : ''}</Text>}
                   {d.status === 'Failed' && <Text style={{ color: c.bad }}>{t('Not delivered')}: {d.failReason}</Text>}
+                  {d.tip > 0 && d.status !== 'Delivered' && d.status !== 'Failed' && <Text style={{ color: c.ok, fontWeight: '600' }}>{t('Tip {amount} for the rider', { amount: money(d.tip, d.currency) })}</Text>}
+                  {(d.status === 'Delivered' || d.status === 'Failed') && (d.riderPay > 0 || d.tip > 0) && (mine(d) || manager) && <Text style={{ color: c.ok, fontWeight: '600' }}>
+                    {t('Rider earns {amount}', { amount: money(d.riderPay, d.currency) })}{d.tip > 0 ? ` + ${t('tip {amount}', { amount: money(d.tip, d.currency) })}` : ''}{d.km !== null ? ` · ${d.km.toFixed(1)} km` : ''}</Text>}
                   {(d.status === 'Waiting' || d.status === 'Assigned') && !ready && <Text style={{ color: c.mute }}>{t('Kitchen: {status}', { status: t(d.orderStatus) })}</Text>}
 
                   <View style={[s.actions]}>
@@ -189,6 +216,25 @@ export default function Deliveries() {
           <View style={{ marginTop: 10 }}><Btn label={t('Add an area')} onPress={() => setEditing({ name: '', fee: 0, minOrder: 0, minutes: 45, active: true })} /></View>
         </View>
       )}
+      {manager && pay && (
+        <View style={{ marginTop: 16, gap: 8 }}>
+          <Text style={[s.h, { color: c.ink }]}>{t('Rider pay')}</Text>
+          <Text style={{ color: c.mute }}>{t('Riders earn a fixed amount for each delivery plus an amount per road km, and keep every tip. Failed deliveries earn the fixed amount if the rider had left.')}</Text>
+          {pay.terms.default && <Text style={{ color: c.mute }}>{t('These are starting rates. Set your own.')}</Text>}
+          {(['basePay', 'perKm'] as const).map(k => (
+            <View key={k} style={s.between}>
+              <Text style={{ color: c.ink, flex: 1 }}>{k === 'basePay' ? t('Per delivery ({currency})', { currency: outlet.currency }) : t('Per km ({currency})', { currency: outlet.currency })}</Text>
+              <TextInput value={terms?.[k] ?? String(pay.terms[k])} keyboardType="decimal-pad" accessibilityLabel={k === 'basePay' ? t('Per delivery') : t('Per km')}
+                onChangeText={v => setTerms({ basePay: terms?.basePay ?? String(pay.terms.basePay), perKm: terms?.perKm ?? String(pay.terms.perKm), [k]: v })}
+                style={[s.input, { width: 120, color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+            </View>
+          ))}
+          {terms && <Btn primary label={t('Save rates')} onPress={() => act(api.savePayTerms(outlet.id, Number(terms.basePay), Number(terms.perKm)).then(() => setTerms(null)))} />}
+          {pay.payouts.slice(0, 5).map(p => (
+            <Text key={p.id} style={{ color: c.mute }}>{new Date(p.paidAt).toLocaleDateString()} · {p.riderName} · {money(p.total, p.currency)} · {t(p.method)}</Text>
+          ))}
+        </View>
+      )}
 
       {finishing && <CashSheet job={finishing} onClose={() => setFinishing(null)}
         onSave={cash => { const j = finishing; setFinishing(null); act(api.delivered(outlet.id, j.id, cash)); }} />}
@@ -208,6 +254,7 @@ function CashSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => voi
   return (
     <Sheet title={t('Delivered #{n}', { n: job.orderNumber })} onClose={onClose}>
       <Text style={{ color: c.ink }}>{t('How much cash did you collect? The bill is {amount}.', { amount: money(job.cashToCollect, job.currency) })}</Text>
+      {job.tip > 0 && <Text style={{ color: c.mute }}>{t('That includes a tip of {amount} for you. Hand it all in; it comes back with your pay.', { amount: money(job.tip, job.currency) })}</Text>}
       <TextInput value={cash} onChangeText={setCash} keyboardType="decimal-pad" accessibilityLabel={t('Cash collected')}
         style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
       {n !== job.cashToCollect && cash.trim() !== '' && <Text style={{ color: c.bad }}>{t("That's not the bill amount. Your manager will see the difference.")}</Text>}

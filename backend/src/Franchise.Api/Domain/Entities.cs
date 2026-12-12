@@ -24,6 +24,9 @@ public class Outlet
     public double? Longitude { get; set; }
     /// <summary>New deliveries go to the best free rider on duty without anyone tapping.</summary>
     public bool AutoAssign { get; set; }
+    /// <summary>What a rider earns per delivery: a fixed amount plus an amount per road kilometre. Null means the country's starting values.</summary>
+    public decimal? RiderBasePay { get; set; }
+    public decimal? RiderPerKm { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -243,6 +246,32 @@ public class DeliveryJob
     public DateTimeOffset? PickedUpAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
     public string? FailReason { get; set; }
+    /// <summary>Road distance used for the rider's pay, when both ends have a position.</summary>
+    public double? Km { get; set; }
+    /// <summary>The rider's pay for this job, worked out when it finished, and the customer's tip, which goes to the rider in full.</summary>
+    public decimal RiderPay { get; set; }
+    public decimal Tip { get; set; }
+    /// <summary>The payout this job was paid in; null while the rider is still owed for it.</summary>
+    public int? PayoutId { get; set; }
+}
+
+/// <summary>Money paid to a rider for their finished deliveries and tips.</summary>
+public class RiderPayout
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int RiderId { get; set; }
+    public required string RiderName { get; set; }
+    public int Deliveries { get; set; }
+    public double Km { get; set; }
+    public decimal Pay { get; set; }
+    public decimal Tips { get; set; }
+    public decimal Total { get; set; }
+    public required string Currency { get; set; }
+    public required string Method { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset PaidAt { get; set; }
+    public int PaidById { get; set; }
 }
 
 public enum WasteReason { Expired, Spoiled, Dropped, Overproduced, Returned, Other }
@@ -322,6 +351,8 @@ public class Order
     public decimal Commission { get; set; }
     /// <summary>Own delivery: the delivery fee, on the menu-price basis, included in Subtotal, Tax and Total.</summary>
     public decimal DeliveryFee { get; set; }
+    /// <summary>Website delivery orders: the tip for the rider. Not part of the bill (no tax), but paid with it, so payments are for Total + Tip.</summary>
+    public decimal Tip { get; set; }
     /// <summary>The app collects and pays the tax on this order (India, GST section 9(5)), so the outlet doesn't.</summary>
     public bool TaxPaidByPlatform { get; set; }
     /// <summary>Set for orders customers placed on the website: the code in their tracking link.</summary>

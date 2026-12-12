@@ -110,8 +110,8 @@ export default function TrackPage() {
           {t.payment.status === "Failed"
             ? <p className="err">{t.payment.error ?? "The payment didn't go through."} Nothing was charged. Please order again and choose another way to pay.</p>
             : <>
-              <p>Your order goes to the kitchen as soon as {t.payment.method} confirms the payment of <b>{money(t.total)}</b>.</p>
-              {t.payment.checkoutUrl && <a className="go" href={t.payment.checkoutUrl}><span>Pay with {t.payment.method}</span><span>{money(t.total)}</span></a>}
+              <p>Your order goes to the kitchen as soon as {t.payment.method} confirms the payment of <b>{money(t.total + t.tip)}</b>.</p>
+              {t.payment.checkoutUrl && <a className="go" href={t.payment.checkoutUrl}><span>Pay with {t.payment.method}</span><span>{money(t.total + t.tip)}</span></a>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {t.payment.qrImageUrl && <><img className="qr" src={t.payment.qrImageUrl} alt={`${t.payment.method} QR code`} /><p className="muted" style={{ textAlign: "center" }}>Scan with any UPI app, or save it and open it from your UPI app.</p></>}
               <p className="muted">This page updates by itself once you&apos;ve paid.</p>
@@ -145,7 +145,8 @@ export default function TrackPage() {
       <div className="card rows">
         {t.lines.map(l => <div key={l.menuItemId} className="row"><span>{l.quantity} × {l.name}</span><span>{money(l.unitPrice * l.quantity)}</span></div>)}
         {t.deliveryFee > 0 && <div className="row"><span>Delivery charge</span><span>{money(t.deliveryFee)}</span></div>}
-        <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? "Pay the rider" : "Pay at the counter") : "Total"}</span><span>{money(t.total)}</span></div>
+        {t.tip > 0 && <div className="row"><span>Tip for the rider</span><span>{money(t.tip)}</span></div>}
+        <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? "Pay the rider" : "Pay at the counter") : "Total"}</span><span>{money(t.total + t.tip)}</span></div>
         <span className="muted">{t.paymentMethod === "Cash" ? "Cash" : t.paymentMethod}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? " · paid" : ""}</span>
       </div>
       {t.canRate && <RateOrder t={t} onDone={setT} />}

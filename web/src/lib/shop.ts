@@ -6,7 +6,7 @@ export type ShopItem = { id: number; name: string; category: string; price: numb
 export type ShopZone = { id: number; name: string; fee: number; minOrder: number; minutes: number };
 export type ShopOutlet = ShopOutletSummary & {
   currency: string; taxMode: "Inclusive" | "Exclusive"; taxRate: number; taxName: string;
-  menu: ShopItem[]; zones: ShopZone[]; paymentMethods: string[];
+  menu: ShopItem[]; zones: ShopZone[]; paymentMethods: string[]; tipChoices: number[] | null;
 };
 export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null };
 export type Track = {
@@ -21,7 +21,7 @@ export type Track = {
   etaAt: string | null; late: boolean; canCancel: boolean;
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null;
     riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
-  rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean;
+  rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
 };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
 export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[] };

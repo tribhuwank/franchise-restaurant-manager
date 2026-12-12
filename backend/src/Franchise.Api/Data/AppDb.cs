@@ -43,6 +43,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<OrderRating> OrderRatings => Set<OrderRating>();
+    public DbSet<RiderPayout> RiderPayouts => Set<RiderPayout>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -87,7 +88,13 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<OrderRating>(e => { e.HasKey(x => x.OrderId); e.HasIndex(x => new { x.OutletId, x.At }); e.HasIndex(x => x.RiderId); e.Property(x => x.Comment).HasMaxLength(500); });
         b.Entity<Order>().HasIndex(x => x.AccountId);
         b.Entity<RiderDuty>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => new { x.OutletId, x.OnDuty }); });
-        b.Entity<DeliveryJob>().Property(x => x.DeclinedBy).HasMaxLength(200);
+        b.Entity<DeliveryJob>(e => { e.Property(x => x.DeclinedBy).HasMaxLength(200); e.Property(x => x.RiderPay).HasPrecision(12, 2); e.Property(x => x.Tip).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.OutletId, x.RiderId, x.PayoutId }); });
+        b.Entity<RiderPayout>(e => { e.HasIndex(x => new { x.OutletId, x.RiderId, x.PaidAt }); e.Property(x => x.RiderName).HasMaxLength(80);
+            e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Note).HasMaxLength(200);
+            foreach (var p in new[] { "Pay", "Tips", "Total" }) e.Property(p).HasPrecision(12, 2); });
+        b.Entity<Order>().Property(x => x.Tip).HasPrecision(12, 2);
+        b.Entity<Outlet>(e => { e.Property(x => x.RiderBasePay).HasPrecision(12, 2); e.Property(x => x.RiderPerKm).HasPrecision(12, 2); });
         b.Entity<Order>(e =>
         {
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();

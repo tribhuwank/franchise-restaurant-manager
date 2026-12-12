@@ -136,6 +136,7 @@ OwnDelivery.Map(app);
 Shop.Map(app);
 Dispatcher.Map(app);
 Customers.Map(app);
+RiderPay.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

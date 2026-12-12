@@ -358,6 +358,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double?>("Km")
+                        .HasColumnType("double precision");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
@@ -372,6 +375,9 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PayoutId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Phone")
@@ -392,10 +398,18 @@ namespace Franchise.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<decimal>("RiderPay")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Tip")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<int?>("ZoneId")
                         .HasColumnType("integer");
@@ -412,6 +426,8 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "CreatedAt");
 
                     b.HasIndex("OutletId", "Status");
+
+                    b.HasIndex("OutletId", "RiderId", "PayoutId");
 
                     b.ToTable("DeliveryJobs");
                 });
@@ -936,6 +952,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("TaxPaidByPlatform")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal>("Tip")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<decimal>("Total")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -1105,6 +1125,14 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<string>("Region")
                         .HasColumnType("text");
+
+                    b.Property<decimal?>("RiderBasePay")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("RiderPerKm")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
 
                     b.Property<string>("TaxRegistration")
                         .HasColumnType("text");
@@ -1373,6 +1401,70 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "OnDuty");
 
                     b.ToTable("RiderDuties");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.RiderPayout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<int>("Deliveries")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("Km")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PaidById")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Pay")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("RiderId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RiderName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("Tips")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutletId", "RiderId", "PaidAt");
+
+                    b.ToTable("RiderPayouts");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderPosition", b =>

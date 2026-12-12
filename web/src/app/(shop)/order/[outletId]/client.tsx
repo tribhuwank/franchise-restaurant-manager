@@ -25,6 +25,7 @@ export default function OrderPage() {
   const [locating, setLocating] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [saveAddress, setSaveAddress] = useState(false);
+  const [tip, setTip] = useState(0);
   const [label, setLabel] = useState("Home");
   function locate() {
     if (!navigator.geolocation) { setLocating("This browser can't share a location. The address is enough."); return; }
@@ -88,7 +89,7 @@ export default function OrderPage() {
       remembered.set("contact", contact);
       if (zoneId) remembered.set(`zone.${outlet.id}`, zoneId);
       const t = await shop<Track>(`/outlets/${outlet.id}/orders`, { method: "POST", body: {
-        type, lines, name: contact.name, phone: contact.phone, paymentMethod: pay, clientOrderId,
+        type, lines, name: contact.name, phone: contact.phone, paymentMethod: pay, clientOrderId, tip: delivery ? tip : 0,
         zoneId: delivery ? zoneId : null, address: delivery ? contact.address : null, note: delivery ? contact.note : null,
         latitude: delivery ? spot?.lat ?? null : null, longitude: delivery ? spot?.lng ?? null : null,
       } });
@@ -208,6 +209,14 @@ export default function OrderPage() {
       <label className="field">Mobile number<input value={contact.phone} onChange={set("phone")} inputMode="tel" autoComplete="tel" maxLength={16}
         placeholder={outlet.countryCode === "NP" ? "98XXXXXXXX" : "10-digit mobile"} /></label>
 
+      {delivery && outlet.tipChoices && outlet.tipChoices.length > 0 && <>
+        <h2>Tip your rider</h2>
+        <p className="muted">Your rider gets all of it.</p>
+        <div className="chips">
+          {[0, ...outlet.tipChoices].map(n => <button key={n} type="button" className={`chip ${tip === n ? "on" : ""}`} onClick={() => setTip(n)}>{n === 0 ? "No tip" : money(n)}</button>)}
+        </div>
+      </>}
+
       <h2>Payment</h2>
       {outlet.paymentMethods.map(m => (
         <label key={m} className={`radio ${pay === m ? "on" : ""}`}>
@@ -222,7 +231,8 @@ export default function OrderPage() {
           <div className="row"><span>Items</span><span>{money(quote.items)}</span></div>
           {delivery && <div className="row"><span>Delivery charge</span><span>{money(quote.deliveryFee)}</span></div>}
           {outlet.taxMode === "Exclusive" && <div className="row"><span>{outlet.taxName} {outlet.taxRate * 100}%</span><span>{money(quote.tax)}</span></div>}
-          <div className="row total"><span>To pay</span><span>{money(quote.total)}</span></div>
+          {delivery && tip > 0 && <div className="row"><span>Tip for the rider</span><span>{money(tip)}</span></div>}
+          <div className="row total"><span>To pay</span><span>{money(quote.total + (delivery ? tip : 0))}</span></div>
           {outlet.taxMode === "Inclusive" && <span className="muted">Includes {outlet.taxName} of {money(quote.tax)}.</span>}
           {quote.problem && <span className="err">{quote.problem}</span>}
         </> : <span className="muted">Working out your bill…</span>}
@@ -230,7 +240,7 @@ export default function OrderPage() {
       {error && <p className="err" role="alert">{error}</p>}
       <div className="cta"><div>
         <button className="go" disabled={!ready} onClick={place}>
-          <span>{busy ? "Placing your order…" : pay === "Cash" ? "Place order" : `Pay with ${pay}`}</span><span>{quote ? money(quote.total) : ""}</span>
+          <span>{busy ? "Placing your order…" : pay === "Cash" ? "Place order" : `Pay with ${pay}`}</span><span>{quote ? money(quote.total + (delivery ? tip : 0)) : ""}</span>
         </button>
       </div></div>
     </>
