@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
-import { api, money, type SalesSummary } from '@/lib/api';
+import { api, money, type OutletInsight, type SalesSummary } from '@/lib/api';
 import { useOutlet } from '@/lib/outlet';
 import { useColors } from '@/lib/theme';
 
@@ -21,11 +21,13 @@ export default function SalesScreen() {
   const [r, setR] = useState<SalesSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [ahead, setAhead] = useState<{ o: OutletInsight; slow: string[] } | null>(null);
   const load = useCallback(() => {
     if (!outlet) return;
     setLoading(true);
     api.sales(outlet.id, isoDaysAgo(range), isoDaysAgo(0)).then(x => { setR(x); setError(null); })
       .catch(e => setError(e.message)).finally(() => setLoading(false));
+    api.insights().then(x => { const o = x.outlets.find(y => y.outletId === outlet.id); setAhead(o ? { o, slow: x.worst.slice(0, 3).map(w => w.name) } : null); }).catch(() => setAhead(null));
   }, [outlet, range]);
   useEffect(load, [load]);
 
@@ -72,6 +74,27 @@ export default function SalesScreen() {
                 <Text style={{ color: c.ink }}>{i.quantity} sold</Text>
               </View>
             ))}
+            {ahead && ahead.o.forecast.some(f => f.sales !== null) && <>
+              <Text style={[s.h, { color: c.ink }]}>Next 7 days (forecast)</Text>
+              {ahead.o.forecast.map(f => (
+                <View key={f.date} style={[s.line, { borderColor: c.line }]}>
+                  <Text style={{ color: c.ink, width: 60 }}>{f.weekday}</Text>
+                  <Text style={{ color: c.ink, flex: 1 }}>{f.sales === null ? '—' : money(f.sales, cur)}</Text>
+                  <Text style={{ color: c.mute }}>{f.low !== null && f.high !== null ? `${money(f.low, cur)}–${money(f.high, cur)}` : ''}</Text>
+                </View>
+              ))}
+              <Text style={{ color: c.mute }}>From the same weekday over the last 8 weeks, recent weeks counted more.</Text>
+            </>}
+            {ahead && ahead.o.prep.length > 0 && <>
+              <Text style={[s.h, { color: c.ink }]}>Prep for tomorrow</Text>
+              {ahead.o.prep.map(p => (
+                <View key={p.menuItemId} style={[s.line, { borderColor: c.line }]}>
+                  <Text style={{ color: c.ink, flex: 1 }}>{p.name}</Text>
+                  <Text style={{ color: c.ink, fontWeight: '700' }}>{p.quantity}</Text>
+                </View>
+              ))}
+            </>}
+            {ahead && ahead.slow.length > 0 && <Text style={{ color: c.mute, marginTop: 8 }}>Slowest dishes: {ahead.slow.join(', ')}</Text>}
             {busy.length > 0 && <>
               <Text style={[s.h, { color: c.ink }]}>Busiest hours</Text>
               <Text style={{ color: c.ink }}>{busy.map(h => `${hour(h.hour)} (${h.orders} orders)`).join(' · ')}</Text>

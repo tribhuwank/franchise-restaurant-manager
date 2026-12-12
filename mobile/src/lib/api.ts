@@ -48,6 +48,8 @@ export type WaitEntry = { id: number; code: string; name: string; phone: string 
   addedAt: string; notifiedAt: string | null; position: number; link: string };
 export type BookingSettings = { bookings: boolean; hours: string; maxParty: number; sms: boolean };
 export type BookingDay = { date: string; bookings: Booking[]; waiting: WaitEntry[]; settings: BookingSettings };
+export type OutletInsight = { outletId: number; currency: string; forecast: { date: string; weekday: string; sales: number | null; low: number | null; high: number | null; weeks: number }[];
+  nextWeekInr: number | null; prepFor: string; prep: { menuItemId: number; name: string; quantity: number }[]; worstDish?: string | null };
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
@@ -287,6 +289,7 @@ export const api = {
   waitLeft: (outletId: number, id: number) => post<WaitEntry>(`/api/outlets/${outletId}/waitlist/${id}/left`),
   setBookingSettings: (outletId: number, b: { bookings: boolean; hours: string | null; maxParty: number | null }) =>
     call<BookingSettings>(`/api/outlets/${outletId}/booking-settings`, { method: 'PUT', body: JSON.stringify(b) }),
+  insights: () => call<{ outlets: OutletInsight[]; worst: { name: string; quantity: number }[] }>(`/api/insights`),
   callDone: (outletId: number, tableId: number) => post<void>(`/api/outlets/${outletId}/tables/${tableId}/call/done`),
   qrOrdering: (outletId: number) => call<{ qrOrdering: boolean }>(`/api/outlets/${outletId}/table-qr`),
   setQrOrdering: (outletId: number, on: boolean) => call<unknown>(`/api/outlets/${outletId}/qr-ordering`, { method: 'PUT', body: JSON.stringify({ on }) }),

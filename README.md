@@ -369,3 +369,9 @@ All alert channels are free and open source; nothing needs a paid account.
 - Staff use **Tables → Bookings and waitlist** on the phone: the day's bookings (Seat opens the table's bill, No-show, Cancel), phone bookings, and the walk-in waitlist. Walk-ins get a text with their place in line (`/wait/<code>`), then **Table ready** texts them to come to the desk. The first wait quote is 15 minutes plus 10 for each party ahead (a starting guess).
 - Managers set online bookings on or off, the first and last booking time (default 11:00-21:30) and the biggest online party (default 10).
 - API: `/api/outlets/{id}/bookings`, `/waitlist`, `/booking-settings`; guests: `/api/shop/outlets/{id}/booking-slots`, `/api/shop/outlets/{id}/bookings`, `/api/shop/bookings/{code}`, `/api/shop/wait/{code}`.
+
+## Owner dashboard and forecast
+
+- **Owner dashboard** on the HQ website (`/insights`, also `GET /api/insights?days=28`): sales, orders and average ticket against the period before; outlets side by side with food rating, top dish and busiest hour; best sellers, slowest dishes (including ones nobody ordered) and dishes whose food cost is over 30% of the price before tax; a weekday-by-hour heatmap of orders; and what to prep tomorrow at each outlet.
+- **Forecast:** the next seven days for each outlet, from the same weekday over the last eight weeks, recent weeks counted more, with the lowest and highest of those weeks as a range. Days before an outlet's first sale don't count, so new outlets show nothing until they have history. It's a simple, explainable method, not machine learning; it'll miss festivals and one-off events.
+- Managers see their own outlet's forecast and prep list on the phone's Sales tab.

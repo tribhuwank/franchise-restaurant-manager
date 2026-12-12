@@ -160,6 +160,7 @@ ArMenu.Map(app);
 AlertEndpoints.Map(app);
 PayrollEndpoints.Map(app);
 Costing.Map(app);
+Insights.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);
