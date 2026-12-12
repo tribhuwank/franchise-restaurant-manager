@@ -32,6 +32,10 @@ public class Outlet
     public string? SmsGatewayUrl { get; set; }
     public string? SmsGatewayUser { get; set; }
     public string? SmsGatewayPassword { get; set; }
+    /// <summary>Staff clocking in on their own phone must be within this many metres of the outlet. 0 turns the check off; null means 150.</summary>
+    public int? ClockRadiusM { get; set; }
+    /// <summary>Overtime and contribution rules for payroll as JSON (<see cref="PayrollTerms"/>). Null means the country's starting values.</summary>
+    public string? PayrollTerms { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -456,6 +460,12 @@ public class Staff
     public StaffRole Role { get; set; }
     /// <summary>Hourly rate in the outlet's currency.</summary>
     public decimal HourlyRate { get; set; }
+    /// <summary>Fixed monthly pay. When set, the person is paid this each month and the hourly rate is ignored.</summary>
+    public decimal? MonthlySalary { get; set; }
+    /// <summary>The sign-in this person uses to clock in and see payslips on their own phone.</summary>
+    public int? UserId { get; set; }
+    /// <summary>Pays into the provident/social security fund set in the outlet's payroll terms.</summary>
+    public bool InContributions { get; set; } = true;
     public List<Shift> Shifts { get; set; } = [];
 }
 
@@ -465,6 +475,66 @@ public class Shift
     public int StaffId { get; set; }
     public DateTimeOffset ClockIn { get; set; }
     public DateTimeOffset? ClockOut { get; set; }
+    /// <summary>"manager" (clocked by a manager), "phone" (the person's own phone) or "fixed" (added or corrected by a manager).</summary>
+    public string Source { get; set; } = "manager";
+    public double? InLat { get; set; }
+    public double? InLng { get; set; }
+    public double? OutLat { get; set; }
+    public double? OutLng { get; set; }
+    /// <summary>Why a manager changed or added this record.</summary>
+    public string? EditNote { get; set; }
+    public DateTimeOffset? EditedAt { get; set; }
+}
+
+public enum PayRunStatus { Draft, Final }
+
+/// <summary>One month's pay for an outlet. A draft is worked out again from clock-ins until it is made final.</summary>
+public class PayRun
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    /// <summary>First day of the month, on the outlet's calendar.</summary>
+    public DateOnly Month { get; set; }
+    public PayRunStatus Status { get; set; }
+    public required string Currency { get; set; }
+    /// <summary>The overtime and contribution rules used, as JSON, so a final run never changes.</summary>
+    public required string Terms { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? FinalizedAt { get; set; }
+    public int? FinalizedBy { get; set; }
+    public List<PayLine> Lines { get; set; } = [];
+}
+
+/// <summary>One person's payslip in a pay run.</summary>
+public class PayLine
+{
+    public int Id { get; set; }
+    public int PayRunId { get; set; }
+    public int StaffId { get; set; }
+    public required string Name { get; set; }
+    public required string Role { get; set; }
+    public decimal HourlyRate { get; set; }
+    public decimal? MonthlySalary { get; set; }
+    public int DaysWorked { get; set; }
+    public decimal RegularHours { get; set; }
+    public decimal OvertimeHours { get; set; }
+    public decimal RegularPay { get; set; }
+    public decimal OvertimePay { get; set; }
+    /// <summary>Extra pay a manager adds (festival bonus such as Dashain/Diwali, allowances).</summary>
+    public decimal Bonus { get; set; }
+    /// <summary>Money already given in advance this month, taken off the pay.</summary>
+    public decimal Advance { get; set; }
+    public string? Note { get; set; }
+    public decimal Gross { get; set; }
+    /// <summary>Contributions as JSON: [{ "name": "PF", "employee": 0, "employer": 0 }].</summary>
+    public string Contributions { get; set; } = "[]";
+    public decimal EmployeeContributions { get; set; }
+    public decimal EmployerContributions { get; set; }
+    public decimal Net { get; set; }
+    /// <summary>Clock-ins this month with no clock-out; they count for nothing until fixed.</summary>
+    public int OpenClocks { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
+    public string? PaidMethod { get; set; }
 }
 
 public class AppUser

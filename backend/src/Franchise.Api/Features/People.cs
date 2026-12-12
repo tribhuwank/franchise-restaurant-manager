@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Features;
 
-public record StaffDto(int Id, string Name, string Role, decimal HourlyRate, string Currency, bool ClockedIn, DateTimeOffset? Since);
+public record StaffDto(int Id, string Name, string Role, decimal HourlyRate, string Currency, bool ClockedIn, DateTimeOffset? Since,
+    decimal? MonthlySalary = null, bool InContributions = true, int? UserId = null);
 public record CreateStaff(string Name, StaffRole Role, decimal HourlyRate);
 
 public static class People
@@ -20,9 +21,9 @@ public static class People
             if (o is null) return Results.NotFound();
             var cur = Countries.Get(o.CountryCode).Currency;
             var rows = await db.Staff.Where(s => s.OutletId == outletId).OrderBy(s => s.Role).ThenBy(s => s.Name)
-                .Select(s => new { s.Id, s.Name, s.Role, s.HourlyRate, Open = s.Shifts.Where(x => x.ClockOut == null).Select(x => (DateTimeOffset?)x.ClockIn).FirstOrDefault() })
+                .Select(s => new { s.Id, s.Name, s.Role, s.HourlyRate, s.MonthlySalary, s.InContributions, s.UserId, Open = s.Shifts.Where(x => x.ClockOut == null).Select(x => (DateTimeOffset?)x.ClockIn).FirstOrDefault() })
                 .ToListAsync();
-            return Results.Ok(rows.Select(s => new StaffDto(s.Id, s.Name, s.Role.ToString(), s.HourlyRate, cur, s.Open != null, s.Open)));
+            return Results.Ok(rows.Select(s => new StaffDto(s.Id, s.Name, s.Role.ToString(), s.HourlyRate, cur, s.Open != null, s.Open, s.MonthlySalary, s.InContributions, s.UserId)));
         });
 
         g.MapPost("/", async (int outletId, CreateStaff req, AppDb db) =>

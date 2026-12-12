@@ -17,6 +17,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<Staff> Staff => Set<Staff>();
     public DbSet<Shift> Shifts => Set<Shift>();
+    public DbSet<PayRun> PayRuns => Set<PayRun>();
+    public DbSet<PayLine> PayLines => Set<PayLine>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -321,6 +323,35 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.Role).HasConversion<string>();
             e.Property(x => x.HourlyRate).HasPrecision(10, 2);
+            e.Property(x => x.MonthlySalary).HasPrecision(12, 2);
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+        b.Entity<Shift>(e =>
+        {
+            e.Property(x => x.Source).HasMaxLength(10);
+            e.Property(x => x.EditNote).HasMaxLength(200);
+        });
+        b.Entity<PayRun>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Month }).IsUnique();
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.PayRunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PayLine>(e =>
+        {
+            e.HasIndex(x => new { x.PayRunId, x.StaffId }).IsUnique();
+            e.HasOne<Staff>().WithMany().HasForeignKey(x => x.StaffId).OnDelete(DeleteBehavior.Restrict);
+            foreach (var n in new[] { nameof(PayLine.HourlyRate), nameof(PayLine.RegularPay), nameof(PayLine.OvertimePay), nameof(PayLine.Bonus),
+                nameof(PayLine.Advance), nameof(PayLine.Gross), nameof(PayLine.EmployeeContributions), nameof(PayLine.EmployerContributions), nameof(PayLine.Net),
+                nameof(PayLine.MonthlySalary) })
+                e.Property(n).HasPrecision(12, 2);
+            e.Property(x => x.RegularHours).HasPrecision(8, 2);
+            e.Property(x => x.OvertimeHours).HasPrecision(8, 2);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.PaidMethod).HasMaxLength(20);
         });
     }
 }

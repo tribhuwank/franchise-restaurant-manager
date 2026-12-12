@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
+import { ClockCard } from '@/components/clock-card';
 import { api, money, type Rota, type RotaShift } from '@/lib/api';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -44,6 +45,7 @@ export default function RotaScreen() {
   return (
     <Screen title="Rota" scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        <ClockCard />
         {r && (
           <>
             <View style={s.row}>

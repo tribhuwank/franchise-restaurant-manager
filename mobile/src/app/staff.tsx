@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
+import { ClockSheet, StaffEditor } from '@/components/staff-sheets';
+import { PayrollPanel } from '@/components/payroll-panel';
 import { api, money, type Role, type Staff, type User } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useOutlet } from '@/lib/outlet';
@@ -13,8 +15,9 @@ export default function StaffScreen() {
   const load = useCallback(() => { if (outlet) api.staff(outlet.id).then(setStaff).catch(() => {}); }, [outlet]);
   useEffect(load, [load]);
   const { user: me } = useSession();
-  const [accounts, setAccounts] = useState<User[]>([]);
-  const loadAccounts = useCallback(() => { api.users().then(u => setAccounts(u.filter(x => x.outletId === outlet?.id && x.id !== me?.id))).catch(() => {}); }, [outlet, me]);
+  const [outletAccounts, setOutletAccounts] = useState<User[]>([]);
+  const accounts = outletAccounts.filter(x => x.id !== me?.id);
+  const loadAccounts = useCallback(() => { api.users().then(u => setOutletAccounts(u.filter(x => x.outletId === outlet?.id))).catch(() => {}); }, [outlet]);
   useEffect(loadAccounts, [loadAccounts]);
   // A new sign-in for a cashier, cook or rider. They choose their own password the first time they sign in.
   const [adding, setAdding] = useState<{ displayName: string; username: string; password: string; phone: string; role: Role } | null>(null);
@@ -43,6 +46,9 @@ export default function StaffScreen() {
     } catch (e) { Alert.alert('No code', e instanceof Error ? e.message : String(e)); }
   };
 
+  const [view, setView] = useState<'people' | 'payroll'>('people');
+  const [editing, setEditing] = useState<Staff | null>(null);
+  const [clocksOf, setClocksOf] = useState<Staff | null>(null);
   const toggle = async (p: Staff, on: boolean) => {
     await api.clock(outlet!.id, p.id, on ? 'in' : 'out');
     load();
@@ -50,16 +56,27 @@ export default function StaffScreen() {
 
   return (
     <Screen title="Staff">
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+        <Btn small primary={view === 'people'} label="People" onPress={() => setView('people')} />
+        <Btn small primary={view === 'payroll'} label="Payroll" onPress={() => setView('payroll')} />
+      </View>
+      {view === 'payroll' ? <PayrollPanel /> : <>
       <Text style={{ color: c.mute, marginBottom: 8 }}>{staff.filter(p => p.clockedIn).length} of {staff.length} clocked in</Text>
       {staff.map(p => (
         <View key={p.id} style={[s.row, { borderColor: c.line }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
-            <Text style={{ color: c.mute }}>{p.role} · {money(p.hourlyRate, p.currency)} an hour{p.since ? ` · in since ${new Date(p.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</Text>
+            <Text style={{ color: c.mute }}>{p.role} · {p.monthlySalary ? `${money(p.monthlySalary, p.currency)} a month` : `${money(p.hourlyRate, p.currency)} an hour`}
+              {p.userId ? ` · ${outletAccounts.find(a => a.id === p.userId)?.username ?? 'linked'}` : ''}{p.since ? ` · in since ${new Date(p.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</Text>
           </View>
+          <Btn small label="Edit" onPress={() => setEditing(p)} />
+          <Btn small label="Clocks" onPress={() => setClocksOf(p)} />
           <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} trackColor={{ true: c.ok }} accessibilityLabel={`${p.name} clocked in`} />
         </View>
       ))}
+      {editing && outlet && <StaffEditor outletId={outlet.id} person={editing} accounts={outletAccounts}
+        linked={staff.filter(x => x.userId !== null).map(x => x.userId!)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {clocksOf && outlet && <ClockSheet outletId={outlet.id} person={clocksOf} onClose={() => { setClocksOf(null); load(); }} />}
       {accounts.length > 0 && <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700', marginTop: 24 }}>Sign-in accounts</Text>}
       {accounts.map(u => (
         <View key={u.id} style={[s.row, { borderColor: c.line }]}>
@@ -104,6 +121,7 @@ export default function StaffScreen() {
           </View>
         </View>
       )}
+      </>}
     </Screen>
   );
 }

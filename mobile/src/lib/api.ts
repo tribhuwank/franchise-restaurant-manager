@@ -109,7 +109,25 @@ export type WasteReason = typeof WASTE_REASONS[number];
 export type WasteEntry = { id: number; ingredientId: number; ingredient: string; unit: string; quantity: number; reason: WasteReason; note: string | null;
   cost: number | null; currency: string; loggedBy: string; at: string; undone: boolean };
 export type WasteList = { currency: string; cost: number; unpricedEntries: number; entries: WasteEntry[] };
-export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
+export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null;
+  monthlySalary: number | null; inContributions: boolean; userId: number | null };
+export type StaffEdit = { name: string; role: string; hourlyRate: number; monthlySalary: number | null; inContributions: boolean; userId: number | null };
+export type MyClock = { linked: boolean; name: string | null; outlet: string | null; clockedIn: boolean; since: string | null; radiusM: number;
+  outletOnMap: boolean; today: RotaShift | null; weekHours: number };
+export type ClockRecord = { id: number; clockIn: string; clockOut: string | null; hours: number | null; source: 'manager' | 'phone' | 'fixed'; located: boolean; editNote: string | null };
+export type Contribution = { name: string; employeePct: number; employerPct: number; wageCap: number | null; onlyUpTo: number | null };
+export type PayrollTerms = { dayHours: number; weekHours: number; overtimeRate: number; salaryHours: number; contributions: Contribution[] };
+export type PayrollSettings = { terms: PayrollTerms; clockRadiusM: number; currency: string; default: boolean };
+export type PayLine = { id: number; staffId: number; name: string; role: string; hourlyRate: number; monthlySalary: number | null; daysWorked: number;
+  regularHours: number; overtimeHours: number; regularPay: number; overtimePay: number; bonus: number; advance: number; note: string | null; gross: number;
+  contributions: { name: string; employee: number; employer: number }[]; employeeContributions: number; employerContributions: number; net: number;
+  openClocks: number; paidAt: string | null; paidMethod: string | null };
+export type PayRun = { id: number; outletId: number; outlet: string; month: string; status: 'Draft' | 'Final'; currency: string; terms: PayrollTerms;
+  createdAt: string; finalizedAt: string | null; lines: PayLine[]; gross: number; net: number; employerContributions: number; employerCost: number;
+  unpaid: number; warnings: string[] };
+export type PayRunSummary = { id: number; month: string; status: 'Draft' | 'Final'; currency: string; people: number; net: number; employerCost: number; unpaid: number };
+export type Payslip = { id: number; outlet: string; month: string; currency: string; line: PayLine };
+export const PAY_METHODS = ['Cash', 'Bank', 'eSewa', 'Khalti', 'UPI', 'Cheque'] as const;
 
 export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
 export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number;
@@ -267,6 +285,24 @@ export const api = {
   receive: (outletId: number, poId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders/${poId}/receive`),
   staff: (outletId: number) => call<Staff[]>(`/api/outlets/${outletId}/staff`),
   clock: (outletId: number, staffId: number, inOut: 'in' | 'out') => post<void>(`/api/outlets/${outletId}/staff/${staffId}/clock-${inOut}`),
+  updateStaff: (outletId: number, staffId: number, body: StaffEdit) => call<void>(`/api/outlets/${outletId}/staff/${staffId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  myClock: () => call<MyClock>('/api/me/clock'),
+  clockMe: (inOut: 'in' | 'out', at: { latitude: number; longitude: number; accuracy: number | null } | null) => post<void>(`/api/me/clock-${inOut}`, at ?? {}),
+  myPayslips: () => call<Payslip[]>('/api/me/payslips'),
+  clocks: (outletId: number, staffId: number, month?: string) => call<ClockRecord[]>(`/api/outlets/${outletId}/staff/${staffId}/clocks${month ? `?month=${month}` : ''}`),
+  addClock: (outletId: number, staffId: number, body: { clockIn: string; clockOut: string; note: string }) => post<ClockRecord>(`/api/outlets/${outletId}/staff/${staffId}/clocks`, body),
+  fixClock: (outletId: number, id: number, body: { clockIn: string; clockOut: string | null; note: string }) =>
+    call<ClockRecord>(`/api/outlets/${outletId}/staff/clocks/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  removeClock: (outletId: number, id: number) => call<void>(`/api/outlets/${outletId}/staff/clocks/${id}`, { method: 'DELETE' }),
+  payrollTerms: (outletId: number) => call<PayrollSettings>(`/api/outlets/${outletId}/payroll/terms`),
+  savePayrollTerms: (outletId: number, body: { terms?: PayrollTerms; clockRadiusM?: number }) =>
+    call<PayrollSettings>(`/api/outlets/${outletId}/payroll/terms`, { method: 'PUT', body: JSON.stringify(body) }),
+  payRuns: (outletId: number) => call<PayRunSummary[]>(`/api/outlets/${outletId}/payroll/runs`),
+  payRun: (outletId: number, month: string) => post<PayRun>(`/api/outlets/${outletId}/payroll/runs`, { month }),
+  editPayLine: (outletId: number, runId: number, lineId: number, body: { bonus: number; advance: number; note: string | null }) =>
+    call<PayRun>(`/api/outlets/${outletId}/payroll/runs/${runId}/lines/${lineId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  finalizePayRun: (outletId: number, runId: number) => post<PayRun>(`/api/outlets/${outletId}/payroll/runs/${runId}/finalize`),
+  payLinePaid: (outletId: number, runId: number, lineId: number, method: string) => post<PayRun>(`/api/outlets/${outletId}/payroll/runs/${runId}/lines/${lineId}/paid`, { method }),
 };
 
 const SYMBOL: Record<string, string> = { INR: '₹', NPR: 'Rs' };

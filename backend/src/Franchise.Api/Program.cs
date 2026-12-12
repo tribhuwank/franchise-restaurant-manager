@@ -156,6 +156,7 @@ Customers.Map(app);
 RiderPay.Map(app);
 ArMenu.Map(app);
 AlertEndpoints.Map(app);
+PayrollEndpoints.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

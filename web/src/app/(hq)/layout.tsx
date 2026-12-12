@@ -21,6 +21,7 @@ export default function HeadOfficeLayout({ children }: { children: React.ReactNo
           <Link href="/live">Live map</Link>
           <Link href="/areas">Delivery areas</Link>
           <Link href="/ratings">Ratings</Link>
+          <Link href="/payroll">Payroll</Link>
           <Link href="/suppliers">Suppliers</Link>
           <Link href="/waste">Waste</Link>
           <Link href="/outlets">Outlets</Link>
