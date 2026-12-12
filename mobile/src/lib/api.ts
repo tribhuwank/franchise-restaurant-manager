@@ -45,6 +45,8 @@ export function offerAmount(d: Discount, menuSum: number): number | null {
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
+  /** A guest at this table asked from its QR code: 'waiter' or 'bill'. */
+  call?: string | null; callAt?: string | null;
 };
 export type TabLine = { menuItemId: number; name: string; quantity: number; unitPrice: number };
 export type Tab = {
@@ -267,6 +269,9 @@ export const api = {
   publishWeek: (outletId: number, week: string) => post<{ published: number }>(`/api/outlets/${outletId}/rota/publish`, { week }),
   reprintInvoice: (outletId: number, orderId: number) => post<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice/print`),
   tables: (outletId: number) => call<TableInfo[]>(`/api/outlets/${outletId}/tables`),
+  callDone: (outletId: number, tableId: number) => post<void>(`/api/outlets/${outletId}/tables/${tableId}/call/done`),
+  qrOrdering: (outletId: number) => call<{ qrOrdering: boolean }>(`/api/outlets/${outletId}/table-qr`),
+  setQrOrdering: (outletId: number, on: boolean) => call<unknown>(`/api/outlets/${outletId}/qr-ordering`, { method: 'PUT', body: JSON.stringify({ on }) }),
   addTable: (outletId: number, t: { name: string; seats: number; area?: string; sortOrder?: number }) => post<TableInfo>(`/api/outlets/${outletId}/tables`, t),
   openTab: (outletId: number, tableId: number, covers: number) => post<Tab>(`/api/outlets/${outletId}/tables/${tableId}/tabs`, { covers }),
   tab: (outletId: number, tabId: number) => call<Tab>(`/api/outlets/${outletId}/tabs/${tabId}`),

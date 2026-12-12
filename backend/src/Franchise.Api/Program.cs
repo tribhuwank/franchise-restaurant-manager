@@ -159,6 +159,7 @@ ArMenu.Map(app);
 AlertEndpoints.Map(app);
 PayrollEndpoints.Map(app);
 Costing.Map(app);
+TableQr.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

@@ -545,6 +545,13 @@ namespace Franchise.Api.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<DateTimeOffset?>("CallAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CallKind")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -553,6 +560,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("OutletId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("QrToken")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.Property<int>("Seats")
                         .HasColumnType("integer");
 
@@ -560,6 +571,9 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("QrToken")
+                        .IsUnique();
 
                     b.HasIndex("OutletId", "Name")
                         .IsUnique();
@@ -1210,6 +1224,9 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<string>("Phone")
                         .HasColumnType("text");
+
+                    b.Property<bool>("QrOrdering")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("ReceiptFooter")
                         .HasColumnType("text");

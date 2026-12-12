@@ -36,6 +36,8 @@ public class Outlet
     public int? ClockRadiusM { get; set; }
     /// <summary>Draft purchase orders are made automatically when stock falls to its reorder point.</summary>
     public bool AutoReorder { get; set; } = true;
+    /// <summary>Guests can order and pay from their phone by scanning the QR code on their table, once staff have seated them.</summary>
+    public bool QrOrdering { get; set; } = true;
     /// <summary>Overtime and contribution rules for payroll as JSON (<see cref="PayrollTerms"/>). Null means the country's starting values.</summary>
     public string? PayrollTerms { get; set; }
     public List<Staff> Staff { get; set; } = [];
@@ -696,6 +698,11 @@ public class DiningTable
     public string? Area { get; set; }
     public int SortOrder { get; set; }
     public bool Active { get; set; } = true;
+    /// <summary>The secret in the table's QR code. Guests who scan it can order onto the table's open bill and pay it.</summary>
+    public string? QrToken { get; set; }
+    /// <summary>A guest asked for staff ("waiter") or the bill ("bill") from the QR page. Cleared when staff see to it.</summary>
+    public string? CallKind { get; set; }
+    public DateTimeOffset? CallAt { get; set; }
 }
 
 public enum TabStatus { Open, Closed, Cancelled }

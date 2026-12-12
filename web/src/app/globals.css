@@ -70,3 +70,15 @@ button.primary, label.primary { background: #8a3d14; color: #fff; }
 label.primary { min-height: 40px; line-height: 40px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
 button:disabled { opacity: .5; cursor: default; }
 .ar-panel .field input { width: 100%; }
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 16px; }
+.qr-card { margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; background: #fff; color: #3b1a08; break-inside: avoid; }
+.qr-card .muted { color: #6b5446; }
+.qr-brand { font-weight: 800; color: #8a3d14; font-size: 14px; margin-bottom: 6px; }
+.qr-img svg { width: 100%; max-width: 200px; height: auto; display: block; margin: 0 auto 8px; }
+.qr-actions { display: flex; justify-content: center; gap: 10px; margin-top: 10px; align-items: center; }
+@media print {
+  header, .no-print { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .qr-grid { grid-template-columns: repeat(3, 1fr); gap: 10mm; }
+  .qr-card { border-color: #8a3d14; }
+}

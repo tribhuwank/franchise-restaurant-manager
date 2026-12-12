@@ -19,7 +19,7 @@ public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
 
 public record TabSummaryDto(int Id, int Covers, DateTimeOffset OpenedAt, int Rounds, decimal Total, bool Billing);
-public record TableDto(int Id, string Name, int Seats, string? Area, int SortOrder, bool Active, TabSummaryDto? Tab);
+public record TableDto(int Id, string Name, int Seats, string? Area, int SortOrder, bool Active, TabSummaryDto? Tab, string? Call = null, DateTimeOffset? CallAt = null);
 public record TabLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record TabDto(int Id, int OutletId, int TableId, string TableName, int Covers, string Status, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt,
     string Currency, IReadOnlyList<OrderDto> Rounds, IReadOnlyList<TabLineDto> Remaining, decimal RemainingTotal, IReadOnlyList<OrderDto> Bills);
@@ -27,6 +27,98 @@ public record TabDto(int Id, int OutletId, int TableId, string TableName, int Co
 /// <summary>Dine-in tables: open a tab when guests sit, send rounds to the kitchen, then bill it in one go or split by items.</summary>
 public static class Tables
 {
+    /// <summary>Bills a table's tab: one bill or a split by items. Used by the till and by guests paying from their phone.</summary>
+    public static async Task<IResult> BillAsync(int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user)
+    {
+        var outlet = await db.Outlets.FindAsync(outletId);
+        if (outlet is null) return Results.NotFound();
+        var country = Countries.Get(outlet.CountryCode);
+        if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
+        if (req.Bills.FirstOrDefault(b => !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
+            return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
+        if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {tabId})");
+        var tab = await db.Tabs.SingleOrDefaultAsync(x => x.Id == tabId && x.OutletId == outletId);
+        if (tab is null) return Results.NotFound();
+        if (tab.Status != TabStatus.Open) return Results.Conflict("This bill is closed.");
+        var table = (await db.Tables.FindAsync(tab.TableId))!;
+        var (remaining, _) = await RemainingAsync(db, tabId);
+        if (remaining.Count == 0) return Results.Conflict("Everything on this table has been billed.");
+
+        // Hand out what's left to each bill: the named items first, then everything else to the bill with no items.
+        var left = remaining.Select(r => r with { }).ToList();
+        var planned = new List<(BillRequest Req, List<OrderLine> Lines)>();
+        foreach (var b in req.Bills.OrderBy(b => b.Lines is null))
+        {
+            var lines = new List<OrderLine>();
+            if (b.Lines is null)
+            {
+                lines.AddRange(left.Where(r => r.Quantity > 0).Select(r => new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = r.Quantity, UnitPrice = r.UnitPrice }));
+                foreach (var r in left) r.Quantity = 0;
+            }
+            else
+            {
+                if (b.Lines.Count == 0 || b.Lines.Any(l => l.Quantity < 1)) return Problem("Each bill needs items with quantities of at least 1.");
+                foreach (var want in b.Lines.GroupBy(l => l.MenuItemId).Select(x => (Id: x.Key, Qty: x.Sum(l => l.Quantity))))
+                {
+                    var need = want.Qty;
+                    foreach (var r in left.Where(r => r.MenuItemId == want.Id && r.Quantity > 0))
+                    {
+                        var take = Math.Min(need, r.Quantity);
+                        r.Quantity -= take;
+                        need -= take;
+                        lines.Add(new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = take, UnitPrice = r.UnitPrice });
+                        if (need == 0) break;
+                    }
+                    if (need > 0)
+                    {
+                        var name = remaining.FirstOrDefault(r => r.MenuItemId == want.Id)?.Name ?? $"item {want.Id}";
+                        return Problem($"There aren't {want.Qty} of {name} left to bill.");
+                    }
+                }
+            }
+            if (lines.Count == 0) return Problem("A bill would have nothing on it.");
+            planned.Add((b, lines));
+        }
+
+        var now = clock.GetUtcNow();
+        var bills = new List<Order>();
+        foreach (var (b, lines) in planned)
+        {
+            var (priced, offerError) = await Loyalty.PriceAsync(db, user, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
+                new OfferRequest(b.DiscountId, b.CustomerPhone, b.CustomerName, b.RedeemPoints), now);
+            if (priced is null) return Problem(offerError!);
+            var totals = priced.Totals;
+            var immediate = PaymentService.IsImmediate(b.PaymentMethod);
+            if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
+            var bill = new Order
+            {
+                OutletId = outletId, Number = await Orders.NextNumberAsync(db, outletId), Type = OrderType.DineIn, Kind = OrderKind.TabBill,
+                TabId = tab.Id, TableName = table.Name, PaymentMethod = b.PaymentMethod,
+                Status = immediate ? OrderStatus.Served : OrderStatus.AwaitingPayment,
+                Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
+                CreatedAt = now, ReceivedAt = now, UpdatedAt = now, Lines = lines,
+            };
+            if (immediate)
+                bill.Payments.Add(new Payment { OutletId = outletId, Method = b.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
+                    Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+            Loyalty.Stamp(bill, priced);
+            db.Orders.Add(bill);
+            await db.SaveChangesAsync(); // each bill gets its number before the next one is counted
+            await Loyalty.CommitAsync(db, bill, priced, now);
+            bills.Add(bill);
+        }
+        await tx.CommitAsync();
+
+        foreach (var bill in bills.Where(b => b.Status == OrderStatus.AwaitingPayment))
+            await payments.StartAsync(bill, outlet, bill.PaymentMethod);
+        await CloseIfSettledAsync(db, tab.Id, now);
+        db.ChangeTracker.Clear();
+        return Results.Ok(await Build(db, (await db.Tabs.FindAsync(tab.Id))!));
+    }
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Tables").ForOutlet(Roles.OutletRoles);
@@ -53,7 +145,7 @@ public static class Tables
                     summary = new TabSummaryDto(tab.Id, tab.Covers, tab.OpenedAt, rounds.Count, Billing.Calculate(country, sum).Total,
                         mine.Any(o => o.Kind == OrderKind.TabBill));
                 }
-                return new TableDto(t.Id, t.Name, t.Seats, t.Area, t.SortOrder, t.Active, summary);
+                return new TableDto(t.Id, t.Name, t.Seats, t.Area, t.SortOrder, t.Active, summary, tab is null ? null : t.CallKind, tab is null ? null : t.CallAt);
             }));
         });
 
@@ -121,96 +213,8 @@ public static class Tables
             return Results.Ok(await Build(db, tab));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
-        g.MapPost("/tabs/{tabId:int}/bills", async (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user) =>
-        {
-            var outlet = await db.Outlets.FindAsync(outletId);
-            if (outlet is null) return Results.NotFound();
-            var country = Countries.Get(outlet.CountryCode);
-            if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
-            if (req.Bills.FirstOrDefault(b => !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
-                return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
-            if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
-
-            await using var tx = await db.Database.BeginTransactionAsync();
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {tabId})");
-            var tab = await db.Tabs.SingleOrDefaultAsync(x => x.Id == tabId && x.OutletId == outletId);
-            if (tab is null) return Results.NotFound();
-            if (tab.Status != TabStatus.Open) return Results.Conflict("This bill is closed.");
-            var table = (await db.Tables.FindAsync(tab.TableId))!;
-            var (remaining, _) = await RemainingAsync(db, tabId);
-            if (remaining.Count == 0) return Results.Conflict("Everything on this table has been billed.");
-
-            // Hand out what's left to each bill: the named items first, then everything else to the bill with no items.
-            var left = remaining.Select(r => r with { }).ToList();
-            var planned = new List<(BillRequest Req, List<OrderLine> Lines)>();
-            foreach (var b in req.Bills.OrderBy(b => b.Lines is null))
-            {
-                var lines = new List<OrderLine>();
-                if (b.Lines is null)
-                {
-                    lines.AddRange(left.Where(r => r.Quantity > 0).Select(r => new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = r.Quantity, UnitPrice = r.UnitPrice }));
-                    foreach (var r in left) r.Quantity = 0;
-                }
-                else
-                {
-                    if (b.Lines.Count == 0 || b.Lines.Any(l => l.Quantity < 1)) return Problem("Each bill needs items with quantities of at least 1.");
-                    foreach (var want in b.Lines.GroupBy(l => l.MenuItemId).Select(x => (Id: x.Key, Qty: x.Sum(l => l.Quantity))))
-                    {
-                        var need = want.Qty;
-                        foreach (var r in left.Where(r => r.MenuItemId == want.Id && r.Quantity > 0))
-                        {
-                            var take = Math.Min(need, r.Quantity);
-                            r.Quantity -= take;
-                            need -= take;
-                            lines.Add(new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = take, UnitPrice = r.UnitPrice });
-                            if (need == 0) break;
-                        }
-                        if (need > 0)
-                        {
-                            var name = remaining.FirstOrDefault(r => r.MenuItemId == want.Id)?.Name ?? $"item {want.Id}";
-                            return Problem($"There aren't {want.Qty} of {name} left to bill.");
-                        }
-                    }
-                }
-                if (lines.Count == 0) return Problem("A bill would have nothing on it.");
-                planned.Add((b, lines));
-            }
-
-            var now = clock.GetUtcNow();
-            var bills = new List<Order>();
-            foreach (var (b, lines) in planned)
-            {
-                var (priced, offerError) = await Loyalty.PriceAsync(db, user, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
-                    new OfferRequest(b.DiscountId, b.CustomerPhone, b.CustomerName, b.RedeemPoints), now);
-                if (priced is null) return Problem(offerError!);
-                var totals = priced.Totals;
-                var immediate = PaymentService.IsImmediate(b.PaymentMethod);
-                if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
-                var bill = new Order
-                {
-                    OutletId = outletId, Number = await Orders.NextNumberAsync(db, outletId), Type = OrderType.DineIn, Kind = OrderKind.TabBill,
-                    TabId = tab.Id, TableName = table.Name, PaymentMethod = b.PaymentMethod,
-                    Status = immediate ? OrderStatus.Served : OrderStatus.AwaitingPayment,
-                    Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
-                    CreatedAt = now, ReceivedAt = now, UpdatedAt = now, Lines = lines,
-                };
-                if (immediate)
-                    bill.Payments.Add(new Payment { OutletId = outletId, Method = b.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
-                        Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
-                Loyalty.Stamp(bill, priced);
-                db.Orders.Add(bill);
-                await db.SaveChangesAsync(); // each bill gets its number before the next one is counted
-                await Loyalty.CommitAsync(db, bill, priced, now);
-                bills.Add(bill);
-            }
-            await tx.CommitAsync();
-
-            foreach (var bill in bills.Where(b => b.Status == OrderStatus.AwaitingPayment))
-                await payments.StartAsync(bill, outlet, bill.PaymentMethod);
-            await CloseIfSettledAsync(db, tab.Id, now);
-            db.ChangeTracker.Clear();
-            return Results.Ok(await Build(db, (await db.Tabs.FindAsync(tab.Id))!));
-        }).ForOutlet(Roles.Manager, Roles.Cashier);
+        g.MapPost("/tabs/{tabId:int}/bills", (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user) =>
+            BillAsync(outletId, tabId, req, db, payments, clock, user)).ForOutlet(Roles.Manager, Roles.Cashier);
 
         // Guests left without ordering, or the table was opened by mistake. With items not yet billed only a manager can force it.
         g.MapPost("/tabs/{tabId:int}/close", async (int outletId, int tabId, CloseTab req, AppDb db, HttpContext http, TimeProvider clock) =>
@@ -235,13 +239,13 @@ public static class Tables
         }).ForOutlet(Roles.Manager, Roles.Cashier);
     }
 
-    sealed record Left(int MenuItemId, string Name, decimal UnitPrice)
+    public sealed record Left(int MenuItemId, string Name, decimal UnitPrice)
     {
         public int Quantity { get; set; }
     }
 
     /// <summary>What the rounds ordered minus what live bills already hold, by item and price.</summary>
-    static async Task<(List<Left> Remaining, List<Order> Orders)> RemainingAsync(AppDb db, int tabId)
+    public static async Task<(List<Left> Remaining, List<Order> Orders)> RemainingAsync(AppDb db, int tabId)
     {
         var orders = await db.Orders.Include(o => o.Lines).Include(o => o.Payments)
             .Where(o => o.TabId == tabId && o.Status != OrderStatus.Cancelled).OrderBy(o => o.Id).ToListAsync();

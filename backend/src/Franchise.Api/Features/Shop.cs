@@ -57,7 +57,7 @@ public static class Shop
 
     public static string NewCode() => string.Create(10, 0, (span, _) => { for (var i = 0; i < span.Length; i++) span[i] = CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)]; });
 
-    static async Task<List<ShopMenuItem>> MenuAsync(AppDb db, Outlet o)
+    public static async Task<List<ShopMenuItem>> MenuAsync(AppDb db, Outlet o)
     {
         var off = await db.MenuExclusions.Where(x => x.OutletId == o.Id).Select(x => x.MenuItemId).ToListAsync();
         var items = await db.MenuItems.Where(m => m.Active && !off.Contains(m.Id))

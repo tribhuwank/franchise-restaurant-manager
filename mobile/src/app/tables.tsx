@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
@@ -26,11 +26,19 @@ export default function Tables() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { t } = useT();
+  const { user } = useSession();
+  const manager = user?.role === 'Manager';
+  const [qr, setQr] = useState<boolean | null>(null);
 
   const load = useCallback(() => {
     if (!outlet) return;
     api.tables(outlet.id).then(t => { setTables(t); setError(null); }).catch(e => setError(err(e)));
   }, [outlet]);
+  useEffect(() => {
+    if (outlet && manager) api.qrOrdering(outlet.id).then(x => setQr(x.qrOrdering)).catch(() => setQr(null));
+  }, [outlet, manager]);
+  const seen = (tableId: number) => { if (outlet) api.callDone(outlet.id, tableId).then(load).catch(e => setError(err(e))); };
+  const switchQr = (on: boolean) => { if (outlet) api.setQrOrdering(outlet.id, on).then(() => setQr(on)).catch(e => setError(err(e))); };
   useFocusEffect(useCallback(() => {
     load();
     const t = setInterval(load, REFRESH_MS);
@@ -45,11 +53,26 @@ export default function Tables() {
   if (!outlet) return <Screen title={t('Tables')}>{null}</Screen>;
   const areas = [...new Set(tables.filter(t => t.active).map(t => t.area ?? ''))];
   const busy = tables.filter(t => t.tab).length;
+  const calls = tables.filter(x => x.tab && x.call);
 
   return (
     <Screen title={t('Tables')}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
       <Text style={{ color: c.mute, marginBottom: 12 }}>{t('{busy} of {all} tables have guests.', { busy, all: tables.filter(x => x.active).length })}</Text>
+      {calls.map(x => (
+        <View key={x.id} style={[s.call, { backgroundColor: c.soft, borderColor: c.red }]} accessibilityLiveRegion="polite">
+          <Text style={{ color: c.ink, fontWeight: '700', flex: 1 }}>
+            🔔 {x.call === 'bill' ? t('{name} would like the bill.', { name: x.name }) : t('{name} is asking for staff.', { name: x.name })}
+          </Text>
+          <Btn label={t('Seen')} small onPress={() => seen(x.id)} />
+        </View>
+      ))}
+      {manager && qr !== null && (
+        <View style={[s.between, { marginBottom: 12 }]}>
+          <Text style={{ color: c.ink, flex: 1 }}>Guests can order from the table QR code</Text>
+          <Switch value={qr} onValueChange={switchQr} accessibilityLabel="Guests can order from the table QR code" />
+        </View>
+      )}
       {areas.map(area => (
         <View key={area} style={{ marginBottom: 16 }}>
           {area !== '' && <Text style={[s.area, { color: c.ink }]}>{area}</Text>}
@@ -61,7 +84,7 @@ export default function Tables() {
                   accessibilityLabel={`${t('Table {name}', { name: tb.name })}, ${tb.tab ? t('{n} guests', { n: tb.tab.covers }) : t('free')}`}
                   onPress={() => (tb.tab ? setTabId(tb.tab.id) : setSeating(tb))}
                   style={({ pressed }) => [s.table, { backgroundColor: tb.tab ? c.ink : c.soft, opacity: pressed ? 0.8 : 1 }]}>
-                  <Text style={{ color: tb.tab ? c.bg : c.ink, fontSize: 20, fontWeight: '800' }}>{tb.name}</Text>
+                  <Text style={{ color: tb.tab ? c.bg : c.ink, fontSize: 20, fontWeight: '800' }}>{tb.name}{tb.tab && tb.call ? ' 🔔' : ''}</Text>
                   {tb.tab ? (
                     <>
                       <Text style={{ color: c.bg }}>{t('{n} guests', { n: tb.tab.covers })} · {t('{n} min', { n: mins })}</Text>
@@ -329,6 +352,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 
 const s = StyleSheet.create({
   area: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, borderWidth: 2, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   table: { width: '31%', minWidth: 100, minHeight: 96, padding: 12, borderRadius: 14, justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 8 },
