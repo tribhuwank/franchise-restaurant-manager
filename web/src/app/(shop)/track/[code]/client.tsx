@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LiveMap, type MapPin } from "@/components/live-map";
-import { rupees, shop, type Track } from "@/lib/shop";
+import { canNotify, notifyMe, rupees, shop, type Track } from "@/lib/shop";
 
 function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -52,6 +52,14 @@ export default function TrackPage() {
   const { code } = useParams<{ code: string }>();
   const [t, setT] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pushKey, setPushKey] = useState<string | null>(null);
+  const [notify, setNotify] = useState<"off" | "on" | "denied" | "busy">("off");
+  useEffect(() => { canNotify().then(setPushKey); }, []);
+  async function turnOn() {
+    if (!pushKey) return;
+    setNotify("busy");
+    try { setNotify(await notifyMe(code, pushKey)); } catch { setNotify("off"); setError("Couldn't turn on notifications in this browser."); }
+  }
 
   useEffect(() => {
     let stop = false;
@@ -98,6 +106,10 @@ export default function TrackPage() {
       {t.late && !done && <p className="muted">Running a little late. Sorry! You can call the restaurant below.</p>}
       {failed && t.delivery?.failReason !== "Cancelled by the customer" && <p>The restaurant will call you. If you paid online, the money will be returned.</p>}
       {error && <p className="err" role="alert">{error}</p>}
+      {pushKey && !done && !cancelled && !failed && (notify === "on"
+        ? <p className="muted">🔔 We&apos;ll tell you on this device when your order moves on.</p>
+        : notify === "denied" ? <p className="muted">Notifications are blocked for this site in your browser settings. This page still updates by itself.</p>
+        : <button className="chip" onClick={turnOn} disabled={notify === "busy"}>🔔 Tell me when it&apos;s on the way</button>)}
       {(t.outletPhone || t.delivery?.riderPhone) && !done && !cancelled && (
         <div className="chips">
           {t.delivery?.riderPhone && <a className="chip on" href={`tel:${t.delivery.riderPhone}`}>📞 Call rider{t.delivery.riderName ? ` ${t.delivery.riderName}` : ""}</a>}

@@ -27,6 +27,11 @@ public class Outlet
     /// <summary>What a rider earns per delivery: a fixed amount plus an amount per road kilometre. Null means the country's starting values.</summary>
     public decimal? RiderBasePay { get; set; }
     public decimal? RiderPerKm { get; set; }
+    /// <summary>Text messages to customers go out through an Android phone at the outlet running the open-source SMS Gateway for Android app.</summary>
+    public bool SmsAlerts { get; set; }
+    public string? SmsGatewayUrl { get; set; }
+    public string? SmsGatewayUser { get; set; }
+    public string? SmsGatewayPassword { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -270,6 +275,43 @@ public class DeliveryJob
     public decimal Tip { get; set; }
     /// <summary>The payout this job was paid in; null while the rider is still owed for it.</summary>
     public int? PayoutId { get; set; }
+}
+
+/// <summary>A staff phone that gets push notifications through Expo's free push service.</summary>
+public class PushDevice
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public required string Token { get; set; }
+    public string? Platform { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset LastSeenAt { get; set; }
+}
+
+/// <summary>A customer's browser that asked to be told about one order (standard Web Push).</summary>
+public class WebPushSubscription
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public required string Endpoint { get; set; }
+    public required string P256dh { get; set; }
+    public required string Auth { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>Every alert sent or tried, so a manager can see why a customer or rider didn't get one.</summary>
+public class AlertLog
+{
+    public long Id { get; set; }
+    public int OutletId { get; set; }
+    public int? OrderId { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>push, web or sms.</summary>
+    public required string Channel { get; set; }
+    public required string To { get; set; }
+    public required string Text { get; set; }
+    public bool Sent { get; set; }
+    public string? Error { get; set; }
 }
 
 /// <summary>Money paid to a rider for their finished deliveries and tips.</summary>

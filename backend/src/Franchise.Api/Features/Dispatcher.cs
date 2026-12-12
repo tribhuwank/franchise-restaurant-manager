@@ -63,6 +63,7 @@ public static class Dispatcher
                 .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, DeliveryStatus.Assigned).SetProperty(j => j.RiderId, pick.Id)
                     .SetProperty(j => j.RiderName, pick.DisplayName).SetProperty(j => j.AssignedAt, now).SetProperty(j => j.AutoAssigned, true), ct);
             if (changed == 0) continue;
+            await Alerts.AlertInterceptor.RaiseAsync(db, new(Alerts.AlertKind.RiderAssigned, job.OrderId, pick.Id));
             inHand.Add(new DeliveryJob { RiderId = pick.Id, Status = DeliveryStatus.Assigned, Phone = "", Address = "", ZoneName = "" });
             given++;
         }

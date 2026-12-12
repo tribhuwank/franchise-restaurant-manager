@@ -76,3 +76,21 @@ export const remembered = {
   },
   set: (key: string, v: unknown) => { try { localStorage.setItem(`ng.${key}`, JSON.stringify(v)); } catch { /* private mode */ } },
 };
+
+/** Browser notifications for one order (standard Web Push). False when this browser or the server can't do it. */
+export async function canNotify(): Promise<string | null> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return null;
+  try { return (await shop<{ publicKey: string }>("/push-key")).publicKey; } catch { return null; }
+}
+
+export async function notifyMe(code: string, publicKey: string): Promise<"on" | "denied"> {
+  if ((await Notification.requestPermission()) !== "granted") return "denied";
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.ready;
+  const pad = "=".repeat((4 - (publicKey.length % 4)) % 4);
+  const key = Uint8Array.from(atob((publicKey + pad).replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
+  const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  await shop(`/track/${code}/subscribe`, { method: "POST", body: { endpoint: json.endpoint, keys: json.keys } });
+  return "on";
+}

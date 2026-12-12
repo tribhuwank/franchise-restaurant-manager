@@ -130,6 +130,8 @@ export type Delivery = {
   /** The customer's tip (all the rider's), and the rider's pay, set when the job finishes. */
   tip: number; riderPay: number; km: number | null;
 };
+export type SmsGateway = { enabled: boolean; url: string | null; user: string | null; hasPassword: boolean };
+export type AlertLog = { at: string; channel: 'push' | 'web' | 'sms'; to: string; text: string; sent: boolean; error: string | null; orderId: number | null };
 export type PayTerms = { basePay: number; perKm: number; currency: string; default: boolean };
 export type RiderOwed = { riderId: number; name: string; deliveries: number; km: number; pay: number; tips: number; total: number; cashHeld: number;
   todayDeliveries: number; todayTotal: number };
@@ -205,6 +207,13 @@ export const api = {
   setDuty: (outletId: number, onDuty: boolean) => call<{ onDuty: boolean; since: string | null }>(`/api/outlets/${outletId}/duty`, { method: 'PUT', body: JSON.stringify({ onDuty }) }),
   decline: (outletId: number, id: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/decline`),
   riders: (outletId: number) => call<Rider[]>(`/api/outlets/${outletId}/riders`),
+  registerDevice: (token: string, platform: string) => post<void>('/api/devices', { token, platform }),
+  unregisterDevice: (token: string) => call<void>(`/api/devices?token=${encodeURIComponent(token)}`, { method: 'DELETE' }),
+  smsGateway: (outletId: number) => call<SmsGateway>(`/api/outlets/${outletId}/sms-gateway`),
+  saveSmsGateway: (outletId: number, g: { enabled: boolean; url: string; user: string; password: string }) =>
+    call<SmsGateway>(`/api/outlets/${outletId}/sms-gateway`, { method: 'PUT', body: JSON.stringify(g) }),
+  testSms: (outletId: number, phone: string) => post<{ sent: boolean }>(`/api/outlets/${outletId}/sms-gateway/test`, { phone }),
+  alertLog: (outletId: number) => call<AlertLog[]>(`/api/outlets/${outletId}/alerts`),
   riderPay: (outletId: number) => call<PaySheet>(`/api/outlets/${outletId}/rider-pay`),
   savePayTerms: (outletId: number, basePay: number | null, perKm: number | null) =>
     call<PayTerms>(`/api/outlets/${outletId}/rider-pay/terms`, { method: 'PUT', body: JSON.stringify({ basePay, perKm }) }),

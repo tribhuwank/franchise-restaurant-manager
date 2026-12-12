@@ -44,6 +44,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<OrderRating> OrderRatings => Set<OrderRating>();
     public DbSet<RiderPayout> RiderPayouts => Set<RiderPayout>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
+    public DbSet<AlertLog> AlertLogs => Set<AlertLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -95,6 +98,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Note).HasMaxLength(200);
             foreach (var p in new[] { "Pay", "Tips", "Total" }) e.Property(p).HasPrecision(12, 2); });
         b.Entity<Order>().Property(x => x.Tip).HasPrecision(12, 2);
+        b.Entity<PushDevice>(e => { e.HasIndex(x => x.Token).IsUnique(); e.HasIndex(x => x.UserId); e.Property(x => x.Token).HasMaxLength(200); e.Property(x => x.Platform).HasMaxLength(20); });
+        b.Entity<WebPushSubscription>(e => { e.HasIndex(x => new { x.OrderId, x.Endpoint }).IsUnique(); e.Property(x => x.Endpoint).HasMaxLength(1000);
+            e.Property(x => x.P256dh).HasMaxLength(200); e.Property(x => x.Auth).HasMaxLength(100); });
+        b.Entity<AlertLog>(e => { e.HasIndex(x => new { x.OutletId, x.At }); e.Property(x => x.Channel).HasMaxLength(10); e.Property(x => x.To).HasMaxLength(200);
+            e.Property(x => x.Text).HasMaxLength(500); e.Property(x => x.Error).HasMaxLength(300); });
+        b.Entity<Outlet>(e => { e.Property(x => x.SmsGatewayUrl).HasMaxLength(300); e.Property(x => x.SmsGatewayUser).HasMaxLength(100); e.Property(x => x.SmsGatewayPassword).HasMaxLength(200); });
         b.Entity<DeliveryZone>(e => { e.Property(x => x.FeePerKm).HasPrecision(12, 2); e.Property(x => x.Shape).HasMaxLength(4000); });
         b.Entity<Outlet>(e => { e.Property(x => x.RiderBasePay).HasPrecision(12, 2); e.Property(x => x.RiderPerKm).HasPrecision(12, 2); });
         b.Entity<Order>(e =>

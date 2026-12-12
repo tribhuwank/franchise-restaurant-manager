@@ -1,9 +1,12 @@
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { router } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { Login, MustChangePassword } from '@/components/login';
 import { LangProvider, useT } from '@/lib/i18n';
 import { OutboxProvider } from '@/lib/outbox';
 import { OutletProvider } from '@/lib/outlet';
+import { onPushTap } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
 
@@ -23,6 +26,8 @@ function Gate() {
   const c = useColors();
   const { user, ready, can } = useSession();
   const { t } = useT();
+  // Tapping a notification opens its screen, for example Deliveries.
+  useEffect(() => onPushTap(url => router.push(url as never)), []);
   if (!ready) return <View style={{ flex: 1, justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator /></View>;
   if (!user) return <Login />;
   if (user.mustChangePassword) return <MustChangePassword />;

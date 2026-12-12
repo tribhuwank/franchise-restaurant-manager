@@ -30,6 +30,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Shop:RequestsPerMinute", "10000");
         builder.UseSetting("Shop:PublicUrl", "https://shop.test");
         builder.UseSetting("Delivery:DispatchSeconds", "0");
+        builder.UseSetting("Alerts:Inline", "true");
         builder.UseSetting("Storage:LocalPath", Path.Combine(Path.GetTempPath(), "frm-test-uploads"));
         builder.UseSetting("Payments:PublicBaseUrl", "https://api.test");
         builder.UseSetting("Payments:Esewa:ProductCode", "EPAYTEST");
@@ -45,6 +46,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
             services.AddSingleton<IPaymentGateway>(Khalti);
             services.AddSingleton<IPaymentGateway>(Upi);
+            services.AddSingleton<Franchise.Api.Alerts.IPushSender>(Alerts);
+            services.AddSingleton<Franchise.Api.Alerts.IWebPushSender>(Alerts);
+            services.AddSingleton<Franchise.Api.Alerts.ISmsSender>(Alerts);
         });
     }
 
@@ -61,6 +65,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string WebhookSecret = "test-webhook-secret";
     public FakeGateway Khalti { get; } = new("Khalti");
     public FakeGateway Upi { get; } = new("UPI") { Configured = false };
+    public FakeAlerts Alerts { get; } = new();
 
     readonly Dictionary<string, string> tokens = [];
 

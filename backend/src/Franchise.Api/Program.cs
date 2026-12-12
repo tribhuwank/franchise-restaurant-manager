@@ -11,9 +11,26 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
+// Once, for browser notifications: dotnet Franchise.Api.dll vapid-keys, then put the keys in Alerts:WebPush.
+if (args is ["vapid-keys", ..])
+{
+    var (pub, priv) = Franchise.Api.Alerts.VapidWebPushSender.NewKeys();
+    Console.WriteLine($"Alerts__WebPush__PublicKey={pub}\nAlerts__WebPush__PrivateKey={priv}");
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddSingleton<Franchise.Api.Alerts.AlertQueue>();
+builder.Services.AddSingleton<Franchise.Api.Alerts.AlertInterceptor>();
+builder.Services.AddDbContext<AppDb>((sp, o) => o.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+    .AddInterceptors(sp.GetRequiredService<Franchise.Api.Alerts.AlertInterceptor>()));
+// Alerts with free tools only: Expo push (staff phones), Web Push (customer browsers), SMS Gateway for Android (texts).
+builder.Services.AddHttpClient<Franchise.Api.Alerts.IPushSender, Franchise.Api.Alerts.ExpoPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<Franchise.Api.Alerts.IWebPushSender, Franchise.Api.Alerts.VapidWebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<Franchise.Api.Alerts.ISmsSender, Franchise.Api.Alerts.SmsGatewaySender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddScoped<Franchise.Api.Alerts.AlertSender>();
+builder.Services.AddHostedService<Franchise.Api.Alerts.AlertWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -138,6 +155,7 @@ Dispatcher.Map(app);
 Customers.Map(app);
 RiderPay.Map(app);
 ArMenu.Map(app);
+AlertEndpoints.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

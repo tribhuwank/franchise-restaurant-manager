@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { api, setAuth, type LoginResponse, type Role, type User } from './api';
+import { registerPush, unregisterPush } from './push';
 
 const KEY = 'franchise.session';
 type Saved = { token: string; expiresAt: string; user: User };
@@ -28,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   const signOut = useCallback(() => {
+    unregisterPush();
     setAuth(null, null);
     setUser(null);
     store.clear().catch(() => {});
@@ -39,6 +41,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (saved && Date.parse(saved.expiresAt) > Date.now()) {
         setAuth(saved.token, signOut);
         setUser(saved.user);
+        registerPush();
       }
     }).catch(() => {}).finally(() => setReady(true));
   }, [signOut]);
@@ -47,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAuth(res.token, signOut);
     setUser(res.user);
     await store.set(JSON.stringify(res)).catch(() => {});
+    if (!res.user.mustChangePassword) registerPush();
   }, [signOut]);
 
   const signIn = useCallback(async (username: string, password: string) => adopt(await api.login(username, password)), [adopt]);

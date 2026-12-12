@@ -52,11 +52,22 @@
         {
           "locationWhenInUsePermission": "Nepali Grains shares your position with the customer and your manager while you are delivering an order."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#8A3D14"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": null
+      }
     }
   }
 }

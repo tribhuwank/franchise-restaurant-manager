@@ -131,6 +131,7 @@ public static class OwnDelivery
                 .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, DeliveryStatus.Assigned).SetProperty(j => j.RiderId, rider.Id)
                     .SetProperty(j => j.RiderName, rider.DisplayName).SetProperty(j => j.AssignedAt, now));
             if (changed == 0) return Results.Conflict("Someone else just took this delivery.");
+            await Alerts.AlertInterceptor.RaiseAsync(db, new(Alerts.AlertKind.RiderAssigned, job.OrderId, rider.Id));
             await db.Entry(job).ReloadAsync();
             return Results.Ok(ToDto(job));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
