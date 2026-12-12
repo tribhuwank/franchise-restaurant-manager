@@ -22,6 +22,8 @@ public class Outlet
     /// <summary>Where the outlet is, for the delivery map.</summary>
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    /// <summary>New deliveries go to the best free rider on duty without anyone tapping.</summary>
+    public bool AutoAssign { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -141,6 +143,15 @@ public class DeliveryZone
 public enum DeliveryStatus { Waiting, Assigned, OnTheWay, Delivered, Failed }
 
 /// <summary>One of the outlet's own deliveries: where it goes, who takes it and the cash they bring back.</summary>
+/// <summary>Whether a rider is working now and can be given deliveries.</summary>
+public class RiderDuty
+{
+    public int UserId { get; set; }
+    public int OutletId { get; set; }
+    public bool OnDuty { get; set; }
+    public DateTimeOffset Since { get; set; }
+}
+
 /// <summary>A rider's last known position, sent by the rider app while they have deliveries.</summary>
 public class RiderPosition
 {
@@ -159,6 +170,10 @@ public class DeliveryJob
     /// <summary>The drop-off point, when the customer shared their location.</summary>
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
+    /// <summary>Given out by the dispatcher rather than taken or handed over by a person.</summary>
+    public bool AutoAssigned { get; set; }
+    /// <summary>Riders who said no to this delivery (comma-separated ids), so it isn't offered to them again.</summary>
+    public string? DeclinedBy { get; set; }
     public int OutletId { get; set; }
     public int OrderId { get; set; }
     public Order? Order { get; set; }

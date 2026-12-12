@@ -123,10 +123,12 @@ export type Delivery = {
   trackingCode: string | null;
   /** The drop-off point, when the customer shared their location. */
   latitude: number | null; longitude: number | null;
+  /** Given out by automatic assignment; the rider may hand it back. */
+  autoAssigned: boolean;
 };
 export type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number;
   /** Last position the rider's phone shared, and when. */
-  latitude: number | null; longitude: number | null; seenAt: string | null };
+  latitude: number | null; longitude: number | null; seenAt: string | null; onDuty: boolean };
 export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean; phone: string | null };
 /** The customer ordering website, for tracking links. Set EXPO_PUBLIC_SHOP_URL in production. */
 export const SHOP_URL = (process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -186,6 +188,12 @@ export const api = {
   failed: (outletId: number, id: number, reason: string) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/failed`, { reason }),
   riderLocation: (outletId: number, latitude: number, longitude: number, accuracy: number | null) =>
     post<void>(`/api/outlets/${outletId}/rider-location`, { latitude, longitude, accuracy }),
+  dispatch: (outletId: number) => call<{ autoAssign: boolean; maxPerRider: number }>(`/api/outlets/${outletId}/dispatch`),
+  setDispatch: (outletId: number, on: boolean) => call<{ autoAssign: boolean; maxPerRider: number }>(`/api/outlets/${outletId}/dispatch`, { method: 'PUT', body: JSON.stringify({ on }) }),
+  assignNow: (outletId: number) => post<{ assigned: number }>(`/api/outlets/${outletId}/deliveries/auto-assign`),
+  duty: (outletId: number) => call<{ onDuty: boolean; since: string | null }>(`/api/outlets/${outletId}/duty`),
+  setDuty: (outletId: number, onDuty: boolean) => call<{ onDuty: boolean; since: string | null }>(`/api/outlets/${outletId}/duty`, { method: 'PUT', body: JSON.stringify({ onDuty }) }),
+  decline: (outletId: number, id: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/decline`),
   riders: (outletId: number) => call<Rider[]>(`/api/outlets/${outletId}/riders`),
   cashIn: (outletId: number, userId: number) => post<{ deliveries: number; amount: number; currency: string }>(`/api/outlets/${outletId}/riders/${userId}/cash-in`),
   resetCode: (userId: number) => post<{ code: string; expiresAt: string }>(`/api/users/${userId}/reset-code`),

@@ -59,7 +59,11 @@ public static class Shop
     static string Mask(string? name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim().Split(' ')[0];
 
     /// <summary>Minutes a rider usually takes on the road, as a share of the area's promised time.</summary>
-    static int RideMinutes(DeliveryJob job) => Math.Max(10, job.PromisedMinutes / 3);
+    /// With both ends on the map: road distance about 1.4 times the straight line, at 20 km/h in city traffic, plus 3 minutes to park and hand over.
+    static int RideMinutes(DeliveryJob job, Outlet outlet) =>
+        job.Latitude is double la && job.Longitude is double lo && outlet.Latitude is double ola && outlet.Longitude is double olo
+            ? Math.Max(5, (int)Math.Ceiling(Geo.Km(la, lo, ola, olo) * 1.4 / 20 * 60) + 3)
+            : Math.Max(10, job.PromisedMinutes / 3);
     /// <summary>Minutes the kitchen usually needs for an order it hasn't finished.</summary>
     const int KitchenMinutes = 15;
     /// <summary>A rider position older than this isn't shown: the app may have closed.</summary>
@@ -103,7 +107,7 @@ public static class Shop
             if (job is not null)
             {
                 var promised = o.CreatedAt.AddMinutes(job.PromisedMinutes);
-                var guess = job.PickedUpAt is { } up ? up.AddMinutes(RideMinutes(job)) : now.AddMinutes(kitchenLeft + RideMinutes(job));
+                var guess = job.PickedUpAt is { } up ? up.AddMinutes(RideMinutes(job, outlet)) : now.AddMinutes(kitchenLeft + RideMinutes(job, outlet));
                 eta = guess > promised ? guess : promised;
                 late = eta > promised.AddMinutes(5);
             }

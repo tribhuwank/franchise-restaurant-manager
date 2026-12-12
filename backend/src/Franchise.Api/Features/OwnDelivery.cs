@@ -11,12 +11,12 @@ public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, 
 public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStatus, string Items, decimal Total, string Currency, string PaymentMethod,
     string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
     decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
-    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null, double? Latitude = null, double? Longitude = null);
+    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null, double? Latitude = null, double? Longitude = null, bool AutoAssigned = false);
 public record AssignDelivery(int? RiderId);
 public record FinishDelivery(decimal? CashCollected);
 public record FailDelivery(string Reason);
 public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld,
-    double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null);
+    double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null, bool OnDuty = false);
 public record RiderLocation(double Latitude, double Longitude, double? Accuracy);
 public record MapRider(int UserId, string Name, int OutletId, double Latitude, double Longitude, DateTimeOffset At, int Active);
 public record MapOutlet(int Id, string Name, string City, double? Latitude, double? Longitude);
@@ -36,7 +36,7 @@ public static class OwnDelivery
     static DeliveryDto ToDto(DeliveryJob j) => new(j.Id, j.OrderId, j.Order!.Number, j.Order.Status.ToString(),
         string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
         j.ZoneName, j.CustomerName, j.Phone, j.Address, j.Note, j.Status.ToString(), j.RiderId, j.RiderName,
-        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode, j.Latitude, j.Longitude);
+        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode, j.Latitude, j.Longitude, j.AutoAssigned);
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = [message] });
 
@@ -130,6 +130,26 @@ public static class OwnDelivery
             return Results.Ok(ToDto(job));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
+        // A rider says no to a delivery the dispatcher gave them; it goes back to waiting and to someone else.
+        g.MapPost("/deliveries/{id:int}/decline", async (int outletId, int id, AppDb db, ClaimsPrincipal user, TimeProvider clock, HttpContext http) =>
+        {
+            var (job, error) = await FindAsync(db, outletId, id, user);
+            if (error is not null) return error;
+            if (job!.Status != DeliveryStatus.Assigned) return Results.Conflict("Only a delivery that hasn't left can be handed back.");
+            var me = job.RiderId!.Value;
+            job.DeclinedBy = string.Join(',', (job.DeclinedBy?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? []).Append(me.ToString()).Distinct().TakeLast(20));
+            job.Status = DeliveryStatus.Waiting;
+            job.RiderId = null;
+            job.RiderName = null;
+            job.AssignedAt = null;
+            job.AutoAssigned = false;
+            await db.SaveChangesAsync();
+            http.AuditNote($"#{job.Order!.Number} handed back");
+            await Dispatcher.AssignAsync(db, outletId, clock.GetUtcNow());
+            await db.Entry(job).ReloadAsync();
+            return Results.Ok(ToDto(job));
+        }).ForOutlet(Roles.Rider);
+
         // Leaving with the food: the order counts as served.
         g.MapPost("/deliveries/{id:int}/pickup", async (int outletId, int id, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
@@ -159,6 +179,7 @@ public static class OwnDelivery
             job.Status = DeliveryStatus.Delivered;
             job.FinishedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
+            await Dispatcher.AssignAsync(db, outletId, clock.GetUtcNow()); // the rider is free for the next one
             return Results.Ok(ToDto(job));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
@@ -175,6 +196,7 @@ public static class OwnDelivery
             job.FinishedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             http.AuditNote($"#{job.Order!.Number}: {reason}");
+            await Dispatcher.AssignAsync(db, outletId, clock.GetUtcNow()); // the rider is free for the next one
             return Results.Ok(ToDto(job));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
@@ -205,6 +227,7 @@ public static class OwnDelivery
             var ids = riders.Select(r => r.Id).ToList();
             var since = now.AddDays(-3);
             var seen = await db.RiderPositions.Where(p => ids.Contains(p.UserId)).ToDictionaryAsync(p => p.UserId);
+            var duty = await db.RiderDuties.Where(d => ids.Contains(d.UserId) && d.OnDuty && d.OutletId == outletId).Select(d => d.UserId).ToListAsync();
             var jobs = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.RiderId != null && ids.Contains(j.RiderId.Value)
                 && (Open.Contains(j.Status) || j.FinishedAt >= since || (j.CashCollected > 0 && j.CashHandedInAt == null))).ToListAsync();
             return Results.Ok(riders.Select(r =>
@@ -213,7 +236,7 @@ public static class OwnDelivery
                 return new RiderDto(r.Id, r.DisplayName, mine.Count(j => Open.Contains(j.Status)),
                     mine.Count(j => j.Status == DeliveryStatus.Delivered && LocalDate(c, j.FinishedAt!.Value) == today),
                     mine.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0),
-                    seen.GetValueOrDefault(r.Id)?.Latitude, seen.GetValueOrDefault(r.Id)?.Longitude, seen.GetValueOrDefault(r.Id)?.At);
+                    seen.GetValueOrDefault(r.Id)?.Latitude, seen.GetValueOrDefault(r.Id)?.Longitude, seen.GetValueOrDefault(r.Id)?.At, duty.Contains(r.Id));
             }));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 

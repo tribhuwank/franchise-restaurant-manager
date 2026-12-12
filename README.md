@@ -289,3 +289,13 @@ the way; HQ web has a Live map (`/live`), and managers see "Seen n min ago" on e
 are hidden. Customers can share their location at checkout, which gives the rider turn-by-turn directions in Google Maps.
 Set each outlet's position on HQ web > Outlets. Map tiles come from tile.openstreetmap.org (fine for light use; set
 `NEXT_PUBLIC_MAP_TILES` to a tile provider's URL template for heavy traffic). Pings are not written to the audit log.
+
+### Automatic rider assignment
+
+Riders switch On duty / Off duty on the Deliveries tab (they can't go off duty holding deliveries). A manager turns on
+"Assign riders automatically"; then each waiting delivery (paid, not cancelled) goes to the on-duty rider with the fewest in
+hand, then the nearest to the outlet (fresh position), then the one idle longest. A rider carries at most 2 at once, picked up
+together; a rider already on the road gets nothing new. Riders can hand an automatic one back ("Can't take it"); it isn't
+offered to them again. The dispatcher runs on new orders, when riders come on duty or finish, and every
+`Delivery:DispatchSeconds` (default 20). Arrival estimates use outlet-to-customer distance (×1.4 road factor, 20 km/h, +3 min)
+when both positions are known.

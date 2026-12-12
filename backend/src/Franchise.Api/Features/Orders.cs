@@ -216,6 +216,7 @@ public static class Orders
             await payments.StartAsync(order, outlet, req.PaymentMethod); // EF adds it to order.Payments
         else
             await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", ToDto(order));
+        if (zone is not null && order.Status != OrderStatus.AwaitingPayment) await Dispatcher.AssignAsync(db, outletId, now);
         return Results.Created($"/api/outlets/{outletId}/orders/{order.Id}", ToDto(order));
     }
 

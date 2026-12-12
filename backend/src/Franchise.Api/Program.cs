@@ -75,6 +75,7 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddSingleton<PaymentWatcher>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
+builder.Services.AddHostedService<DispatchSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -132,6 +133,7 @@ Delivery.Map(app);
 Suppliers.Map(app);
 OwnDelivery.Map(app);
 Shop.Map(app);
+Dispatcher.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

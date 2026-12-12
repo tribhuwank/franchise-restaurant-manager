@@ -256,6 +256,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("AssignedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("AutoAssigned")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("CashCollected")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -273,6 +276,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<string>("CustomerName")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<string>("DeclinedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("FailReason")
                         .HasMaxLength(200)
@@ -947,6 +954,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<bool>("AutoAssign")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1228,6 +1238,30 @@ namespace Franchise.Api.Data.Migrations
                         .HasFilter("\"CreditNoteNumber\" IS NOT NULL");
 
                     b.ToTable("Refunds");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.RiderDuty", b =>
+                {
+                    b.Property<int>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("UserId"));
+
+                    b.Property<bool>("OnDuty")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Since")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("OutletId", "OnDuty");
+
+                    b.ToTable("RiderDuties");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderPosition", b =>

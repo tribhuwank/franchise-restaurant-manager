@@ -32,6 +32,8 @@ export default function Deliveries() {
   const [failing, setFailing] = useState<Delivery | null>(null);
   const [editing, setEditing] = useState<Partial<Zone> | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
+  const [auto, setAuto] = useState<boolean | null>(null);
+  const [onDuty, setOnDuty] = useState<boolean | null>(null);
   const sharing = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
 
   const load = useCallback(() => {
@@ -40,7 +42,9 @@ export default function Deliveries() {
     if (desk) api.riders(outlet.id).then(setRiders).catch(() => {});
     if (manager) api.zones(outlet.id).then(setZones).catch(() => {});
     if (desk) api.onlineOrdering(outlet.id).then(x => setOnline(x.open)).catch(() => {});
-  }, [outlet, desk, manager]);
+    api.dispatch(outlet.id).then(x => setAuto(x.autoAssign)).catch(() => {});
+    if (rider) api.duty(outlet.id).then(x => setOnDuty(x.onDuty)).catch(() => {});
+  }, [outlet, desk, manager, rider]);
   useFocusEffect(useCallback(() => {
     load();
     const timer = setInterval(load, REFRESH_MS);
@@ -72,12 +76,33 @@ export default function Deliveries() {
             onPress={() => act(api.setOnlineOrdering(outlet.id, !online).then(x => setOnline(x.open)))} />}
         </View>
       )}
+      {rider && onDuty !== null && (
+        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: onDuty ? c.soft : c.card, borderWidth: 1, borderColor: c.line }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: onDuty ? c.ok : c.ink, fontWeight: '700' }}>{onDuty ? t('On duty') : t('Off duty')}</Text>
+            <Text style={{ color: c.mute }}>{onDuty ? (auto ? t('New deliveries come to you automatically.') : t('Take deliveries from the list below.')) : t('Go on duty when you start work.')}</Text>
+          </View>
+          <Switch value={onDuty} accessibilityLabel={t('On duty')}
+            onValueChange={v => act(api.setDuty(outlet.id, v).then(x => setOnDuty(x.onDuty)))} />
+        </View>
+      )}
+      {desk && auto !== null && (
+        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>{auto ? t('Riders are assigned automatically') : t('Riders are assigned by hand')}</Text>
+            {auto && <Text style={{ color: c.mute }}>{t('Each waiting delivery goes to the free rider on duty with the least to carry.')}</Text>}
+          </View>
+          {manager ? <Switch value={auto} accessibilityLabel={t('Assign riders automatically')}
+            onValueChange={v => act(api.setDispatch(outlet.id, v).then(x => setAuto(x.autoAssign)))} />
+            : auto && <Btn small label={t('Assign now')} onPress={() => act(api.assignNow(outlet.id))} />}
+        </View>
+      )}
       {desk && riders.length === 0 && <Text style={{ color: c.mute, marginBottom: 12 }}>{t('No riders yet. A manager adds them on the Staff tab.')}</Text>}
       {desk && riders.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
           {riders.map(r => (
             <View key={r.userId} style={[s.rider, { backgroundColor: c.soft }]}>
-              <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name}</Text>
+              <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name} <Text style={{ color: r.onDuty ? c.ok : c.mute, fontWeight: '600' }}>· {r.onDuty ? t('On duty') : t('Off duty')}</Text></Text>
               <Text style={{ color: c.mute }}>{r.active ? t('{n} out now', { n: r.active }) : t('Free')} · {t('{n} delivered today', { n: r.deliveredToday })}</Text>
               {r.cashHeld > 0 && <Text style={{ color: c.ink }}>{t('Holding {amount} cash', { amount: money(r.cashHeld, outlet.currency) })}</Text>}
               {r.seenAt && r.latitude !== null && r.longitude !== null && Date.now() - Date.parse(r.seenAt) < 10 * 60_000 && (
@@ -142,6 +167,7 @@ export default function Deliveries() {
                     {d.status === 'OnTheWay' && canDrive && <Btn primary small label={t('Delivered')}
                       onPress={() => (d.cashToCollect > 0 ? setFinishing(d) : act(api.delivered(outlet.id, d.id)))} />}
                     {(d.status === 'Assigned' || d.status === 'OnTheWay') && canDrive && <Btn small label={t("Couldn't deliver")} onPress={() => setFailing(d)} />}
+                    {d.status === 'Assigned' && rider && mine(d) && <Btn small label={t("Can't take it")} onPress={() => act(api.decline(outlet.id, d.id))} />}
                   </View>
                 </View>
               );
