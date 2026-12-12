@@ -37,17 +37,20 @@ public static class Invoices
 
         IReadOnlyList<InvoiceLine> lines;
         var discount = order.Discount;
+        // An own-delivery charge is billed as one more line.
+        var items = order.Lines.Select(l => (l.Name, l.Quantity, l.UnitPrice)).ToList();
+        if (order.DeliveryFee > 0) items.Add((DeliveryCharge.Name, 1, order.DeliveryFee));
         if (c.TaxMode == TaxMode.Inclusive && !abbreviated)
         {
             // A full Nepal invoice shows each line's value before VAT, then any discount, then VAT on what's left.
-            var gross = order.Lines.Sum(l => l.UnitPrice * l.Quantity);
+            var gross = items.Sum(l => l.UnitPrice * l.Quantity);
             var grossTaxable = discount == 0 ? inv.Taxable : Math.Round(gross / (1 + c.TaxRate), 2, MidpointRounding.AwayFromZero);
-            var taxable = Invoicing.TaxableLines(order.Lines.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, grossTaxable);
-            lines = order.Lines.Select((l, i) => new InvoiceLine(l.Name, l.Quantity,
+            var taxable = Invoicing.TaxableLines(items.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, grossTaxable);
+            lines = items.Select((l, i) => new InvoiceLine(l.Name, l.Quantity,
                 Math.Round(taxable[i] / l.Quantity, 2, MidpointRounding.AwayFromZero), taxable[i])).ToList();
             discount = grossTaxable - inv.Taxable;
         }
-        else lines = order.Lines.Select(l => new InvoiceLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
+        else lines = items.Select(l => new InvoiceLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
 
         IReadOnlyList<InvoiceTax> taxes;
         if (c.Code == "IN")

@@ -19,6 +19,8 @@ export type Order = {
   discount: number; discountLabel: string | null; customerId: number | null; pointsRedeemed: number; pointsEarned: number;
   /** Delivery app the order came through, and that app's order number. */
   channel: string | null; channelOrderId: string | null; commission: number; taxPaidByPlatform: boolean;
+  /** Our own delivery: the delivery charge, included in subtotal, tax and total. */
+  deliveryFee: number;
 };
 export type Channel = { id: number; code: string; name: string; countryCode: string; commissionRate: number; collectsTax: boolean };
 export type Discount = {
@@ -56,6 +58,8 @@ export type Payment = {
 export const IMMEDIATE = ['Cash', 'Card'];
 export type NewOrder = OfferFields & {
   channel?: string; channelOrderId?: string;
+  /** Our own delivery: the area, the address and directions for the rider. The phone goes in customerPhone. */
+  deliveryZoneId?: number; deliveryAddress?: string; deliveryNote?: string;
   type: OrderType; paymentMethod: string; lines: { menuItemId: number; quantity: number }[];
   /** Made up on the device so a resend can't create a second order. */
   clientOrderId: string;
@@ -105,7 +109,16 @@ export type WasteEntry = { id: number; ingredientId: number; ingredient: string;
 export type WasteList = { currency: string; cost: number; unpricedEntries: number; entries: WasteEntry[] };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null };
 
-export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook';
+export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
+export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number };
+export type DeliveryStatus = 'Waiting' | 'Assigned' | 'OnTheWay' | 'Delivered' | 'Failed';
+export type Delivery = {
+  id: number; orderId: number; orderNumber: number; orderStatus: OrderStatus; items: string; total: number; currency: string; paymentMethod: string;
+  zone: string | null; customerName: string | null; phone: string; address: string; note: string | null; status: DeliveryStatus;
+  riderId: number | null; riderName: string | null; cashToCollect: number; cashCollected: number | null; cashHandedIn: boolean; promisedMinutes: number;
+  createdAt: string; assignedAt: string | null; pickedUpAt: string | null; finishedAt: string | null; failReason: string | null;
+};
+export type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number };
 export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean };
 export type LoginResponse = { token: string; expiresAt: string; user: User };
 
@@ -145,6 +158,20 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) => post<LoginResponse>('/api/auth/password', { currentPassword, newPassword }),
   resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
   users: () => call<User[]>('/api/users'),
+  addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number }) => post<User>('/api/users', body),
+  zones: (outletId: number) => call<Zone[]>(`/api/outlets/${outletId}/delivery-zones`),
+  saveZone: (outletId: number, z: Omit<Zone, 'id'> & { id?: number }) => z.id
+    ? call<Zone>(`/api/outlets/${outletId}/delivery-zones/${z.id}`, { method: 'PUT', body: JSON.stringify(z) })
+    : post<Zone>(`/api/outlets/${outletId}/delivery-zones`, z),
+  lastAddress: (outletId: number, phone: string) =>
+    call<{ customerName: string | null; address: string; note: string | null; zoneId: number | null }>(`/api/outlets/${outletId}/deliveries/last-address?phone=${encodeURIComponent(phone)}`),
+  deliveries: (outletId: number) => call<Delivery[]>(`/api/outlets/${outletId}/deliveries`),
+  assign: (outletId: number, id: number, riderId?: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/assign`, { riderId }),
+  pickup: (outletId: number, id: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/pickup`),
+  delivered: (outletId: number, id: number, cashCollected?: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/delivered`, { cashCollected }),
+  failed: (outletId: number, id: number, reason: string) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/failed`, { reason }),
+  riders: (outletId: number) => call<Rider[]>(`/api/outlets/${outletId}/riders`),
+  cashIn: (outletId: number, userId: number) => post<{ deliveries: number; amount: number; currency: string }>(`/api/outlets/${outletId}/riders/${userId}/cash-in`),
   resetCode: (userId: number) => post<{ code: string; expiresAt: string }>(`/api/users/${userId}/reset-code`),
   outlets: () => call<Outlet[]>('/api/outlets'),
   menu: (outletId: number) => call<MenuItem[]>(`/api/outlets/${outletId}/menu`),

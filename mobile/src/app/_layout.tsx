@@ -44,7 +44,8 @@ function Gate() {
         <Tabs.Screen name="index" options={{ title: t('POS'), ...show(can('Manager', 'Cashier')) }} />
         <Tabs.Screen name="tables" options={{ title: t('Tables'), ...show(can('Manager', 'Cashier')) }} />
         <Tabs.Screen name="orders" options={{ title: t('Orders'), ...show(can('Manager', 'Cashier')) }} />
-        <Tabs.Screen name="kitchen" options={{ title: t('Kitchen') }} />
+        <Tabs.Screen name="deliveries" options={{ title: t('Deliveries'), ...show(can('Manager', 'Cashier', 'Rider')) }} />
+        <Tabs.Screen name="kitchen" options={{ title: t('Kitchen'), ...show(!can('Rider')) }} />
         <Tabs.Screen name="stock" options={{ title: t('Stock'), ...show(can('Manager', 'Cook')) }} />
         <Tabs.Screen name="rota" options={{ title: t('Rota') }} />
         <Tabs.Screen name="sales" options={{ title: t('Sales'), ...show(can('Manager')) }} />

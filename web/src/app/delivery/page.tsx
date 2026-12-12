@@ -6,6 +6,8 @@ type Channel = { id: number; code: string; name: string; countryCode: string; co
 type Row = { outletId: number; outlet: string; channel: string; channelName: string; currency: string; orders: number; gross: number; tax: number;
   taxPaidByPlatform: number; commission: number; commissionTax: number; expectedPayout: number; expectedPayoutInr: number };
 type Report = { from: string; to: string; rows: Row[]; grossInr: number; commissionInr: number; expectedPayoutInr: number };
+type OwnRow = { outletId: number; outlet: string; currency: string; orders: number; delivered: number; failed: number; fees: number; feesInr: number;
+  averageMinutes: number | null; onTime: number; cashNotHandedIn: number };
 
 // The browser's own date, not UTC, so late-evening orders in India and Nepal are included.
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -17,11 +19,13 @@ export default function DeliveryPage() {
   const [to, setTo] = useState(() => iso(new Date()));
   const [report, setReport] = useState<Report | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [own, setOwn] = useState<OwnRow[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const fail = (e: unknown) => { if (!(e instanceof SignedOut)) setMsg(e instanceof Error ? e.message : String(e)); };
   const load = useCallback(() => {
     call<Report>(`/api/reports/delivery?from=${from}&to=${to}`).then(r => { setReport(r); setMsg(null); }).catch(fail);
     call<Channel[]>("/api/channels").then(setChannels).catch(fail);
+    call<{ rows: OwnRow[] }>(`/api/reports/own-delivery?from=${from}&to=${to}`).then(r => setOwn(r.rows)).catch(fail);
   }, [from, to]);
   useEffect(load, [load]);
 
@@ -36,7 +40,7 @@ export default function DeliveryPage() {
 
   return (
     <>
-      <h1>Delivery apps</h1>
+      <h1>Delivery</h1>
       <p className="sub">Expected payout = order totals, less GST the app pays itself (Zomato and Swiggy, under GST section 9(5)), less commission and the tax on it. Check it against each app&apos;s payout statement. Refunds the app gives customers are settled by the app and aren&apos;t taken off here.</p>
       <div className="filters">
         <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
@@ -61,6 +65,25 @@ export default function DeliveryPage() {
                 <td className="num">{amt(r.gross, r.currency)}</td><td className="num">{amt(r.taxPaidByPlatform, r.currency)}</td>
                 <td className="num">{amt(r.commission, r.currency)}</td><td className="num">{amt(r.commissionTax, r.currency)}</td>
                 <td className="num"><b>{amt(r.expectedPayout, r.currency)}</b></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Our own riders</h2>
+      <p className="sub">Deliveries by each outlet&apos;s riders. On time means at the door within the minutes promised for that area. Cash not handed in is cash riders collected that the manager hasn&apos;t marked as received.</p>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>Outlet</th><th className="num">Orders</th><th className="num">Delivered</th><th className="num">Not delivered</th><th className="num">On time</th><th className="num">Average minutes</th><th className="num">Delivery charges</th><th className="num">Cash not handed in</th></tr></thead>
+          <tbody>
+            {own.map(r => (
+              <tr key={r.outletId}>
+                <td>{r.outlet}</td><td className="num">{r.orders}</td><td className="num">{r.delivered}</td><td className="num">{r.failed}</td>
+                <td className="num">{r.delivered ? `${Math.round((r.onTime / r.delivered) * 100)}%` : "—"}</td>
+                <td className="num">{r.averageMinutes ?? "—"}</td>
+                <td className="num">{amt(r.fees, r.currency)}</td>
+                <td className="num">{r.cashNotHandedIn ? <b>{amt(r.cashNotHandedIn, r.currency)}</b> : amt(0, r.currency)}</td>
               </tr>
             ))}
           </tbody>

@@ -15,21 +15,22 @@ public record OrderLineRequest(int MenuItemId, int Quantity);
 /// <param name="DiscountId">A head office offer. <paramref name="CustomerPhone"/> credits a loyalty member, who can spend <paramref name="RedeemPoints"/>.</param>
 public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRequest> Lines, Guid? ClientOrderId = null, DateTimeOffset? PlacedAt = null,
     int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0,
-    string? Channel = null, string? ChannelOrderId = null);
+    string? Channel = null, string? ChannelOrderId = null,
+    int? DeliveryZoneId = null, string? DeliveryAddress = null, string? DeliveryNote = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
     /// <summary>The latest payment attempt.</summary>
     PaymentDto? Payment, string Kind = "Normal", int? TabId = null, string? TableName = null,
     decimal Discount = 0, string? DiscountLabel = null, int? CustomerId = null, int PointsRedeemed = 0, int PointsEarned = 0,
-    string? Channel = null, string? ChannelOrderId = null, decimal Commission = 0, bool TaxPaidByPlatform = false);
+    string? Channel = null, string? ChannelOrderId = null, decimal Commission = 0, bool TaxPaidByPlatform = false, decimal DeliveryFee = 0);
 
 public static class Orders
 {
     public static OrderDto ToDto(Order o) => new(o.Id, o.OutletId, o.Number, o.Type.ToString(), o.Status.ToString(), o.PaymentMethod,
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
         o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
-        o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform);
+        o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform, o.DeliveryFee);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -107,6 +108,21 @@ public static class Orders
             else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
             else if (!round && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
             if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
+            // Our own delivery: the rider needs an area, an address and a phone number.
+            var own = !round && string.IsNullOrWhiteSpace(req.Channel) && req.Type == OrderType.Delivery;
+            DeliveryZone? zone = null;
+            string? deliveryPhone = null;
+            if (own)
+            {
+                zone = req.DeliveryZoneId is int zid ? await db.DeliveryZones.SingleOrDefaultAsync(z => z.Id == zid && z.OutletId == outletId && z.Active) : null;
+                if (zone is null) errors.Add("Pick the delivery area.");
+                if (string.IsNullOrWhiteSpace(req.DeliveryAddress) || req.DeliveryAddress.Trim().Length is < 5 or > 200) errors.Add("Enter the delivery address.");
+                if (req.DeliveryNote?.Trim().Length > 200) errors.Add("Keep the directions under 200 characters.");
+                deliveryPhone = Loyalty.NormalizePhone(outlet.CountryCode, req.CustomerPhone);
+                if (deliveryPhone is null) errors.Add("Enter the customer's mobile number so the rider can call.");
+            }
+            else if (req.DeliveryZoneId is not null || !string.IsNullOrWhiteSpace(req.DeliveryAddress))
+                errors.Add("A delivery address is only for our own delivery orders.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = errors.ToArray() });
 
             var ids = req.Lines!.Select(l => l.MenuItemId).Distinct().ToList();
@@ -131,6 +147,14 @@ public static class Orders
                 new OfferRequest(req.DiscountId, req.CustomerPhone, req.CustomerName, req.RedeemPoints), now);
             if (priced is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = [offerError!] });
             var totals = priced.Totals;
+            if (zone is not null)
+            {
+                var basis = country.TaxMode == TaxMode.Inclusive ? totals.Total : totals.Subtotal;
+                if (basis < zone.MinOrder)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["order"] = [$"Delivery to {zone.Name} needs an order of at least {zone.MinOrder:0.##} {country.Currency}."] });
+                // The delivery charge is taxed like the food it brings.
+                if (zone.Fee > 0) totals = Billing.Calculate(country, basis + zone.Fee);
+            }
             if (totals.Total == 0 && !round && !PaymentService.IsImmediate(req.PaymentMethod))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
 
@@ -148,7 +172,7 @@ public static class Orders
                 Channel = channel?.Code, ChannelOrderId = req.ChannelOrderId?.Trim(), TaxPaidByPlatform = channel?.CollectsTax == true,
                 Commission = channel is null ? 0 : Math.Round(totals.Subtotal * channel.CommissionRate, 2, MidpointRounding.AwayFromZero),
                 Status = immediate ? OrderStatus.New : OrderStatus.AwaitingPayment,
-                Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
+                Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total, DeliveryFee = zone?.Fee ?? 0,
                 CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             };
             if (!round && (channel is not null || PaymentService.IsImmediate(req.PaymentMethod)))
@@ -156,6 +180,14 @@ public static class Orders
                     Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
             Loyalty.Stamp(order, priced);
             db.Orders.Add(order);
+            if (zone is not null)
+                db.DeliveryJobs.Add(new DeliveryJob
+                {
+                    OutletId = outletId, Order = order, ZoneId = zone.Id, ZoneName = zone.Name, Phone = deliveryPhone!,
+                    CustomerName = string.IsNullOrWhiteSpace(req.CustomerName) ? null : req.CustomerName.Trim()[..Math.Min(req.CustomerName.Trim().Length, 80)],
+                    Address = req.DeliveryAddress!.Trim(), Note = string.IsNullOrWhiteSpace(req.DeliveryNote) ? null : req.DeliveryNote.Trim(),
+                    CashToCollect = req.PaymentMethod == "Cash" ? totals.Total : 0, PromisedMinutes = zone.Minutes, CreatedAt = placedAt.ToUniversalTime(),
+                });
 
             // Take each item's recipe out of the outlet's stock. Stock never goes below zero.
             var use = lines.SelectMany(l => items[l.MenuItemId].Recipe.Select(r => (r.IngredientId, Qty: r.Quantity * l.Quantity)))

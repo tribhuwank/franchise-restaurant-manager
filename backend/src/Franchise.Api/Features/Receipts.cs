@@ -13,6 +13,8 @@ public record ReceiptDto(
     int OrderNumber, string LocalTime, string OrderType, IReadOnlyList<ReceiptLine> Lines,
     decimal Subtotal, string TaxLabel, decimal Tax, decimal Total, string Currency, string PaymentMethod, string? Footer,
     decimal Discount, string? DiscountLabel, int PointsEarned,
+    /// <summary>Own delivery: name, phone, address and directions for the rider.</summary>
+    string? DeliverTo,
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text);
 public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null);
@@ -21,7 +23,7 @@ public static class Receipts
 {
     public const int Width = 42;
 
-    public static ReceiptDto Build(Outlet outlet, Order order)
+    public static ReceiptDto Build(Outlet outlet, Order order, DeliveryJob? job = null)
     {
         var c = Countries.Get(outlet.CountryCode);
         var local = TimeZoneInfo.ConvertTime(order.CreatedAt, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone));
@@ -29,12 +31,14 @@ public static class Receipts
             ? $"{c.TaxName} {c.TaxRate * 100:0.##}% (included)"
             : $"{c.TaxName} {c.TaxRate * 100:0.##}%";
         var lines = order.Lines.Select(l => new ReceiptLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
+        if (order.DeliveryFee > 0) lines.Add(new ReceiptLine(DeliveryCharge.Name, 1, order.DeliveryFee, order.DeliveryFee));
         var type = order.Type switch { OrderType.DineIn => "Dine in", OrderType.Takeaway => "Takeaway", _ => "Delivery" };
         var r = new ReceiptDto("Receipt", outlet.Name, outlet.LegalName, outlet.Address,
             string.IsNullOrWhiteSpace(outlet.TaxRegistration) ? null : c.TaxRegistrationLabel, outlet.TaxRegistration,
             order.Number, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture), type, lines,
             order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter,
-            order.Discount, order.DiscountLabel, order.PointsEarned, "");
+            order.Discount, order.DiscountLabel, order.PointsEarned,
+            job is null ? null : string.Join("\n", new[] { job.CustomerName, job.Phone, job.Address, job.Note }.Where(x => !string.IsNullOrWhiteSpace(x))), "");
         return r with { Text = ToText(r, c) };
     }
 
@@ -60,6 +64,12 @@ public static class Receipts
         sb.AppendLine(rule);
         Pair($"Order #{r.OrderNumber}", r.OrderType);
         sb.AppendLine(r.LocalTime);
+        if (r.DeliverTo is not null)
+        {
+            sb.AppendLine(rule);
+            sb.AppendLine("Deliver to:");
+            foreach (var line in r.DeliverTo.Split('\n')) foreach (var part in Wrap(line, Width)) sb.AppendLine(part);
+        }
         sb.AppendLine(rule);
         foreach (var l in r.Lines)
         {
@@ -106,8 +116,9 @@ public static class Receipts
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
-            return outlet is null || order is null ? Results.NotFound() : Results.Ok(Build(outlet, order));
-        }).WithTags("Orders").ForOutlet(Roles.Manager, Roles.Cashier);
+            if (outlet is null || order is null) return Results.NotFound();
+            return Results.Ok(Build(outlet, order, await db.DeliveryJobs.SingleOrDefaultAsync(j => j.OrderId == orderId)));
+        }).WithTags("Orders").ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
         app.MapPut("/api/outlets/{id:int}/details", async (int id, UpdateOutletDetails req, AppDb db) =>
         {

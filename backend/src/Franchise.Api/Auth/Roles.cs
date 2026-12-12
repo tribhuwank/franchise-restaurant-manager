@@ -12,10 +12,15 @@ public static class Roles
     public const string Cashier = "Cashier";
     /// <summary>Works the kitchen display at one outlet.</summary>
     public const string Cook = "Cook";
+    /// <summary>Delivers the outlet's own delivery orders and sees only those.</summary>
+    public const string Rider = "Rider";
 
     public static readonly string[] HeadOfficeRoles = [Owner, HeadOffice];
+    /// <summary>Outlet roles that work the till, kitchen and stock. Riders are left out on purpose.</summary>
     public static readonly string[] OutletRoles = [Manager, Cashier, Cook];
-    public static readonly string[] All = [.. HeadOfficeRoles, .. OutletRoles];
+    /// <summary>Everyone who belongs to an outlet, riders included.</summary>
+    public static readonly string[] OutletStaff = [.. OutletRoles, Rider];
+    public static readonly string[] All = [.. HeadOfficeRoles, .. OutletStaff];
 
     public static bool IsHeadOffice(string? role) => role is Owner or HeadOffice;
 }

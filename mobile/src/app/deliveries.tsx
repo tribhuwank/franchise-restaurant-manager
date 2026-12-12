@@ -1,0 +1,234 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { Btn, Screen } from '@/components/screen';
+import { api, money, type Delivery, type DeliveryStatus, type Rider, type Zone } from '@/lib/api';
+import { useT } from '@/lib/i18n';
+import { useOutlet } from '@/lib/outlet';
+import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
+
+const REFRESH_MS = 15_000;
+const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const SECTIONS: [DeliveryStatus[], string][] = [
+  [['Waiting'], 'Waiting for a rider'], [['Assigned'], 'Getting ready to leave'], [['OnTheWay'], 'On the way'], [['Delivered', 'Failed'], 'Done today'],
+];
+
+/** The outlet's own deliveries. Riders take and finish them; managers and cashiers hand them out and see the cash riders hold. */
+export default function Deliveries() {
+  const c = useColors();
+  const { t } = useT();
+  const { outlet } = useOutlet();
+  const { user, can } = useSession();
+  const rider = can('Rider');
+  const desk = can('Manager', 'Cashier');
+  const manager = can('Manager');
+  const [list, setList] = useState<Delivery[]>([]);
+  const [riders, setRiders] = useState<Rider[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState<Delivery | null>(null);
+  const [failing, setFailing] = useState<Delivery | null>(null);
+  const [editing, setEditing] = useState<Partial<Zone> | null>(null);
+
+  const load = useCallback(() => {
+    if (!outlet) return;
+    api.deliveries(outlet.id).then(x => { setList(x); setError(null); }).catch(e => setError(err(e)));
+    if (desk) api.riders(outlet.id).then(setRiders).catch(() => {});
+    if (manager) api.zones(outlet.id).then(setZones).catch(() => {});
+  }, [outlet, desk, manager]);
+  useFocusEffect(useCallback(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [load]));
+
+  if (!outlet) return <Screen title={t('Deliveries')}>{null}</Screen>;
+  const act = (p: Promise<unknown>) => p.then(load).catch(e => { Alert.alert(t('Not done'), err(e)); load(); });
+  const cashIn = (r: Rider) => Alert.alert(t('Cash from {name}', { name: r.name }), t('Did {name} hand you {amount}?', { name: r.name, amount: money(r.cashHeld, outlet.currency) }), [
+    { text: t('Not yet'), style: 'cancel' },
+    { text: t('Yes, received'), onPress: () => act(api.cashIn(outlet.id, r.userId)) },
+  ]);
+  const mine = (d: Delivery) => d.riderId === user?.id;
+
+  return (
+    <Screen title={t('Deliveries')}>
+      {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
+      {desk && riders.length === 0 && <Text style={{ color: c.mute, marginBottom: 12 }}>{t('No riders yet. A manager adds them on the Staff tab.')}</Text>}
+      {desk && riders.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
+          {riders.map(r => (
+            <View key={r.userId} style={[s.rider, { backgroundColor: c.soft }]}>
+              <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name}</Text>
+              <Text style={{ color: c.mute }}>{r.active ? t('{n} out now', { n: r.active }) : t('Free')} · {t('{n} delivered today', { n: r.deliveredToday })}</Text>
+              {r.cashHeld > 0 && <Text style={{ color: c.ink }}>{t('Holding {amount} cash', { amount: money(r.cashHeld, outlet.currency) })}</Text>}
+              {manager && r.cashHeld > 0 && <Btn small label={t('Cash received')} onPress={() => cashIn(r)} />}
+            </View>
+          ))}
+        </ScrollView>
+      )}
+      {list.length === 0 && <Text style={{ color: c.mute }}>{rider ? t('Nothing to deliver right now.') : t('No deliveries today yet.')}</Text>}
+      {SECTIONS.map(([statuses, title]) => {
+        const here = list.filter(d => statuses.includes(d.status));
+        if (!here.length) return null;
+        return (
+          <View key={title} style={{ marginBottom: 12 }}>
+            <Text style={[s.h, { color: c.ink }]}>{t(title)} · {here.length}</Text>
+            {here.map(d => {
+              const mins = Math.floor(((d.finishedAt ? Date.parse(d.finishedAt) : Date.now()) - Date.parse(d.createdAt)) / 60000);
+              const late = mins > d.promisedMinutes;
+              const ready = d.orderStatus === 'Ready' || d.orderStatus === 'Served';
+              const canDrive = mine(d) || desk;
+              return (
+                <View key={d.id} style={[s.card, { backgroundColor: c.card, borderColor: late && d.status !== 'Delivered' ? c.bad : c.line, borderWidth: late && d.status !== 'Delivered' ? 2 : 1 }]}>
+                  <View style={s.between}>
+                    <Text style={{ color: c.ink, fontWeight: '800', fontSize: 17 }}>#{d.orderNumber}{d.zone ? ` · ${d.zone}` : ''}</Text>
+                    <Text style={{ color: late ? c.bad : c.mute }}>{t('{n} of {all} min', { n: mins, all: d.promisedMinutes })}</Text>
+                  </View>
+                  {d.customerName && <Text style={{ color: c.ink, fontWeight: '600' }}>{d.customerName}</Text>}
+                  <Text style={{ color: c.ink }}>{d.address}</Text>
+                  {d.note && <Text style={{ color: c.mute }}>{d.note}</Text>}
+                  <View style={[s.between, { justifyContent: 'flex-start', gap: 16 }]}>
+                    <Text onPress={() => Linking.openURL(`tel:${d.phone}`)} accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>📞 {d.phone}</Text>
+                    <Text onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}
+                      accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {t('Map')}</Text>
+                  </View>
+                  <Text style={{ color: c.mute }}>{d.items}</Text>
+                  <Text style={{ color: c.ink, fontWeight: '700' }}>
+                    {d.cashToCollect > 0 ? t('Collect {amount} in cash', { amount: money(d.cashToCollect, d.currency) })
+                      : t('{amount} paid by {method}', { amount: money(d.total, d.currency), method: t(d.paymentMethod) })}
+                  </Text>
+                  {d.riderName && <Text style={{ color: c.mute }}>{t('Rider')}: {d.riderName}</Text>}
+                  {d.status === 'Delivered' && d.cashCollected !== null && <Text style={{ color: c.mute }}>
+                    {t('Collected {amount}', { amount: money(d.cashCollected, d.currency) })}{d.cashHandedIn ? ` · ${t('handed in')}` : ''}</Text>}
+                  {d.status === 'Failed' && <Text style={{ color: c.bad }}>{t('Not delivered')}: {d.failReason}</Text>}
+                  {(d.status === 'Waiting' || d.status === 'Assigned') && !ready && <Text style={{ color: c.mute }}>{t('Kitchen: {status}', { status: t(d.orderStatus) })}</Text>}
+
+                  <View style={[s.actions]}>
+                    {d.status === 'Waiting' && rider && <Btn primary small label={t("I'll take it")} onPress={() => act(api.assign(outlet.id, d.id))} />}
+                    {(d.status === 'Waiting' || d.status === 'Assigned') && desk && riders.filter(r => r.userId !== d.riderId).map(r => (
+                      <Btn key={r.userId} small label={t('Give to {name}', { name: r.name })} onPress={() => act(api.assign(outlet.id, d.id, r.userId))} />
+                    ))}
+                    {d.status === 'Assigned' && canDrive && <Btn primary small label={ready ? t('Picked up') : t('Waiting for the kitchen')} disabled={!ready}
+                      onPress={() => act(api.pickup(outlet.id, d.id))} />}
+                    {d.status === 'OnTheWay' && canDrive && <Btn primary small label={t('Delivered')}
+                      onPress={() => (d.cashToCollect > 0 ? setFinishing(d) : act(api.delivered(outlet.id, d.id)))} />}
+                    {(d.status === 'Assigned' || d.status === 'OnTheWay') && canDrive && <Btn small label={t("Couldn't deliver")} onPress={() => setFailing(d)} />}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        );
+      })}
+
+      {manager && (
+        <View style={{ marginTop: 12 }}>
+          <Text style={[s.h, { color: c.ink }]}>{t('Delivery areas')}</Text>
+          {zones.map(z => (
+            <Pressable key={z.id} onPress={() => setEditing(z)} accessibilityRole="button" style={[s.between, { paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line, opacity: z.active ? 1 : 0.5 }]}>
+              <Text style={{ color: c.ink, fontWeight: '600', flex: 1 }}>{z.name}</Text>
+              <Text style={{ color: c.mute }}>{money(z.fee, outlet.currency)} · {t('min {amount}', { amount: money(z.minOrder, outlet.currency) })} · {t('{n} min', { n: z.minutes })}</Text>
+            </Pressable>
+          ))}
+          <View style={{ marginTop: 10 }}><Btn label={t('Add an area')} onPress={() => setEditing({ name: '', fee: 0, minOrder: 0, minutes: 45, active: true })} /></View>
+        </View>
+      )}
+
+      {finishing && <CashSheet job={finishing} onClose={() => setFinishing(null)}
+        onSave={cash => { const j = finishing; setFinishing(null); act(api.delivered(outlet.id, j.id, cash)); }} />}
+      {failing && <ReasonSheet job={failing} onClose={() => setFailing(null)}
+        onSave={reason => { const j = failing; setFailing(null); act(api.failed(outlet.id, j.id, reason)); }} />}
+      {editing && <ZoneSheet zone={editing} currency={outlet.currency} onClose={() => setEditing(null)}
+        onSave={z => api.saveZone(outlet.id, { sortOrder: 0, ...z } as Zone).then(() => { setEditing(null); load(); }).catch(e => Alert.alert(t('Not saved'), err(e)))} />}
+    </Screen>
+  );
+}
+
+function CashSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => void; onSave: (cash: number) => void }) {
+  const c = useColors();
+  const { t } = useT();
+  const [cash, setCash] = useState(String(job.cashToCollect));
+  const n = Number(cash.replace(',', '.'));
+  return (
+    <Sheet title={t('Delivered #{n}', { n: job.orderNumber })} onClose={onClose}>
+      <Text style={{ color: c.ink }}>{t('How much cash did you collect? The bill is {amount}.', { amount: money(job.cashToCollect, job.currency) })}</Text>
+      <TextInput value={cash} onChangeText={setCash} keyboardType="decimal-pad" accessibilityLabel={t('Cash collected')}
+        style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      {n !== job.cashToCollect && cash.trim() !== '' && <Text style={{ color: c.bad }}>{t("That's not the bill amount. Your manager will see the difference.")}</Text>}
+      <Btn primary label={t('Save')} disabled={cash.trim() === '' || !(n >= 0)} onPress={() => onSave(n)} />
+    </Sheet>
+  );
+}
+
+const REASONS = ['Nobody answered', 'Wrong address', 'Customer refused it', 'Customer cancelled'];
+
+function ReasonSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => void; onSave: (reason: string) => void }) {
+  const c = useColors();
+  const { t } = useT();
+  const [reason, setReason] = useState('');
+  return (
+    <Sheet title={t("Couldn't deliver #{n}", { n: job.orderNumber })} onClose={onClose}>
+      <Text style={{ color: c.mute }}>{t('Bring the food back. A manager decides whether to cancel the order.')}</Text>
+      <View style={[s.actions]}>
+        {REASONS.map(r => <Btn key={r} small label={t(r)} primary={reason === t(r)} onPress={() => setReason(t(r))} />)}
+      </View>
+      <TextInput value={reason} onChangeText={setReason} maxLength={200} placeholder={t('What happened?')} placeholderTextColor={c.mute}
+        accessibilityLabel={t('What happened?')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      <Btn primary label={t('Save')} disabled={!reason.trim()} onPress={() => onSave(reason.trim())} />
+    </Sheet>
+  );
+}
+
+function ZoneSheet({ zone, currency, onClose, onSave }: { zone: Partial<Zone>; currency: string; onClose: () => void; onSave: (z: Partial<Zone>) => void }) {
+  const c = useColors();
+  const { t } = useT();
+  const [z, setZ] = useState({ ...zone, fee: String(zone.fee ?? 0), minOrder: String(zone.minOrder ?? 0), minutes: String(zone.minutes ?? 45) });
+  const field = (label: string, key: 'fee' | 'minOrder' | 'minutes') => (
+    <View style={s.between}>
+      <Text style={{ color: c.ink, flex: 1 }}>{label}</Text>
+      <TextInput value={z[key]} onChangeText={v => setZ({ ...z, [key]: v })} keyboardType="decimal-pad" accessibilityLabel={label}
+        style={[s.input, { width: 120, color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+    </View>
+  );
+  return (
+    <Sheet title={zone.id ? t('Edit {name}', { name: zone.name ?? '' }) : t('Add an area')} onClose={onClose}>
+      <TextInput value={z.name ?? ''} onChangeText={name => setZ({ ...z, name })} placeholder={t('Area name, for example Within 3 km')} placeholderTextColor={c.mute}
+        maxLength={40} accessibilityLabel={t('Area name')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      {field(t('Delivery charge ({currency})', { currency }), 'fee')}
+      {field(t('Smallest order ({currency})', { currency }), 'minOrder')}
+      {field(t('Promised minutes'), 'minutes')}
+      <View style={s.between}>
+        <Text style={{ color: c.ink, flex: 1 }}>{t('In use')}</Text>
+        <Switch value={z.active ?? true} onValueChange={active => setZ({ ...z, active })} accessibilityLabel={t('In use')} />
+      </View>
+      <Btn primary label={t('Save')} disabled={!z.name?.trim()}
+        onPress={() => onSave({ ...z, fee: Number(z.fee), minOrder: Number(z.minOrder), minutes: Number(z.minutes) })} />
+    </Sheet>
+  );
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const c = useColors();
+  const { t } = useT();
+  return (
+    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <View style={s.between}>
+          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
+          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
+        </View>
+        {children}
+      </ScrollView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  h: { fontSize: 18, fontWeight: '800', marginBottom: 8 },
+  card: { borderRadius: 14, padding: 14, marginBottom: 10, gap: 4 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  rider: { borderRadius: 12, padding: 12, gap: 4, minWidth: 170 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+});

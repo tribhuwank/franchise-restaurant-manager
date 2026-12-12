@@ -39,8 +39,10 @@ export function priceOffer(offer: OfferState, discounts: Discount[], menuSum: nu
 }
 
 /** Offer chips and the loyalty member's mobile number, for the POS cart and a table's bill. */
-export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offline }: {
+export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offline, phoneElsewhere }: {
   outlet: Outlet; discounts: Discount[]; menuSum: number; offer: OfferState; onChange: (o: OfferState) => void; offline: boolean;
+  /** The customer's phone and name are typed in the delivery details instead; only their points show here. */
+  phoneElsewhere?: boolean;
 }) {
   const c = useColors();
   const { can } = useSession();
@@ -79,13 +81,13 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
       {priced.ruleBlocked && priced.rule && <Text style={{ color: c.bad, marginBottom: 6 }}>
         {t('{name} needs a bill of {amount}.', { name: priced.rule.name, amount: money(priced.rule.minSpend, outlet.currency) })}</Text>}
 
-      <Text style={[s.label, { color: c.ink }]}>{t('Loyalty member')}</Text>
-      <View style={[s.row, { alignItems: 'center' }]}>
+      {!phoneElsewhere && <Text style={[s.label, { color: c.ink }]}>{t('Loyalty member')}</Text>}
+      {!phoneElsewhere && <View style={[s.row, { alignItems: 'center' }]}>
         <TextInput value={offer.phone} onChangeText={phone => onChange({ ...offer, phone, member: null, usePoints: false })}
           placeholder={t('Mobile number')} placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel="Member mobile number"
           style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
         <Btn small label={looking ? '…' : t('Find')} onPress={lookup} disabled={looking || offline || offer.phone.trim().length < 10} />
-      </View>
+      </View>}
       {offer.member ? (
         <View style={{ marginBottom: 6 }}>
           <Text style={{ color: c.ink }}>{offer.member.name ?? t('Member')} · {t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
@@ -99,7 +101,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
           )}
           {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: MIN_REDEEM })}</Text>}
         </View>
-      ) : offer.phone.trim() !== '' && (
+      ) : !phoneElsewhere && offer.phone.trim() !== '' && (
         <>
           {note && <Text style={{ color: c.mute, marginBottom: 6 }}>{note}</Text>}
           <TextInput value={offer.name} onChangeText={name => onChange({ ...offer, name })} placeholder={t('Name (optional)')} placeholderTextColor={c.mute}

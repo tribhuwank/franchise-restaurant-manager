@@ -26,7 +26,7 @@ public static class Outlets
             return (await q.OrderBy(o => o.Id).ToListAsync()).Select(ToDto);
         });
         g.MapGet("/{id:int}", async (int id, HttpContext http, AppDb db) =>
-            !http.User.CanUseOutlet(id, Roles.OutletRoles) ? Results.Forbid()
+            !http.User.CanUseOutlet(id, Roles.OutletStaff) ? Results.Forbid()
             : await db.Outlets.FindAsync(id) is { } o ? Results.Ok(ToDto(o)) : Results.NotFound());
     }
 }

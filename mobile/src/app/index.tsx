@@ -5,7 +5,7 @@ import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
-import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType } from '@/lib/api';
+import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
@@ -21,7 +21,8 @@ const TYPES: [OrderType, string][] = [['DineIn', 'Dine in'], ['Takeaway', 'Takea
 
 export default function Pos() {
   const { can } = useSession();
-  // Cooks open on the kitchen display; the POS tab is hidden for them.
+  // Cooks open on the kitchen display and riders on their deliveries; the POS tab is hidden for them.
+  if (can('Rider')) return <Redirect href="/deliveries" />;
   if (!can('Manager', 'Cashier')) return <Redirect href="/kitchen" />;
   return <PosScreen />;
 }
@@ -44,6 +45,12 @@ function PosScreen() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [channel, setChannel] = useState<string | null>(null);
   const [channelOrderId, setChannelOrderId] = useState('');
+  // Our own delivery: the area sets the charge; the rider needs the address and the customer's phone.
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [zoneId, setZoneId] = useState<number | null>(null);
+  const [address, setAddress] = useState('');
+  const [directions, setDirections] = useState('');
+  const [finding, setFinding] = useState(false);
   const [last, setLast] = useState<{ outletId: number; id: number; number: number } | null>(null);
   const [paying, setPaying] = useState<Order | null>(null);
   const [invoicing, setInvoicing] = useState(false);
@@ -75,6 +82,10 @@ function PosScreen() {
     const ck = `franchise.channels.${outlet.id}`;
     store.get<Channel[]>(ck).then(x => { if (x) setChannels(x); });
     api.channels(outlet.id).then(x => { setChannels(x); store.set(ck, x); }).catch(() => {});
+    setZoneId(null); setAddress(''); setDirections('');
+    const zk = `franchise.zones.${outlet.id}`;
+    store.get<Zone[]>(zk).then(x => { if (x) setZones(x); });
+    api.zones(outlet.id).then(x => { setZones(x); store.set(zk, x); }).catch(() => {});
     api.menu(outlet.id).then(m => { use(m); store.set(key, m); }).catch(() => {});
   }, [outlet]);
 
@@ -84,8 +95,27 @@ function PosScreen() {
   if (!outlet) return <Screen title={t('New order')}>{null}</Screen>;
   // Table rounds carry no offers: those go on the table's bill.
   const fromApp = !tabId && type === 'Delivery' && channel ? channels.find(x => x.code === channel) ?? null : null;
+  const own = !tabId && type === 'Delivery' && !fromApp;
+  const zone = own ? zones.find(z => z.id === zoneId && z.active) ?? null : null;
   const priced = priceOffer(tabId || fromApp ? emptyOffer : offer, discounts, sum);
-  const bill = billPreview(outlet.countryCode, sum - priced.discount);
+  const fee = zone?.fee ?? 0;
+  const bill = billPreview(outlet.countryCode, sum - priced.discount + fee);
+  const belowMin = zone !== null && sum - priced.discount < zone.minOrder;
+  const deliveryReady = !own || (zone !== null && !belowMin && address.trim().length >= 5 && offer.phone.trim().length >= 10);
+  // The customer's phone: a loyalty member's points, and the address they used last time.
+  async function findCustomer() {
+    if (!outlet) return;
+    setFinding(true);
+    const phone = offer.phone.trim();
+    const [member, last] = await Promise.all([api.member(outlet.id, phone).catch(() => null), api.lastAddress(outlet.id, phone).catch(() => null)]);
+    setOffer(o => ({ ...o, member, usePoints: false, name: o.name || member?.name || last?.customerName || '' }));
+    if (last) {
+      if (!address.trim()) setAddress(last.address);
+      if (!directions.trim() && last.note) setDirections(last.note);
+      if (last.zoneId && zones.some(z => z.id === last.zoneId && z.active)) setZoneId(last.zoneId);
+    }
+    setFinding(false);
+  }
   const add = (id: number, d: number) => setCart(cur => {
     const n = (cur[id] ?? 0) + d;
     const next = { ...cur };
@@ -100,11 +130,13 @@ function PosScreen() {
       const o = await outbox.submit(outlet.id,
         fromApp
           ? { type: 'Delivery', paymentMethod: fromApp.code, channel: fromApp.code, channelOrderId: channelOrderId.trim(), lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) }
-          : { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields },
+          : { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields,
+              ...(own && zone ? { deliveryZoneId: zone.id, deliveryAddress: address.trim(), deliveryNote: directions.trim() || undefined } : {}) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
       setOffer(emptyOffer);
       setChannelOrderId('');
+      if (own) { setAddress(''); setDirections(''); setZoneId(null); }
       if (tabId) {
         const table = params.table;
         leaveTable();
@@ -179,6 +211,28 @@ function PosScreen() {
               style={{ minHeight: 44, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
           </View>
         )}
+        {own && (
+          <View style={{ marginBottom: 8, gap: 8 }}>
+            <View style={[s.row, { alignItems: 'center', marginBottom: 0 }]}>
+              <TextInput value={offer.phone} onChangeText={phone => setOffer({ ...offer, phone, member: null, usePoints: false })} placeholder={t("Customer's mobile number")}
+                placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel={t("Customer's mobile number")} style={[s.input, { flex: 1, borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
+              <Btn small label={finding ? '…' : t('Find')} onPress={findCustomer} disabled={finding || offline || offer.phone.trim().length < 10} />
+            </View>
+            <TextInput value={offer.name} onChangeText={name => setOffer({ ...offer, name })} placeholder={t('Name (optional)')} placeholderTextColor={c.mute}
+              accessibilityLabel={t('Customer name')} style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
+            <TextInput value={address} onChangeText={setAddress} placeholder={t('Delivery address')} placeholderTextColor={c.mute} multiline maxLength={200}
+              accessibilityLabel={t('Delivery address')} style={[s.input, { minHeight: 64, borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
+            <TextInput value={directions} onChangeText={setDirections} placeholder={t('Directions for the rider (optional)')} placeholderTextColor={c.mute} maxLength={200}
+              accessibilityLabel={t('Directions for the rider')} style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
+            <View style={[s.row, { flexWrap: 'wrap', marginBottom: 0 }]}>
+              {zones.filter(z => z.active).map(z => <Seg key={z.id} label={`${z.name} · ${money(z.fee, outlet.currency)}`} on={zoneId === z.id} onPress={() => setZoneId(z.id)} />)}
+            </View>
+            {zones.filter(z => z.active).length === 0 && <Text style={{ color: c.bad }}>{t('No delivery areas yet. A manager adds them under Deliveries.')}</Text>}
+            {zone && <Text style={{ color: belowMin ? c.bad : c.mute }}>
+              {belowMin ? t('Delivery to {area} needs an order of at least {amount}.', { area: zone.name, amount: money(zone.minOrder, outlet.currency) })
+                : t('Promised in {n} minutes.', { n: zone.minutes })}</Text>}
+          </View>
+        )}
         {lines.length === 0 && <Text style={{ color: c.mute, paddingVertical: 12 }}>{t('Tap items to add them.')}</Text>}
         {lines.map(l => (
           <View key={l.item.id} style={s.line}>
@@ -189,6 +243,10 @@ function PosScreen() {
             <Text style={{ color: c.ink, width: 80, textAlign: 'right' }}>{money(l.item.price * l.qty, outlet.currency)}</Text>
           </View>
         ))}
+        {fee > 0 && <View style={s.line}>
+          <Text style={{ color: c.ink, flex: 1 }}>{t('Delivery charge')}</Text>
+          <Text style={{ color: c.ink, width: 80, textAlign: 'right' }}>{money(fee, outlet.currency)}</Text>
+        </View>}
         <View style={s.total}>
           <Text style={[s.h, { color: c.ink }]}>{t('Total')}</Text>
           <Text style={[s.h, { color: c.ink }]}>{money(bill.total, outlet.currency)}</Text>
@@ -196,7 +254,7 @@ function PosScreen() {
         <Text style={{ color: c.mute, marginBottom: 12 }}>{t(bill.taxNote, { amount: money(bill.tax, outlet.currency) })}</Text>
         {fromApp && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('Paid through {app}.', { app: fromApp.name })}{fromApp.collectsTax ? ` ${t('{app} pays the GST on this order.', { app: fromApp.name })}` : ''}</Text>}
         {!tabId && !fromApp && <>
-          <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} />
+          <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} phoneElsewhere={own} />
           <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>{t('Payment')}</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {outlet.paymentMethods.map(p => <Seg key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
@@ -206,7 +264,7 @@ function PosScreen() {
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label={t('Clear')} onPress={() => setCart({})} disabled={!lines.length || busy} />
           <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
-            disabled={!lines.length || busy || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
+            disabled={!lines.length || busy || !deliveryReady || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {
@@ -269,5 +327,6 @@ const s = StyleSheet.create({
   h: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
   total: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   seg: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
 });

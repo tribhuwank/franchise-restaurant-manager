@@ -98,7 +98,7 @@ public static class AuthEndpoints
             if (string.IsNullOrWhiteSpace(req.DisplayName)) errors.Add("A display name is required.");
             if (Passwords.Problem(req.Password, username) is { } weak) errors.Add(weak);
             if (!Roles.All.Contains(req.Role)) errors.Add($"Role must be one of: {string.Join(", ", Roles.All)}.");
-            if (Roles.OutletRoles.Contains(req.Role) && req.OutletId is null) errors.Add("Outlet staff need an outlet.");
+            if (Roles.OutletStaff.Contains(req.Role) && req.OutletId is null) errors.Add("Outlet staff need an outlet.");
             if (Roles.HeadOfficeRoles.Contains(req.Role) && req.OutletId is not null) errors.Add("Head office users don't belong to an outlet.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["user"] = [.. errors] });
 
@@ -166,13 +166,13 @@ public static class AuthEndpoints
 
     /// <summary>
     /// The owner manages everyone. Head office manages outlet staff and other head office users, but not the owner.
-    /// A manager manages cashiers and cooks at their own outlet.
+    /// A manager manages cashiers, cooks and riders at their own outlet.
     /// </summary>
     static bool CanManage(HttpContext http, string targetRole, int? targetOutlet) => http.User.Role() switch
     {
         Roles.Owner => true,
         Roles.HeadOffice => targetRole != Roles.Owner,
-        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook && targetOutlet == http.User.OutletId(),
+        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook or Roles.Rider && targetOutlet == http.User.OutletId(),
         _ => false,
     };
 }

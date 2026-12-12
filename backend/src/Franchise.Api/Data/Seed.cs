@@ -74,6 +74,7 @@ public static class Seed
                 new Staff { OutletId = o.Id, Name = np ? "Bibek Thapa" : "Kabir Reddy", Role = StaffRole.Cook, HourlyRate = np ? 210 : 190 },
                 new Staff { OutletId = o.Id, Name = np ? "Rojina Tamang" : "Meera Pillai", Role = StaffRole.Cashier, HourlyRate = np ? 180 : 160 });
             db.Tables.AddRange(DefaultTables(o.Id));
+            db.DeliveryZones.AddRange(Features.OwnDelivery.DefaultZones(o.Id, o.CountryCode));
             db.Agreements.Add(new FranchiseAgreement
             {
                 OutletId = o.Id, FranchiseeName = $"{o.City} Foods Pvt Ltd", RoyaltyRate = 0.06m, MarketingRate = 0.02m,
@@ -119,7 +120,7 @@ public static class Seed
         foreach (var o in await db.Outlets.OrderBy(o => o.Id).ToListAsync())
         {
             var slug = new string(o.Name.ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
-            foreach (var role in Roles.OutletRoles)
+            foreach (var role in Roles.OutletStaff)
                 users.Add(new() { Username = $"{slug}.{role.ToLowerInvariant()}", DisplayName = $"{o.Name} {role.ToLowerInvariant()}", Role = role, OutletId = o.Id, PasswordHash = "" });
         }
         foreach (var u in users)

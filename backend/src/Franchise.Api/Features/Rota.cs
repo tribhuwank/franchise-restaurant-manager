@@ -154,7 +154,7 @@ public static class Rota
             var tz = TimeZoneInfo.FindSystemTimeZoneById(Countries.Get(outlet.CountryCode).TimeZone);
             var w = WeekOf(week ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime));
             return Results.Ok(await BuildAsync(db, outlet, w, user.CanUseOutlet(outletId, Roles.Manager), now));
-        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Cook);
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Cook, Roles.Rider);
 
         var m = g.MapGroup("").ForOutlet(Roles.Manager);
 

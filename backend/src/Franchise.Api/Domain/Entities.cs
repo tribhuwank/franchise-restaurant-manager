@@ -115,6 +115,52 @@ public class SupplierPrice
     public decimal UnitPrice { get; set; }
 }
 
+/// <summary>An area an outlet's own riders deliver to, with its delivery charge.</summary>
+public class DeliveryZone
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>On the same basis as menu prices: VAT included in Nepal, before GST in India.</summary>
+    public decimal Fee { get; set; }
+    /// <summary>Smallest menu total (after offers) the outlet delivers here.</summary>
+    public decimal MinOrder { get; set; }
+    /// <summary>Promised time from order to door.</summary>
+    public int Minutes { get; set; } = 45;
+    public bool Active { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+public enum DeliveryStatus { Waiting, Assigned, OnTheWay, Delivered, Failed }
+
+/// <summary>One of the outlet's own deliveries: where it goes, who takes it and the cash they bring back.</summary>
+public class DeliveryJob
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int OrderId { get; set; }
+    public Order? Order { get; set; }
+    public int? ZoneId { get; set; }
+    public string? ZoneName { get; set; }
+    public string? CustomerName { get; set; }
+    public required string Phone { get; set; }
+    public required string Address { get; set; }
+    public string? Note { get; set; }
+    public DeliveryStatus Status { get; set; }
+    public int? RiderId { get; set; }
+    public string? RiderName { get; set; }
+    /// <summary>What the rider collects at the door: the order total for cash orders, nothing otherwise.</summary>
+    public decimal CashToCollect { get; set; }
+    public decimal? CashCollected { get; set; }
+    public DateTimeOffset? CashHandedInAt { get; set; }
+    public int PromisedMinutes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
+    public DateTimeOffset? PickedUpAt { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+    public string? FailReason { get; set; }
+}
+
 public enum WasteReason { Expired, Spoiled, Dropped, Overproduced, Returned, Other }
 
 /// <summary>Stock thrown away. Takes the quantity off stock and keeps what it cost.</summary>
@@ -190,6 +236,8 @@ public class Order
     public string? ChannelOrderId { get; set; }
     /// <summary>What the delivery app keeps, before tax on it.</summary>
     public decimal Commission { get; set; }
+    /// <summary>Own delivery: the delivery fee, on the menu-price basis, included in Subtotal, Tax and Total.</summary>
+    public decimal DeliveryFee { get; set; }
     /// <summary>The app collects and pays the tax on this order (India, GST section 9(5)), so the outlet doesn't.</summary>
     public bool TaxPaidByPlatform { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
@@ -204,6 +252,12 @@ public class OrderLine
     public required string Name { get; set; }
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+}
+
+public static class DeliveryCharge
+{
+    /// <summary>The line name for an own-delivery order's delivery fee on receipts and invoices.</summary>
+    public const string Name = "Delivery charge";
 }
 
 public enum StaffRole { Manager, ShiftLead, Cook, Cashier, Server, Rider }

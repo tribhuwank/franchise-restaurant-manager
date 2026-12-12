@@ -35,6 +35,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierPrice> SupplierPrices => Set<SupplierPrice>();
     public DbSet<WasteEntry> Waste => Set<WasteEntry>();
+    public DbSet<DeliveryZone> DeliveryZones => Set<DeliveryZone>();
+    public DbSet<DeliveryJob> DeliveryJobs => Set<DeliveryJob>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -83,6 +85,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.ChannelOrderId).HasMaxLength(40);
             e.HasIndex(x => new { x.OutletId, x.Channel, x.ChannelOrderId }).IsUnique().HasFilter("\"ChannelOrderId\" IS NOT NULL");
             e.Property(x => x.DiscountLabel).HasMaxLength(80);
+            e.Property(x => x.DeliveryFee).HasPrecision(12, 2);
             e.HasIndex(x => x.CustomerId);
             e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Discount>().WithMany().HasForeignKey(x => x.DiscountId).OnDelete(DeleteBehavior.Restrict);
@@ -107,6 +110,29 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasKey(x => new { x.SupplierId, x.IngredientId });
             e.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        });
+        b.Entity<DeliveryZone>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.Property(x => x.Fee).HasPrecision(12, 2);
+            e.Property(x => x.MinOrder).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique();
+        });
+        b.Entity<DeliveryJob>(e =>
+        {
+            e.HasIndex(x => x.OrderId).IsUnique();
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.HasIndex(x => new { x.OutletId, x.CreatedAt });
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.ZoneName).HasMaxLength(40);
+            e.Property(x => x.CustomerName).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(15);
+            e.Property(x => x.Address).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.RiderName).HasMaxLength(100);
+            e.Property(x => x.FailReason).HasMaxLength(200);
+            e.Property(x => x.CashToCollect).HasPrecision(12, 2);
+            e.Property(x => x.CashCollected).HasPrecision(12, 2);
         });
         b.Entity<WasteEntry>(e =>
         {

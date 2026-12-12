@@ -1,0 +1,261 @@
+using System.Security.Claims;
+using Franchise.Api.Auth;
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Features;
+
+public record ZoneDto(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder);
+public record SaveZone(string Name, decimal Fee, decimal MinOrder, int Minutes, bool Active, int SortOrder = 0);
+public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStatus, string Items, decimal Total, string Currency, string PaymentMethod,
+    string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
+    decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
+    DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason);
+public record AssignDelivery(int? RiderId);
+public record FinishDelivery(decimal? CashCollected);
+public record FailDelivery(string Reason);
+public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld);
+public record CashIn(int Deliveries, decimal Amount, string Currency);
+public record LastAddress(string? CustomerName, string Address, string? Note, int? ZoneId);
+public record OwnDeliveryRow(int OutletId, string Outlet, string Currency, int Orders, int Delivered, int Failed, decimal Fees, decimal FeesInr,
+    double? AverageMinutes, int OnTime, decimal CashNotHandedIn);
+public record OwnDeliveryReport(DateOnly From, DateOnly To, IReadOnlyList<OwnDeliveryRow> Rows);
+
+/// <summary>Deliveries by the outlet's own riders: delivery areas and charges, assigning riders, and the cash they bring back.</summary>
+public static class OwnDelivery
+{
+    static ZoneDto ToDto(DeliveryZone z) => new(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, z.Active, z.SortOrder);
+
+    static DeliveryDto ToDto(DeliveryJob j) => new(j.Id, j.OrderId, j.Order!.Number, j.Order.Status.ToString(),
+        string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
+        j.ZoneName, j.CustomerName, j.Phone, j.Address, j.Note, j.Status.ToString(), j.RiderId, j.RiderName,
+        j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason);
+
+    static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = [message] });
+
+    static readonly DeliveryStatus[] Open = [DeliveryStatus.Waiting, DeliveryStatus.Assigned, DeliveryStatus.OnTheWay];
+
+    /// <summary>Demo-friendly starting areas for a new outlet. Managers change them on the phone.</summary>
+    public static IEnumerable<DeliveryZone> DefaultZones(int outletId, string countryCode) => countryCode == "NP"
+        ? [new() { OutletId = outletId, Name = "Within 3 km", Fee = 100, MinOrder = 500, Minutes = 40, SortOrder = 1 },
+           new() { OutletId = outletId, Name = "3 to 6 km", Fee = 150, MinOrder = 800, Minutes = 60, SortOrder = 2 }]
+        : [new() { OutletId = outletId, Name = "Within 3 km", Fee = 30, MinOrder = 200, Minutes = 35, SortOrder = 1 },
+           new() { OutletId = outletId, Name = "3 to 6 km", Fee = 50, MinOrder = 400, Minutes = 50, SortOrder = 2 }];
+
+    static DateOnly LocalDate(CountryRules c, DateTimeOffset at) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
+
+    static IQueryable<DeliveryJob> Jobs(AppDb db, int outletId) =>
+        db.DeliveryJobs.Include(j => j.Order).ThenInclude(o => o!.Lines).Where(j => j.OutletId == outletId);
+
+    /// <summary>Loads a job the caller may act on: managers and cashiers any at their outlet, a rider only one assigned to them.</summary>
+    static async Task<(DeliveryJob? Job, IResult? Error)> FindAsync(AppDb db, int outletId, int id, ClaimsPrincipal user)
+    {
+        var job = await Jobs(db, outletId).SingleOrDefaultAsync(j => j.Id == id);
+        if (job is null) return (null, Results.NotFound());
+        if (user.Role() == Roles.Rider && job.RiderId != user.UserId()) return (null, Results.Forbid());
+        if (job.Order!.Status is OrderStatus.Cancelled) return (null, Results.Conflict("This order was cancelled."));
+        if (job.Order.Status is OrderStatus.AwaitingPayment) return (null, Results.Conflict("This order isn't paid yet."));
+        return (job, null);
+    }
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Own delivery");
+
+        g.MapGet("/delivery-zones", async (int outletId, AppDb db) =>
+            (await db.DeliveryZones.Where(z => z.OutletId == outletId).OrderBy(z => z.SortOrder).ThenBy(z => z.Name).ToListAsync()).Select(ToDto))
+            .ForOutlet(Roles.Manager, Roles.Cashier);
+        g.MapPost("/delivery-zones", (int outletId, SaveZone req, AppDb db) => SaveZoneAsync(outletId, null, req, db)).ForOutlet(Roles.Manager);
+        g.MapPut("/delivery-zones/{id:int}", (int outletId, int id, SaveZone req, AppDb db) => SaveZoneAsync(outletId, id, req, db)).ForOutlet(Roles.Manager);
+
+        // The address used last time for this phone number, so regulars don't have to spell it out again.
+        g.MapGet("/deliveries/last-address", async (int outletId, string phone, AppDb db) =>
+        {
+            var o = await db.Outlets.FindAsync(outletId);
+            var p = o is null ? null : Loyalty.NormalizePhone(o.CountryCode, phone);
+            if (p is null) return Results.NotFound();
+            var last = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.Phone == p).OrderByDescending(j => j.Id).FirstOrDefaultAsync();
+            return last is null ? Results.NotFound() : Results.Ok(new LastAddress(last.CustomerName, last.Address, last.Note, last.ZoneId));
+        }).ForOutlet(Roles.Manager, Roles.Cashier);
+
+        // Open deliveries plus today's finished ones. A rider sees the ones waiting for a rider and their own.
+        g.MapGet("/deliveries", async (int outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var o = await db.Outlets.FindAsync(outletId);
+            if (o is null) return Results.NotFound();
+            var c = Countries.Get(o.CountryCode);
+            var now = clock.GetUtcNow();
+            var today = LocalDate(c, now);
+            var since = now.AddHours(-36);
+            var rider = user.Role() == Roles.Rider ? user.UserId() : (int?)null;
+            var list = await Jobs(db, outletId)
+                .Where(j => j.Order!.Status != OrderStatus.AwaitingPayment && j.Order.Status != OrderStatus.Cancelled)
+                .Where(j => Open.Contains(j.Status) || j.FinishedAt >= since)
+                .Where(j => rider == null || j.RiderId == rider || (j.Status == DeliveryStatus.Waiting))
+                .OrderBy(j => j.CreatedAt).ToListAsync();
+            return Results.Ok(list.Where(j => Open.Contains(j.Status) || LocalDate(c, j.FinishedAt!.Value) == today).Select(ToDto));
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
+
+        // A manager or cashier gives it to a rider; a rider takes a waiting one for themselves.
+        g.MapPost("/deliveries/{id:int}/assign", async (int outletId, int id, AssignDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var job = await Jobs(db, outletId).SingleOrDefaultAsync(j => j.Id == id);
+            if (job is null) return Results.NotFound();
+            if (job.Order!.Status is OrderStatus.Cancelled or OrderStatus.AwaitingPayment) return Results.Conflict("This order can't go out.");
+            var isRider = user.Role() == Roles.Rider;
+            var riderId = isRider ? user.UserId() : req.RiderId;
+            if (isRider && req.RiderId is int other && other != riderId) return Results.Forbid();
+            if (riderId is null) return Invalid("Pick a rider.");
+            var rider = await db.Users.SingleOrDefaultAsync(u => u.Id == riderId && u.Role == Roles.Rider && u.OutletId == outletId && u.Active);
+            if (rider is null) return Invalid("That rider doesn't work at this outlet.");
+            // Riders may only take waiting deliveries; managers and cashiers may also hand one to another rider before it leaves.
+            if (isRider ? job.Status != DeliveryStatus.Waiting : job.Status is not (DeliveryStatus.Waiting or DeliveryStatus.Assigned))
+                return Results.Conflict(job.Status == DeliveryStatus.Assigned ? $"{job.RiderName} already has this one." : "This delivery has already left.");
+            var now = clock.GetUtcNow();
+            var expected = job.Status;
+            // Two riders tapping at once: only the first one gets it.
+            var changed = await db.DeliveryJobs.Where(j => j.Id == id && j.Status == expected && j.RiderId == job.RiderId)
+                .ExecuteUpdateAsync(s => s.SetProperty(j => j.Status, DeliveryStatus.Assigned).SetProperty(j => j.RiderId, rider.Id)
+                    .SetProperty(j => j.RiderName, rider.DisplayName).SetProperty(j => j.AssignedAt, now));
+            if (changed == 0) return Results.Conflict("Someone else just took this delivery.");
+            await db.Entry(job).ReloadAsync();
+            return Results.Ok(ToDto(job));
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
+
+        // Leaving with the food: the order counts as served.
+        g.MapPost("/deliveries/{id:int}/pickup", async (int outletId, int id, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var (job, error) = await FindAsync(db, outletId, id, user);
+            if (error is not null) return error;
+            if (job!.Status != DeliveryStatus.Assigned) return Results.Conflict(job.Status == DeliveryStatus.Waiting ? "Give it to a rider first." : "Already on its way or finished.");
+            if (job.Order!.Status is not (OrderStatus.Ready or OrderStatus.Served)) return Results.Conflict("The kitchen hasn't finished this order yet.");
+            var now = clock.GetUtcNow();
+            job.Status = DeliveryStatus.OnTheWay;
+            job.PickedUpAt = now;
+            if (job.Order.Status == OrderStatus.Ready) { job.Order.Status = OrderStatus.Served; job.Order.UpdatedAt = now; }
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(job));
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
+
+        g.MapPost("/deliveries/{id:int}/delivered", async (int outletId, int id, FinishDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock, HttpContext http) =>
+        {
+            var (job, error) = await FindAsync(db, outletId, id, user);
+            if (error is not null) return error;
+            if (job!.Status != DeliveryStatus.OnTheWay) return Results.Conflict("Mark it picked up first.");
+            if (job.CashToCollect > 0)
+            {
+                if (req.CashCollected is not decimal cash || cash < 0 || cash > job.CashToCollect * 10) return Invalid("Enter the cash you collected.");
+                job.CashCollected = cash;
+                if (cash != job.CashToCollect) http.AuditNote($"#{job.Order!.Number} collected {cash} of {job.CashToCollect}");
+            }
+            job.Status = DeliveryStatus.Delivered;
+            job.FinishedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(job));
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
+
+        // Nobody home, wrong address, refused: the food comes back and a manager decides whether to cancel the order.
+        g.MapPost("/deliveries/{id:int}/failed", async (int outletId, int id, FailDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock, HttpContext http) =>
+        {
+            var (job, error) = await FindAsync(db, outletId, id, user);
+            if (error is not null) return error;
+            if (!Open.Contains(job!.Status)) return Results.Conflict("This delivery is already finished.");
+            var reason = req.Reason?.Trim() ?? "";
+            if (reason.Length is 0 or > 200) return Invalid("Say why it couldn't be delivered.");
+            job.Status = DeliveryStatus.Failed;
+            job.FailReason = reason;
+            job.FinishedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync();
+            http.AuditNote($"#{job.Order!.Number}: {reason}");
+            return Results.Ok(ToDto(job));
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
+
+        g.MapGet("/riders", async (int outletId, AppDb db, TimeProvider clock) =>
+        {
+            var o = await db.Outlets.FindAsync(outletId);
+            if (o is null) return Results.NotFound();
+            var c = Countries.Get(o.CountryCode);
+            var now = clock.GetUtcNow();
+            var today = LocalDate(c, now);
+            var riders = await db.Users.Where(u => u.OutletId == outletId && u.Role == Roles.Rider && u.Active).OrderBy(u => u.DisplayName).ToListAsync();
+            var ids = riders.Select(r => r.Id).ToList();
+            var since = now.AddDays(-3);
+            var jobs = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.RiderId != null && ids.Contains(j.RiderId.Value)
+                && (Open.Contains(j.Status) || j.FinishedAt >= since || (j.CashCollected > 0 && j.CashHandedInAt == null))).ToListAsync();
+            return Results.Ok(riders.Select(r =>
+            {
+                var mine = jobs.Where(j => j.RiderId == r.Id).ToList();
+                return new RiderDto(r.Id, r.DisplayName, mine.Count(j => Open.Contains(j.Status)),
+                    mine.Count(j => j.Status == DeliveryStatus.Delivered && LocalDate(c, j.FinishedAt!.Value) == today),
+                    mine.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0));
+            }));
+        }).ForOutlet(Roles.Manager, Roles.Cashier);
+
+        // The rider hands the cash they collected to the manager.
+        g.MapPost("/riders/{userId:int}/cash-in", async (int outletId, int userId, AppDb db, TimeProvider clock, HttpContext http) =>
+        {
+            var o = await db.Outlets.FindAsync(outletId);
+            if (o is null) return Results.NotFound();
+            var jobs = await db.DeliveryJobs.Where(j => j.OutletId == outletId && j.RiderId == userId && j.CashCollected > 0 && j.CashHandedInAt == null).ToListAsync();
+            var now = clock.GetUtcNow();
+            foreach (var j in jobs) j.CashHandedInAt = now;
+            await db.SaveChangesAsync();
+            var amount = jobs.Sum(j => j.CashCollected ?? 0);
+            http.AuditNote($"{amount} {Countries.Get(o.CountryCode).Currency} from {jobs.FirstOrDefault()?.RiderName ?? $"user {userId}"}");
+            return Results.Ok(new CashIn(jobs.Count, amount, Countries.Get(o.CountryCode).Currency));
+        }).ForOutlet(Roles.Manager);
+
+        // Head office sees every outlet; a manager sees their own.
+        app.MapGet("/api/reports/own-delivery", async (DateOnly? from, DateOnly? to, int? outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var today = Countries.All.Values.Max(c => Loyalty.Today(c, clock.GetUtcNow()));
+            var (f, t) = (from ?? today.AddDays(-6), to ?? today);
+            if (t < f || t.DayNumber - f.DayNumber > SalesReport.MaxDays) return Invalid("Pick a range of up to a year, ending after it starts.");
+            if (!Roles.IsHeadOffice(user.Role()))
+            {
+                if (user.Role() != Roles.Manager || (outletId is int asked && asked != user.OutletId())) return Results.Forbid();
+                outletId = user.OutletId();
+            }
+            var start = new DateTimeOffset(f.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1);
+            var end = new DateTimeOffset(t.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(2);
+            var rows = new List<OwnDeliveryRow>();
+            foreach (var o in await db.Outlets.Where(o => outletId == null || o.Id == outletId).OrderBy(o => o.Id).ToListAsync())
+            {
+                var c = Countries.Get(o.CountryCode);
+                var jobs = (await db.DeliveryJobs.Include(j => j.Order).Where(j => j.OutletId == o.Id && j.CreatedAt >= start && j.CreatedAt < end
+                        && j.Order!.Status != OrderStatus.AwaitingPayment && j.Order.Status != OrderStatus.Cancelled).ToListAsync())
+                    .Where(j => LocalDate(c, j.CreatedAt) is var d && d >= f && d <= t).ToList();
+                var done = jobs.Where(j => j.Status == DeliveryStatus.Delivered).ToList();
+                var minutes = done.Select(j => (j.FinishedAt!.Value - j.CreatedAt).TotalMinutes).ToList();
+                var fees = jobs.Sum(j => j.Order!.DeliveryFee);
+                rows.Add(new OwnDeliveryRow(o.Id, o.Name, c.Currency, jobs.Count, done.Count, jobs.Count(j => j.Status == DeliveryStatus.Failed),
+                    fees, Billing.ToInr(c, fees), minutes.Count == 0 ? null : Math.Round(minutes.Average(), 1),
+                    done.Count(j => (j.FinishedAt!.Value - j.CreatedAt).TotalMinutes <= j.PromisedMinutes),
+                    jobs.Where(j => j.CashHandedInAt is null).Sum(j => j.CashCollected ?? 0)));
+            }
+            return Results.Ok(new OwnDeliveryReport(f, t, rows));
+        }).WithTags("Own delivery").RequireAuthorization();
+    }
+
+    static async Task<IResult> SaveZoneAsync(int outletId, int? id, SaveZone req, AppDb db)
+    {
+        var name = req.Name?.Trim() ?? "";
+        if (name.Length is 0 or > 40) return Invalid("Name the area in up to 40 characters.");
+        if (req.Fee is < 0 or > 100_000 || req.MinOrder is < 0 or > 1_000_000) return Invalid("Charge and minimum order can't be negative.");
+        if (req.Minutes is < 5 or > 240) return Invalid("Promise between 5 and 240 minutes.");
+        if (await db.DeliveryZones.AnyAsync(z => z.OutletId == outletId && z.Name == name && z.Id != id)) return Results.Conflict("There is already an area with that name.");
+        DeliveryZone z;
+        if (id is int existing)
+        {
+            var found = await db.DeliveryZones.SingleOrDefaultAsync(x => x.Id == existing && x.OutletId == outletId);
+            if (found is null) return Results.NotFound();
+            z = found;
+        }
+        else db.DeliveryZones.Add(z = new DeliveryZone { OutletId = outletId, Name = name });
+        (z.Name, z.Fee, z.MinOrder, z.Minutes, z.Active, z.SortOrder) = (name, req.Fee, req.MinOrder, req.Minutes, req.Active, req.SortOrder);
+        await db.SaveChangesAsync();
+        return id is null ? Results.Created($"/api/outlets/{outletId}/delivery-zones/{z.Id}", ToDto(z)) : Results.Ok(ToDto(z));
+    }
+}
