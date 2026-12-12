@@ -1170,6 +1170,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("AutoAssign")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("AutoReorder")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1512,6 +1515,8 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("IngredientId");
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("OutletId", "Status");
 
                     b.ToTable("PurchaseOrders");
                 });
@@ -2053,6 +2058,10 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("numeric(12,3)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<decimal?>("ReorderAt")
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
 

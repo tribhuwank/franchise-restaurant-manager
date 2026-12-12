@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
+import { ReorderPanel } from '@/components/reorder-panel';
 import { api, money, WASTE_REASONS, type PurchaseOrder, type Stock, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
@@ -23,6 +24,8 @@ export default function StockScreen() {
   const [waste, setWaste] = useState<WasteList | null>(null);
   const [wasting, setWasting] = useState<Stock | null>(null);
   const [ordering, setOrdering] = useState<Stock | null>(null);
+  const [levels, setLevels] = useState<Stock | null>(null);
+  const [changed, setChanged] = useState(0);
 
   const load = useCallback(() => {
     if (!outlet) return;
@@ -49,9 +52,10 @@ export default function StockScreen() {
   return (
     <Screen title={t('Stock')}>
       <Text style={{ color: c.mute, marginBottom: 12 }}>
-        {low ? t('{n} items are below 40% of par.', { n: low }) : t('Everything is above 40% of par.')} {t('Stock goes down as orders go through the POS.')}
+        {low ? t('{n} items are at or below their reorder point.', { n: low }) : t('Everything is above its reorder point.')} {t('Stock goes down as orders go through the POS.')}
       </Text>
-      <Btn label={t('Refresh')} onPress={load} />
+      <Btn label={t('Refresh')} onPress={() => { load(); setChanged(x => x + 1); }} />
+      {manager && <ReorderPanel outletId={outlet.id} changed={changed} onChange={load} />}
 
       <View style={[s.box, { backgroundColor: c.soft }]}>
         <Text style={[s.h, { color: c.ink }]}>{t('Thrown away today')} · {money(waste?.cost ?? 0, outlet.currency)}</Text>
@@ -70,7 +74,7 @@ export default function StockScreen() {
       </View>
 
       {stock.map(x => {
-        const ratio = Math.min(x.quantity / x.parLevel, 1.4) / 1.4;
+        const ratio = x.parLevel > 0 ? Math.min(x.quantity / x.parLevel, 1.4) / 1.4 : 0;
         const po = open(x.ingredientId);
         return (
           <View key={x.ingredientId} style={[s.row, { borderColor: c.line }]}>
@@ -83,17 +87,21 @@ export default function StockScreen() {
               <View style={[s.par, { left: `${100 / 1.4}%`, backgroundColor: c.ink }]} />
             </View>
             <View style={[s.top, { flexWrap: 'wrap' }]}>
-              {manager && (po
+              {manager && (x.drafted > 0 && !po
+                ? <Text style={{ color: c.mute, alignSelf: 'center' }}>{t('In a draft order')}</Text>
+                : po
                 ? <Btn small label={t('Receive {n} {unit} from {from}', { n: qty(po.quantity), unit: x.unit, from: t(po.supplier) })}
                     onPress={() => api.receive(outlet.id, po.id).then(load).catch(e => Alert.alert(t('Not done'), err(e)))} />
                 : <Btn small label={t('Order to par')} disabled={x.quantity >= x.parLevel} onPress={() => order(x)} />)}
               <Btn small label={t('Thrown away')} disabled={x.quantity <= 0} onPress={() => setWasting(x)} />
+              {manager && <Btn small label={t('Levels')} onPress={() => setLevels(x)} />}
             </View>
           </View>
         );
       })}
 
       {wasting && <WasteSheet item={wasting} outletId={outlet.id} onClose={() => setWasting(null)} onSaved={() => { setWasting(null); load(); }} />}
+      {levels && <LevelsSheet item={levels} outletId={outlet.id} onClose={() => setLevels(null)} onSaved={() => { setLevels(null); load(); }} />}
       {ordering && <OrderSheet item={ordering} outletId={outlet.id} suppliers={sellers(ordering.ingredientId)} currency={outlet.currency}
         onClose={() => setOrdering(null)} onSaved={() => { setOrdering(null); load(); }} />}
     </Screen>
@@ -176,6 +184,35 @@ function OrderSheet({ item, outletId, suppliers, currency, onClose, onSaved }: {
         </Pressable>
       ))}
       <Btn label={t('From the central kitchen')} disabled={busy} onPress={() => order()} />
+    </Sheet>
+  );
+}
+
+/** Par level (what an order tops up to) and reorder point (when the app drafts an order). */
+function LevelsSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletId: number; onClose: () => void; onSaved: () => void }) {
+  const c = useColors();
+  const { t } = useT();
+  const [par, setPar] = useState(qty(item.parLevel));
+  const [at, setAt] = useState(qty(item.reorderAt));
+  const p = Number(par.replace(',', '.')), a = Number(at.replace(',', '.'));
+  async function save() {
+    try { await api.setStockLevels(outletId, item.ingredientId, p, at.trim() ? a : null); onSaved(); }
+    catch (e) { Alert.alert(t('Not saved'), err(e)); }
+  }
+  const field = (label: string, v: string, set: (x: string) => void) => (
+    <View style={[s.top, { alignItems: 'center' }]}>
+      <Text style={{ color: c.ink, flex: 1 }}>{label}</Text>
+      <TextInput value={v} onChangeText={set} keyboardType="decimal-pad" accessibilityLabel={label}
+        style={[s.input, { flex: 0, width: 110, color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      <Text style={{ color: c.ink }}>{item.unit}</Text>
+    </View>
+  );
+  return (
+    <Sheet title={item.name} onClose={onClose}>
+      {field(t('Par level (order up to)'), par, setPar)}
+      {field(t('Reorder point'), at, setAt)}
+      <Text style={{ color: c.mute }}>{t('When stock falls to the reorder point, the app drafts an order up to par. Leave it empty for 40% of par.')}</Text>
+      <Btn primary label={t('Save')} disabled={!(p >= 0) || (at.trim() !== '' && !(a >= 0 && (a < p || p === 0)))} onPress={save} />
     </Sheet>
   );
 }

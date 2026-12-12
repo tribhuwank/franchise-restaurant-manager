@@ -99,8 +99,12 @@ export type Rota = {
 };
 export type ShiftInput = { staffId: number; date: string; start: string; end: string; breakMinutes: number; note?: string };
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
-export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number };
-export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received';
+export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number };
+export type DraftLine = { id: number; ingredientId: number; ingredient: string; unit: string; quantity: number; stock: number; reorderAt: number; parLevel: number;
+  unitPrice: number | null; cost: number | null };
+export type DraftGroup = { supplierId: number | null; supplier: string; phone: string | null; leadDays: number; total: number; lines: DraftLine[]; message: string };
+export type Reorder = { autoReorder: boolean; currency: string; groups: DraftGroup[]; drafts: number };
+export type PurchaseOrder = { id: number; ingredientId: number; ingredient: string; quantity: number; status: 'Ordered' | 'Received' | 'Draft';
   supplierId: number | null; supplier: string; unitPrice: number | null; cost: number | null };
 export type Supplier = { id: number; name: string; currency: string; phone: string | null; leadDays: number;
   prices: { ingredientId: number; ingredient: string; unit: string; unitPrice: number }[] };
@@ -278,6 +282,15 @@ export const api = {
   reorder: (outletId: number, ingredientId: number, supplierId?: number) =>
     post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders`, { ingredientId, supplierId }),
   suppliers: (outletId: number) => call<Supplier[]>(`/api/outlets/${outletId}/suppliers`),
+  setStockLevels: (outletId: number, ingredientId: number, parLevel: number, reorderAt: number | null) =>
+    call<void>(`/api/outlets/${outletId}/stock/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ parLevel, reorderAt }) }),
+  drafts: (outletId: number) => call<Reorder>(`/api/outlets/${outletId}/reorder`),
+  setAutoReorder: (outletId: number, autoReorder: boolean) => call<Reorder>(`/api/outlets/${outletId}/reorder`, { method: 'PUT', body: JSON.stringify({ autoReorder }) }),
+  suggestOrders: (outletId: number) => post<Reorder>(`/api/outlets/${outletId}/reorder/suggest`),
+  editDraft: (outletId: number, id: number, quantity: number, supplierId: number | null) =>
+    call<Reorder>(`/api/outlets/${outletId}/purchase-orders/${id}`, { method: 'PUT', body: JSON.stringify({ quantity, supplierId }) }),
+  approveDrafts: (outletId: number, ids: number[]) => post<Reorder>(`/api/outlets/${outletId}/purchase-orders/approve`, { ids }),
+  discardDraft: (outletId: number, id: number) => call<void>(`/api/outlets/${outletId}/purchase-orders/${id}`, { method: 'DELETE' }),
   waste: (outletId: number) => call<WasteList>(`/api/outlets/${outletId}/waste`),
   logWaste: (outletId: number, body: { ingredientId: number; quantity: number; reason: WasteReason; note?: string }) =>
     post<WasteEntry>(`/api/outlets/${outletId}/waste`, body),

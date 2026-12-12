@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Features;
 
-public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder);
+public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder, decimal ReorderAt = 0, decimal Drafted = 0);
 /// <summary>SupplierId null orders from the central kitchen.</summary>
 public record CreatePurchaseOrder(int IngredientId, decimal? Quantity, int? SupplierId = null);
 public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt,
@@ -25,8 +25,11 @@ public static class Inventory
         {
             var onOrder = await db.PurchaseOrders.Where(p => p.OutletId == outletId && p.Status == PurchaseOrderStatus.Ordered)
                 .GroupBy(p => p.IngredientId).Select(x => new { x.Key, Qty = x.Sum(p => p.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+            var drafted = await db.PurchaseOrders.Where(p => p.OutletId == outletId && p.Status == PurchaseOrderStatus.Draft)
+                .GroupBy(p => p.IngredientId).Select(x => new { x.Key, Qty = x.Sum(p => p.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
             return (await db.StockLevels.Include(s => s.Ingredient).Where(s => s.OutletId == outletId).OrderBy(s => s.Ingredient!.Name).ToListAsync())
-                .Select(s => new StockDto(s.IngredientId, s.Ingredient!.Name, s.Ingredient.Unit, s.Quantity, s.ParLevel, s.IsLow, onOrder.GetValueOrDefault(s.IngredientId)));
+                .Select(s => new StockDto(s.IngredientId, s.Ingredient!.Name, s.Ingredient.Unit, s.Quantity, s.ParLevel, s.IsLow, onOrder.GetValueOrDefault(s.IngredientId),
+                    s.ReorderPoint, drafted.GetValueOrDefault(s.IngredientId)));
         });
 
         g.MapGet("/purchase-orders", async (int outletId, AppDb db) =>
@@ -61,6 +64,7 @@ public static class Inventory
             var po = await db.PurchaseOrders.Include(p => p.Ingredient).Include(p => p.Supplier).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
             if (po is null) return Results.NotFound();
             if (po.Status == PurchaseOrderStatus.Received) return Results.Conflict("Already received.");
+            if (po.Status == PurchaseOrderStatus.Draft) return Results.Conflict("Approve the draft order first.");
             var stock = await db.StockLevels.FindAsync(outletId, po.IngredientId);
             stock!.Quantity += po.Quantity;
             po.Status = PurchaseOrderStatus.Received;

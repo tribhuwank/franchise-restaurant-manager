@@ -72,13 +72,16 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasKey(x => new { x.OutletId, x.IngredientId });
             e.Property(x => x.Quantity).HasPrecision(12, 3);
             e.Property(x => x.ParLevel).HasPrecision(12, 3);
+            e.Property(x => x.ReorderAt).HasPrecision(12, 3);
             e.Ignore(x => x.IsLow);
+            e.Ignore(x => x.ReorderPoint);
         });
         b.Entity<PurchaseOrder>(e =>
         {
             e.Property(x => x.Quantity).HasPrecision(12, 3);
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.UnitPrice).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.OutletId, x.Status });
         });
         b.Entity<RiderPosition>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => x.OutletId); });
         b.Entity<CustomerAccount>(e =>

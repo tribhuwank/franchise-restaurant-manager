@@ -94,6 +94,7 @@ builder.Services.AddScoped<RefundService>();
 builder.Services.AddSingleton<PaymentWatcher>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
 builder.Services.AddHostedService<DispatchSweeper>();
+builder.Services.AddHostedService<ReorderSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -157,6 +158,7 @@ RiderPay.Map(app);
 ArMenu.Map(app);
 AlertEndpoints.Map(app);
 PayrollEndpoints.Map(app);
+Costing.Map(app);
 Refunds.MapWebhooks(app);
 app.MapHub<KitchenHub>("/hubs/kitchen");
 

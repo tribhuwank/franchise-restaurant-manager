@@ -25,6 +25,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Database:MigrateAndSeedOnStartup", "false");
+        builder.UseSetting("Inventory:ReorderMinutes", "0");
         builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("Auth:LoginsPerMinute", "10000");
         builder.UseSetting("Shop:RequestsPerMinute", "10000");

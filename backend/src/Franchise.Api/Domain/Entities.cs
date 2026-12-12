@@ -34,6 +34,8 @@ public class Outlet
     public string? SmsGatewayPassword { get; set; }
     /// <summary>Staff clocking in on their own phone must be within this many metres of the outlet. 0 turns the check off; null means 150.</summary>
     public int? ClockRadiusM { get; set; }
+    /// <summary>Draft purchase orders are made automatically when stock falls to its reorder point.</summary>
+    public bool AutoReorder { get; set; } = true;
     /// <summary>Overtime and contribution rules for payroll as JSON (<see cref="PayrollTerms"/>). Null means the country's starting values.</summary>
     public string? PayrollTerms { get; set; }
     public List<Staff> Staff { get; set; } = [];
@@ -101,10 +103,14 @@ public class StockLevel
     public Ingredient? Ingredient { get; set; }
     public decimal Quantity { get; set; }
     public decimal ParLevel { get; set; }
-    public bool IsLow => Quantity < ParLevel * 0.4m;
+    /// <summary>Order more when stock falls to this. Null means 40% of par.</summary>
+    public decimal? ReorderAt { get; set; }
+    public decimal ReorderPoint => ReorderAt ?? ParLevel * 0.4m;
+    public bool IsLow => ParLevel > 0 && Quantity <= ReorderPoint;
 }
 
-public enum PurchaseOrderStatus { Ordered, Received }
+/// <summary>Draft orders are suggested by the app when stock runs low and wait for a manager to approve them.</summary>
+public enum PurchaseOrderStatus { Ordered, Received, Draft }
 
 public class PurchaseOrder
 {
