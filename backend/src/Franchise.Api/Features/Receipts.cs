@@ -57,6 +57,7 @@ public static class Receipts
         }
         var rule = new string('-', Width);
 
+        Center(Brand.Name.ToUpperInvariant());
         Center(r.LegalName ?? r.OutletName);
         if (r.LegalName is not null) Center(r.OutletName);
         Center(r.Address);

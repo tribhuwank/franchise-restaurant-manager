@@ -163,6 +163,7 @@ public class InvoiceApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("29AAAAA1111A1Z1", first.BuyerTaxId);
         Assert.Equal(order.Tax, first.Taxes.Sum(t => t.Amount));
         Assert.Equal(["CGST", "SGST"], first.Taxes.Select(t => t.Label));
+        Assert.Contains("NEPALI GRAINS", first.Text);
         Assert.Contains("CGST 2.5%", first.Text);
         Assert.True(first.Number.Length <= 16);
 

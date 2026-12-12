@@ -38,7 +38,7 @@ function Gate() {
           tabBarInactiveTintColor: c.mute,
           tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
           tabBarIconStyle: { display: 'none' },
-          tabBarLabelStyle: { fontSize: 15, fontWeight: '600' },
+          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
           tabBarLabelPosition: 'below-icon',
         }}>
         <Tabs.Screen name="index" options={{ title: t('POS'), ...show(can('Manager', 'Cashier')) }} />

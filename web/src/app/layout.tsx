@@ -3,14 +3,15 @@ import Link from "next/link";
 import { Gate } from "@/components/gate";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Franchise head office", description: "Head office dashboard for the franchise" };
+export const metadata: Metadata = { title: "Nepali Grains head office", description: "Head office dashboard for Nepali Grains restaurants" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>
         <header>
-          <strong>Franchise head office</strong>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <strong><img src="/emblem.png" alt="" />Nepali Grains head office</strong>
           <nav>
             <Link href="/">Today</Link>
             <Link href="/sales">Sales</Link>

@@ -1,5 +1,7 @@
 # Franchise restaurant manager
 
+**Brand:** Nepali Grains. The logo is in `mobile/assets/images/` (icon, splash, sign-in logo) and `web/public/emblem.png`; the name printed on receipts and invoices is `Domain/Brand.cs`.
+
 A restaurant management system for a franchise that starts in **Nepal and India** and can add more countries later. Staff use a mobile-first app. Head office uses a web dashboard. Both talk to one .NET API.
 
 | Folder | What it is | Stack |

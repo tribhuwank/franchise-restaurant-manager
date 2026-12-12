@@ -24,8 +24,8 @@ export function useT() {
   return { t, lang, setLang };
 }
 
-/** EN · नेपाली · हिन्दी buttons, for the red header and the sign-in page. */
-export function LangSwitch() {
+/** EN · नेपाली · हिन्दी buttons. `light` is for the cream sign-in page, the default for the brown header. */
+export function LangSwitch({ light }: { light?: boolean } = {}) {
   const c = useColors();
   const { lang, setLang } = useT();
   return (
@@ -34,8 +34,10 @@ export function LangSwitch() {
         const on = l.code === lang;
         return (
           <Pressable key={l.code} onPress={() => setLang(l.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-            accessibilityLabel={l.english} style={[s.chip, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]}>
-            <Text style={{ color: on ? c.red : '#fff', fontWeight: '700', fontSize: 14 }}>{l.label}</Text>
+            accessibilityLabel={l.english} style={[s.chip, light
+              ? { backgroundColor: on ? c.red : 'rgba(138,61,20,.10)' }
+              : { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]}>
+            <Text style={{ color: light ? (on ? '#fff' : '#5c2a12') : (on ? c.red : '#fff'), fontWeight: '700', fontSize: 14 }}>{l.label}</Text>
           </Pressable>
         );
       })}

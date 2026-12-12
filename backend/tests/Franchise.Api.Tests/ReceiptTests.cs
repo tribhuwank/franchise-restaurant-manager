@@ -25,6 +25,7 @@ public class ReceiptTextTests
         Assert.Equal("PAN", r.TaxRegistrationLabel);
         Assert.Equal("11 Dec 2026, 11:45", r.LocalTime); // UTC+5:45
         Assert.Contains("Total NPR", r.Text);
+        Assert.StartsWith("NEPALI GRAINS", r.Text.TrimStart());
         Assert.Contains("PAN: 123456789", r.Text);
         Assert.DoesNotContain("Subtotal", r.Text);
     }

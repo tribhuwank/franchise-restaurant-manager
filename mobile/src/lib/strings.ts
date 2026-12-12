@@ -45,7 +45,6 @@ const T: Record<string, [string, string]> = {
   'Other phones signed in as you will be signed out.': ['तपाईंको नामबाट खोलिएका अरू फोनहरूबाट लगआउट हुनेछ।', 'आपके नाम से खुले बाकी फ़ोन साइन आउट हो जाएँगे।'],
 
   // Sign in and passwords
-  'Franchise manager': ['फ्रेन्चाइज म्यानेजर', 'फ्रैंचाइज़ मैनेजर'],
   'Sign in': ['साइन इन', 'साइन इन'],
   'Signing in…': ['साइन इन हुँदैछ…', 'साइन इन हो रहा है…'],
   'Username': ['प्रयोगकर्ता नाम', 'यूज़रनेम'],

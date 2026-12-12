@@ -86,6 +86,7 @@ public static class Invoices
         string Pct(decimal r) => $"{r * 100:0.##}%";
 
         if (d.Status == InvoiceStatus.Cancelled) Center("*** CANCELLED ***");
+        Center(Brand.Name.ToUpperInvariant());
         Center(d.Title.ToUpperInvariant());
         if (d.PrintCount > 1) Center($"COPY OF ORIGINAL - {d.PrintCount - 1}");
         Center(d.SellerName);

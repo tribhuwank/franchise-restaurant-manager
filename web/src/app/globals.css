@@ -1,9 +1,10 @@
 :root { color-scheme: light dark; --bg: light-dark(#fff, #140c0a); --ink: light-dark(#1d1410, #f5ece8); --mute: light-dark(#6d5d57, #b9a8a1);
-  --red: #d63a1f; --soft: light-dark(#fbeee9, #241512); --line: light-dark(#ecdcd6, #3a2420); --ok: light-dark(#137a4b, #5fd39b); --bad: light-dark(#c0261a, #ff7a6b); }
+  --red: light-dark(#8a3d14, #a8541f); --soft: light-dark(#f8f1e4, #241512); --line: light-dark(#e8dccb, #3a2420); --ok: light-dark(#137a4b, #5fd39b); --bad: light-dark(#c0261a, #ff7a6b); }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
 header { background: var(--red); color: #fff; padding: 14px max(4vw, 16px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
-header strong { font-size: 20px; }
+header strong { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+header strong img { width: 40px; height: 40px; border-radius: 8px; background: #f8f4eb; }
 header nav { display: flex; gap: 16px; }
 header a { color: #fff; font-weight: 600; text-decoration: none; }
 main { padding: 24px max(4vw, 16px) 48px; max-width: 1240px; margin: 0 auto; }
@@ -31,7 +32,7 @@ button { font: inherit; min-height: 40px; padding: 0 14px; border: 0; border-rad
 .pri { background: var(--red); color: #fff; min-height: 44px; }
 .who { text-align: right; color: var(--mute); margin: 0 0 8px; }
 .who button { min-height: 32px; padding: 0 10px; }
-.linkish { background: none; padding: 0; min-height: 0; color: var(--red); text-decoration: underline; }
+.linkish { background: none; padding: 0; min-height: 0; color: light-dark(#8a3d14, #e0a070); text-decoration: underline; }
 .code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 20px; }
