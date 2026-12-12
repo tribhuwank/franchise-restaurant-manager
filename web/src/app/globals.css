@@ -5,7 +5,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 syste
 header { background: var(--red); color: #fff; padding: 14px max(4vw, 16px); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
 header strong { font-size: 20px; display: flex; align-items: center; gap: 10px; }
 header strong img { width: 40px; height: 40px; border-radius: 8px; background: #f8f4eb; }
-header nav { display: flex; gap: 16px; }
+header nav { display: flex; flex-wrap: wrap; gap: 6px 16px; } header nav a { white-space: nowrap; }
 header a { color: #fff; font-weight: 600; text-decoration: none; }
 main { padding: 24px max(4vw, 16px) 48px; max-width: 1240px; margin: 0 auto; }
 h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.1; margin: 0 0 8px; }
@@ -87,3 +87,8 @@ button:disabled { opacity: .5; cursor: default; }
 .heat-h { font-size: 12px; color: var(--mute); text-align: left; } .heat-d { font-size: 13px; color: var(--mute); }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
 .card-lite { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.ops-items { display: grid; gap: 10px; }
+.ops-item { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; }
+.ops-item.failed { border-color: var(--bad); }
+.ops-controls { display: flex; gap: 8px; align-items: center; }
+.ops-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block; }

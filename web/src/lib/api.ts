@@ -46,6 +46,20 @@ export async function download(path: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Sends one file as multipart form data with the signed-in user's token. */
+export async function upload<T>(path: string, file: Blob, name = "photo.jpg"): Promise<T> {
+  const token = session.get()?.token;
+  const form = new FormData();
+  form.append("file", file, name);
+  const res = await fetch(API_URL + path, { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { const b = await res.json(); msg = (b.errors ? Object.values(b.errors as Record<string, string[]>).flat()[0] : null) ?? b.detail ?? b.title ?? msg; } catch { /* not JSON */ }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const token = session.get()?.token;
   const res = await fetch(API_URL + path, {

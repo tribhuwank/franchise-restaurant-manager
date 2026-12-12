@@ -58,6 +58,13 @@
         {
           "color": "#8A3D14"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Nepali Grains uses the camera for checklist and audit photos.",
+          "photosPermission": "Nepali Grains attaches photos to checklists and audits."
+        }
       ]
     ],
     "experiments": {

@@ -899,3 +899,60 @@ public class WaitEntry
     public int? TableId { get; set; }
     public int? TabId { get; set; }
 }
+
+public enum OpsKind { Daily, Audit, Onboarding }
+
+/// <summary>A checklist head office writes once: opening, closing, a hygiene audit, or the steps to open a new outlet.</summary>
+public class OpsTemplate
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public OpsKind Kind { get; set; }
+    /// <summary>NP or IN, or null for every outlet.</summary>
+    public string? CountryCode { get; set; }
+    /// <summary>The items as JSON: [{ "text", "photo", "critical" }].</summary>
+    public required string Items { get; set; }
+    public bool Active { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>One filling-in of a checklist at an outlet. Items are copied in, so later edits to the template don't change history.</summary>
+public class OpsRun
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int TemplateId { get; set; }
+    public required string Name { get; set; }
+    public OpsKind Kind { get; set; }
+    /// <summary>The outlet's local date (for daily checklists; the start date otherwise).</summary>
+    public DateOnly Date { get; set; }
+    /// <summary>The items and answers as JSON: [{ "text", "photo", "critical", "ok", "note", "photoFile", "by", "at" }].</summary>
+    public required string Items { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public int StartedByUserId { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+    public int? CompletedByUserId { get; set; }
+    /// <summary>Share of items passed, 0 to 1, once complete.</summary>
+    public decimal? Score { get; set; }
+    public int CriticalFails { get; set; }
+}
+
+public enum OpsActionStatus { Open, Done }
+
+/// <summary>Something a checklist or audit found wrong, for the outlet to put right by a date.</summary>
+public class OpsAction
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int RunId { get; set; }
+    public required string Text { get; set; }
+    public string? Note { get; set; }
+    public bool Critical { get; set; }
+    public DateOnly Due { get; set; }
+    public OpsActionStatus Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DoneAt { get; set; }
+    public int? DoneByUserId { get; set; }
+    public string? DoneNote { get; set; }
+    public string? DonePhoto { get; set; }
+}

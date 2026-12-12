@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 // Thin client for the Franchise API. Set EXPO_PUBLIC_API_URL to the API's address
 // (for a phone on the same Wi-Fi, use your computer's LAN IP, not localhost).
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
@@ -50,6 +51,13 @@ export type BookingSettings = { bookings: boolean; hours: string; maxParty: numb
 export type BookingDay = { date: string; bookings: Booking[]; waiting: WaitEntry[]; settings: BookingSettings };
 export type OutletInsight = { outletId: number; currency: string; forecast: { date: string; weekday: string; sales: number | null; low: number | null; high: number | null; weeks: number }[];
   nextWeekInr: number | null; prepFor: string; prep: { menuItemId: number; name: string; quantity: number }[]; worstDish?: string | null };
+export type OpsItem = { index: number; text: string; photo: boolean; critical: boolean; ok: boolean | null; note: string | null; photoUrl: string | null; by: string | null };
+export type OpsRun = { id: number; templateId: number; name: string; kind: string; date: string; completedAt: string | null; score: number | null; criticalFails: number;
+  answered: number; total: number; items: OpsItem[] };
+export type OpsSummary = { id: number; templateId: number; name: string; kind: string; date: string; completedAt: string | null; score: number | null; criticalFails: number; answered: number; total: number };
+export type OpsAction = { id: number; text: string; note: string | null; critical: boolean; due: string; overdue: boolean; status: string; donePhotoUrl: string | null };
+export type OutletOps = { date: string; daily: { template: { id: number; name: string }; run: OpsSummary | null }[]; audits: OpsSummary[]; onboarding: OpsSummary | null; actions: OpsAction[] };
+export type Photo = { uri: string; mimeType?: string | null; fileName?: string | null };
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null;
@@ -208,6 +216,23 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+/** Sends a photo as multipart form data. On the web the picker gives a blob: URL; on phones a file URI. */
+async function upload<T>(path: string, photo: Photo): Promise<T> {
+  const form = new FormData();
+  const type = photo.mimeType ?? 'image/jpeg';
+  const name = photo.fileName ?? `photo.${type.split('/')[1] ?? 'jpg'}`;
+  if (Platform.OS === 'web') form.append('file', await (await fetch(photo.uri)).blob(), name);
+  else form.append('file', { uri: photo.uri, name, type } as unknown as Blob);
+  const res = await fetch(API_URL + path, { method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (res.status === 401 && token) onUnauthorized?.();
+  if (!res.ok) {
+    let msg = `${res.status}`;
+    try { const b = await res.json(); msg = (b.errors ? Object.values(b.errors as Record<string, string[]>).flat()[0] : null) ?? b.detail ?? b.title ?? msg; } catch { /* not JSON */ }
+    throw new ApiError(msg, res.status);
+  }
+  return res.json();
+}
+
 const post = <T,>(path: string, body?: unknown) => call<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
@@ -290,6 +315,15 @@ export const api = {
   setBookingSettings: (outletId: number, b: { bookings: boolean; hours: string | null; maxParty: number | null }) =>
     call<BookingSettings>(`/api/outlets/${outletId}/booking-settings`, { method: 'PUT', body: JSON.stringify(b) }),
   insights: () => call<{ outlets: OutletInsight[]; worst: { name: string; quantity: number }[] }>(`/api/insights`),
+  ops: (outletId: number) => call<OutletOps>(`/api/outlets/${outletId}/ops`),
+  startOps: (outletId: number, templateId: number) => post<OpsRun>(`/api/outlets/${outletId}/ops/runs`, { templateId }),
+  opsRun: (outletId: number, runId: number) => call<OpsRun>(`/api/outlets/${outletId}/ops/runs/${runId}`),
+  answerOps: (outletId: number, runId: number, index: number, ok: boolean | null, note: string | null) =>
+    call<OpsRun>(`/api/outlets/${outletId}/ops/runs/${runId}/items/${index}`, { method: 'PUT', body: JSON.stringify({ ok, note }) }),
+  opsPhoto: (outletId: number, runId: number, index: number, photo: Photo) => upload<OpsRun>(`/api/outlets/${outletId}/ops/runs/${runId}/items/${index}/photo`, photo),
+  finishOps: (outletId: number, runId: number) => post<OpsRun>(`/api/outlets/${outletId}/ops/runs/${runId}/complete`),
+  actionPhoto: (outletId: number, id: number, photo: Photo) => upload<OpsAction>(`/api/outlets/${outletId}/ops/actions/${id}/photo`, photo),
+  actionDone: (outletId: number, id: number, note: string) => post<OpsAction>(`/api/outlets/${outletId}/ops/actions/${id}/done`, { note }),
   callDone: (outletId: number, tableId: number) => post<void>(`/api/outlets/${outletId}/tables/${tableId}/call/done`),
   qrOrdering: (outletId: number) => call<{ qrOrdering: boolean }>(`/api/outlets/${outletId}/table-qr`),
   setQrOrdering: (outletId: number, on: boolean) => call<unknown>(`/api/outlets/${outletId}/qr-ordering`, { method: 'PUT', body: JSON.stringify({ on }) }),

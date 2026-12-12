@@ -375,3 +375,11 @@ All alert channels are free and open source; nothing needs a paid account.
 - **Owner dashboard** on the HQ website (`/insights`, also `GET /api/insights?days=28`): sales, orders and average ticket against the period before; outlets side by side with food rating, top dish and busiest hour; best sellers, slowest dishes (including ones nobody ordered) and dishes whose food cost is over 30% of the price before tax; a weekday-by-hour heatmap of orders; and what to prep tomorrow at each outlet.
 - **Forecast:** the next seven days for each outlet, from the same weekday over the last eight weeks, recent weeks counted more, with the lowest and highest of those weeks as a range. Days before an outlet's first sale don't count, so new outlets show nothing until they have history. It's a simple, explainable method, not machine learning; it'll miss festivals and one-off events.
 - Managers see their own outlet's forecast and prep list on the phone's Sales tab.
+
+## Franchise operations
+
+- **Daily checklists** (opening and closing) sit at the top of the phone's Rota tab. Anyone at the outlet ticks items Yes or No, adds a note when something's wrong, and takes a photo where the list asks for proof (fridge temperatures, the shop front). A list finishes only when every item is answered.
+- **Audits** are head office's: start one from **Operations** on the HQ website for an outlet, fill it in on a tablet during the visit (with the camera), and it's scored. Each failed item becomes an action for the outlet: critical ones due the next day and needing a photo to close, others within a week.
+- **New outlet onboarding**: head office starts the onboarding list for a new outlet; head office and the outlet manager tick steps off (licences, fit-out, staff, training, trial run, opening day).
+- **Operations** on the HQ website shows every outlet today: checklists done or missing, last audit score, open and overdue actions, onboarding progress. Head office edits the lists there; the four starting lists are general guesses to change to your own standards and local rules (e.g. FSSAI in India, DFTQC in Nepal).
+- Photos are saved under `Storage:LocalPath` with random names and served from `/api/ops/photos/{file}`.
