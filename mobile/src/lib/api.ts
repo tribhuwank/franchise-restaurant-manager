@@ -32,6 +32,8 @@ export type Discount = {
 };
 export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean; marketingOptIn?: boolean };
 /** Offer and loyalty fields sent with an order or a table bill. */
+export type WalletEntry = { kind: 'TopUp' | 'Spent' | 'Refund' | 'Cashback' | 'Adjustment'; amount: number; balanceAfter: number; outlet: string | null; orderNumber: number | null; method: string | null; note: string | null; at: string };
+export type Wallet = { customerId: number; phone: string; name: string | null; currency: string; balance: number; maxBalance: number; texted: boolean; entries: WalletEntry[] };
 export type GiftCard = { id: number; code: string; currency: string; value: number; balance: number; status: string; soldAt: string; recipientName: string | null;
   expiresOn: string | null; texted: boolean; slip: string; entries: { kind: string; amount: number; outlet: string; orderNumber: number | null; at: string }[] };
 export type OfferFields = { discountId?: number; customerPhone?: string; customerName?: string; redeemPoints?: number };
@@ -295,8 +297,8 @@ export const api = {
   invoice: (outletId: number, orderId: number) => call<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`),
   orders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders`),
   refunds: (outletId: number, orderId: number) => call<RefundSummary>(`/api/outlets/${outletId}/orders/${orderId}/refunds`),
-  refund: (outletId: number, orderId: number, amount: number | null, reason: string) =>
-    post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason }),
+  refund: (outletId: number, orderId: number, amount: number | null, reason: string, toWallet = false) =>
+    post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason, toWallet }),
   sales: (outletId: number, from: string, to: string) => call<SalesSummary>(`/api/reports/sales?outletId=${outletId}&from=${from}&to=${to}&groupBy=Day`),
   rota: (outletId: number, week?: string) => call<Rota>(`/api/outlets/${outletId}/rota${week ? `?week=${week}` : ''}`),
   addShift: (outletId: number, s: ShiftInput) => post<{ id: number }>(`/api/outlets/${outletId}/rota/shifts`, s),
@@ -345,6 +347,10 @@ export const api = {
   setMarketing: (outletId: number, customerId: number, optIn: boolean) => call<Customer>(`/api/outlets/${outletId}/customers/${customerId}/marketing`, { method: 'PUT', body: JSON.stringify({ optIn }) }),
   sellGiftCard: (outletId: number, body: { amount: number; paymentMethod: string; buyerName?: string; recipientName?: string; recipientPhone?: string; message?: string }) =>
     post<GiftCard>(`/api/outlets/${outletId}/gift-cards`, body),
+  wallet: (outletId: number, customerId: number) => call<Wallet>(`/api/outlets/${outletId}/wallet/${customerId}`),
+  topUpWallet: (outletId: number, customerId: number, amount: number, paymentMethod: string) =>
+    post<Wallet>(`/api/outlets/${outletId}/wallet/${customerId}/top-up`, { amount, paymentMethod }),
+  walletCode: (outletId: number, customerId: number) => post<{ sent: boolean; phone: string; validMinutes: number }>(`/api/outlets/${outletId}/wallet/${customerId}/code`),
   giftCard: (outletId: number, code: string) => call<GiftCard>(`/api/outlets/${outletId}/gift-cards/${encodeURIComponent(code.trim())}`),
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),

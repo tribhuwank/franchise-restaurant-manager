@@ -398,3 +398,18 @@ Every outlet keeps its own book in its currency and head office keeps one in rup
 
 - **Gift cards**: sold at the till (POS, "Sell a gift card") for 100 up to a cap per card (placeholders: NPR 25,000, INR 10,000), with an optional text of the code to the recipient through the outlet's SMS gateway and a printable slip. Spent as the "Gift card" payment method on a bill it fully covers, at any outlet in the same country (online only). Refunds go back on the card. A manager can cancel an unused card, giving the money back the way it was paid. Customers check the balance at `/gift/<code>`. `GiftCards:ExpiryMonths` sets an expiry (none by default). In the books, money for unspent cards sits in 2500 (a liability); spending a card is a sale paid from 2500, with tax charged then.
 - **Campaigns** (HQ web **Campaigns**): texts to loyalty members who said yes to offers at the till (`MarketingOptIn`, off by default), filtered by country, outlet, points and days away, with optional bonus points. Each member is texted from the gateway phone of the outlet they last ate at, a few per minute (`Campaigns:PerMinute`), and every text ends with a stop link (`/stop/<token>`). In India, bulk promotional SMS from an ordinary SIM may conflict with TRAI's DLT rules; check before large sends.
+
+## Nepali Grains wallet
+
+A closed-loop balance on a loyalty member's phone number. It can only be spent at Nepali Grains outlets in the same country: no cash-out and no sending to other people. Confirm the RBI (India) and NRB (Nepal) position on closed-system prepaid instruments with an accountant or lawyer before launch.
+
+- **Top up at the till** (POS, find the member, "Wallet & top-up"): from 100 up to a cap per wallet (placeholders: NPR 25,000, INR 10,000), paid by any of the country's methods. Staff take the money first. The member gets a text when the outlet's SMS gateway is on.
+- **Pay from it** on a bill it fully covers:
+  - at the till: "Text code" sends a 6-digit code to the member's phone (10 minutes, 5 tries); the cashier types it in. Needs the outlet's SMS gateway.
+  - at the table (QR page): the guest enters their number, gets the code and pays the whole bill.
+  - online: signed in to their own account with the same number.
+  Wallets need the till to be online.
+- **Refunds** on a wallet bill go back into the wallet. A manager can also refund any member's bill into their wallet instead of cash ("Put it in the member's wallet instead").
+- **Cashback**: `Wallet:CashbackPercent` (0 by default, at most 20) pays a share of each wallet bill back in.
+- **History**: the member sees their balance and history on the website account page; head office sees every wallet on HQ web **Wallets**.
+- **Books**: top-ups credit 2510 "Wallet balances owed to members" (a liability); spending is a sale paid from 2510; cashback is a cost (6120). Each outlet's books show what was topped up or spent there, so a wallet topped up in one outlet and spent in another needs settling between them (as with gift cards).

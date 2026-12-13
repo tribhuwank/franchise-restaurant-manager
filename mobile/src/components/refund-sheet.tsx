@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Btn } from '@/components/screen';
 import { api, money, type Order, type Refund, type RefundSummary } from '@/lib/api';
 import { printText } from '@/lib/print';
@@ -17,6 +17,9 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Refund | null>(null);
+  // A loyalty member can take the refund into their Nepali Grains wallet instead (wallet bills always go back there).
+  const canWallet = order.customerId != null && order.paymentMethod !== 'Wallet' && order.paymentMethod !== 'GiftCard';
+  const [toWallet, setToWallet] = useState(false);
 
   const load = () => api.refunds(order.outletId, order.id).then(setSum).catch(e => setError(e.message));
   useEffect(() => { load(); }, [order.outletId, order.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -28,7 +31,7 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
     setBusy(true);
     setError(null);
     try {
-      const r = await api.refund(order.outletId, order.id, n, reason.trim());
+      const r = await api.refund(order.outletId, order.id, n, reason.trim(), canWallet && toWallet);
       setDone(r);
       setAmount('');
       await load();
@@ -53,6 +56,10 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
           <>
             <TextInput style={[s.input, { borderColor: c.line, color: c.ink }]} placeholder="Reason (required)" placeholderTextColor={c.mute}
               value={reason} onChangeText={setReason} accessibilityLabel="Reason" />
+            {canWallet && <View style={s.row}>
+              <Switch value={toWallet} onValueChange={setToWallet} accessibilityLabel="Refund into the member's wallet" />
+              <Text style={{ color: c.ink, flex: 1 }}>Put it in the member's Nepali Grains wallet instead</Text>
+            </View>}
             <Btn primary label={`Refund all ${money(sum.left, sum.currency)}`} disabled={busy} onPress={() => submit(true)} />
             <View style={s.row}>
               <TextInput style={[s.input, { flex: 1, borderColor: c.line, color: c.ink }]} placeholder="Part amount" placeholderTextColor={c.mute}

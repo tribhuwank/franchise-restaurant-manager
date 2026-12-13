@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { customerToken, remembered, rupees, shop, type Account, type PastOrder } from "@/lib/shop";
+import { customerToken, remembered, rupees, shop, type Account, type PastOrder, type ShopWallet } from "@/lib/shop";
 
 type Mode = "signin" | "register";
+const WALLET: Record<string, string> = { TopUp: "Top-up", Spent: "Paid", Refund: "Refund", Cashback: "Cashback", Adjustment: "Adjustment" };
 const STATUS: Record<string, string> = { AwaitingPayment: "Waiting for payment", New: "Received", Preparing: "Cooking", Ready: "Ready", Served: "Done", Cancelled: "Cancelled" };
 
 /** Sign in or sign up, then saved addresses and past orders with reorder. */
@@ -12,6 +13,7 @@ export default function AccountPage() {
   const router = useRouter();
   const [me, setMe] = useState<Account | null | undefined>(undefined);
   const [orders, setOrders] = useState<PastOrder[]>([]);
+  const [wallet, setWallet] = useState<ShopWallet | null>(null);
   const [mode, setMode] = useState<Mode>("signin");
   const [form, setForm] = useState({ countryCode: "NP", phone: "", name: "", password: "" });
   const [addr, setAddr] = useState({ label: "Home", address: "", note: "" });
@@ -22,6 +24,7 @@ export default function AccountPage() {
   const load = useCallback(() => {
     if (!customerToken.get()) { Promise.resolve().then(() => setMe(null)); return; }
     shop<Account>("/account").then(a => { setMe(a); return shop<PastOrder[]>("/account/orders"); }).then(setOrders).catch(() => setMe(null));
+    shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => setWallet(null));
   }, []);
   useEffect(load, [load]);
 
@@ -79,6 +82,24 @@ export default function AccountPage() {
       <p className="muted">{me.phone} · <button className="chip" onClick={signOut}>Sign out</button></p>
       {error && <p className="err" role="alert">{error}</p>}
       {note && <p className="muted" role="status">{note}</p>}
+
+      {wallet && <>
+        <div className="gift-card wallet-card">
+          <span>Nepali Grains wallet</span>
+          <b>{rupees(wallet.balance, wallet.currency)}</b>
+          <small>Top up at any of our restaurants in cash or by {wallet.currency === "NPR" ? "eSewa, Khalti or Fonepay" : "UPI"}. Pay with it when you order here, at the table or at the till.</small>
+        </div>
+        {wallet.entries.length > 0 && <div className="card rows" style={{ marginTop: 12 }}>
+          {wallet.entries.slice(0, 10).map((e, i) => (
+            <div key={i} className="row">
+              <span>{WALLET[e.kind] ?? e.kind}{e.orderNumber ? ` · bill #${e.orderNumber}` : ""}{e.outlet ? ` · ${e.outlet}` : ""}
+                <span className="muted"> · {new Date(e.at).toLocaleDateString([], { day: "numeric", month: "short" })}</span></span>
+              <span style={{ whiteSpace: "nowrap" }}>{e.amount > 0 ? "+" : "−"}{rupees(Math.abs(e.amount), wallet.currency)}</span>
+            </div>
+          ))}
+        </div>}
+        <p className="muted" style={{ fontSize: 13 }}>Wallet money can only be spent at Nepali Grains. It can&apos;t be cashed out or sent to someone else.</p>
+      </>}
 
       <h2>Your orders</h2>
       {orders.length === 0 && <p className="muted">No orders yet. <Link href="/order">Order now</Link></p>}

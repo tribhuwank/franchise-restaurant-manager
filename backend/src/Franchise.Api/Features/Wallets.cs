@@ -192,6 +192,9 @@ public static class Wallets
             return Results.Ok(new { summary = rows, wallets = top });
         });
 
+        hq.MapGet("/{customerId:int}", async (int customerId, AppDb db) =>
+            await db.Customers.FindAsync(customerId) is { } c ? Results.Ok(await DtoAsync(db, c)) : Results.NotFound());
+
         // The signed-in customer's own wallet on the website.
         app.MapGet("/api/shop/account/wallet", async (HttpContext http, AppDb db, TimeProvider clock) =>
         {

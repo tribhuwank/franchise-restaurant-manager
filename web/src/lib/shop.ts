@@ -67,7 +67,7 @@ export const rupees = (n: number, currency: string) =>
   `${currency === "INR" ? "₹" : "Rs"} ${n.toLocaleString(currency === "INR" ? "en-IN" : "en-IN", { maximumFractionDigits: 2 })}`;
 
 export const methodLabel = (m: string, delivery: boolean) =>
-  m === "Cash" ? (delivery ? "Cash on delivery" : "Pay at the counter") : m === "UPI" ? "UPI (GPay, PhonePe, Paytm)" : m;
+  m === "Cash" ? (delivery ? "Cash on delivery" : "Pay at the counter") : m === "UPI" ? "UPI (GPay, PhonePe, Paytm)" : m === "Wallet" ? "Nepali Grains wallet" : m;
 
 /** Remembered on this phone so a returning customer doesn't type it all again. */
 export const remembered = {
@@ -94,3 +94,6 @@ export async function notifyMe(code: string, publicKey: string): Promise<"on" | 
   await shop(`/track/${code}/subscribe`, { method: "POST", body: { endpoint: json.endpoint, keys: json.keys } });
   return "on";
 }
+
+export type ShopWallet = { currency: string; balance: number; maxBalance: number;
+  entries: { kind: string; amount: number; balanceAfter: number; outlet: string | null; orderNumber: number | null; method: string | null; at: string }[] };

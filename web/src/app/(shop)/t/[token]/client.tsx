@@ -28,6 +28,8 @@ export default function TablePage() {
   const [view, setView] = useState<"menu" | "bill">("menu");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Paying from a Nepali Grains wallet: the guest's number, then the code texted to it.
+  const [wallet, setWallet] = useState<{ phone: string; code: string; sent: string | null } | null>(null);
 
   const paying = t?.bills.some(b => b.status === "AwaitingPayment") ?? false;
   const load = useCallback(async () => {
@@ -130,11 +132,35 @@ export default function TablePage() {
             {t.taxMode === "Inclusive" && <span className="muted">Includes {t.taxName} of {money(t.tax)}</span>}
             {!awaiting && t.payMethods.length > 0 && <>
               <span className="muted" style={{ marginTop: 8 }}>Pay from your phone, or pay our staff with cash or card.</span>
-              {t.payMethods.map(m => (
+              {t.payMethods.filter(m => m !== "Wallet").map(m => (
                 <button key={m} className="go" disabled={busy !== null} onClick={() => act("pay", "/pay", { method: m })}>
                   <span>{busy === "pay" ? "Starting…" : `Pay with ${methodLabel(m, false)}`}</span><span>{money(t.total)}</span>
                 </button>
               ))}
+              {t.payMethods.includes("Wallet") && !wallet && <button className="go" disabled={busy !== null} onClick={() => setWallet({ phone: "", code: "", sent: null })}>
+                <span>Pay from my Nepali Grains wallet</span><span>{money(t.total)}</span>
+              </button>}
+              {wallet && <div className="card rows wallet-pay">
+                <b>Nepali Grains wallet</b>
+                <label className="field">Your mobile number
+                  <input inputMode="tel" value={wallet.phone} onChange={e => setWallet({ ...wallet, phone: e.target.value, sent: null })} /></label>
+                {!wallet.sent && <button className="chip on" disabled={busy !== null || wallet.phone.replace(/\D/g, "").length < 10} onClick={async () => {
+                  setBusy("code"); setError(null);
+                  try { const r = await shop<{ phone: string; validMinutes: number }>(`/table/${token}/wallet-code`, { method: "POST", body: { phone: wallet.phone } });
+                    setWallet({ ...wallet, sent: `If ${r.phone} has a wallet, we've texted it a code. It works for ${r.validMinutes} minutes.` }); }
+                  catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
+                }}>{busy === "code" ? "Sending…" : "Text me a code"}</button>}
+                {wallet.sent && <>
+                  <span className="muted">{wallet.sent}</span>
+                  <label className="field">Code
+                    <input inputMode="numeric" maxLength={6} value={wallet.code} onChange={e => setWallet({ ...wallet, code: e.target.value })} /></label>
+                  <button className="go" disabled={busy !== null || wallet.code.length !== 6}
+                    onClick={async () => { if (await act("pay", "/pay", { method: "Wallet", phone: wallet.phone, code: wallet.code }, "Paid from your wallet. Thank you!")) setWallet(null); }}>
+                    <span>{busy === "pay" ? "Paying…" : "Pay from wallet"}</span><span>{money(t.total)}</span>
+                  </button>
+                </>}
+                <button className="chip" onClick={() => setWallet(null)}>Cancel</button>
+              </div>}
             </>}
           </div>
         )}

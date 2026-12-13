@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@/components/live-map";
 import { Dish3D } from "@/components/dish-3d";
 import { API_URL } from "@/lib/api";
-import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type Track } from "@/lib/shop";
+import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type ShopWallet, type Track } from "@/lib/shop";
 
 type Basket = Record<number, number>;
 type Contact = { name: string; phone: string; address: string; note: string };
@@ -27,6 +27,7 @@ export default function OrderPage() {
   const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const [wallet, setWallet] = useState<ShopWallet | null>(null);
   const [saveAddress, setSaveAddress] = useState(false);
   const [tip, setTip] = useState(0);
   const [viewing, setViewing] = useState<ShopItem | null>(null);
@@ -55,6 +56,7 @@ export default function OrderPage() {
         if (a.countryCode !== o.countryCode) return;
         setAccount(a);
         setContact(c => ({ ...c, name: a.name, phone: a.phone }));
+        shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => {});
       }).catch(() => {});
     }).catch(e => setError(e.message));
   }, [outletId]);
@@ -269,6 +271,15 @@ export default function OrderPage() {
           <span>{methodLabel(m, delivery)}</span>
         </label>
       ))}
+      {wallet && wallet.balance > 0 && (() => {
+        const due = quote ? quote.total + (delivery ? tip : 0) : 0;
+        const short = quote !== null && wallet.balance < due;
+        return <label className={`radio ${pay === "Wallet" ? "on" : ""}`}>
+          <input type="radio" name="pay" checked={pay === "Wallet"} disabled={short} onChange={() => setPay("Wallet")} style={{ width: "auto", minHeight: 0 }} />
+          <span>Nepali Grains wallet · {rupees(wallet.balance, wallet.currency)} left{short ? " (not enough for this order)" : ""}</span>
+        </label>;
+      })()}
+      {pay === "Wallet" && account && contact.phone.replace(/\D/g, "").slice(-10) !== account.phone && <p className="err">Use your account&apos;s number ({account.phone}) to pay from your wallet.</p>}
 
       <h2>Bill</h2>
       <div className="card rows">

@@ -5,6 +5,7 @@ import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { GiftCardSheet } from '@/components/gift-card-sheet';
+import { WalletSheet } from '@/components/wallet-sheet';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
 import { shortCode, useOutbox } from '@/lib/outbox';
@@ -39,6 +40,11 @@ function PosScreen() {
   const [giftCode, setGiftCode] = useState('');
   const [giftInfo, setGiftInfo] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
+  // The member's Nepali Grains wallet: its balance, and the code texted to them to pay from it.
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletCode, setWalletCode] = useState('');
+  const [walletInfo, setWalletInfo] = useState<string | null>(null);
+  const [walletOpen, setWalletOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
@@ -75,6 +81,14 @@ function PosScreen() {
   const offline = net.isConnected === false || !outbox.online;
   useEffect(() => { if (offline && !IMMEDIATE.includes(pay)) setPay('Cash'); }, [offline, pay]);
   const gift = pay === 'GiftCard';
+  const wallet = pay === 'Wallet';
+  const memberId = offer.member?.id;
+  useEffect(() => {
+    setWalletBalance(null); setWalletCode(''); setWalletInfo(null);
+    if (!outlet || !memberId || offline) return;
+    api.wallet(outlet.id, memberId).then(w => setWalletBalance(w.balance)).catch(() => {});
+  }, [outlet, memberId, offline]);
+  useEffect(() => { if (wallet && (!memberId || offline)) setPay('Cash'); }, [wallet, memberId, offline]);
 
   useEffect(() => {
     if (!outlet) return;
@@ -137,11 +151,13 @@ function PosScreen() {
           ? { type: 'Delivery', paymentMethod: fromApp.code, channel: fromApp.code, channelOrderId: channelOrderId.trim(), lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) }
           : { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields,
               ...(gift ? { giftCardCode: giftCode.trim() } : {}),
+              ...(wallet ? { walletCode: walletCode.trim() } : {}),
               ...(own && zone ? { deliveryZoneId: zone.id, deliveryAddress: address.trim(), deliveryNote: directions.trim() || undefined } : {}) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
       setCart({});
       setOffer(emptyOffer);
       if (gift) { setGiftCode(''); setGiftInfo(null); setPay('Cash'); }
+      if (wallet) { setWalletCode(''); setWalletInfo(null); setPay('Cash'); }
       setChannelOrderId('');
       if (own) { setAddress(''); setDirections(''); setZoneId(null); }
       if (tabId) {
@@ -266,7 +282,21 @@ function PosScreen() {
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {outlet.paymentMethods.map(p => <Seg key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
             <Seg label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
+            {offer.member && !offline && <Seg label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
           </View>
+          {offer.member && !offline && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
+            <Text style={{ color: c.mute, flex: 1 }}>{walletBalance === null ? t('Nepali Grains wallet') : t('Wallet: {amount}', { amount: money(walletBalance, outlet.currency) })}</Text>
+            <Btn small label={t('Wallet & top-up')} onPress={() => setWalletOpen(true)} />
+          </View>}
+          {wallet && offer.member && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
+            <Btn small label={t('Text code')} onPress={() => api.walletCode(outlet.id, offer.member!.id)
+              .then(r => setWalletInfo(t('Code texted to {phone}. Ask the member for it.', { phone: r.phone })))
+              .catch(e => setWalletInfo(e instanceof Error ? e.message : String(e)))} />
+            <TextInput value={walletCode} onChangeText={setWalletCode} placeholder={t('Wallet code')} placeholderTextColor={c.mute}
+              keyboardType="number-pad" maxLength={6} accessibilityLabel="Wallet code"
+              style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
+          </View>}
+          {wallet && walletInfo && <Text style={{ color: c.mute, marginBottom: 8 }}>{walletInfo}</Text>}
           {gift && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <TextInput value={giftCode} onChangeText={v => { setGiftCode(v); setGiftInfo(null); }} placeholder={t('Gift card code')} placeholderTextColor={c.mute}
               autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Gift card code"
@@ -280,12 +310,13 @@ function PosScreen() {
         </>}
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label={t('Clear')} onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) || gift ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
-            disabled={!lines.length || busy || !deliveryReady || (gift && giftCode.trim().length < 16) || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
+          <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) || gift || wallet ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
+            disabled={!lines.length || busy || !deliveryReady || (gift && giftCode.trim().length < 16) || (wallet && walletCode.trim().length !== 6) || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       {!tabId && !fromApp && !offline && <View style={{ marginTop: 12 }}><Btn label={t('Sell a gift card')} onPress={() => setSelling(true)} /></View>}
       {selling && <GiftCardSheet outlet={outlet} onClose={() => setSelling(false)} />}
+      {walletOpen && offer.member && <WalletSheet outlet={outlet} member={offer.member} onClose={w => { setWalletOpen(false); if (w) setWalletBalance(w.balance); }} />}
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {
         setPaying(null);
         if (o.status === 'Cancelled') { setNote(t('Order #{n} cancelled.', { n: o.number })); return; }
