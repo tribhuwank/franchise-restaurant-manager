@@ -1,0 +1,28 @@
+# The customer website (ordering, tracking, bookings, gift cards). The only web app that runs a Node server.
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/ui/package.json packages/ui/
+COPY apps/home/package.json apps/home/
+COPY apps/sell/package.json apps/sell/
+COPY apps/menu/package.json apps/menu/
+COPY apps/money/package.json apps/money/
+COPY apps/people/package.json apps/people/
+COPY apps/growth/package.json apps/growth/
+COPY apps/admin/package.json apps/admin/
+COPY apps/shop/package.json apps/shop/
+RUN npm ci
+COPY . .
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1 STANDALONE=1
+RUN npm run build -w @ng/shop
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build /app/apps/shop/.next/standalone ./
+COPY --from=build /app/apps/shop/.next/static ./apps/shop/.next/static
+COPY --from=build /app/apps/shop/public ./apps/shop/public
+USER node
+EXPOSE 3000
+CMD ["node", "apps/shop/server.js"]

@@ -1,20 +1,26 @@
-# Head office website and the customer ordering site (one Next.js app).
+# Web gateway: the seven head office area apps, built into plain files and served by Caddy on port 3000.
+# Anything that isn't a head office page goes to the customer website (the "shop" service).
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY packages/ui/package.json packages/ui/
+COPY apps/home/package.json apps/home/
+COPY apps/sell/package.json apps/sell/
+COPY apps/menu/package.json apps/menu/
+COPY apps/money/package.json apps/money/
+COPY apps/people/package.json apps/people/
+COPY apps/growth/package.json apps/growth/
+COPY apps/admin/package.json apps/admin/
+COPY apps/shop/package.json apps/shop/
 RUN npm ci
 COPY . .
 # The API's public address is baked into the browser code at build time.
 ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1 STANDALONE=1
-RUN npm run build
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
+RUN node scripts/build.mjs home sell menu money people growth admin && node scripts/gateway.mjs /app/Caddyfile \
+ && mkdir /srv-out && for z in home sell menu money people growth admin; do cp -r apps/$z/out /srv-out/$z; done
 
-FROM node:22-alpine
-WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/public ./public
-USER node
+FROM caddy:2-alpine
+COPY --from=build /app/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /srv-out /srv
 EXPOSE 3000
-CMD ["node", "server.js"]

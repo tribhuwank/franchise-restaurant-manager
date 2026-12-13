@@ -1,13 +1,13 @@
 {
-  "name": "franchise-web",
+  "name": "nepaligrains-web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "test": "node --test src/lib/*.test.ts"
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "eslint apps packages",
+    "test": "node --test packages/ui/src/*.test.ts apps/shop/src/lib/*.test.ts scripts/*.test.mjs",
+    "caddyfile": "mkdir -p gateway && node scripts/gateway.mjs gateway/Caddyfile"
   },
   "dependencies": {
     "@fontsource-variable/josefin-sans": "^5.3.1",
@@ -28,5 +28,9 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "typescript": "^5"
-  }
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ]
 }

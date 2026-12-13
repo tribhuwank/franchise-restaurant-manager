@@ -1,0 +1,22 @@
+{
+  "name": "@ng/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared look, sign-in, navigation and API client for every Nepali Grains web app.",
+  "exports": {
+    "./globals.css": "./src/globals.css",
+    "./api": "./src/api.ts",
+    "./areas": "./src/areas.ts",
+    "./columns": "./src/columns.tsx",
+    "./dish-3d": "./src/dish-3d.tsx",
+    "./ean13": "./src/ean13.ts",
+    "./gate": "./src/gate.tsx",
+    "./icon": "./src/icon.tsx",
+    "./link": "./src/link.tsx",
+    "./live-map": "./src/live-map.tsx",
+    "./shell": "./src/shell.tsx",
+    "./zone-layout": "./src/zone-layout.tsx",
+    "./zone": "./src/zone.ts"
+  }
+}
