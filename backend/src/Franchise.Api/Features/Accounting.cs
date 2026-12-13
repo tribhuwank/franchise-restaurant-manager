@@ -306,6 +306,17 @@ public static class Accounting
             if (Make(ids, null, date, "kitchen", $"kitchen-hq:{d.Id}", $"{memo} to {outlets[d.OutletId].Name}", "INR", now, ("1300", inr, 0), ("4520", 0, inr)) is { } b) made.Add(b);
         }
 
+        var fees = await db.FranchiseLeads.Where(l => l.FeePaidAt != null && l.FranchiseFee != null
+            && !db.Journals.Any(j => j.SourceKey == "franchise-fee:" + l.Id.ToString())).ToListAsync(ct);
+        foreach (var l in fees)
+        {
+            var c = Countries.Get(l.CountryCode);
+            var fee = l.FranchiseFee!.Value;
+            var tax = R(fee * FranchiseSales.Defaults(l.CountryCode).FeeTaxRate);
+            if (Make(ids, null, Local(l.FeePaidAt!.Value, c), "franchise-fee", $"franchise-fee:{l.Id}", $"Franchise fee from {l.CompanyName ?? l.Name} ({l.City})", "INR", now,
+                ("1010", Billing.ToInr(c, fee + tax), 0), ("4510", 0, Billing.ToInr(c, fee)), ("2100", 0, Billing.ToInr(c, tax))) is { } j) made.Add(j);
+        }
+
         if (made.Count == 0) return 0;
         db.Journals.AddRange(made);
         try { await db.SaveChangesAsync(ct); }

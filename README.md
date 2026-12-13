@@ -426,3 +426,13 @@ A commissary per country that makes sauces, bases and doughs in batches and send
 - **Outlets** (phone, Stock tab) see what is on its way with batch codes and use-by dates and tap "Everything arrived" or enter what was short. A "Use soon" list shows kitchen items with two days or less left. When a kitchen exists in the country, a no-supplier order can only be received through the kitchen's delivery.
 - **Cost to outlets** is the kitchen's cost plus `Kitchen:MarkupPercent` (0 by default).
 - **Books**: goods in debit 5000 / credit 2000 in the HQ book; a received delivery is a purchase in the outlet's book owed to head office (5000 / 2400) and, in the HQ book, money owed by the outlet against 4520 "Central kitchen supplies to outlets".
+
+## Franchise sales
+
+HQ web **Franchise sales** tracks everyone who wants to open a Nepali Grains, from first enquiry to a running outlet.
+
+- **Enquiries** come from the website form at `/franchise` (linked from the order page) or are added by head office (phone, walk-in, referral, event). Asking again with the same number adds to the open lead instead of making a new one.
+- **Stages**: New enquiry → Contacted → Qualified → Applied → Approved → Agreement → Fit-out → Opened, or Lost (with a reason). Agreement needs the signing company and franchise fee; fit-out needs the signed date and the fee paid.
+- **Follow-ups**: each lead has an owner, a next step and a date; overdue ones are counted and filterable. Notes and every change are kept in the lead's history.
+- **Franchise fee**: recorded with a bank reference and date; head office's INR book gets Dr 1010 Bank, Cr 4510 fee income and Cr 2100 tax (13% VAT Nepal / 18% GST India, placeholders to confirm with an accountant).
+- **Open the outlet** (at fit-out) creates the outlet with the lead's royalty, marketing and monthly fee terms (starting values 6% / 2% / NPR 15,000 or INR 10,000 are placeholders), 8 tables, delivery areas, the country's stock list at zero and the onboarding checklist. Website orders, bookings and automatic reordering start off. Then add the manager on **Users**.

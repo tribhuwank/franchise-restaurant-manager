@@ -169,6 +169,7 @@ GiftCards.Map(app);
 Campaigns.Map(app);
 Wallets.Map(app);
 CentralKitchen.Map(app);
+FranchiseSales.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);

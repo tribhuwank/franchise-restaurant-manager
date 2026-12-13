@@ -1252,3 +1252,58 @@ public class KitchenGoodsIn
     public DateTimeOffset At { get; set; }
     public int? UserId { get; set; }
 }
+
+/// <summary>Where a prospective franchisee is on the road to opening an outlet. Lost can happen from any stage.</summary>
+public enum LeadStage { New, Contacted, Qualified, Applied, Approved, Agreement, FitOut, Opened, Lost }
+public enum LeadSource { Website, Referral, Event, WalkIn, Phone, Other }
+
+/// <summary>A person or company who asked about opening a Nepali Grains franchise.</summary>
+public class FranchiseLead
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public required string Phone { get; set; }
+    public string? Email { get; set; }
+    public required string CountryCode { get; set; }
+    /// <summary>Where they want to open.</summary>
+    public required string City { get; set; }
+    public string? Area { get; set; }
+    /// <summary>What they say they can invest, in their own words (for example "50-70 lakh").</summary>
+    public string? Investment { get; set; }
+    public string? Experience { get; set; }
+    public string? Message { get; set; }
+    public LeadSource Source { get; set; }
+    public LeadStage Stage { get; set; }
+    public string? LostReason { get; set; }
+    /// <summary>Head office user who looks after this lead.</summary>
+    public int? OwnerUserId { get; set; }
+    public string? NextStep { get; set; }
+    public DateOnly? NextStepDue { get; set; }
+    /// <summary>Company that will sign the agreement and run the outlet.</summary>
+    public string? CompanyName { get; set; }
+    /// <summary>One-time franchise fee before tax, in the country's currency.</summary>
+    public decimal? FranchiseFee { get; set; }
+    public DateTimeOffset? FeePaidAt { get; set; }
+    public string? FeeReference { get; set; }
+    /// <summary>Terms that go into the outlet's franchise agreement when it opens. Null means the starting values.</summary>
+    public decimal? RoyaltyRate { get; set; }
+    public decimal? MarketingRate { get; set; }
+    public decimal? MonthlyFee { get; set; }
+    public DateOnly? AgreementSignedOn { get; set; }
+    public DateOnly? TargetOpenDate { get; set; }
+    public int? OutletId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset StageChangedAt { get; set; }
+    public List<FranchiseLeadEvent> Events { get; set; } = [];
+}
+
+/// <summary>A note, call or stage change on a lead, newest last.</summary>
+public class FranchiseLeadEvent
+{
+    public int Id { get; set; }
+    public int LeadId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
+    public required string Kind { get; set; }
+    public required string Text { get; set; }
+}

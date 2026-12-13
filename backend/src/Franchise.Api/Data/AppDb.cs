@@ -44,6 +44,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<KitchenBatch> KitchenBatches => Set<KitchenBatch>();
     public DbSet<KitchenDelivery> KitchenDeliveries => Set<KitchenDelivery>();
     public DbSet<KitchenGoodsIn> KitchenGoodsIn => Set<KitchenGoodsIn>();
+    public DbSet<FranchiseLead> FranchiseLeads => Set<FranchiseLead>();
+    public DbSet<FranchiseLeadEvent> FranchiseLeadEvents => Set<FranchiseLeadEvent>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -484,5 +486,31 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Text).HasMaxLength(480);
             e.Property(x => x.Error).HasMaxLength(300);
         });
+        b.Entity<FranchiseLead>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Email).HasMaxLength(120);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.City).HasMaxLength(60);
+            e.Property(x => x.Area).HasMaxLength(80);
+            e.Property(x => x.Investment).HasMaxLength(60);
+            e.Property(x => x.Experience).HasMaxLength(500);
+            e.Property(x => x.Message).HasMaxLength(1000);
+            e.Property(x => x.Source).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Stage).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.LostReason).HasMaxLength(200);
+            e.Property(x => x.NextStep).HasMaxLength(200);
+            e.Property(x => x.CompanyName).HasMaxLength(120);
+            e.Property(x => x.FeeReference).HasMaxLength(80);
+            e.Property(x => x.FranchiseFee).HasPrecision(12, 2);
+            e.Property(x => x.RoyaltyRate).HasPrecision(5, 4);
+            e.Property(x => x.MarketingRate).HasPrecision(5, 4);
+            e.Property(x => x.MonthlyFee).HasPrecision(12, 2);
+            e.HasIndex(x => x.Stage);
+            e.HasIndex(x => x.OutletId).IsUnique();
+            e.HasMany(x => x.Events).WithOne().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<FranchiseLeadEvent>(e => { e.Property(x => x.Kind).HasMaxLength(10); e.Property(x => x.Text).HasMaxLength(1000); });
     }
 }
