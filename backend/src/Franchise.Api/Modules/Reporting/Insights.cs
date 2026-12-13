@@ -87,7 +87,7 @@ public static class Insights
 
                 var dayRows = await db.Database.SqlQuery<DayRow>($"""
                     SELECT ("CreatedAt" AT TIME ZONE {tz})::date AS "Day", count(*)::int AS "Orders", sum("Total") AS "Gross"
-                    FROM "Orders"
+                    FROM selling."Orders"
                     WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
                       AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
                       AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {first} AND {last}
@@ -96,7 +96,7 @@ public static class Insights
                 var dishRows = await db.Database.SqlQuery<DishDayRow>($"""
                     SELECT (o."CreatedAt" AT TIME ZONE {tz})::date AS "Day", l."MenuItemId" AS "MenuItemId", min(l."Name") AS "Name",
                            sum(l."Quantity")::int AS "Quantity", sum(l."UnitPrice" * l."Quantity") AS "Amount"
-                    FROM "OrderLines" l JOIN "Orders" o ON o."Id" = l."OrderId"
+                    FROM selling."OrderLines" l JOIN selling."Orders" o ON o."Id" = l."OrderId"
                     WHERE o."OutletId" = {o.Id} AND o."Status" NOT IN ('Cancelled', 'AwaitingPayment') AND o."Kind" NOT IN ('TabRound', 'GiftCardSale')
                       AND o."CreatedAt" >= {start} AND o."CreatedAt" < {end}
                       AND (o."CreatedAt" AT TIME ZONE {tz})::date BETWEEN {first} AND {last}
@@ -105,7 +105,7 @@ public static class Insights
                 var pStart = new DateTimeOffset(from.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1);
                 var heatRows = await db.Database.SqlQuery<HeatRow>($"""
                     SELECT extract(isodow FROM "CreatedAt" AT TIME ZONE {tz})::int - 1 AS "Dow", extract(hour FROM "CreatedAt" AT TIME ZONE {tz})::int AS "Hour", count(*)::int AS "Orders"
-                    FROM "Orders"
+                    FROM selling."Orders"
                     WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
                       AND "CreatedAt" >= {pStart} AND "CreatedAt" < {end}
                       AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from.Value} AND {last}

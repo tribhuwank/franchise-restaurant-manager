@@ -36,7 +36,7 @@ public static class Delivery
             var data = await db.Database.SqlQuery<Row>($"""
                 SELECT "OutletId", "Channel", count(*)::int AS "Orders", sum("Total") AS "Gross", sum("Tax") AS "Tax",
                        sum(CASE WHEN "TaxPaidByPlatform" THEN "Tax" ELSE 0 END) AS "TaxByPlatform", sum("Commission") AS "Commission"
-                FROM "Orders"
+                FROM selling."Orders"
                 WHERE "OutletId" = {o.Id} AND "Channel" IS NOT NULL AND "Status" NOT IN ('Cancelled', 'AwaitingPayment')
                   AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
                   AND ("CreatedAt" AT TIME ZONE {c.TimeZone})::date BETWEEN {from} AND {to}

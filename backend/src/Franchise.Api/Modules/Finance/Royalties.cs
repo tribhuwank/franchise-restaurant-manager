@@ -37,7 +37,7 @@ public static class Royalties
         var end = new DateTimeOffset(next.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(1);
         var sales = (await db.Database.SqlQuery<MonthRow>($"""
             SELECT count(*)::int AS "Orders", coalesce(sum("Subtotal"), 0) AS "Sales"
-            FROM "Orders"
+            FROM selling."Orders"
             WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
               AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
               AND ("CreatedAt" AT TIME ZONE {tz})::date >= {month} AND ("CreatedAt" AT TIME ZONE {tz})::date < {next}
@@ -45,7 +45,7 @@ public static class Royalties
         // A refund gives back tax too, so only its share before tax comes off net sales.
         var refunds = (await db.Database.SqlQuery<RefundRow>($"""
             SELECT coalesce(sum(round(r."Amount" * o."Subtotal" / nullif(o."Total", 0), 2)), 0) AS "Amount"
-            FROM "Refunds" r JOIN "Orders" o ON o."Id" = r."OrderId"
+            FROM selling."Refunds" r JOIN selling."Orders" o ON o."Id" = r."OrderId"
             WHERE r."OutletId" = {o.Id} AND r."Status" <> 'Failed' AND o."Status" <> 'Cancelled'
               AND r."CreatedAt" >= {start} AND r."CreatedAt" < {end}
               AND (r."CreatedAt" AT TIME ZONE {tz})::date >= {month} AND (r."CreatedAt" AT TIME ZONE {tz})::date < {next}
