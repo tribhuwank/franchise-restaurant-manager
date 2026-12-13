@@ -64,7 +64,7 @@ export default function Today() {
   const ofTarget = day.targetInr ? day.salesInr / day.targetInr : 0;
   const lowStock = day.outlets.reduce((a, o) => a + o.lowStockLines, 0);
   const onShift = day.outlets.reduce((a, o) => a + o.staffOnShift, 0);
-  const dishes = (report?.topItems ?? []).slice(0, 10);
+  const dishes = [...(report?.topItems ?? [])].sort((a, b) => b.quantity - a.quantity).slice(0, 10);
   const maxDish = Math.max(...dishes.map(d => d.quantity), 1);
   const bestDish = dishes[0]?.name;
   const names = new Map(day.outlets.map(o => [o.outletId, o.outlet]));
