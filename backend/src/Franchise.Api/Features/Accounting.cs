@@ -59,6 +59,7 @@ public static class Accounting
         ("2300", "Rider tips to pay", AccountType.Liability),
         ("2400", "Head office fees to pay", AccountType.Liability),
         ("2500", "Gift cards not yet spent", AccountType.Liability),
+        ("2510", "Wallet balances owed to members", AccountType.Liability),
         ("3000", "Owner's capital", AccountType.Equity),
         ("3100", "Retained earnings", AccountType.Equity),
         ("4000", "Food sales", AccountType.Income),
@@ -73,6 +74,7 @@ public static class Accounting
         ("6020", "Rider pay", AccountType.Expense),
         ("6100", "Royalty fees", AccountType.Expense),
         ("6110", "Marketing and franchise fees", AccountType.Expense),
+        ("6120", "Wallet cashback", AccountType.Expense),
         ("6200", "Rent", AccountType.Expense),
         ("6210", "Electricity, water and gas", AccountType.Expense),
         ("6300", "Repairs and maintenance", AccountType.Expense),
@@ -86,6 +88,7 @@ public static class Accounting
         "Card" => "1020",
         "eSewa" or "Khalti" or "Fonepay" or "UPI" => "1030",
         GiftCards.Method => "2500",
+        Wallets.Method => "2510",
         _ => "1010",
     };
 
@@ -262,6 +265,18 @@ public static class Accounting
             if (Make(ids, e.OutletId, Local(e.At, c), isIssue ? "gift-card" : "gift-card-void", $"giftcard:{e.Id}",
                 $"{(isIssue ? "Gift card sold" : "Gift card cancelled")} {card?.Code[..4]}…{card?.Code[^4..]}, {e.Method}", card?.Currency ?? c.Currency, now,
                 isIssue ? new (string, decimal, decimal)[] { (money, amount, 0), ("2500", 0, amount) } : new (string, decimal, decimal)[] { ("2500", amount, 0), (money, 0, amount) }) is { } j) made.Add(j);
+        }
+
+        // Wallets: a top-up is money owed to the member until spent (spending is a sale paid from 2510); cashback is a cost that adds to what's owed.
+        var walletEntries = await db.WalletEntries.Where(e => (e.Kind == WalletEntryKind.TopUp || e.Kind == WalletEntryKind.Cashback) && e.OutletId != null
+            && !db.Journals.Any(j => j.SourceKey == "wallet:" + e.Id.ToString())).ToListAsync(ct);
+        foreach (var e in walletEntries)
+        {
+            var c = Countries.Get(outlets[e.OutletId!.Value].CountryCode);
+            var top = e.Kind == WalletEntryKind.TopUp;
+            if (Make(ids, e.OutletId.Value, Local(e.At, c), top ? "wallet-top-up" : "wallet-cashback", $"wallet:{e.Id}",
+                top ? $"Wallet top-up, {e.Method}" : $"Wallet cashback{(e.Note is null ? "" : $", {e.Note}")}", e.Currency, now,
+                (top ? MoneyAccount(e.Method ?? "Cash") : "6120", e.Amount, 0), ("2510", 0, e.Amount)) is { } j) made.Add(j);
         }
 
         if (made.Count == 0) return 0;

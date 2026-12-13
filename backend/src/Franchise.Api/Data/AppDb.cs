@@ -38,6 +38,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<CampaignMessage> CampaignMessages => Set<CampaignMessage>();
@@ -389,6 +390,20 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.OvertimeHours).HasPrecision(8, 2);
             e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.PaidMethod).HasMaxLength(20);
+        });
+        b.Entity<Customer>().Property(x => x.WalletBalance).HasPrecision(12, 2);
+        b.Entity<Customer>().Property(x => x.WalletCodeHash).HasMaxLength(64);
+        b.Entity<WalletEntry>(e =>
+        {
+            e.HasIndex(x => x.CustomerId);
+            e.HasIndex(x => x.OrderId);
+            e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.BalanceAfter).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Method).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(200);
         });
         b.Entity<Customer>().HasIndex(x => x.StopToken).IsUnique();
         b.Entity<Customer>().Property(x => x.StopToken).HasMaxLength(32);

@@ -25,7 +25,8 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         return (paid, paid.Amount - refunded);
     }
 
-    public async Task<Refund> RefundAsync(Order order, decimal? amount, string reason, int userId, CancellationToken ct = default)
+    /// <param name="toWallet">Pay the refund into the member's Nepali Grains wallet instead of back the way they paid.</param>
+    public async Task<Refund> RefundAsync(Order order, decimal? amount, string reason, int userId, CancellationToken ct = default, bool toWallet = false)
     {
         var country = Countries.All.Values.Single(c => c.Currency == order.Currency);
         Refund refund;
@@ -42,10 +43,19 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
             if (want <= 0) throw new RefundException(left <= 0 ? "This order has already been refunded in full." : "Enter an amount above zero.", left <= 0 ? 409 : 400);
             if (want > left) throw new RefundException($"Only {Invoicing.Money(left)} {order.Currency} is left to refund.", 400);
 
-            var gateway = payments.Gateway(paid.Method);
+            if (toWallet && paid.Method != Wallets.Method)
+            {
+                if (order.CustomerId is not int member) throw new RefundException("Only a loyalty member's bill can be refunded into a wallet.", 400);
+                if (paid.Method == GiftCards.Method) throw new RefundException("A gift card bill is refunded back onto the gift card.", 400);
+                var c = await db.Customers.FindAsync([member], ct);
+                if (c is not null && c.WalletBalance + want > Wallets.MaxBalance(c.CountryCode))
+                    throw new RefundException($"The wallet can only take {Invoicing.Money(Math.Max(0, Wallets.MaxBalance(c.CountryCode) - c.WalletBalance))} {order.Currency} more. Refund the usual way.", 400);
+            }
+            var method = toWallet ? Wallets.Method : paid.Method;
+            var gateway = payments.Gateway(method);
             refund = new Refund
             {
-                OutletId = order.OutletId, OrderId = order.Id, PaymentId = paid.Id, Method = paid.Method, Amount = want, Currency = order.Currency,
+                OutletId = order.OutletId, OrderId = order.Id, PaymentId = paid.Id, Method = method, Amount = want, Currency = order.Currency,
                 Status = RefundStatus.Pending, Reason = reason, ByProvider = gateway is { CanRefund: true },
                 CreatedByUserId = userId, CreatedAt = clock.GetUtcNow(),
             };
@@ -71,10 +81,11 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         }
         else
         {
-            // Staff hand the money back now (cash drawer, card terminal, or the wallet's merchant portal); a gift card gets it back on the card.
+            // Staff hand the money back now (cash drawer, card terminal, or the wallet's merchant portal); a gift card or wallet gets it back on the card or wallet.
             refund.Status = RefundStatus.Processed;
             refund.ProcessedAt = clock.GetUtcNow();
             if (paid.Method == GiftCards.Method) await GiftCards.RefundAsync(db, refund, refund.ProcessedAt.Value, ct);
+            else if (refund.Method == Wallets.Method && order.CustomerId is int cid) await Wallets.RefundAsync(db, refund, cid, refund.ProcessedAt.Value, ct);
         }
         await db.SaveChangesAsync(ct);
         if (refund.Status == RefundStatus.Failed) return refund;

@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Features;
 
-public record NewRefund(decimal? Amount, string Reason);
+/// <param name="ToWallet">Pay it into the member's Nepali Grains wallet instead of back the way they paid.</param>
+public record NewRefund(decimal? Amount, string Reason, bool ToWallet = false);
 public record RefundDto(int Id, int OrderId, string Method, decimal Amount, string Currency, RefundStatus Status, string Reason, bool ByProvider,
     /// <summary>What staff should do now, in a sentence.</summary>
     string Instruction, string? ProviderRefundId, string? Error, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt,
@@ -34,6 +35,7 @@ public static class Refunds
                 "Cash" => $"Give {amount} back from the cash drawer.",
                 "Card" => $"Refund {amount} on the card terminal.",
                 GiftCards.Method => $"{amount} has gone back on the customer's gift card.",
+                Wallets.Method => $"{amount} has gone into the customer's Nepali Grains wallet.",
                 _ => $"Send {amount} back to the customer from the {r.Method} merchant portal.",
             },
         };
@@ -98,7 +100,7 @@ public static class Refunds
 
         g.MapPost("", async (int outletId, int orderId, NewRefund req, AppDb db, RefundService svc, ClaimsPrincipal user, HttpContext http) =>
         {
-            http.AuditNote($"{(req.Amount is null ? "full" : req.Amount.ToString())}: {req.Reason}");
+            http.AuditNote($"{(req.Amount is null ? "full" : req.Amount.ToString())}{(req.ToWallet ? " to wallet" : "")}: {req.Reason}");
             var reason = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim()[..Math.Min(req.Reason.Trim().Length, 200)];
             if (reason is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Give a reason for the refund."] });
             var outlet = await db.Outlets.FindAsync(outletId);
@@ -106,7 +108,7 @@ public static class Refunds
             if (outlet is null || order is null) return Results.NotFound();
             try
             {
-                var refund = await svc.RefundAsync(order, req.Amount, reason, user.UserId());
+                var refund = await svc.RefundAsync(order, req.Amount, reason, user.UserId(), toWallet: req.ToWallet);
                 var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == orderId && i.Status == InvoiceStatus.Issued);
                 return Results.Ok(ToDto(refund, outlet, order, invoice));
             }

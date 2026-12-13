@@ -200,7 +200,13 @@ public static class Shop
             if (name.Length is < 2 or > 80) return Problem("name", "Enter your name.");
             var phone = Loyalty.NormalizePhone(o.CountryCode, req.Phone);
             if (phone is null) return Problem("phone", $"Enter a {c.Name} mobile number.");
-            if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");
+            // The Nepali Grains wallet is for members signed in to their own account, with the same number on the order.
+            if (req.PaymentMethod == Wallets.Method)
+            {
+                if (account is null || account.CountryCode != o.CountryCode) return Problem("payment", "Sign in to your account to pay from your Nepali Grains wallet.");
+                if (account.Phone != phone) return Problem("payment", "Use your account's own mobile number to pay from your wallet.");
+            }
+            else if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");
             if (req.Lines is not { Count: > 0 and <= 50 } || req.Lines.Any(l => l.Quantity is < 1 or > 50)) return Problem("lines", "Check the items in your basket.");
             if (!delivery && (req.ZoneId is not null || !string.IsNullOrWhiteSpace(req.Address))) return Problem("type", "A pickup order has no delivery address.");
             if (req.Tip < 0 || req.Tip > MaxTip(o.CountryCode) || req.Tip != Math.Round(req.Tip, 0)) return Problem("tip", $"A tip can be up to {c.Currency} {MaxTip(o.CountryCode):0}, in whole rupees.");

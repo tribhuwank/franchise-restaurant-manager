@@ -767,6 +767,12 @@ public class Customer
     public DateTimeOffset? MarketingChangedAt { get; set; }
     /// <summary>Secret for the stop link in campaign texts.</summary>
     public string? StopToken { get; set; }
+    /// <summary>Money in the member's Nepali Grains wallet. Closed loop: it can only be spent at the restaurants, never cashed out or sent on.</summary>
+    public decimal WalletBalance { get; set; }
+    /// <summary>A one-time code texted to the member to confirm a wallet payment at the till (stored hashed).</summary>
+    public string? WalletCodeHash { get; set; }
+    public DateTimeOffset? WalletCodeExpiresAt { get; set; }
+    public int WalletCodeTries { get; set; }
 }
 
 /// <summary>Every change to a member's points, so the balance can always be explained.</summary>
@@ -1089,4 +1095,25 @@ public class CampaignMessage
     public bool? Sent { get; set; }
     public string? Error { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+}
+
+public enum WalletEntryKind { TopUp, Spent, Refund, Cashback, Adjustment }
+
+/// <summary>Every change to a member's wallet, so the balance can always be explained. Amount is positive for money in.</summary>
+public class WalletEntry
+{
+    public long Id { get; set; }
+    public int CustomerId { get; set; }
+    public WalletEntryKind Kind { get; set; }
+    public decimal Amount { get; set; }
+    public decimal BalanceAfter { get; set; }
+    public required string Currency { get; set; }
+    public int? OutletId { get; set; }
+    public int? OrderId { get; set; }
+    public int? RefundId { get; set; }
+    /// <summary>How money came in, for top-ups (Cash, Card, eSewa...).</summary>
+    public string? Method { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
 }

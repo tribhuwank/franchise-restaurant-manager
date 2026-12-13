@@ -10,6 +10,8 @@ public static class Access
     public static int? OutletId(this ClaimsPrincipal user) =>
         int.TryParse(user.FindFirstValue(Claims.OutletId), out var id) ? id : null;
     public static int UserId(this ClaimsPrincipal user) => int.Parse(user.FindFirstValue("sub")!);
+    /// <summary>The signed-in staff member, or null for a customer on the website.</summary>
+    public static int? UserIdOrNull(this ClaimsPrincipal user) => int.TryParse(user.FindFirstValue("sub"), out var id) ? id : null;
 
     /// <summary>True when the user may act on this outlet in one of the given outlet roles. Head office may act on every outlet.</summary>
     public static bool CanUseOutlet(this ClaimsPrincipal user, int outletId, params string[] outletRoles)

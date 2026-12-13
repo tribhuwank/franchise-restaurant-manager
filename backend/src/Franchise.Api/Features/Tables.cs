@@ -13,8 +13,9 @@ public record SaveTable(string Name, int Seats, string? Area, int SortOrder = 0,
 public record OpenTab(int Covers);
 public record UpdateTab(int? TableId, int? Covers);
 /// <param name="Lines">The items on this bill. Leave out to bill everything still unbilled.</param>
+/// <param name="WalletCode">With payment method "Wallet": the code texted to the member (<paramref name="CustomerPhone"/>).</param>
 public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = null,
-    int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0);
+    int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0, string? WalletCode = null);
 public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
 
@@ -28,15 +29,24 @@ public record TabDto(int Id, int OutletId, int TableId, string TableName, int Co
 public static class Tables
 {
     /// <summary>Bills a table's tab: one bill or a split by items. Used by the till and by guests paying from their phone.</summary>
-    public static async Task<IResult> BillAsync(int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user)
+    public static async Task<IResult> BillAsync(int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user,
+        decimal walletCashback = 0)
     {
         var outlet = await db.Outlets.FindAsync(outletId);
         if (outlet is null) return Results.NotFound();
         var country = Countries.Get(outlet.CountryCode);
         if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
-        if (req.Bills.FirstOrDefault(b => !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
+        if (req.Bills.FirstOrDefault(b => b.PaymentMethod != Wallets.Method && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
             return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
         if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
+        // Bills paid from a member's wallet: check it's them (the code texted to their phone) before anything is saved.
+        var payers = new Dictionary<BillRequest, Customer>();
+        foreach (var b in req.Bills.Where(b => b.PaymentMethod == Wallets.Method))
+        {
+            var (who, walletError) = await Wallets.PayerAsync(db, outlet.CountryCode, b.CustomerPhone, b.WalletCode, null, clock.GetUtcNow());
+            if (walletError is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletError] });
+            payers[b] = who!;
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {tabId})");
@@ -91,7 +101,10 @@ public static class Tables
                 new OfferRequest(b.DiscountId, b.CustomerPhone, b.CustomerName, b.RedeemPoints), now);
             if (priced is null) return Problem(offerError!);
             var totals = priced.Totals;
-            var immediate = PaymentService.IsImmediate(b.PaymentMethod);
+            var payer = payers.GetValueOrDefault(b);
+            if (payer is not null && Wallets.Problem(payer, totals.Total) is { } walletProblem)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletProblem] });
+            var immediate = payer is not null || PaymentService.IsImmediate(b.PaymentMethod);
             if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
             var bill = new Order
             {
@@ -106,7 +119,19 @@ public static class Tables
                     Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
             Loyalty.Stamp(bill, priced);
             db.Orders.Add(bill);
-            await db.SaveChangesAsync(); // each bill gets its number before the next one is counted
+            try
+            {
+                await db.SaveChangesAsync(); // each bill gets its number before the next one is counted
+                if (payer is not null)
+                {
+                    Wallets.Spend(db, payer, bill, bill.Total, walletCashback, user.UserIdOrNull(), now);
+                    await db.SaveChangesAsync();
+                }
+            }
+            catch (DbUpdateConcurrencyException) when (payer is not null)
+            {
+                return Results.Conflict("The wallet was used at the same moment somewhere else. Check its balance and try again.");
+            }
             await Loyalty.CommitAsync(db, bill, priced, now);
             bills.Add(bill);
         }
@@ -213,8 +238,8 @@ public static class Tables
             return Results.Ok(await Build(db, tab));
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
-        g.MapPost("/tabs/{tabId:int}/bills", (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user) =>
-            BillAsync(outletId, tabId, req, db, payments, clock, user)).ForOutlet(Roles.Manager, Roles.Cashier);
+        g.MapPost("/tabs/{tabId:int}/bills", (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user, HttpContext http) =>
+            BillAsync(outletId, tabId, req, db, payments, clock, user, Wallets.CashbackPercent(http))).ForOutlet(Roles.Manager, Roles.Cashier);
 
         // Guests left without ordering, or the table was opened by mistake. With items not yet billed only a manager can force it.
         g.MapPost("/tabs/{tabId:int}/close", async (int outletId, int tabId, CloseTab req, AppDb db, HttpContext http, TimeProvider clock) =>

@@ -167,6 +167,7 @@ Ops.Map(app);
 Accounting.Map(app);
 GiftCards.Map(app);
 Campaigns.Map(app);
+Wallets.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);
