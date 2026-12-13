@@ -66,6 +66,7 @@ public static class Accounting
         ("4100", "Sales returns", AccountType.Income),
         ("4500", "Royalty income", AccountType.Income),
         ("4510", "Marketing and franchise fee income", AccountType.Income),
+        ("4520", "Central kitchen supplies to outlets", AccountType.Income),
         ("4900", "Other income", AccountType.Income),
         ("5000", "Food purchases", AccountType.Expense),
         ("5100", "Delivery app commission", AccountType.Expense),
@@ -277,6 +278,32 @@ public static class Accounting
             if (Make(ids, e.OutletId.Value, Local(e.At, c), top ? "wallet-top-up" : "wallet-cashback", $"wallet:{e.Id}",
                 top ? $"Wallet top-up, {e.Method}" : $"Wallet cashback{(e.Note is null ? "" : $", {e.Note}")}", e.Currency, now,
                 (top ? MoneyAccount(e.Method ?? "Cash") : "6120", e.Amount, 0), ("2510", 0, e.Amount)) is { } j) made.Add(j);
+        }
+
+        // Central kitchens (head office): raw ingredients bought in are food purchases; a delivery received by an outlet is the
+        // outlet's food purchase, owed to head office, and head office's income.
+        var kitchens = await db.Kitchens.ToDictionaryAsync(k => k.Id, ct);
+        var goodsIn = await db.KitchenGoodsIn.Where(g => !db.Journals.Any(j => j.SourceKey == "kitchen-in:" + g.Id.ToString())).ToListAsync(ct);
+        var names = goodsIn.Count == 0 ? [] : await db.Ingredients.ToDictionaryAsync(i => i.Id, i => i.Name, ct);
+        foreach (var g in goodsIn)
+        {
+            var k = kitchens[g.KitchenId];
+            var c = Countries.Get(k.CountryCode);
+            var v = Billing.ToInr(c, Math.Round(g.Quantity * g.UnitCost, 2, MidpointRounding.AwayFromZero));
+            if (Make(ids, null, Local(g.At, c), "kitchen-in", $"kitchen-in:{g.Id}", $"{k.Name}: {g.Quantity:0.###} {names.GetValueOrDefault(g.IngredientId)}{(g.Supplier is null ? "" : $" from {g.Supplier}")}",
+                "INR", now, ("5000", v, 0), ("2000", 0, v)) is { } j) made.Add(j);
+        }
+        var kitchenIn = await db.KitchenDeliveries.Include(d => d.Lines).Where(d => d.Status == KitchenDeliveryStatus.Received
+            && !db.Journals.Any(j => j.SourceKey == "kitchen:" + d.Id.ToString())).ToListAsync(ct);
+        foreach (var d in kitchenIn)
+        {
+            var c = Countries.Get(outlets[d.OutletId].CountryCode);
+            var value = Math.Round(d.Lines.Sum(l => (l.ReceivedQuantity ?? l.Quantity) * l.UnitCost), 2, MidpointRounding.AwayFromZero);
+            var memo = $"Central kitchen delivery {d.Id} from {kitchens[d.KitchenId].Name}";
+            var date = Local(d.ReceivedAt ?? d.SentAt, c);
+            if (Make(ids, d.OutletId, date, "kitchen", $"kitchen:{d.Id}", memo, d.Currency, now, ("5000", value, 0), ("2400", 0, value)) is { } a) made.Add(a);
+            var inr = Billing.ToInr(c, value);
+            if (Make(ids, null, date, "kitchen", $"kitchen-hq:{d.Id}", $"{memo} to {outlets[d.OutletId].Name}", "INR", now, ("1300", inr, 0), ("4520", 0, inr)) is { } b) made.Add(b);
         }
 
         if (made.Count == 0) return 0;

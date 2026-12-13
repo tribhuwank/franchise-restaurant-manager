@@ -38,6 +38,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<Kitchen> Kitchens => Set<Kitchen>();
+    public DbSet<KitchenStock> KitchenStock => Set<KitchenStock>();
+    public DbSet<PrepRecipe> PrepRecipes => Set<PrepRecipe>();
+    public DbSet<KitchenBatch> KitchenBatches => Set<KitchenBatch>();
+    public DbSet<KitchenDelivery> KitchenDeliveries => Set<KitchenDelivery>();
+    public DbSet<KitchenGoodsIn> KitchenGoodsIn => Set<KitchenGoodsIn>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -278,6 +284,23 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.CountryCode).HasMaxLength(2);
             foreach (var p in new[] { "Value", "MinSpend", "MaxAmount" }) e.Property(p).HasPrecision(12, 2);
         });
+        b.Entity<Kitchen>(e => { e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.City).HasMaxLength(60); e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Prefix).HasMaxLength(4); });
+        b.Entity<KitchenStock>(e => { e.HasKey(x => new { x.KitchenId, x.IngredientId }); e.Property(x => x.Quantity).HasPrecision(12, 3); e.Property(x => x.UnitCost).HasPrecision(12, 4);
+            e.HasOne<Kitchen>().WithMany().HasForeignKey(x => x.KitchenId); });
+        b.Entity<PrepRecipe>(e => { e.HasIndex(x => x.IngredientId).IsUnique(); e.Property(x => x.BatchYield).HasPrecision(12, 3); e.Property(x => x.Method).HasMaxLength(1000); });
+        b.Entity<PrepRecipeLine>(e => { e.Property(x => x.Quantity).HasPrecision(12, 3); });
+        b.Entity<KitchenBatch>(e => { e.HasIndex(x => x.Code).IsUnique(); e.HasIndex(x => new { x.KitchenId, x.IngredientId, x.Status }); e.Property(x => x.Code).HasMaxLength(24);
+            e.Property(x => x.Quantity).HasPrecision(12, 3); e.Property(x => x.Remaining).HasPrecision(12, 3); e.Property(x => x.UnitCost).HasPrecision(12, 4);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Note).HasMaxLength(200);
+            e.HasOne<Kitchen>().WithMany().HasForeignKey(x => x.KitchenId); });
+        b.Entity<KitchenDelivery>(e => { e.HasIndex(x => new { x.OutletId, x.Status }); e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Note).HasMaxLength(200);
+            e.HasOne<Kitchen>().WithMany().HasForeignKey(x => x.KitchenId); e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<KitchenDeliveryLine>(e => { e.Property(x => x.Quantity).HasPrecision(12, 3); e.Property(x => x.ReceivedQuantity).HasPrecision(12, 3);
+            e.Property(x => x.UnitCost).HasPrecision(12, 4); e.Property(x => x.BatchCode).HasMaxLength(24); e.HasIndex(x => x.BatchId); });
+        b.Entity<KitchenGoodsIn>(e => { e.Property(x => x.Quantity).HasPrecision(12, 3); e.Property(x => x.UnitCost).HasPrecision(12, 4); e.Property(x => x.Supplier).HasMaxLength(80);
+            e.HasOne<Kitchen>().WithMany().HasForeignKey(x => x.KitchenId); });
         b.Entity<GiftCardPurchase>(e =>
         {
             e.HasIndex(x => x.OrderId).IsUnique();

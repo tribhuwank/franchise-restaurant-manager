@@ -1140,3 +1140,115 @@ public class WalletEntry
     public DateTimeOffset At { get; set; }
     public int? UserId { get; set; }
 }
+
+/// <summary>A central kitchen that makes sauces, doughs and bases in batches and sends them to the outlets in its country.</summary>
+public class Kitchen
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public required string City { get; set; }
+    public required string CountryCode { get; set; }
+    /// <summary>Short letters used in batch codes, such as KTM.</summary>
+    public required string Prefix { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+/// <summary>Raw ingredients held at a kitchen, at their average cost per unit (in the kitchen's currency).</summary>
+public class KitchenStock
+{
+    public int KitchenId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal UnitCost { get; set; }
+}
+
+/// <summary>How a kitchen makes one prepared item: what one batch uses, how much it makes and how long it keeps.</summary>
+public class PrepRecipe
+{
+    public int Id { get; set; }
+    /// <summary>The prepared item, stocked by outlets like any ingredient.</summary>
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public decimal BatchYield { get; set; }
+    public int ShelfLifeDays { get; set; }
+    public string? Method { get; set; }
+    public List<PrepRecipeLine> Lines { get; set; } = [];
+}
+
+public class PrepRecipeLine
+{
+    public int Id { get; set; }
+    public int PrepRecipeId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public decimal Quantity { get; set; }
+}
+
+public enum BatchStatus { Good, Discarded }
+
+/// <summary>One production run, with its own code and use-by date, so anything sent out can be traced back to it.</summary>
+public class KitchenBatch
+{
+    public int Id { get; set; }
+    public int KitchenId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public required string Code { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal Remaining { get; set; }
+    public decimal UnitCost { get; set; }
+    public DateTimeOffset MadeAt { get; set; }
+    public DateOnly UseBy { get; set; }
+    public BatchStatus Status { get; set; }
+    public int? MadeByUserId { get; set; }
+    public string? Note { get; set; }
+}
+
+public enum KitchenDeliveryStatus { Sent, Received, Cancelled }
+
+/// <summary>Goods sent from a kitchen to an outlet. The outlet's stock goes up when it's received; it then owes head office for it.</summary>
+public class KitchenDelivery
+{
+    public int Id { get; set; }
+    public int KitchenId { get; set; }
+    public int OutletId { get; set; }
+    public required string Currency { get; set; }
+    public KitchenDeliveryStatus Status { get; set; }
+    public DateTimeOffset SentAt { get; set; }
+    public DateTimeOffset? ReceivedAt { get; set; }
+    public int? SentByUserId { get; set; }
+    public int? ReceivedByUserId { get; set; }
+    public string? Note { get; set; }
+    public List<KitchenDeliveryLine> Lines { get; set; } = [];
+}
+
+public class KitchenDeliveryLine
+{
+    public int Id { get; set; }
+    public int KitchenDeliveryId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    /// <summary>The batch it came from; null for raw stock passed on as it is.</summary>
+    public int? BatchId { get; set; }
+    public string? BatchCode { get; set; }
+    public DateOnly? UseBy { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal? ReceivedQuantity { get; set; }
+    public decimal UnitCost { get; set; }
+    /// <summary>The outlet's order from the central kitchen this line fills.</summary>
+    public int? PurchaseOrderId { get; set; }
+}
+
+/// <summary>Raw ingredients bought in by a kitchen (from its suppliers), at what they cost.</summary>
+public class KitchenGoodsIn
+{
+    public int Id { get; set; }
+    public int KitchenId { get; set; }
+    public int IngredientId { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal UnitCost { get; set; }
+    public string? Supplier { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
+}
