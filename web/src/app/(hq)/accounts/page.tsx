@@ -22,7 +22,7 @@ const VIEWS = ["Profit and loss", "Balance sheet", "Trial balance", "Cash book",
 type View = (typeof VIEWS)[number];
 const SOURCES: Record<string, string> = {
   sale: "Sale", void: "Cancelled", refund: "Refund", purchase: "Purchase", payroll: "Payroll", "salary-paid": "Salary paid",
-  royalty: "Royalty", "royalty-paid": "Royalty paid", "rider-pay": "Rider pay", manual: "Manual",
+  royalty: "Royalty", "royalty-paid": "Royalty paid", "rider-pay": "Rider pay", "gift-card": "Gift card sold", "gift-card-void": "Gift card cancelled", manual: "Manual",
 };
 const amt = (v: number, cur: string) => `${cur === "NPR" ? "Rs" : "₹"} ${v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const blank = () => [{ accountCode: "", debit: "", credit: "", note: "" }, { accountCode: "", debit: "", credit: "", note: "" }];

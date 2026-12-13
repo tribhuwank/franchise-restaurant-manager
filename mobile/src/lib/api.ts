@@ -30,8 +30,10 @@ export type Discount = {
   id: number; name: string; kind: 'Percent' | 'Amount'; value: number; countryCode: string | null;
   minSpend: number; maxAmount: number; managerOnly: boolean; active: boolean; validFrom: string | null; validTo: string | null;
 };
-export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean };
+export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean; marketingOptIn?: boolean };
 /** Offer and loyalty fields sent with an order or a table bill. */
+export type GiftCard = { id: number; code: string; currency: string; value: number; balance: number; status: string; soldAt: string; recipientName: string | null;
+  expiresOn: string | null; texted: boolean; slip: string; entries: { kind: string; amount: number; outlet: string; orderNumber: number | null; at: string }[] };
 export type OfferFields = { discountId?: number; customerPhone?: string; customerName?: string; redeemPoints?: number };
 /** Loyalty: each point is worth this much off, and at least this many are used at a time. Mirrors the API. */
 export const POINT_VALUE = 1;
@@ -340,6 +342,10 @@ export const api = {
   closeTab: (outletId: number, tabId: number, force = false) => post<Tab>(`/api/outlets/${outletId}/tabs/${tabId}/close`, { force }),
   channels: (outletId: number) => call<Channel[]>(`/api/outlets/${outletId}/channels`),
   discounts: (outletId: number) => call<Discount[]>(`/api/outlets/${outletId}/discounts`),
+  setMarketing: (outletId: number, customerId: number, optIn: boolean) => call<Customer>(`/api/outlets/${outletId}/customers/${customerId}/marketing`, { method: 'PUT', body: JSON.stringify({ optIn }) }),
+  sellGiftCard: (outletId: number, body: { amount: number; paymentMethod: string; buyerName?: string; recipientName?: string; recipientPhone?: string; message?: string }) =>
+    post<GiftCard>(`/api/outlets/${outletId}/gift-cards`, body),
+  giftCard: (outletId: number, code: string) => call<GiftCard>(`/api/outlets/${outletId}/gift-cards/${encodeURIComponent(code.trim())}`),
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),
   purchaseOrders: (outletId: number) => call<PurchaseOrder[]>(`/api/outlets/${outletId}/purchase-orders`),

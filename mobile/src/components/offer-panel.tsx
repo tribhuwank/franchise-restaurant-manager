@@ -99,6 +99,13 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
               </Text>
             </Pressable>
           )}
+          <Pressable onPress={() => api.setMarketing(outlet.id, offer.member!.id, !offer.member!.marketingOptIn).then(m => onChange({ ...offer, member: m })).catch(() => {})}
+            accessibilityRole="checkbox" accessibilityState={{ checked: !!offer.member.marketingOptIn }} disabled={offline}
+            style={[s.chip, { backgroundColor: offer.member.marketingOptIn ? c.red : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
+            <Text style={{ color: offer.member.marketingOptIn ? c.bg : c.ink, fontWeight: '600' }}>
+              {offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')}
+            </Text>
+          </Pressable>
           {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: MIN_REDEEM })}</Text>}
         </View>
       ) : !phoneElsewhere && offer.phone.trim() !== '' && (

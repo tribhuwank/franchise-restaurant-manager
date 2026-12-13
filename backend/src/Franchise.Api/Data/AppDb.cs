@@ -37,6 +37,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<CampaignMessage> CampaignMessages => Set<CampaignMessage>();
     public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
     public DbSet<FranchiseAgreement> Agreements => Set<FranchiseAgreement>();
     public DbSet<RoyaltyStatement> RoyaltyStatements => Set<RoyaltyStatement>();
@@ -385,6 +389,48 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.OvertimeHours).HasPrecision(8, 2);
             e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.PaidMethod).HasMaxLength(20);
+        });
+        b.Entity<Customer>().HasIndex(x => x.StopToken).IsUnique();
+        b.Entity<Customer>().Property(x => x.StopToken).HasMaxLength(32);
+        b.Entity<GiftCard>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.Property(x => x.Code).HasMaxLength(19);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.SoldBy).HasMaxLength(80);
+            e.Property(x => x.PaymentMethod).HasMaxLength(20);
+            e.Property(x => x.BuyerName).HasMaxLength(80);
+            e.Property(x => x.RecipientName).HasMaxLength(80);
+            e.Property(x => x.RecipientPhone).HasMaxLength(15);
+            e.Property(x => x.Message).HasMaxLength(200);
+            e.Property(x => x.Value).HasPrecision(12, 2);
+            e.Property(x => x.Balance).HasPrecision(12, 2);
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasMany(x => x.Entries).WithOne().HasForeignKey(x => x.GiftCardId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<GiftCardEntry>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Method).HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => x.OrderId);
+        });
+        b.Entity<Campaign>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Text).HasMaxLength(320);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        });
+        b.Entity<CampaignMessage>(e =>
+        {
+            e.HasIndex(x => new { x.CampaignId, x.CustomerId }).IsUnique();
+            e.HasIndex(x => x.Sent);
+            e.Property(x => x.Text).HasMaxLength(480);
+            e.Property(x => x.Error).HasMaxLength(300);
         });
     }
 }

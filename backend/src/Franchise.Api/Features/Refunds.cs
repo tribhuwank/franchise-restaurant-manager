@@ -33,6 +33,7 @@ public static class Refunds
             {
                 "Cash" => $"Give {amount} back from the cash drawer.",
                 "Card" => $"Refund {amount} on the card terminal.",
+                GiftCards.Method => $"{amount} has gone back on the customer's gift card.",
                 _ => $"Send {amount} back to the customer from the {r.Method} merchant portal.",
             },
         };

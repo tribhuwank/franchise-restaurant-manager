@@ -58,6 +58,7 @@ public static class Accounting
         ("2210", "Staff funds to pay (SSF/PF/ESI)", AccountType.Liability),
         ("2300", "Rider tips to pay", AccountType.Liability),
         ("2400", "Head office fees to pay", AccountType.Liability),
+        ("2500", "Gift cards not yet spent", AccountType.Liability),
         ("3000", "Owner's capital", AccountType.Equity),
         ("3100", "Retained earnings", AccountType.Equity),
         ("4000", "Food sales", AccountType.Income),
@@ -84,6 +85,7 @@ public static class Accounting
         "Cash" => "1000",
         "Card" => "1020",
         "eSewa" or "Khalti" or "Fonepay" or "UPI" => "1030",
+        GiftCards.Method => "2500",
         _ => "1010",
     };
 
@@ -245,6 +247,21 @@ public static class Accounting
             var c = Countries.Get(outlets[p.OutletId].CountryCode);
             if (Make(ids, p.OutletId, Local(p.PaidAt, c), "rider-pay", $"rider:{p.Id}", $"Rider pay: {p.RiderName}, {p.Deliveries} deliveries", p.Currency, now,
                 ("6020", p.Pay, 0), ("2300", p.Tips, 0), (MoneyAccount(p.Method), 0, p.Total)) is { } j) made.Add(j);
+        }
+
+        // Gift cards: money taken for a card is owed to the holder until it's spent (spending is a sale paid from 2500), or handed back if the card is cancelled.
+        var cardEntries = await db.GiftCardEntries.Where(e => (e.Kind == GiftCardEntryKind.Issued || e.Kind == GiftCardEntryKind.Voided)
+            && !db.Journals.Any(j => j.SourceKey == "giftcard:" + e.Id.ToString())).ToListAsync(ct);
+        foreach (var e in cardEntries)
+        {
+            var card = await db.GiftCards.FindAsync([e.GiftCardId], ct);
+            var c = Countries.Get(outlets[e.OutletId].CountryCode);
+            var money = MoneyAccount(e.Method ?? "Cash");
+            var amount = Math.Abs(e.Amount);
+            var isIssue = e.Kind == GiftCardEntryKind.Issued;
+            if (Make(ids, e.OutletId, Local(e.At, c), isIssue ? "gift-card" : "gift-card-void", $"giftcard:{e.Id}",
+                $"{(isIssue ? "Gift card sold" : "Gift card cancelled")} {card?.Code[..4]}…{card?.Code[^4..]}, {e.Method}", card?.Currency ?? c.Currency, now,
+                isIssue ? new (string, decimal, decimal)[] { (money, amount, 0), ("2500", 0, amount) } : new (string, decimal, decimal)[] { ("2500", amount, 0), (money, 0, amount) }) is { } j) made.Add(j);
         }
 
         if (made.Count == 0) return 0;

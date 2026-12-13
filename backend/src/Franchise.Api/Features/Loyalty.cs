@@ -13,7 +13,7 @@ public record DiscountDto(int Id, string Name, DiscountKind Kind, decimal Value,
     bool ManagerOnly, bool Active, DateOnly? ValidFrom, DateOnly? ValidTo);
 public record CustomerDto(int Id, string CountryCode, string Phone, string? Name, int Points, int Visits, DateTimeOffset? LastVisitAt,
     /// <summary>What the points are worth off a bill, in the country's currency.</summary>
-    decimal PointsValue, bool CanRedeem);
+    decimal PointsValue, bool CanRedeem, bool MarketingOptIn = false);
 public record LoyaltyEntryDto(int Points, string Reason, int? OrderId, DateTimeOffset CreatedAt);
 
 /// <summary>What to take off an order: a head office offer, a loyalty member to credit, and points to spend.</summary>
@@ -50,7 +50,7 @@ public static class Loyalty
     public static DiscountDto ToDto(Discount d) => new(d.Id, d.Name, d.Kind, d.Value, d.CountryCode, d.MinSpend, d.MaxAmount, d.ManagerOnly, d.Active, d.ValidFrom, d.ValidTo);
 
     public static CustomerDto ToDto(Customer c) => new(c.Id, c.CountryCode, c.Phone, c.Name, c.Points, c.Visits, c.LastVisitAt,
-        c.Points * PointValue, c.Points >= MinRedeem);
+        c.Points * PointValue, c.Points >= MinRedeem, c.MarketingOptIn);
 
     static bool UsableOn(Discount d, string countryCode, DateOnly today) =>
         d.Active && (d.CountryCode is null || d.CountryCode == countryCode)

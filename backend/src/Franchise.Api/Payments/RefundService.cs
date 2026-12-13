@@ -71,9 +71,10 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         }
         else
         {
-            // Staff hand the money back now (cash drawer, card terminal, or the wallet's merchant portal).
+            // Staff hand the money back now (cash drawer, card terminal, or the wallet's merchant portal); a gift card gets it back on the card.
             refund.Status = RefundStatus.Processed;
             refund.ProcessedAt = clock.GetUtcNow();
+            if (paid.Method == GiftCards.Method) await GiftCards.RefundAsync(db, refund, refund.ProcessedAt.Value, ct);
         }
         await db.SaveChangesAsync(ct);
         if (refund.Status == RefundStatus.Failed) return refund;

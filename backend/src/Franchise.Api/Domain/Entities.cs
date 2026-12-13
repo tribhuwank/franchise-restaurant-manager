@@ -762,6 +762,11 @@ public class Customer
     public uint Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastVisitAt { get; set; }
+    /// <summary>The member agreed to get offers by SMS. Off until they say yes at the till.</summary>
+    public bool MarketingOptIn { get; set; }
+    public DateTimeOffset? MarketingChangedAt { get; set; }
+    /// <summary>Secret for the stop link in campaign texts.</summary>
+    public string? StopToken { get; set; }
 }
 
 /// <summary>Every change to a member's points, so the balance can always be explained.</summary>
@@ -1001,4 +1006,87 @@ public class JournalLine
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
     public string? Note { get; set; }
+}
+
+public enum GiftCardStatus { Active, Void }
+public enum GiftCardEntryKind { Issued, Spent, Refunded, Voided }
+
+/// <summary>A prepaid Nepali Grains gift card, sold at the till and spent on a later bill in the same country. Holds no cash value outside the restaurants.</summary>
+public class GiftCard
+{
+    public int Id { get; set; }
+    /// <summary>16 characters printed as four groups, for example NG7K-3QXP-9MDA-2WRT.</summary>
+    public required string Code { get; set; }
+    public required string CountryCode { get; set; }
+    public required string Currency { get; set; }
+    public decimal Value { get; set; }
+    public decimal Balance { get; set; }
+    public GiftCardStatus Status { get; set; }
+    public int SoldAtOutletId { get; set; }
+    public required string SoldBy { get; set; }
+    public required string PaymentMethod { get; set; }
+    public string? BuyerName { get; set; }
+    public string? RecipientName { get; set; }
+    public string? RecipientPhone { get; set; }
+    public string? Message { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateOnly? ExpiresOn { get; set; }
+    /// <summary>Postgres row version, so two tills can't spend the same balance at once.</summary>
+    public uint Version { get; set; }
+    public List<GiftCardEntry> Entries { get; set; } = [];
+}
+
+/// <summary>Every change to a gift card's balance. Amount is positive for money put on the card.</summary>
+public class GiftCardEntry
+{
+    public long Id { get; set; }
+    public int GiftCardId { get; set; }
+    public GiftCardEntryKind Kind { get; set; }
+    public decimal Amount { get; set; }
+    public int OutletId { get; set; }
+    public int? OrderId { get; set; }
+    public int? RefundId { get; set; }
+    /// <summary>How money came in or went back out, for issued and voided cards.</summary>
+    public string? Method { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
+}
+
+public enum CampaignStatus { Draft, Sending, Sent }
+
+/// <summary>An SMS to loyalty members who agreed to offers, sent through each outlet's own SMS gateway phone. Can add bonus points.</summary>
+public class Campaign
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    /// <summary>The text, with {name} and {points} filled in for each member. A stop link is added at the end.</summary>
+    public required string Text { get; set; }
+    public string? CountryCode { get; set; }
+    public int? OutletId { get; set; }
+    public int MinPoints { get; set; }
+    /// <summary>Only members who haven't visited for at least this many days (win-back). Null for everyone.</summary>
+    public int? AwayDays { get; set; }
+    public int BonusPoints { get; set; }
+    public CampaignStatus Status { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public int CreatedByUserId { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    public int Recipients { get; set; }
+    public int Delivered { get; set; }
+    public int Failed { get; set; }
+}
+
+/// <summary>One member's text from a campaign. Pending ones are sent by the background sweeper.</summary>
+public class CampaignMessage
+{
+    public long Id { get; set; }
+    public int CampaignId { get; set; }
+    public int CustomerId { get; set; }
+    /// <summary>The outlet whose SMS gateway sends it: where the member last ate.</summary>
+    public int OutletId { get; set; }
+    public required string Text { get; set; }
+    public bool? Sent { get; set; }
+    public string? Error { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
 }

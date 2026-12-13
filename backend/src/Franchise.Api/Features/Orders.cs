@@ -17,7 +17,7 @@ public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRe
     int? TabId = null, int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0,
     string? Channel = null, string? ChannelOrderId = null,
     int? DeliveryZoneId = null, string? DeliveryAddress = null, string? DeliveryNote = null,
-    double? DeliveryLatitude = null, double? DeliveryLongitude = null);
+    double? DeliveryLatitude = null, double? DeliveryLongitude = null, string? GiftCardCode = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
@@ -103,7 +103,17 @@ public static class Orders
         else if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
             errors.Add("Offers and loyalty go on the table's bill, not on a round.");
         else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
-        else if (!round && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+        else if (!round && req.PaymentMethod != GiftCards.Method && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+        // Paying with a Nepali Grains gift card: the card must cover the whole bill.
+        var gift = req.PaymentMethod == GiftCards.Method;
+        GiftCard? card = null;
+        if (gift)
+        {
+            if (GiftCards.Normalize(req.GiftCardCode) is not { } gc) errors.Add("Enter the gift card code.");
+            else card = await db.GiftCards.SingleOrDefaultAsync(g => g.Code == gc);
+            if (card is null && GiftCards.Normalize(req.GiftCardCode) is not null) errors.Add("No gift card with that code.");
+            if (req.ClientOrderId is not null && req.PlacedAt is { } at && at < clock.GetUtcNow().AddMinutes(-5)) errors.Add("Gift cards can only be taken while the till is online.");
+        }
         if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
         // Our own delivery: the rider needs an area, an address and a phone number.
         var own = !round && string.IsNullOrWhiteSpace(req.Channel) && req.Type == OrderType.Delivery;
@@ -166,13 +176,15 @@ public static class Orders
             deliveryFee = Areas.Fee(zone, outlet, req.DeliveryLatitude, req.DeliveryLongitude);
             if (deliveryFee > 0) totals = Billing.Calculate(country, basis + deliveryFee);
         }
-        if (totals.Total == 0 && !round && !PaymentService.IsImmediate(req.PaymentMethod))
+        if (gift && GiftCards.Problem(card, outlet.CountryCode, totals.Total, Loyalty.Today(country, now)) is { } giftProblem)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["giftCard"] = [giftProblem] });
+        if (totals.Total == 0 && !round && !gift && !PaymentService.IsImmediate(req.PaymentMethod))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
 
         await using var tx = await db.Database.BeginTransactionAsync();
         // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
         var number = await NextNumberAsync(db, outletId);
-        var immediate = round || channel is not null || PaymentService.IsImmediate(req.PaymentMethod);
+        var immediate = round || channel is not null || gift || PaymentService.IsImmediate(req.PaymentMethod);
         var order = new Order
         {
             // A table round goes straight to the kitchen; it is paid on the bill.
@@ -188,7 +200,7 @@ public static class Orders
             TrackingCode = online?.TrackingCode ?? (zone is not null ? Shop.NewCode() : null), Online = online is not null,
             ContactName = online?.Name, ContactPhone = online?.Phone, AccountId = online?.AccountId, Tip = zone is null ? 0 : online?.Tip ?? 0,
         };
-        if (!round && (channel is not null || PaymentService.IsImmediate(req.PaymentMethod)))
+        if (!round && (channel is not null || gift || PaymentService.IsImmediate(req.PaymentMethod)))
             order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total + order.Tip, Currency = country.Currency,
                 Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
         Loyalty.Stamp(order, priced);
@@ -213,8 +225,19 @@ public static class Orders
         try
         {
             await db.SaveChangesAsync();
+            if (card is not null)
+            {
+                GiftCards.Spend(db, card, order, order.Total, http.User.UserId(), now);
+                await db.SaveChangesAsync();
+            }
             await Loyalty.CommitAsync(db, order, priced, now);
             await tx.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException) when (card is not null)
+        {
+            // Another till spent from the same card at the same moment.
+            await tx.RollbackAsync();
+            return Results.Conflict("The gift card was used at the same moment somewhere else. Check its balance and try again.");
         }
         catch (DbUpdateException) when (req.ClientOrderId is Guid again)
         {

@@ -63,3 +63,4 @@
 
 .shop-body > * { animation: rise .45s cubic-bezier(.2,.7,.2,1) both; }
 .shop .chip { transition: background-color .15s, border-color .15s, transform .15s; } .shop .chip:active { transform: scale(.97); }
+.shop .gift-card { background: var(--grad); color: #fff; border: 0; padding: 22px; } .shop .gift-card .muted { color: rgba(255,255,255,.8); }

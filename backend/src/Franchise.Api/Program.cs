@@ -97,6 +97,7 @@ builder.Services.AddHostedService<DispatchSweeper>();
 builder.Services.AddHostedService<ReorderSweeper>();
 builder.Services.AddHostedService<BookingSweeper>();
 builder.Services.AddHostedService<AccountingSweeper>();
+builder.Services.AddHostedService<CampaignSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -164,6 +165,8 @@ Costing.Map(app);
 Insights.Map(app);
 Ops.Map(app);
 Accounting.Map(app);
+GiftCards.Map(app);
+Campaigns.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);
