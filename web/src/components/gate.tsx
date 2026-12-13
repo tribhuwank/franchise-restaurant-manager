@@ -1,8 +1,13 @@
 "use client";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { call, session, type Session, type User } from "@/lib/api";
 
 const HEAD_OFFICE = ["Owner", "HeadOffice"];
+
+type Account = { user: User; signOut: () => void; changePassword: () => void; note: string | null };
+const AccountContext = createContext<Account | null>(null);
+/** The signed-in head office user, for the page shell. */
+export const useAccount = () => useContext(AccountContext);
 type Mode = "signin" | "reset" | "change";
 
 /** Shows the sign-in form until a head office user signs in, and makes them replace a password someone else set. */
@@ -95,13 +100,8 @@ export function Gate({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <>
-      <p className="who">
-        {user.displayName} · <button onClick={() => { setNote(null); setMode("change"); }}>Change password</button>{" "}
-        <button onClick={() => { session.clear(); setUser(null); }}>Sign out</button>
-      </p>
-      {note && <p>{note}</p>}
+    <AccountContext.Provider value={{ user, note, signOut: () => { session.clear(); setUser(null); }, changePassword: () => { setNote(null); setMode("change"); } }}>
       {children}
-    </>
+    </AccountContext.Provider>
   );
 }

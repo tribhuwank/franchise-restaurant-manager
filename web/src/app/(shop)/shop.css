@@ -1,5 +1,5 @@
-.shop { --cream: #ffffff; --brown: var(--red); min-height: 100vh; background: var(--wash), light-dark(#fbfbf9, #070b19); background-attachment: fixed; }
-.shop-head { background: light-dark(rgba(255,255,255,.85), rgba(15,20,40,.8)); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin: 8px 8px 0; padding: 8px 12px; position: sticky; top: 8px; z-index: 5; }
+.shop { --cream: #ffffff; --brown: var(--red); min-height: 100vh; background: var(--page); }
+.shop-head { background: light-dark(rgba(255,255,255,.85), rgba(28,25,23,.85)); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin: 8px 8px 0; padding: 8px 12px; position: sticky; top: 8px; z-index: 5; }
 .shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .shop-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .shop-langs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 99px; }
@@ -30,7 +30,7 @@
 .shop .add { padding: 0 16px; font-size: 16px; color: var(--brown); }
 .shop .cta { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: light-dark(rgba(255,255,255,.92), rgba(7,11,25,.92)); backdrop-filter: blur(12px); border-top: 1px solid var(--line); z-index: 6; }
 .shop .cta > div { max-width: 720px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
-.shop .go { flex: 1; min-height: 52px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(79,70,229,.25); font-size: 17px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; text-decoration: none; }
+.shop .go { flex: 1; min-height: 52px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(242,98,28,.28); font-size: 17px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; text-decoration: none; }
 .shop .cta .go, .shop a.go { width: 100%; gap: 12px; margin: 8px 0; }
 .shop .cta .go { margin: 0; }
 .shop .go:disabled { opacity: .45; cursor: default; }
@@ -47,7 +47,7 @@
 .shop .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding-bottom: 14px; position: relative; color: var(--mute); }
 .shop .steps li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); margin: 4px 0 0 5px; background: var(--bg); }
 .shop .steps li.done { color: var(--ink); } .shop .steps li.done::before { background: var(--brown); border-color: var(--brown); }
-.shop .steps li.now { color: var(--ink); font-weight: 800; } .shop .steps li.now::before { border-color: var(--brown); box-shadow: 0 0 0 4px light-dark(#e0e0ff, #1b2150); }
+.shop .steps li.now { color: var(--ink); font-weight: 800; } .shop .steps li.now::before { border-color: var(--brown); box-shadow: 0 0 0 4px var(--tint); }
 .shop .big { font-size: 22px; font-weight: 800; }
 .shop .qr { width: 220px; height: 220px; display: block; margin: 12px auto; background: #fff; border-radius: 12px; }
 
