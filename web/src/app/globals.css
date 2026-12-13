@@ -150,3 +150,4 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--soft); } tr.pi
 .matrix td.Done, .matrix td.DueSoon { color: var(--ok); } .matrix td.Expired, .matrix td.Failed { color: var(--bad); } .matrix td.NotStarted { color: var(--mute); }
 .matrix td.DueSoon { color: light-dark(#b45309, #fbbf24); }
 .pill.bad { background: light-dark(#fee2e2, #3b1111); color: var(--bad); }
+.lead .sum { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }

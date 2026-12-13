@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Btn, Screen } from '@/components/screen';
+import { CateringCard } from '@/components/catering-card';
 import { API_URL, api, getToken, type Order, type OrderStatus } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
@@ -44,6 +45,7 @@ export default function Kitchen() {
     <Screen title={t('Kitchen')}>
       <Text style={{ color: live ? c.ok : c.mute, marginBottom: 12 }}>{live ? t('Live: new orders appear automatically') : t('Not live. Pull the latest with Refresh.')}</Text>
       {!live && <View style={{ marginBottom: 12 }}><Btn label={t('Refresh')} onPress={load} /></View>}
+      <CateringCard />
       {COLS.map(([status, label, action]) => {
         const list = orders.filter(o => o.status === status).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
         return (

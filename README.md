@@ -454,3 +454,11 @@ HQ web **Equipment** and the phone's Rota tab.
 - **Breakdowns**: any cashier, cook or manager taps "Report a problem" on the phone, picks the machine, says what is wrong and whether it is urgent. The machine shows as broken; the phone says if it is still in warranty and who to call.
 - **Fixes and services**: the manager or head office marks a problem fixed, or logs a routine service, with what was done, who did it and the cost (paid cash, by bank, or not paid yet). Costs go to 6300 Repairs and maintenance in the outlet's books (credit cash 1000, bank 1010 or 2000 owed).
 - **Head office** sees what is broken in every outlet and for how long, services due within 7 days, and this month's repair spend.
+
+## Catering and bulk orders
+
+- **Customers** ask on the website at `/catering` (linked from the order page): outlet, date and time, guests, delivery or collection, and portions of each dish at menu prices. Placeholders: 10 guests or more, at least 2 days ahead. They get a private quote link `/catering/<code>`.
+- **The outlet or head office** (HQ web **Catering**, or a manager) prices it: dishes and portions, bulk discount (up to 50%) and delivery fee; tax is worked out as on any bill. Send the customer their link by SMS or WhatsApp; they tap "Accept this price". Changing the price after that asks them to accept again. Orders can also be taken by phone.
+- **Deposit**: a 50% deposit (placeholder) confirms the order. Payments by cash, bank, card or the country's wallets are recorded by the manager or head office.
+- **Kitchen**: confirmed events in the next 7 days show on the phone's Kitchen tab with the dishes and the total ingredients to prepare (from the recipes). The manager taps "Delivered".
+- **Books**: payments go to 2600 "Catering deposits (less balances due)"; on delivery the order becomes food sales (4000) and output tax (2100), cleared against 2600. Catering is not on the till's sales report or tax invoices yet.

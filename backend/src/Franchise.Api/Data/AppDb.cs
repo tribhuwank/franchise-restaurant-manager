@@ -50,6 +50,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TrainingResult> TrainingResults => Set<TrainingResult>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<EquipmentJob> EquipmentJobs => Set<EquipmentJob>();
+    public DbSet<CateringOrder> CateringOrders => Set<CateringOrder>();
+    public DbSet<CateringPayment> CateringPayments => Set<CateringPayment>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -549,5 +551,25 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(x => new { x.OutletId, x.Status });
             e.HasIndex(x => x.EquipmentId);
         });
+        b.Entity<CateringOrder>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => new { x.OutletId, x.EventDate });
+            e.Property(x => x.Code).HasMaxLength(12);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.CustomerName).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Email).HasMaxLength(120);
+            e.Property(x => x.Company).HasMaxLength(120);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.CancelReason).HasMaxLength(200);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            foreach (var p in new[] { "DiscountPercent", "DeliveryFee", "Subtotal", "Tax", "Total", "DepositDue", "Paid" }) e.Property(p).HasPrecision(12, 2);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.CateringOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Payments).WithOne().HasForeignKey(x => x.CateringOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<CateringLine>(e => { e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.UnitPrice).HasPrecision(12, 2); });
+        b.Entity<CateringPayment>(e => { e.Property(x => x.Amount).HasPrecision(12, 2); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Reference).HasMaxLength(80); });
     }
 }

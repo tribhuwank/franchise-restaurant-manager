@@ -68,3 +68,8 @@
 .shop .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0 8px; }
 .shop .steps div { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 14px; }
 .shop .steps b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--grad); color: #fff; display: grid; place-items: center; font-size: 13px; }
+.shop .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shop .qty-row { display: grid; grid-template-columns: 1fr 72px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.shop .qty-row input { width: 72px; text-align: center; min-height: 40px; }
+.shop .qty-row .chip { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.shop .sum-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }

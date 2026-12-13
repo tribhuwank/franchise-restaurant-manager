@@ -60,6 +60,7 @@ public static class Accounting
         ("2400", "Head office fees to pay", AccountType.Liability),
         ("2500", "Gift cards not yet spent", AccountType.Liability),
         ("2510", "Wallet balances owed to members", AccountType.Liability),
+        ("2600", "Catering deposits (less balances due)", AccountType.Liability),
         ("3000", "Owner's capital", AccountType.Equity),
         ("3100", "Retained earnings", AccountType.Equity),
         ("4000", "Food sales", AccountType.Income),
@@ -326,6 +327,22 @@ public static class Accounting
             if (Make(ids, r.OutletId, Local(r.FixedAt ?? r.ReportedAt, c), "repair", $"repair:{r.Id}",
                 $"{(r.Kind == EquipmentJobKind.Service ? "Service" : "Repair")}: {r.Description}{(r.Vendor is null ? "" : $" ({r.Vendor})")}", r.Currency, now,
                 ("6300", r.Cost!.Value, 0), (credit, 0, r.Cost!.Value)) is { } j) made.Add(j);
+        }
+
+        var cateringPays = await db.CateringPayments.Where(p => !db.Journals.Any(x => x.SourceKey == "catering-pay:" + p.Id.ToString()))
+            .Join(db.CateringOrders, p => p.CateringOrderId, c => c.Id, (p, c) => new { p, c }).ToListAsync(ct);
+        foreach (var x in cateringPays)
+        {
+            var c = Countries.Get(outlets[x.c.OutletId].CountryCode);
+            if (Make(ids, x.c.OutletId, Local(x.p.At, c), "catering", $"catering-pay:{x.p.Id}", $"Catering payment from {x.c.CustomerName} for {x.c.EventDate:d MMM}",
+                x.c.Currency, now, (MoneyAccount(x.p.Method), x.p.Amount, 0), ("2600", 0, x.p.Amount)) is { } j) made.Add(j);
+        }
+        var cateringDone = await db.CateringOrders.Where(o => o.DeliveredAt != null && !db.Journals.Any(x => x.SourceKey == "catering:" + o.Id.ToString())).ToListAsync(ct);
+        foreach (var o in cateringDone)
+        {
+            var c = Countries.Get(outlets[o.OutletId].CountryCode);
+            if (Make(ids, o.OutletId, Local(o.DeliveredAt!.Value, c), "catering", $"catering:{o.Id}", $"Catering for {o.CustomerName}, {o.Guests} guests",
+                o.Currency, now, ("2600", o.Total, 0), ("4000", 0, o.Subtotal), ("2100", 0, o.Tax)) is { } j) made.Add(j);
         }
 
         if (made.Count == 0) return 0;

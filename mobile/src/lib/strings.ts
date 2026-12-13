@@ -417,6 +417,8 @@ const T: Record<string, [string, string]> = {
   'service due in {n} days': ['{n} दिनमा सर्भिस गर्नुपर्ने', '{n} दिन में सर्विस'],
   'service {n} days overdue': ['सर्भिस {n} दिन ढिला', 'सर्विस {n} दिन देर से'],
   '{n} broken': ['{n} बिग्रेको', '{n} खराब'],
+  'Catering this week': ['यो हप्ताको क्याटरिङ', 'इस हफ़्ते की कैटरिंग'],
+  'Ingredients to prepare': ['तयार गर्नुपर्ने सामग्री', 'तैयार करने की सामग्री'],
   'Not done': ['भएन', 'नहीं हुआ'],
   'Cancel round #{n}?': ['अर्डर #{n} रद्द गर्ने?', 'राउंड #{n} रद्द करें?'],
   'Its items come off the bill and go back into stock.': ['यसका परिकार बिलबाट हट्छन् र स्टकमा फर्कन्छन्।', 'इसके आइटम बिल से हटकर स्टॉक में वापस जाएँगे।'],

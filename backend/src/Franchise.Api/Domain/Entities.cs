@@ -1393,3 +1393,65 @@ public class EquipmentJob
     public string? PaidWith { get; set; }
     public required string Currency { get; set; }
 }
+
+public enum CateringStatus { Requested, Quoted, Accepted, Confirmed, Delivered, Closed, Cancelled }
+
+/// <summary>A catering or bulk order for an event: requested on the website or by phone, quoted by the outlet, confirmed by a deposit.</summary>
+public class CateringOrder
+{
+    public int Id { get; set; }
+    /// <summary>Private code in the customer's quote link.</summary>
+    public required string Code { get; set; }
+    public int OutletId { get; set; }
+    public required string Currency { get; set; }
+    public required string CustomerName { get; set; }
+    public required string Phone { get; set; }
+    public string? Email { get; set; }
+    public string? Company { get; set; }
+    public DateOnly EventDate { get; set; }
+    public TimeOnly? EventTime { get; set; }
+    public int Guests { get; set; }
+    /// <summary>Delivered to the address, or collected from the outlet.</summary>
+    public bool Delivery { get; set; }
+    public string? Address { get; set; }
+    public string? Notes { get; set; }
+    public CateringStatus Status { get; set; }
+    public decimal DiscountPercent { get; set; }
+    public decimal DeliveryFee { get; set; }
+    /// <summary>Before tax (net of VAT in Nepal).</summary>
+    public decimal Subtotal { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Total { get; set; }
+    public decimal DepositDue { get; set; }
+    public decimal Paid { get; set; }
+    public string? CancelReason { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? QuotedAt { get; set; }
+    public DateTimeOffset? AcceptedAt { get; set; }
+    public DateTimeOffset? ConfirmedAt { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
+    public List<CateringLine> Lines { get; set; } = [];
+    public List<CateringPayment> Payments { get; set; } = [];
+}
+
+public class CateringLine
+{
+    public int Id { get; set; }
+    public int CateringOrderId { get; set; }
+    public int MenuItemId { get; set; }
+    public required string Name { get; set; }
+    public int Quantity { get; set; }
+    /// <summary>Menu price per portion when quoted (tax included in Nepal).</summary>
+    public decimal UnitPrice { get; set; }
+}
+
+public class CateringPayment
+{
+    public int Id { get; set; }
+    public int CateringOrderId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public decimal Amount { get; set; }
+    public required string Method { get; set; }
+    public string? Reference { get; set; }
+    public int? UserId { get; set; }
+}
