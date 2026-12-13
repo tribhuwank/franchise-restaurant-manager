@@ -77,6 +77,7 @@ public static class Accounting
         ("6100", "Royalty fees", AccountType.Expense),
         ("6110", "Marketing and franchise fees", AccountType.Expense),
         ("6120", "Wallet cashback", AccountType.Expense),
+        ("6130", "Complaint goodwill (wallet credit and gift cards)", AccountType.Expense),
         ("6200", "Rent", AccountType.Expense),
         ("6210", "Electricity, water and gas", AccountType.Expense),
         ("6300", "Repairs and maintenance", AccountType.Expense),
@@ -91,6 +92,7 @@ public static class Accounting
         "eSewa" or "Khalti" or "Fonepay" or "UPI" => "1030",
         GiftCards.Method => "2500",
         Wallets.Method => "2510",
+        Complaints.GoodwillMethod => "6130",
         _ => "1010",
     };
 
@@ -270,15 +272,16 @@ public static class Accounting
         }
 
         // Wallets: a top-up is money owed to the member until spent (spending is a sale paid from 2510); cashback is a cost that adds to what's owed.
-        var walletEntries = await db.WalletEntries.Where(e => (e.Kind == WalletEntryKind.TopUp || e.Kind == WalletEntryKind.Cashback) && e.OutletId != null
+        var walletEntries = await db.WalletEntries.Where(e => (e.Kind == WalletEntryKind.TopUp || e.Kind == WalletEntryKind.Cashback || e.Kind == WalletEntryKind.Goodwill) && e.OutletId != null
             && !db.Journals.Any(j => j.SourceKey == "wallet:" + e.Id.ToString())).ToListAsync(ct);
         foreach (var e in walletEntries)
         {
             var c = Countries.Get(outlets[e.OutletId!.Value].CountryCode);
             var top = e.Kind == WalletEntryKind.TopUp;
-            if (Make(ids, e.OutletId.Value, Local(e.At, c), top ? "wallet-top-up" : "wallet-cashback", $"wallet:{e.Id}",
-                top ? $"Wallet top-up, {e.Method}" : $"Wallet cashback{(e.Note is null ? "" : $", {e.Note}")}", e.Currency, now,
-                (top ? MoneyAccount(e.Method ?? "Cash") : "6120", e.Amount, 0), ("2510", 0, e.Amount)) is { } j) made.Add(j);
+            var goodwill = e.Kind == WalletEntryKind.Goodwill;
+            if (Make(ids, e.OutletId.Value, Local(e.At, c), top ? "wallet-top-up" : goodwill ? "wallet-goodwill" : "wallet-cashback", $"wallet:{e.Id}",
+                top ? $"Wallet top-up, {e.Method}" : $"Wallet {(goodwill ? "goodwill credit" : "cashback")}{(e.Note is null ? "" : $", {e.Note}")}", e.Currency, now,
+                (top ? MoneyAccount(e.Method ?? "Cash") : goodwill ? "6130" : "6120", e.Amount, 0), ("2510", 0, e.Amount)) is { } j) made.Add(j);
         }
 
         // Central kitchens (head office): raw ingredients bought in are food purchases; a delivery received by an outlet is the

@@ -162,6 +162,7 @@ export default function TrackPage() {
         <span className="muted">{t.paymentMethod === "Cash" ? "Cash" : t.paymentMethod}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? " · paid" : ""}</span>
       </div>
       {t.canRate && <RateOrder t={t} onDone={setT} />}
+      <p className="muted">Something wrong with this order? <Link href={`/help?order=${t.code}`}>Tell us</Link> and we&apos;ll put it right.</p>
       {t.rating && <div className="card rows">
         <b>Thanks for rating this order</b>
         <span>Food {"★".repeat(t.rating.food)}{t.rating.rider ? ` · Rider ${"★".repeat(t.rating.rider)}` : ""}</span>

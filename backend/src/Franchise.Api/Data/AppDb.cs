@@ -53,6 +53,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<CateringOrder> CateringOrders => Set<CateringOrder>();
     public DbSet<CateringPayment> CateringPayments => Set<CateringPayment>();
     public DbSet<RtcProduct> RtcProducts => Set<RtcProduct>();
+    public DbSet<Complaint> Complaints => Set<Complaint>();
+    public DbSet<ComplaintNote> ComplaintNotes => Set<ComplaintNote>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -572,6 +574,19 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         });
         b.Entity<CateringLine>(e => { e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.UnitPrice).HasPrecision(12, 2); });
         b.Entity<CateringPayment>(e => { e.Property(x => x.Amount).HasPrecision(12, 2); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Reference).HasMaxLength(80); });
+        b.Entity<Complaint>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.HasIndex(x => x.OrderId);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Code).HasMaxLength(16); e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.Channel).HasMaxLength(10); e.Property(x => x.Category).HasMaxLength(30); e.Property(x => x.Details).HasMaxLength(2000);
+            e.Property(x => x.Resolution).HasMaxLength(1000); e.Property(x => x.Remedy).HasMaxLength(15); e.Property(x => x.RemedyAmount).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.HasMany(x => x.Notes).WithOne().HasForeignKey(x => x.ComplaintId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ComplaintNote>(e => { e.Property(x => x.Text).HasMaxLength(1000); e.Property(x => x.Author).HasMaxLength(80); });
         b.Entity<RtcProduct>(e =>
         {
             e.HasIndex(x => x.Sku).IsUnique();

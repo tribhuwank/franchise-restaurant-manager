@@ -174,6 +174,7 @@ Training.Map(app);
 EquipmentCare.Map(app);
 Catering.Map(app);
 ReadyToCook.Map(app);
+Complaints.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);

@@ -164,7 +164,7 @@ public static class Customers
         }).RequireRateLimiting(Shop.RateLimit);
 
         // Stars for a finished order, once, from whoever has the tracking link.
-        app.MapPost("/api/shop/track/{code}/rate", async (string code, RateOrder req, AppDb db, TimeProvider clock) =>
+        app.MapPost("/api/shop/track/{code}/rate", async (string code, RateOrder req, AppDb db, IConfiguration cfg, TimeProvider clock) =>
         {
             if (code.Length is 0 or > 16) return Results.NotFound();
             var o = await db.Orders.SingleOrDefaultAsync(x => x.TrackingCode == code);
@@ -180,6 +180,7 @@ public static class Customers
                 Comment = Clean(req.Comment, 500), At = clock.GetUtcNow(),
             });
             await db.SaveChangesAsync();
+            await Complaints.FromRatingAsync(db, cfg, o, (await db.OrderRatings.FindAsync(o.Id))!, clock.GetUtcNow());
             return Results.Ok(await Shop.TrackAsync(db, code, clock.GetUtcNow()));
         }).WithTags("Shop").AllowAnonymous().RequireRateLimiting(Shop.RateLimit);
 

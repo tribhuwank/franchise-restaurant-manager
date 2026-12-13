@@ -173,3 +173,10 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--soft); } tr.pi
   .label-sheet { position: absolute; left: 0; top: 0; width: 190mm; grid-template-columns: repeat(2, 90mm); gap: 6mm; }
   .pack-label { border-color: #6b7280; }
 }
+/* ---- Complaints ---- */
+.timeline > div { border-left: 3px solid var(--line); padding-left: 10px; font-size: 14px; }
+.timeline > div small { color: var(--mute); font-size: 12px; } .timeline > div p { margin: 2px 0 0; }
+.timeline > div.internal { border-color: light-dark(#f59e0b, #b45309); background: light-dark(#fffbeb, #1c1305); border-radius: 0 8px 8px 0; padding: 4px 10px; }
+.bar-row { display: grid; grid-template-columns: 150px 1fr 32px; gap: 8px; align-items: center; font-size: 14px; margin-top: 6px; }
+.bar-row i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--red); min-width: 2px; }
+.bar-row b { text-align: right; }

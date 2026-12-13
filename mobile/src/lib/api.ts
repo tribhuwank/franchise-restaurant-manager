@@ -76,6 +76,11 @@ export type EquipmentItem = { id: number; name: string; kind: string; status: 'W
   inWarranty: boolean; serviceContact: string | null; openJobId: number | null };
 export type EquipmentJob = { id: number; equipmentId: number; equipment: string; kind: string; description: string; urgent: boolean; status: string; reportedAt: string;
   reportedBy: string | null; fixedAt: string | null; fixNote: string | null; cost: number | null; currency: string; hoursDown: number };
+export type ComplaintNote = { id: number; public: boolean; fromCustomer: boolean; author: string | null; text: string; at: string };
+export type Complaint = { id: number; code: string; outletId: number; orderNumber: number | null; name: string; phone: string | null; channel: string; category: string;
+  details: string; urgent: boolean; status: string; assignedTo: string | null; createdAt: string; dueAt: string; overdue: boolean; hoursOpen: number;
+  resolution: string | null; remedy: string | null; remedyAmount: number | null; currency: string; satisfied: boolean | null; reopened: number; notes: ComplaintNote[] };
+export type OutletComplaints = { open: Complaint[]; recent: Complaint[]; overdue: number; categories: string[]; remedies: string[]; maxGoodwill: number; currency: string };
 export type OutletEquipment = { items: EquipmentItem[]; open: EquipmentJob[]; recent: EquipmentJob[]; broken: number; serviceDue: number; spendThisMonth: number; currency: string };
 export type CateringPrep = { events: { id: number; customerName: string; eventDate: string; eventTime: string | null; guests: number; delivery: boolean;
   lines: { menuItemId: number; name: string; quantity: number }[] }[]; ingredients: { ingredientId: number; name: string; unit: string; quantity: number }[] };
@@ -390,6 +395,12 @@ export const api = {
   undoWaste: (outletId: number, id: number) => post<WasteEntry>(`/api/outlets/${outletId}/waste/${id}/undo`),
   cateringPrep: (outletId: number) => call<CateringPrep>(`/api/outlets/${outletId}/catering/prep?days=7`),
   cateringDelivered: (outletId: number, id: number) => post(`/api/outlets/${outletId}/catering/${id}/delivered`),
+  complaints: (outletId: number) => call<OutletComplaints>(`/api/outlets/${outletId}/complaints`),
+  logComplaint: (outletId: number, body: { name: string; phone: string | null; category: string; details: string; orderNumber: number | null; channel: string }) =>
+    post(`/api/outlets/${outletId}/complaints`, body),
+  replyComplaint: (outletId: number, id: number, text: string) => post(`/api/outlets/${outletId}/complaints/${id}/notes`, { text, public: true }),
+  resolveComplaint: (outletId: number, id: number, body: { resolution: string; remedy: string; amount: number | null }) =>
+    post(`/api/outlets/${outletId}/complaints/${id}/resolve`, body),
   equipment: (outletId: number) => call<OutletEquipment>(`/api/outlets/${outletId}/equipment`),
   reportProblem: (outletId: number, id: number, description: string, urgent: boolean) => post(`/api/outlets/${outletId}/equipment/${id}/report`, { description, urgent }),
   fixJob: (outletId: number, jobId: number, body: { note: string | null; vendor: string | null; cost: number | null; paidWith: string | null }) =>

@@ -469,3 +469,12 @@ HQ web **Equipment** and the phone's Rota tab.
 - **One product, three roles**: it is a menu item in the "Ready to Cook" category (sold at the till, on the website and by table QR in countries where it has a price), a stock item counted in packs, and a central-kitchen product. Set its kitchen recipe and shelf life on **Central kitchen**; batches get use-by dates; outlets order packs and receive kitchen deliveries; every sale takes packs off the outlet's stock.
 - **Pack labels**: pick a batch and country and print a sheet of labels with net quantity, ingredients, allergens, storage, batch, packed-on and use-by dates, price/MRP, the India veg mark, barcode and a QR code to the cooking page `/rtc/<sku>`.
 - **To confirm before selling**: FSSAI licence number (India) and DFTQC registration (Nepal) are blank lines on the label; the tax rate for packaged food (bills use the restaurant rules today); and a GS1 company prefix if the packs will be sold in other shops (prefix 200 barcodes only work in your own tills).
+
+## Complaints desk
+
+- **Where complaints come from**: the website (`/help`, linked from the order page and every tracking page), staff at the till or from a phone call (phone **Rota** tab, manager and cashiers), and automatically from any 1 or 2 star food or rider rating.
+- **Target times** (placeholders, `Complaints:UrgentHours` / `Complaints:NormalHours`): 4 hours for food safety and hygiene, 24 hours for everything else. Late complaints go to the top in red.
+- **Working on it**: replies to the customer are texted with a link to their private page `/help/<code>`, where they can write back. Staff notes stay internal. The manager or head office picks who is on it.
+- **Putting it right**: the manager or head office writes what was done and picks a remedy: nothing, apology, replacement, refund (recorded here; the money goes back from the till's refund screen), wallet credit or a goodwill gift card. Managers can give up to NPR 2,000 / INR 1,000 (placeholders); head office can give any amount. Wallet credit and gift cards are booked as a cost to 6130 "Complaint goodwill", against what is owed to the customer (2510 / 2500).
+- **Was the customer happy?** The customer answers on their page. "No" reopens the complaint with a new target time.
+- **Head office** (HQ web **Complaints**): open and late complaints, share fixed on time, share of happy customers, goodwill given, a table per outlet and a count per category.

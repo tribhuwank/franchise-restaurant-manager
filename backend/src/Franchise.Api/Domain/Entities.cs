@@ -1120,7 +1120,7 @@ public class CampaignMessage
     public DateTimeOffset? SentAt { get; set; }
 }
 
-public enum WalletEntryKind { TopUp, Spent, Refund, Cashback, Adjustment }
+public enum WalletEntryKind { TopUp, Spent, Refund, Cashback, Adjustment, Goodwill }
 
 /// <summary>Every change to a member's wallet, so the balance can always be explained. Amount is positive for money in.</summary>
 public class WalletEntry
@@ -1479,4 +1479,56 @@ public class RtcProduct
     public int? CookMinutes { get; set; }
     public int? Serves { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public enum ComplaintStatus { Open, InProgress, Resolved, Closed }
+
+/// <summary>A customer complaint from the website, the till, a phone call or a low rating, worked to a fix within a target time.</summary>
+public class Complaint
+{
+    public int Id { get; set; }
+    /// <summary>Private link code for the customer's page.</summary>
+    public required string Code { get; set; }
+    public int OutletId { get; set; }
+    public int? OrderId { get; set; }
+    public int? CustomerId { get; set; }
+    public required string Name { get; set; }
+    public string? Phone { get; set; }
+    /// <summary>Website, Till, Phone, Rating.</summary>
+    public required string Channel { get; set; }
+    public required string Category { get; set; }
+    public required string Details { get; set; }
+    /// <summary>Food safety and hygiene come first and get a shorter target.</summary>
+    public bool Urgent { get; set; }
+    public ComplaintStatus Status { get; set; }
+    public int? AssignedToUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset DueAt { get; set; }
+    public DateTimeOffset? FirstReplyAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public int? ResolvedByUserId { get; set; }
+    public string? Resolution { get; set; }
+    /// <summary>None, Apology, Replacement, Refund, WalletCredit, GiftCard.</summary>
+    public string? Remedy { get; set; }
+    public decimal? RemedyAmount { get; set; }
+    public required string Currency { get; set; }
+    public int? GiftCardId { get; set; }
+    public long? WalletEntryId { get; set; }
+    /// <summary>The customer's answer to "Are you happy with how we sorted it?"</summary>
+    public bool? Satisfied { get; set; }
+    public int Reopened { get; set; }
+    public List<ComplaintNote> Notes { get; set; } = [];
+}
+
+/// <summary>A reply on a complaint: public ones are shown to (and texted to) the customer, internal ones only to staff.</summary>
+public class ComplaintNote
+{
+    public int Id { get; set; }
+    public int ComplaintId { get; set; }
+    public bool Public { get; set; }
+    public bool FromCustomer { get; set; }
+    public string? Author { get; set; }
+    public int? UserId { get; set; }
+    public required string Text { get; set; }
+    public DateTimeOffset At { get; set; }
 }

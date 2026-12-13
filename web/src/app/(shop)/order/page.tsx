@@ -15,7 +15,7 @@ export default function ChooseOutlet() {
     <>
       <h1>Order for delivery or pickup</h1>
       <p className="muted">Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.</p>
-      <p><Link href="/book" className="chip">📅 Book a table instead</Link> <Link href="/gifts" className="chip">🎁 Buy a gift card</Link> <Link href="/catering" className="chip">🍱 Catering</Link> <Link href="/franchise" className="chip">🤝 Own a franchise</Link></p>
+      <p><Link href="/book" className="chip">📅 Book a table instead</Link> <Link href="/gifts" className="chip">🎁 Buy a gift card</Link> <Link href="/catering" className="chip">🍱 Catering</Link> <Link href="/franchise" className="chip">🤝 Own a franchise</Link> <Link href="/help" className="chip">🙋 Something not right?</Link></p>
       {error && <p className="err">{error}</p>}
       {!outlets && !error && <p className="muted">Loading…</p>}
       {outlets && Object.keys(COUNTRY).filter(c => outlets.some(o => o.countryCode === c)).map(c => (

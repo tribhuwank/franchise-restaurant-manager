@@ -102,6 +102,14 @@ public static class Wallets
         if (back > 0) db.WalletEntries.Add(Entry(c, WalletEntryKind.Cashback, back, order.OutletId, now, null, order.Id, note: $"{cashbackPercent:0.##}% back on bill #{order.Number}"));
     }
 
+    /// <summary>A credit to say sorry for a complaint, booked as a goodwill cost.</summary>
+    public static WalletEntry Goodwill(AppDb db, Customer c, decimal amount, int outletId, int? userId, string note, DateTimeOffset now)
+    {
+        var e = Entry(c, WalletEntryKind.Goodwill, amount, outletId, now, userId, note: note);
+        db.WalletEntries.Add(e);
+        return e;
+    }
+
     /// <summary>Pays a refund into the member's wallet (for a wallet bill, or when the customer chose the wallet instead of cash).</summary>
     public static async Task RefundAsync(AppDb db, Refund refund, int customerId, DateTimeOffset now, CancellationToken ct)
     {

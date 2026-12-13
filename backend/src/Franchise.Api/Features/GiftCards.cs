@@ -134,7 +134,11 @@ public static class GiftCards
         return card;
     }
 
-    static Task<bool> TextRecipientAsync(AppDb db, ISmsSender sms, IConfiguration cfg, Outlet o, GiftCard card, DateTimeOffset now)
+    /// <summary>A free card given to say sorry for a complaint, booked as a goodwill cost rather than money taken.</summary>
+    public static GiftCard Goodwill(IConfiguration cfg, Outlet o, decimal amount, string? name, string? phone, string by, int? userId, DateTimeOffset now) =>
+        New(cfg, o, amount, Complaints.GoodwillMethod, by, null, name, phone, "Sorry for the trouble. We hope to see you again soon.", now, userId);
+
+    internal static Task<bool> TextRecipientAsync(AppDb db, ISmsSender sms, IConfiguration cfg, Outlet o, GiftCard card, DateTimeOffset now)
     {
         var c = Countries.Get(o.CountryCode);
         var from = card.BuyerName is null ? "" : $" from {card.BuyerName}";
