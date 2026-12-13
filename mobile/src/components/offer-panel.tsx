@@ -84,7 +84,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
       {!phoneElsewhere && <Text style={[s.label, { color: c.ink }]}>{t('Loyalty member')}</Text>}
       {!phoneElsewhere && <View style={[s.row, { alignItems: 'center' }]}>
         <TextInput value={offer.phone} onChangeText={phone => onChange({ ...offer, phone, member: null, usePoints: false })}
-          placeholder={t('Mobile number')} placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel="Member mobile number"
+          placeholder={t('Mobile number')} placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel={t('Member mobile number')}
           style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
         <Btn small label={looking ? '…' : t('Find')} onPress={lookup} disabled={looking || offline || offer.phone.trim().length < 10} />
       </View>}
@@ -112,7 +112,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
         <>
           {note && <Text style={{ color: c.mute, marginBottom: 6 }}>{note}</Text>}
           <TextInput value={offer.name} onChangeText={name => onChange({ ...offer, name })} placeholder={t('Name (optional)')} placeholderTextColor={c.mute}
-            accessibilityLabel="Member name" style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card, marginBottom: 6 }]} />
+            accessibilityLabel={t('Member name')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card, marginBottom: 6 }]} />
         </>
       )}
       {priced.discount > 0 && <Text style={{ color: c.ok, fontWeight: '600' }}>{t('Discount {amount}', { amount: money(priced.discount, outlet.currency) })}</Text>}

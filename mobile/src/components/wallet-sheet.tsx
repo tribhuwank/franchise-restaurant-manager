@@ -49,7 +49,7 @@ export function WalletSheet({ outlet, member, onClose }: { outlet: Outlet; membe
             </Pressable>
           ))}
         </View>
-        <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} accessibilityLabel="Top-up amount" />
+        <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} accessibilityLabel={t('Top-up amount')} />
         <Text style={[s.label, { color: c.ink }]}>{t('Paid by')}</Text>
         <View style={s.row}>
           {outlet.paymentMethods.map(m => (

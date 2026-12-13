@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 're
 import { Btn } from '@/components/screen';
 import { api, ApiError, type BuyerDetails, type Invoice } from '@/lib/api';
 import { printText } from '@/lib/print';
+import { useT } from '@/lib/i18n';
 import { useColors } from '@/lib/theme';
 
 /**
@@ -14,6 +15,7 @@ import { useColors } from '@/lib/theme';
 export function InvoiceSheet({ outletId, orderId, orderNumber, countryCode, onClose }:
   { outletId: number; orderId: number; orderNumber: number; countryCode: 'NP' | 'IN'; onClose: () => void }) {
   const c = useColors();
+  const { t } = useT();
   const india = countryCode === 'IN';
   const taxLabel = india ? 'GSTIN' : 'PAN';
   const [buyer, setBuyer] = useState<BuyerDetails>({});
@@ -44,35 +46,35 @@ export function InvoiceSheet({ outletId, orderId, orderNumber, countryCode, onCl
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
-        <Text style={[s.h, { color: c.ink }]}>Tax invoice · order #{orderNumber}</Text>
+        <Text style={[s.h, { color: c.ink }]}>{t('Tax invoice')} · {t('Order #{n}', { n: orderNumber })}</Text>
         {inv ? (
           <>
-            <Text style={{ color: c.ok, fontSize: 18, textAlign: 'center' }}>{inv.title} {inv.number} issued</Text>
-            <Text style={{ color: c.mute, textAlign: 'center' }}>Reprints are marked "copy of original".</Text>
-            <Btn label="Print a copy" disabled={busy} onPress={() => run(() => api.reprintInvoice(outletId, orderId))} />
+            <Text style={{ color: c.ok, fontSize: 18, textAlign: 'center' }}>{t('{title} {n} issued', { title: inv.title, n: inv.number })}</Text>
+            <Text style={{ color: c.mute, textAlign: 'center' }}>{t('Reprints are marked "copy of original".')}</Text>
+            <Btn label={t('Print a copy')} disabled={busy} onPress={() => run(() => api.reprintInvoice(outletId, orderId))} />
           </>
         ) : (
           <>
             <Text style={{ color: c.mute }}>
               {india
-                ? 'Leave blank for a walk-in customer. A business buyer gives their GSTIN, name and address.'
-                : 'Leave blank for an abbreviated invoice (bills under NPR 10,000). A business buyer gives their PAN, name and address.'}
+                ? t('Leave blank for a walk-in customer. A business buyer gives their GSTIN, name and address.')
+                : t('Leave blank for an abbreviated invoice (bills under NPR 10,000). A business buyer gives their PAN, name and address.')}
             </Text>
-            {field('buyerTaxId', `Buyer ${taxLabel}`, true)}
-            {field('buyerName', 'Buyer name')}
-            {field('buyerAddress', 'Buyer address')}
-            {india && field('buyerState', 'Buyer state')}
+            {field('buyerTaxId', t('Buyer {tax}', { tax: taxLabel }), true)}
+            {field('buyerName', t('Buyer name'))}
+            {field('buyerAddress', t('Buyer address'))}
+            {india && field('buyerState', t('Buyer state'))}
             {!india && (
               <View style={s.row}>
-                <Text style={{ color: c.ink, flex: 1 }}>Full tax invoice (customer asked)</Text>
-                <Switch value={!!buyer.full} onValueChange={v => setBuyer(b => ({ ...b, full: v }))} accessibilityLabel="Full tax invoice" />
+                <Text style={{ color: c.ink, flex: 1 }}>{t('Full tax invoice (customer asked)')}</Text>
+                <Switch value={!!buyer.full} onValueChange={v => setBuyer(b => ({ ...b, full: v }))} accessibilityLabel={t('Full tax invoice')} />
               </View>
             )}
-            <Btn label="Issue and print" disabled={busy} onPress={() => run(() => api.issueInvoice(outletId, orderId, clean(buyer)))} />
+            <Btn label={t('Issue and print')} disabled={busy} onPress={() => run(() => api.issueInvoice(outletId, orderId, clean(buyer)))} />
           </>
         )}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
-        <Btn label="Close" onPress={onClose} />
+        <Btn label={t('Close')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );

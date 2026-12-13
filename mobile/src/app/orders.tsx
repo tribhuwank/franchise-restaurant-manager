@@ -29,24 +29,24 @@ export default function OrdersScreen() {
 
   const paid = (o: Order) => o.status !== 'AwaitingPayment' && o.status !== 'Cancelled';
   return (
-    <Screen title="Orders" scroll={false}>
+    <Screen title={t('Orders')} scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-        {orders.length === 0 && !loading && <Text style={{ color: c.mute }}>No orders yet.</Text>}
+        {orders.length === 0 && !loading && <Text style={{ color: c.mute }}>{t('No orders yet.')}</Text>}
         {orders.map(o => (
           <View key={o.id} style={[s.row, { borderColor: c.line }]}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>
-              #{o.number} · {money(o.total, o.currency)} · {o.paymentMethod}
+              #{o.number} · {money(o.total, o.currency)} · {t(o.paymentMethod)}
             </Text>
             {o.online && <Text style={{ color: c.red, fontWeight: '700' }}>{t('Website order')} · {o.contactName} · {o.contactPhone}</Text>}
             <Text style={{ color: o.status === 'Cancelled' ? c.bad : c.mute }}>
-              {new Date(o.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {o.status}
+              {new Date(o.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {t(o.status === 'AwaitingPayment' ? 'Awaiting payment' : o.status)}
               {' · '}{o.lines.map(l => `${l.quantity}× ${l.name}`).join(', ')}
             </Text>
             {paid(o) && (
               <View style={s.actions}>
-                <Btn small label="Receipt" onPress={() => printReceipt(o.outletId, o.id).catch(e => Alert.alert('Not printed', e.message))} />
-                <Btn small label="Tax invoice" onPress={() => setInvoiceFor(o)} />
-                {can('Manager') && <Btn small label="Refund" onPress={() => setRefundFor(o)} />}
+                <Btn small label={t('Receipt')} onPress={() => printReceipt(o.outletId, o.id).catch(e => Alert.alert(t('Not printed'), e.message))} />
+                <Btn small label={t('Tax invoice')} onPress={() => setInvoiceFor(o)} />
+                {can('Manager') && <Btn small label={t('Refund')} onPress={() => setRefundFor(o)} />}
               </View>
             )}
           </View>

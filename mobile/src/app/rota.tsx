@@ -7,6 +7,7 @@ import { TrainingCard } from '@/components/training-card';
 import { EquipmentCard } from '@/components/equipment-card';
 import { ComplaintsCard } from '@/components/complaints-card';
 import { api, money, type Rota, type RotaShift } from '@/lib/api';
+import { dateLocale, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
@@ -16,9 +17,10 @@ const addDays = (iso: string, n: number) => {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const dayName = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayName = (iso: string, lang = 'en') => new Date(iso + 'T00:00:00').toLocaleDateString(dateLocale(lang), { weekday: 'short', day: 'numeric', month: 'short' });
 const hm = (t: string) => t.slice(0, 5);
 const BADGE: Record<string, string> = { OnTime: 'On time', Late: 'Late', NoShow: 'No-show', NotIn: 'Not in yet', OnShift: 'On shift', Upcoming: '' };
+// BADGE texts go through t() when shown; strings.ts lists them as dynamic keys.
 
 /** The week's rota. Everyone sees the published shifts; managers plan, copy and publish, and see cost and warnings. */
 export default function RotaScreen() {
@@ -26,6 +28,8 @@ export default function RotaScreen() {
   const { outlet } = useOutlet();
   const { can } = useSession();
   const manager = can('Manager');
+  const { t, lang } = useT();
+  const day = (iso: string) => dayName(iso, lang);
   const [week, setWeek] = useState<string | undefined>(undefined);
   const [r, setR] = useState<Rota | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,21 +37,21 @@ export default function RotaScreen() {
   const load = useCallback(() => {
     if (!outlet) return;
     setLoading(true);
-    api.rota(outlet.id, week).then(setR).catch(e => Alert.alert('Rota', e.message)).finally(() => setLoading(false));
+    api.rota(outlet.id, week).then(setR).catch(e => Alert.alert(t('Rota'), e.message)).finally(() => setLoading(false));
   }, [outlet, week]);
   useEffect(load, [load]);
 
   const act = async (f: () => Promise<string | void>) => {
-    try { const msg = await f(); if (msg) Alert.alert('Rota', msg); load(); } catch (e) { Alert.alert('Rota', e instanceof Error ? e.message : String(e)); }
+    try { const msg = await f(); if (msg) Alert.alert(t('Rota'), msg); load(); } catch (e) { Alert.alert(t('Rota'), e instanceof Error ? e.message : String(e)); }
   };
-  const remove = (s: RotaShift) => Alert.alert('Remove shift', `${s.staffName}, ${dayName(s.date)} ${hm(s.start)}–${hm(s.end)}?`, [
-    { text: 'Keep', style: 'cancel' },
-    { text: 'Remove', style: 'destructive', onPress: () => act(() => api.removeShift(outlet!.id, s.id)) },
+  const remove = (s: RotaShift) => Alert.alert(t('Remove shift'), `${s.staffName}, ${day(s.date)} ${hm(s.start)}–${hm(s.end)}?`, [
+    { text: t('Keep'), style: 'cancel' },
+    { text: t('Remove'), style: 'destructive', onPress: () => act(() => api.removeShift(outlet!.id, s.id)) },
   ]);
 
   const days = r ? Array.from({ length: 7 }, (_, i) => addDays(r.weekStart, i)) : [];
   return (
-    <Screen title="Rota" scroll={false}>
+    <Screen title={t('Rota')} scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         <ClockCard />
         <ComplaintsCard />
@@ -57,23 +61,23 @@ export default function RotaScreen() {
         {r && (
           <>
             <View style={s.row}>
-              <Btn small label="‹ Week" onPress={() => setWeek(addDays(r.weekStart, -7))} />
-              <Text style={{ color: c.ink, fontWeight: '700', flex: 1, textAlign: 'center' }}>{dayName(r.weekStart)} – {dayName(r.weekEnd)}</Text>
-              <Btn small label="Week ›" onPress={() => setWeek(addDays(r.weekStart, 7))} />
+              <Btn small label={`‹ ${t('Week')}`} onPress={() => setWeek(addDays(r.weekStart, -7))} />
+              <Text style={{ color: c.ink, fontWeight: '700', flex: 1, textAlign: 'center' }}>{day(r.weekStart)} – {day(r.weekEnd)}</Text>
+              <Btn small label={`${t('Week')} ›`} onPress={() => setWeek(addDays(r.weekStart, 7))} />
             </View>
             {manager && (
               <>
                 <Text style={{ color: c.mute }}>
-                  {r.hours} hours planned{r.labourCost !== null ? ` · ${money(r.labourCost, r.currency)} labour` : ''}
-                  {r.labourShare !== null ? ` · ${Math.round(r.labourShare * 100)}% of last week's sales` : ''}
+                  {t('{n} hours planned', { n: r.hours })}{r.labourCost !== null ? ` · ${t('{amount} labour', { amount: money(r.labourCost, r.currency) })}` : ''}
+                  {r.labourShare !== null ? ` · ${t("{n}% of last week's sales", { n: Math.round(r.labourShare * 100) })}` : ''}
                 </Text>
                 <View style={[s.row, { flexWrap: 'wrap' }]}>
-                  <Btn small label="Copy last week" onPress={() => act(async () => {
+                  <Btn small label={t('Copy last week')} onPress={() => act(async () => {
                     const x = await api.copyWeek(outlet!.id, addDays(r.weekStart, -7), r.weekStart);
-                    return `Copied ${x.copied} shift${x.copied === 1 ? '' : 's'}${x.skipped ? `, skipped ${x.skipped} that clashed` : ''}.`;
+                    return t('Shifts copied: {n}.', { n: x.copied }) + (x.skipped ? ` ${t('Skipped {n} that clashed.', { n: x.skipped })}` : '');
                   })} />
-                  <Btn small primary disabled={r.unpublished === 0} label={r.unpublished ? `Publish ${r.unpublished} draft${r.unpublished === 1 ? '' : 's'}` : 'All published'}
-                    onPress={() => act(async () => { await api.publishWeek(outlet!.id, r.weekStart); return 'Published. Staff can now see this week.'; })} />
+                  <Btn small primary disabled={r.unpublished === 0} label={r.unpublished ? t('Publish drafts ({n})', { n: r.unpublished }) : t('All published')}
+                    onPress={() => act(async () => { await api.publishWeek(outlet!.id, r.weekStart); return t('Published. Staff can now see this week.'); })} />
                 </View>
                 {r.warnings.length > 0 && (
                   <View style={[s.box, { borderColor: c.bad }]}>
@@ -82,26 +86,26 @@ export default function RotaScreen() {
                 )}
               </>
             )}
-            {!manager && r.shifts.length === 0 && <Text style={{ color: c.mute }}>The rota for this week isn&apos;t published yet.</Text>}
+            {!manager && r.shifts.length === 0 && <Text style={{ color: c.mute }}>{t("The rota for this week isn't published yet.")}</Text>}
             {days.map(d => {
               const list = r.shifts.filter(x => x.date === d);
               if (!manager && list.length === 0) return null;
               return (
                 <View key={d} style={[s.day, { borderColor: c.line }]}>
                   <View style={s.row}>
-                    <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700', flex: 1 }}>{dayName(d)}</Text>
-                    {manager && <Btn small label="+ Shift" onPress={() => setAdding(d)} />}
+                    <Text style={{ color: c.ink, fontSize: 16, fontWeight: '700', flex: 1 }}>{day(d)}</Text>
+                    {manager && <Btn small label={`+ ${t('Shift')}`} onPress={() => setAdding(d)} />}
                   </View>
-                  {list.length === 0 && <Text style={{ color: c.mute }}>Nobody on</Text>}
+                  {list.length === 0 && <Text style={{ color: c.mute }}>{t('Nobody on')}</Text>}
                   {list.map(x => (
-                    <Pressable key={x.id} onLongPress={manager ? () => remove(x) : undefined} style={s.shift} accessibilityHint={manager ? 'Long press to remove' : undefined}>
+                    <Pressable key={x.id} onLongPress={manager ? () => remove(x) : undefined} style={s.shift} accessibilityHint={manager ? t('Long-press a shift to remove it.') : undefined}>
                       <Text style={{ color: c.ink, flex: 1 }}>
-                        {x.staffName}{x.published ? '' : ' (draft)'}{x.note ? ` · ${x.note}` : ''}
+                        {x.staffName}{x.published ? '' : ` (${t('draft')})`}{x.note ? ` · ${x.note}` : ''}
                       </Text>
                       <Text style={{ color: c.ink }}>{hm(x.start)}–{hm(x.end)}</Text>
                       {BADGE[x.attendance.status] ? (
                         <Text style={[s.badge, { color: ['Late', 'NoShow'].includes(x.attendance.status) ? c.bad : x.attendance.status === 'NotIn' ? c.mute : c.ok }]}>
-                          {BADGE[x.attendance.status]}{x.attendance.lateMinutes ? ` ${x.attendance.lateMinutes}m` : ''}
+                          {t(BADGE[x.attendance.status])}{x.attendance.lateMinutes ? ` ${x.attendance.lateMinutes}m` : ''}
                         </Text>
                       ) : null}
                     </Pressable>
@@ -109,7 +113,7 @@ export default function RotaScreen() {
                 </View>
               );
             })}
-            {manager && <Text style={{ color: c.mute }}>Long-press a shift to remove it.</Text>}
+            {manager && <Text style={{ color: c.mute }}>{t('Long-press a shift to remove it.')}</Text>}
           </>
         )}
       </ScrollView>
@@ -126,6 +130,7 @@ function AddShift({ date, staff, onClose, onSave }: {
   onSave: (s: { staffId: number; date: string; start: string; end: string; breakMinutes: number; note?: string }) => void;
 }) {
   const c = useColors();
+  const { t, lang } = useT();
   const [staffId, setStaffId] = useState<number | null>(null);
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('17:00');
@@ -137,19 +142,19 @@ function AddShift({ date, staff, onClose, onSave }: {
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>Shift on {dayName(date)}</Text>
+        <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{t('Shift on {day}', { day: dayName(date, lang) })}</Text>
         <View style={[s.row, { flexWrap: 'wrap' }]}>
           {staff.map(p => <Btn key={p.id} small primary={staffId === p.id} label={`${p.name} · ${p.hours}h`} onPress={() => setStaffId(p.id)} />)}
         </View>
         <View style={s.row}>
-          <TextInput style={[input, { flex: 1 }]} value={start} onChangeText={setStart} placeholder="Start 09:00" placeholderTextColor={c.mute} accessibilityLabel="Start time" />
-          <TextInput style={[input, { flex: 1 }]} value={end} onChangeText={setEnd} placeholder="End 17:00" placeholderTextColor={c.mute} accessibilityLabel="End time" />
-          <TextInput style={[input, { width: 90 }]} value={brk} onChangeText={setBrk} keyboardType="number-pad" placeholder="Break min" placeholderTextColor={c.mute} accessibilityLabel="Break in minutes" />
+          <TextInput style={[input, { flex: 1 }]} value={start} onChangeText={setStart} placeholder={`${t('Start')} 09:00`} placeholderTextColor={c.mute} accessibilityLabel={t('Start time')} />
+          <TextInput style={[input, { flex: 1 }]} value={end} onChangeText={setEnd} placeholder={`${t('End')} 17:00`} placeholderTextColor={c.mute} accessibilityLabel={t('End time')} />
+          <TextInput style={[input, { width: 90 }]} value={brk} onChangeText={setBrk} keyboardType="number-pad" placeholder={t('Break min')} placeholderTextColor={c.mute} accessibilityLabel={t('Break in minutes')} />
         </View>
-        <Text style={{ color: c.mute }}>24-hour times. An end before the start means the shift runs past midnight.</Text>
-        <TextInput style={input} value={note} onChangeText={setNote} placeholder="Note (optional), e.g. Kitchen" placeholderTextColor={c.mute} accessibilityLabel="Note" />
-        <Btn primary disabled={!ok} label="Add shift" onPress={() => onSave({ staffId: staffId!, date, start: pad(start), end: pad(end), breakMinutes: Number(brk) || 0, note: note || undefined })} />
-        <Btn label="Cancel" onPress={onClose} />
+        <Text style={{ color: c.mute }}>{t('24-hour times. An end before the start means the shift runs past midnight.')}</Text>
+        <TextInput style={input} value={note} onChangeText={setNote} placeholder={t('Note (optional), e.g. Kitchen')} placeholderTextColor={c.mute} accessibilityLabel={t('Note')} />
+        <Btn primary disabled={!ok} label={t('Add shift')} onPress={() => onSave({ staffId: staffId!, date, start: pad(start), end: pad(end), breakMinutes: Number(brk) || 0, note: note || undefined })} />
+        <Btn label={t('Cancel')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );

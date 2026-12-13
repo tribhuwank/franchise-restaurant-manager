@@ -76,8 +76,8 @@ export default function Tables() {
       ))}
       {manager && qr !== null && (
         <View style={[s.between, { marginBottom: 12 }]}>
-          <Text style={{ color: c.ink, flex: 1 }}>Guests can order from the table QR code</Text>
-          <Switch value={qr} onValueChange={switchQr} accessibilityLabel="Guests can order from the table QR code" />
+          <Text style={{ color: c.ink, flex: 1 }}>{t('Guests can order from the table QR code')}</Text>
+          <Switch value={qr} onValueChange={switchQr} accessibilityLabel={t('Guests can order from the table QR code')} />
         </View>
       )}
       {areas.map(area => (

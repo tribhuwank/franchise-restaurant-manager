@@ -58,7 +58,7 @@ export function GiftCardSheet({ outlet, onClose }: { outlet: Outlet; onClose: ()
                 </Pressable>
               ))}
             </View>
-            <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={input} accessibilityLabel="Gift card amount" />
+            <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={input} accessibilityLabel={t('Gift card amount')} />
             <Text style={[s.label, { color: c.ink }]}>{t('Paid by')}</Text>
             <View style={s.row}>
               {outlet.paymentMethods.map(m => (

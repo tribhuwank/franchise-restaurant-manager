@@ -1,6 +1,10 @@
 .shop { --cream: #ffffff; --brown: var(--red); min-height: 100vh; background: var(--wash), light-dark(#fbfbf9, #070b19); background-attachment: fixed; }
 .shop-head { background: light-dark(rgba(255,255,255,.85), rgba(15,20,40,.8)); backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin: 8px 8px 0; padding: 8px 12px; position: sticky; top: 8px; z-index: 5; }
 .shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shop-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.shop-langs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 99px; }
+.shop-langs button { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); padding: 6px 9px; border-radius: 99px; cursor: pointer; min-height: 32px; }
+.shop-langs button.on { background: var(--red); color: #fff; }
 .shop-account { color: var(--ink); font-weight: 700; text-decoration: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 99px; white-space: nowrap; }
 .shop-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 20px; }
 .shop-brand img { width: 44px; height: 40px; object-fit: contain; border-radius: 10px; background: #fff; }

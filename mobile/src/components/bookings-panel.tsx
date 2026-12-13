@@ -182,9 +182,10 @@ function NewWait({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   );
 }
 
-/** Manager only: online bookings on or off, the hours they can start, and the biggest party. Plain English like other manager screens. */
+/** Manager only: online bookings on or off, the hours they can start, and the biggest party. */
 function Settings({ initial, onSaved }: { initial: BookingDay['settings']; onSaved: () => void }) {
   const c = useColors();
+  const { t } = useT();
   const { outlet } = useOutlet();
   const [on, setOn] = useState(initial.bookings);
   const [hours, setHours] = useState(initial.hours);
@@ -192,18 +193,18 @@ function Settings({ initial, onSaved }: { initial: BookingDay['settings']; onSav
   useEffect(() => { setOn(initial.bookings); setHours(initial.hours); setMax(String(initial.maxParty)); }, [initial]);
   const input = [s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card, flex: 1, minWidth: 0 }];
   const save = (bookings = on) => outlet && api.setBookingSettings(outlet.id, { bookings, hours: hours.trim() || null, maxParty: Number(max) || null })
-    .then(onSaved).catch(e => Alert.alert('Not saved', err(e)));
+    .then(onSaved).catch(e => Alert.alert(t('Not saved'), err(e)));
   return (
     <View style={[s.card, { backgroundColor: c.card, borderColor: c.line, marginTop: 12 }]}>
       <View style={s.between}>
-        <Text style={{ color: c.ink, flex: 1, fontWeight: '700' }}>Guests can book on the website</Text>
-        <Switch value={on} onValueChange={v => { setOn(v); save(v); }} accessibilityLabel="Guests can book on the website" />
+        <Text style={{ color: c.ink, flex: 1, fontWeight: '700' }}>{t('Guests can book on the website')}</Text>
+        <Switch value={on} onValueChange={v => { setOn(v); save(v); }} accessibilityLabel={t('Guests can book on the website')} />
       </View>
-      <Text style={{ color: c.mute }}>Booking times (first and last) and the biggest party online</Text>
+      <Text style={{ color: c.mute }}>{t('Booking times (first and last) and the biggest party online')}</Text>
       <View style={s.row}>
-        <TextInput style={input} value={hours} onChangeText={setHours} placeholder="11:00-21:30" placeholderTextColor={c.mute} accessibilityLabel="Booking hours" />
-        <TextInput style={input} value={max} onChangeText={setMax} keyboardType="number-pad" accessibilityLabel="Biggest party" />
-        <Btn small label="Save" onPress={() => save()} />
+        <TextInput style={input} value={hours} onChangeText={setHours} placeholder="11:00-21:30" placeholderTextColor={c.mute} accessibilityLabel={t('Booking hours')} />
+        <TextInput style={input} value={max} onChangeText={setMax} keyboardType="number-pad" accessibilityLabel={t('Biggest party')} />
+        <Btn small label={t('Save')} onPress={() => save()} />
       </View>
     </View>
   );

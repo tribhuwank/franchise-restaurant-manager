@@ -3,15 +3,17 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Btn, Screen } from '@/components/screen';
 import { bluetoothAvailable, loadPrinter, printToBluetooth, savePrinter, scan, type FoundPrinter, type PrinterSettings } from '@/lib/printer';
+import { useT } from '@/lib/i18n';
 import { useColors } from '@/lib/theme';
 
 const TEST = ['Printer test', '------------------------------------------', 'If you can read this line,', 'the printer is ready.',
-  '123456789012345678901234567890123456789012', 'Rs 1,234.00   ₹ 714.00'].join('\n');
+  '123456789012345678901234567890123456789012', 'Rs 1,234.00   ₹ 714.00'].join('\n'); // Printers only know plain Latin letters, so this stays English.
 
 /** Pick the Bluetooth receipt printer for this phone, its paper width, and whether to print every order automatically. */
 export default function PrinterScreen() {
   const c = useColors();
   const router = useRouter();
+  const { t } = useT();
   const [saved, setSaved] = useState<PrinterSettings | null>(null);
   const [found, setFound] = useState<FoundPrinter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,52 +29,52 @@ export default function PrinterScreen() {
   }
 
   return (
-    <Screen title="Receipt printer">
+    <Screen title={t('Receipt printer')}>
       <View style={{ gap: 12 }}>
         {!available && (
           <Text style={{ color: c.ink }}>
-            Bluetooth printing works in the installed app. In Expo Go or the browser, receipts go through the phone&apos;s print service instead.
+            {t("Bluetooth printing works in the installed app. In Expo Go or the browser, receipts go through the phone's print service instead.")}
           </Text>
         )}
         {saved ? (
           <View style={[s.box, { borderColor: c.line }]}>
             <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{saved.name}</Text>
             <View style={s.row}>
-              <Text style={{ color: c.ink, flex: 1 }}>Paper width</Text>
+              <Text style={{ color: c.ink, flex: 1 }}>{t('Paper width')}</Text>
               {([58, 80] as const).map(w => <Btn key={w} small primary={saved.paper === w} label={`${w} mm`} onPress={() => update({ ...saved, paper: w })} />)}
             </View>
             <View style={s.row}>
-              <Text style={{ color: c.ink, flex: 1 }}>Print a receipt for every order</Text>
-              <Switch value={saved.autoPrint} onValueChange={v => update({ ...saved, autoPrint: v })} accessibilityLabel="Print every order" />
+              <Text style={{ color: c.ink, flex: 1 }}>{t('Print a receipt for every order')}</Text>
+              <Switch value={saved.autoPrint} onValueChange={v => update({ ...saved, autoPrint: v })} accessibilityLabel={t('Print a receipt for every order')} />
             </View>
             <View style={s.row}>
-              <Text style={{ color: c.ink, flex: 1 }}>Open the cash drawer for cash orders</Text>
-              <Switch value={saved.openDrawer} onValueChange={v => update({ ...saved, openDrawer: v })} accessibilityLabel="Open cash drawer" />
+              <Text style={{ color: c.ink, flex: 1 }}>{t('Open the cash drawer for cash orders')}</Text>
+              <Switch value={saved.openDrawer} onValueChange={v => update({ ...saved, openDrawer: v })} accessibilityLabel={t('Open the cash drawer for cash orders')} />
             </View>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
-              <Btn small label={busy === 'test' ? 'Printing…' : 'Test print'} disabled={!!busy}
-                onPress={() => run('test', async () => { await printToBluetooth(saved, TEST); setNote('Sent to the printer.'); })} />
-              <Btn small label="Forget printer" onPress={() => update(null)} />
+              <Btn small label={busy === 'test' ? t('Printing…') : t('Test print')} disabled={!!busy}
+                onPress={() => run('test', async () => { await printToBluetooth(saved, TEST); setNote(t('Sent to the printer.')); })} />
+              <Btn small label={t('Forget printer')} onPress={() => update(null)} />
             </View>
           </View>
-        ) : <Text style={{ color: c.mute }}>No printer set up. Receipts use the phone&apos;s print service.</Text>}
+        ) : <Text style={{ color: c.mute }}>{t("No printer set up. Receipts use the phone's print service.")}</Text>}
 
         {available && (
           <>
-            <Btn primary label={busy === 'scan' ? 'Looking for printers…' : 'Find printers'} disabled={!!busy}
+            <Btn primary label={busy === 'scan' ? t('Looking for printers…') : t('Find printers')} disabled={!!busy}
               onPress={() => run('scan', async () => { setFound([]); await scan(p => setFound(list => [...list, p])); })} />
-            <Text style={{ color: c.mute }}>Turn the printer on and keep it near the phone. Bluetooth LE printers show up here; most dual-mode printers do too.</Text>
+            <Text style={{ color: c.mute }}>{t('Turn the printer on and keep it near the phone. Bluetooth LE printers show up here; most dual-mode printers do too.')}</Text>
             {found.map(p => (
               <View key={p.id} style={[s.row, s.found, { borderColor: c.line }]}>
                 <Text style={{ color: c.ink, flex: 1 }}>{p.name}</Text>
-                <Btn small label="Use this" onPress={() => update({ id: p.id, name: p.name, paper: saved?.paper ?? 80, autoPrint: saved?.autoPrint ?? true, openDrawer: saved?.openDrawer ?? false })} />
+                <Btn small label={t('Use this')} onPress={() => update({ id: p.id, name: p.name, paper: saved?.paper ?? 80, autoPrint: saved?.autoPrint ?? true, openDrawer: saved?.openDrawer ?? false })} />
               </View>
             ))}
           </>
         )}
         {note && <Text style={{ color: c.ok }}>{note}</Text>}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
-        <Btn label="Done" onPress={() => router.back()} />
+        <Btn label={t('Done')} onPress={() => router.back()} />
       </View>
     </Screen>
   );

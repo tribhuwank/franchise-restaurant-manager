@@ -234,7 +234,7 @@ function PosScreen() {
               {channels.map(x => <Seg key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
             </View>
             {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={t('{app} order number', { app: fromApp.name })}
-              placeholderTextColor={c.mute} accessibilityLabel="Delivery app order number" autoCapitalize="characters"
+              placeholderTextColor={c.mute} accessibilityLabel={t('Delivery app order number')} autoCapitalize="characters"
               style={{ minHeight: 44, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
           </View>
         )}
@@ -297,13 +297,13 @@ function PosScreen() {
               .then(r => setWalletInfo(t('Code texted to {phone}. Ask the member for it.', { phone: r.phone })))
               .catch(e => setWalletInfo(e instanceof Error ? e.message : String(e)))} />
             <TextInput value={walletCode} onChangeText={setWalletCode} placeholder={t('Wallet code')} placeholderTextColor={c.mute}
-              keyboardType="number-pad" maxLength={6} accessibilityLabel="Wallet code"
+              keyboardType="number-pad" maxLength={6} accessibilityLabel={t('Wallet code')}
               style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
           </View>}
           {wallet && walletInfo && <Text style={{ color: c.mute, marginBottom: 8 }}>{walletInfo}</Text>}
           {gift && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <TextInput value={giftCode} onChangeText={v => { setGiftCode(v); setGiftInfo(null); }} placeholder={t('Gift card code')} placeholderTextColor={c.mute}
-              autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Gift card code"
+              autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t('Gift card code')}
               style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
             <Btn small label={t('Check')} disabled={giftCode.trim().length < 16} onPress={() => api.giftCard(outlet.id, giftCode)
               .then(g => setGiftInfo(g.status === 'Void' ? t('This gift card was cancelled.') : t('{amount} left on this card', { amount: money(g.balance, g.currency) })))

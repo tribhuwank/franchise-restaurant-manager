@@ -2,6 +2,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { rupees, shop } from "@/lib/shop";
+import { useShopT } from "@/lib/shop-i18n";
 
 type Reply = { id: number; fromCustomer: boolean; author: string | null; text: string; at: string };
 type Complaint = { code: string; outlet: string; outletPhone: string | null; orderNumber: number | null; name: string; category: string; details: string; status: string;
@@ -18,6 +19,7 @@ const STATUS: Record<string, string> = {
 
 /** The customer's private complaint page: replies both ways, the fix, and "are you happy?". */
 export default function ComplaintPage() {
+  const { t } = useShopT();
   const { code } = useParams<{ code: string }>();
   const [c, setC] = useState<Complaint | null>(null);
   const [text, setText] = useState("");
@@ -32,38 +34,38 @@ export default function ComplaintPage() {
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     setBusy(false);
   }
-  if (!c) return error ? <p className="err">{error}</p> : <p className="muted">Loading…</p>;
-  const given = c.remedy === "WalletCredit" ? `${rupees(c.remedyAmount ?? 0, c.currency)} added to your Nepali Grains wallet`
-    : c.remedy === "GiftCard" ? `A ${rupees(c.remedyAmount ?? 0, c.currency)} gift card: code ${c.giftCardCode}`
-    : c.remedy === "Refund" ? `A refund of ${rupees(c.remedyAmount ?? 0, c.currency)}` : c.remedy === "Replacement" ? "A replacement" : null;
+  if (!c) return error ? <p className="err">{error}</p> : <p className="muted">{t("Loading…")}</p>;
+  const given = c.remedy === "WalletCredit" ? t("{amount} added to your Nepali Grains wallet", { amount: rupees(c.remedyAmount ?? 0, c.currency) })
+    : c.remedy === "GiftCard" ? t("A {amount} gift card: code {code}", { amount: rupees(c.remedyAmount ?? 0, c.currency), code: c.giftCardCode ?? "" })
+    : c.remedy === "Refund" ? t("A refund of {amount}", { amount: rupees(c.remedyAmount ?? 0, c.currency) }) : c.remedy === "Replacement" ? t("A replacement") : null;
 
   return (
     <>
-      <p className="muted">{c.outlet}{c.orderNumber ? ` · order #${c.orderNumber}` : ""} · {c.category}</p>
-      <h1>Your complaint</h1>
+      <p className="muted">{c.outlet}{c.orderNumber ? ` · ${t("order #{n}", { n: c.orderNumber })}` : ""} · {t(c.category)}</p>
+      <h1>{t("Your complaint")}</h1>
       <div className="card">
-        <p><b>{STATUS[c.status]}</b>{c.status === "Open" ? ` ${when(c.dueAt)}.` : ""}</p>
+        <p><b>{t(STATUS[c.status] ?? c.status)}</b>{c.status === "Open" ? ` ${when(c.dueAt)}.` : ""}</p>
         {c.resolution && <p>{c.resolution}</p>}
         {given && <p><b>{given}.</b></p>}
         {c.status === "Resolved" && !unhappy && <div className="chips">
-          <button className="chip" disabled={busy} onClick={() => post("feedback", { satisfied: true })}>👍 Yes, thank you</button>
-          <button className="chip" disabled={busy} onClick={() => setUnhappy(true)}>👎 Not really</button>
+          <button className="chip" disabled={busy} onClick={() => post("feedback", { satisfied: true })}>{t("👍 Yes, thank you")}</button>
+          <button className="chip" disabled={busy} onClick={() => setUnhappy(true)}>{t("👎 Not really")}</button>
         </div>}
         {unhappy && <>
-          <label className="field">What would make it right?<textarea rows={3} value={text} onChange={e => setText(e.target.value)} /></label>
-          <button className="primary" disabled={busy} onClick={() => post("feedback", { satisfied: false, text })}>Send</button>
+          <label className="field">{t("What would make it right?")}<textarea rows={3} value={text} onChange={e => setText(e.target.value)} /></label>
+          <button className="primary" disabled={busy} onClick={() => post("feedback", { satisfied: false, text })}>{t("Send")}</button>
         </>}
         {c.outletPhone && <p className="muted">Rather talk? Call {c.outlet}: <a href={`tel:${c.outletPhone}`}>{c.outletPhone}</a></p>}
       </div>
       <div className="card">
-        <h2>Messages</h2>
+        <h2>{t("Messages")}</h2>
         <div className="thread">
-          <div className="msg mine"><small>You · {when(c.createdAt)}</small><p>{c.details}</p></div>
+          <div className="msg mine"><small>{t("You")} · {when(c.createdAt)}</small><p>{c.details}</p></div>
           {c.replies.map(r => <div key={r.id} className={`msg ${r.fromCustomer ? "mine" : ""}`}><small>{r.author} · {when(r.at)}</small><p>{r.text}</p></div>)}
         </div>
         {c.status !== "Closed" && !unhappy && <>
-          <label className="field">Add a message<textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
-          <button disabled={busy || !text.trim()} onClick={() => post("reply", { text })}>Send message</button>
+          <label className="field">{t("Add a message")}<textarea rows={2} value={text} onChange={e => setText(e.target.value)} /></label>
+          <button disabled={busy || !text.trim()} onClick={() => post("reply", { text })}>{t("Send message")}</button>
         </>}
         {error && <p className="err">{error}</p>}
       </div>

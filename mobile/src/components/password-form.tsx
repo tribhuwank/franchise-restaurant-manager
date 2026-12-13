@@ -31,11 +31,11 @@ export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () =>
     <View style={{ gap: 12 }}>
       {intro && <Text style={{ color: c.ink }}>{intro}</Text>}
       <TextInput style={input} placeholder={t('Current password')} placeholderTextColor={c.mute} secureTextEntry value={current} onChangeText={setCurrent}
-        textContentType="password" autoComplete="current-password" accessibilityLabel="Current password" />
+        textContentType="password" autoComplete="current-password" accessibilityLabel={t('Current password')} />
       <TextInput style={input} placeholder={t('New password (8 or more characters)')} placeholderTextColor={c.mute} secureTextEntry value={next} onChangeText={setNext}
-        textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password" />
+        textContentType="newPassword" autoComplete="new-password" accessibilityLabel={t('New password')} />
       <TextInput style={input} placeholder={t('New password again')} placeholderTextColor={c.mute} secureTextEntry value={again} onChangeText={setAgain}
-        textContentType="newPassword" autoComplete="new-password" onSubmitEditing={submit} accessibilityLabel="New password again" />
+        textContentType="newPassword" autoComplete="new-password" onSubmitEditing={submit} accessibilityLabel={t('New password again')} />
       {error && <Text style={{ color: c.bad }}>{error}</Text>}
       <Btn primary label={busy ? t('Saving…') : t('Save new password')} onPress={submit} disabled={busy || !current || !next || !again} />
     </View>

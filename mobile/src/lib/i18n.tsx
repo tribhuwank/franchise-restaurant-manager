@@ -24,12 +24,15 @@ export function useT() {
   return { t, lang, setLang };
 }
 
+/** Dates in the chosen language (Gregorian calendar, Nepali or Hindi month and day names). */
+export const dateLocale = (lang: string) => (lang === 'ne' ? 'ne-NP' : lang === 'hi' ? 'hi-IN' : 'en-IN');
+
 /** EN · नेपाली · हिन्दी buttons. `light` is for the cream sign-in page, the default for the brown header. */
 export function LangSwitch({ light }: { light?: boolean } = {}) {
   const c = useColors();
   const { lang, setLang } = useT();
   return (
-    <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Language">
+    <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Language / भाषा">
       {LANGS.map(l => {
         const on = l.code === lang;
         return (

@@ -3,6 +3,7 @@ import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'rea
 import QRCode from 'react-native-qrcode-svg';
 import { Btn } from '@/components/screen';
 import { api, IMMEDIATE, money, type Order } from '@/lib/api';
+import { useT } from '@/lib/i18n';
 import { useColors } from '@/lib/theme';
 
 const POLL_MS = 3000;
@@ -13,6 +14,7 @@ const POLL_MS = 3000;
  */
 export function PaymentSheet({ order, methods, onDone }: { order: Order; methods: string[]; onDone: (o: Order) => void }) {
   const c = useColors();
+  const { t } = useT();
   const [o, setO] = useState(order);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,43 +42,43 @@ export function PaymentSheet({ order, methods, onDone }: { order: Order; methods
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => run(() => api.cancel(o.outletId, o.id))}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
-        <Text style={[s.h, { color: c.ink }]}>Order #{o.number} · {money(o.total, o.currency)}</Text>
+        <Text style={[s.h, { color: c.ink }]}>{t('Order #{n}', { n: o.number })} · {money(o.total, o.currency)}</Text>
         {p?.status === 'Pending' && (
           <>
-            <Text style={{ color: c.ink, fontSize: 18, textAlign: 'center' }}>Ask the customer to scan this with their phone to pay by {p.method}.</Text>
+            <Text style={{ color: c.ink, fontSize: 18, textAlign: 'center' }}>{t('Ask the customer to scan this with their phone to pay by {method}.', { method: p.method })}</Text>
             <View style={s.qr}>
               {p.qrImageUrl
-                ? <Image source={{ uri: p.qrImageUrl }} style={{ width: 260, height: 260 }} resizeMode="contain" accessibilityLabel={`${p.method} QR code`} />
+                ? <Image source={{ uri: p.qrImageUrl }} style={{ width: 260, height: 260 }} resizeMode="contain" accessibilityLabel={t('{method} QR code', { method: p.method })} />
                 : p.checkoutUrl ? <QRCode value={p.checkoutUrl} size={240} /> : null}
             </View>
-            <Text style={{ color: c.mute, textAlign: 'center' }}>Waiting for the payment. This screen updates by itself.</Text>
+            <Text style={{ color: c.mute, textAlign: 'center' }}>{t('Waiting for the payment. This screen updates by itself.')}</Text>
           </>
         )}
         {p?.status === 'Failed' && (
           <View style={[s.box, { borderColor: c.bad }]}>
-            <Text style={{ color: c.bad, fontWeight: '700' }}>{p.method} didn't go through</Text>
+            <Text style={{ color: c.bad, fontWeight: '700' }}>{t("{method} didn't go through", { method: p.method })}</Text>
             {p.error && <Text style={{ color: c.ink }}>{p.error}</Text>}
           </View>
         )}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
 
-        <Text style={[s.label, { color: c.ink }]}>Paid another way?</Text>
+        <Text style={[s.label, { color: c.ink }]}>{t('Paid another way?')}</Text>
         <View style={s.row}>
-          <View style={{ flex: 1 }}><Btn label="Cash" disabled={busy} onPress={() => run(() => api.settle(o.outletId, o.id, 'Cash'))} /></View>
-          <View style={{ flex: 1 }}><Btn label="Card" disabled={busy} onPress={() => run(() => api.settle(o.outletId, o.id, 'Card', slip))} /></View>
+          <View style={{ flex: 1 }}><Btn label={t('Cash')} disabled={busy} onPress={() => run(() => api.settle(o.outletId, o.id, 'Cash'))} /></View>
+          <View style={{ flex: 1 }}><Btn label={t('Card')} disabled={busy} onPress={() => run(() => api.settle(o.outletId, o.id, 'Card', slip))} /></View>
         </View>
-        <TextInput style={[s.input, { borderColor: c.line, color: c.ink }]} placeholder="Card slip number (optional)" placeholderTextColor={c.mute}
-          value={slip} onChangeText={setSlip} accessibilityLabel="Card slip number" />
+        <TextInput style={[s.input, { borderColor: c.line, color: c.ink }]} placeholder={t('Card slip number (optional)')} placeholderTextColor={c.mute}
+          value={slip} onChangeText={setSlip} accessibilityLabel={t('Card slip number')} />
         {wallets.length > 0 && (
           <>
-            <Text style={[s.label, { color: c.ink }]}>New QR code</Text>
+            <Text style={[s.label, { color: c.ink }]}>{t('New QR code')}</Text>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
               {wallets.map(m => <Btn key={m} small label={m} disabled={busy} onPress={() => run(() => api.retryPayment(o.outletId, o.id, m))} />)}
             </View>
           </>
         )}
         <View style={{ marginTop: 16 }}>
-          <Btn label="Cancel order" disabled={busy} onPress={() => run(() => api.cancel(o.outletId, o.id))} />
+          <Btn label={t('Cancel order')} disabled={busy} onPress={() => run(() => api.cancel(o.outletId, o.id))} />
         </View>
       </ScrollView>
     </Modal>

@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 're
 import { Btn } from '@/components/screen';
 import { api, money, type Order, type Refund, type RefundSummary } from '@/lib/api';
 import { printText } from '@/lib/print';
+import { useT } from '@/lib/i18n';
 import { useColors } from '@/lib/theme';
 
 /**
@@ -11,6 +12,7 @@ import { useColors } from '@/lib/theme';
  */
 export function RefundSheet({ order, onClose }: { order: Order; onClose: () => void }) {
   const c = useColors();
+  const { t } = useT();
   const [sum, setSum] = useState<RefundSummary | null>(null);
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
@@ -26,8 +28,8 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
 
   async function submit(full: boolean) {
     const n = full ? null : Number(amount);
-    if (!full && !(n! > 0)) { setError('Enter the amount to refund.'); return; }
-    if (!reason.trim()) { setError('Give a reason for the refund.'); return; }
+    if (!full && !(n! > 0)) { setError(t('Enter the amount to refund.')); return; }
+    if (!reason.trim()) { setError(t('Give a reason for the refund.')); return; }
     setBusy(true);
     setError(null);
     try {
@@ -41,41 +43,41 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
-        <Text style={[s.h, { color: c.ink }]}>Refund order #{order.number}</Text>
+        <Text style={[s.h, { color: c.ink }]}>{t('Refund order #{n}', { n: order.number })}</Text>
         {sum && <Text style={{ color: c.mute, textAlign: 'center' }}>
-          Paid {money(sum.paid, sum.currency)} by {order.paymentMethod} · refunded {money(sum.refunded, sum.currency)} · left {money(sum.left, sum.currency)}
+          {t('Paid {amount} by {method}', { amount: money(sum.paid, sum.currency), method: t(order.paymentMethod) })} · {t('refunded {amount}', { amount: money(sum.refunded, sum.currency) })} · {t('left {amount}', { amount: money(sum.left, sum.currency) })}
         </Text>}
         {done && (
           <View style={[s.box, { borderColor: done.status === 'Failed' ? c.bad : c.ok }]}>
             <Text style={{ color: c.ink, fontSize: 16 }}>{done.instruction}</Text>
-            {done.creditNoteNumber && <Text style={{ color: c.mute }}>Credit note {done.creditNoteNumber}</Text>}
-            {done.status !== 'Failed' && <Btn small label="Print refund slip" onPress={() => printText(done.text).catch(e => setError(e.message))} />}
+            {done.creditNoteNumber && <Text style={{ color: c.mute }}>{t('Credit note {n}', { n: done.creditNoteNumber })}</Text>}
+            {done.status !== 'Failed' && <Btn small label={t('Print refund slip')} onPress={() => printText(done.text).catch(e => setError(e.message))} />}
           </View>
         )}
         {sum && sum.left > 0 && (
           <>
-            <TextInput style={[s.input, { borderColor: c.line, color: c.ink }]} placeholder="Reason (required)" placeholderTextColor={c.mute}
-              value={reason} onChangeText={setReason} accessibilityLabel="Reason" />
+            <TextInput style={[s.input, { borderColor: c.line, color: c.ink }]} placeholder={t('Reason (required)')} placeholderTextColor={c.mute}
+              value={reason} onChangeText={setReason} accessibilityLabel={t('Reason')} />
             {canWallet && <View style={s.row}>
-              <Switch value={toWallet} onValueChange={setToWallet} accessibilityLabel="Refund into the member's wallet" />
-              <Text style={{ color: c.ink, flex: 1 }}>Put it in the member's Nepali Grains wallet instead</Text>
+              <Switch value={toWallet} onValueChange={setToWallet} accessibilityLabel={t("Refund into the member's wallet")} />
+              <Text style={{ color: c.ink, flex: 1 }}>{t("Put it in the member's Nepali Grains wallet instead")}</Text>
             </View>}
-            <Btn primary label={`Refund all ${money(sum.left, sum.currency)}`} disabled={busy} onPress={() => submit(true)} />
+            <Btn primary label={t('Refund all {amount}', { amount: money(sum.left, sum.currency) })} disabled={busy} onPress={() => submit(true)} />
             <View style={s.row}>
-              <TextInput style={[s.input, { flex: 1, borderColor: c.line, color: c.ink }]} placeholder="Part amount" placeholderTextColor={c.mute}
-                keyboardType="decimal-pad" value={amount} onChangeText={setAmount} accessibilityLabel="Part amount" />
-              <Btn label="Refund part" disabled={busy} onPress={() => submit(false)} />
+              <TextInput style={[s.input, { flex: 1, borderColor: c.line, color: c.ink }]} placeholder={t('Part amount')} placeholderTextColor={c.mute}
+                keyboardType="decimal-pad" value={amount} onChangeText={setAmount} accessibilityLabel={t('Part amount')} />
+              <Btn label={t('Refund part')} disabled={busy} onPress={() => submit(false)} />
             </View>
           </>
         )}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
-        {sum && sum.refunds.length > 0 && <Text style={[s.label, { color: c.ink }]}>Refunds on this order</Text>}
+        {sum && sum.refunds.length > 0 && <Text style={[s.label, { color: c.ink }]}>{t('Refunds on this order')}</Text>}
         {sum?.refunds.map(r => (
           <Text key={r.id} style={{ color: r.status === 'Failed' ? c.bad : c.ink }}>
-            {money(r.amount, r.currency)} · {r.status} · {r.reason}
+            {money(r.amount, r.currency)} · {t(r.status)} · {r.reason}
           </Text>
         ))}
-        <Btn label="Close" onPress={onClose} />
+        <Btn label={t('Close')} onPress={onClose} />
       </ScrollView>
     </Modal>
   );

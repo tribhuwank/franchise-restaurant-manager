@@ -39,7 +39,7 @@ export function Login() {
   const input = [s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }];
   const user = (
     <TextInput style={input} placeholder={t('Username')} placeholderTextColor={c.mute} autoCapitalize="none" autoCorrect={false}
-      value={username} onChangeText={setUsername} textContentType="username" autoComplete="username" accessibilityLabel="Username" />
+      value={username} onChangeText={setUsername} textContentType="username" autoComplete="username" accessibilityLabel={t('Username')} />
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
@@ -53,7 +53,7 @@ export function Login() {
                 <Text style={[s.h, { color: c.ink }]}>{t('Sign in')}</Text>
                 {user}
                 <TextInput style={input} placeholder={t('Password')} placeholderTextColor={c.mute} secureTextEntry value={password} onChangeText={setPassword}
-                  textContentType="password" autoComplete="password" onSubmitEditing={submit} accessibilityLabel="Password" />
+                  textContentType="password" autoComplete="password" onSubmitEditing={submit} accessibilityLabel={t('Password')} />
                 {error && <Text style={{ color: c.bad }}>{error}</Text>}
                 <Btn primary label={busy ? t('Signing in…') : t('Sign in')} onPress={submit} disabled={busy || !username || !password} />
                 <Btn label={t('Forgot password?')} onPress={() => switchTo('reset')} />
@@ -64,11 +64,11 @@ export function Login() {
                 <Text style={{ color: c.mute }}>{t('Ask your manager (or head office, if you are a manager) for a reset code. It works once, for 30 minutes.')}</Text>
                 {user}
                 <TextInput style={input} placeholder={t('8-digit code')} placeholderTextColor={c.mute} keyboardType="number-pad" value={code} onChangeText={setCode}
-                  textContentType="oneTimeCode" autoComplete="one-time-code" accessibilityLabel="Reset code" />
+                  textContentType="oneTimeCode" autoComplete="one-time-code" accessibilityLabel={t('Reset code')} />
                 <TextInput style={input} placeholder={t('New password (8 or more characters)')} placeholderTextColor={c.mute} secureTextEntry value={password}
-                  onChangeText={setPassword} textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password" />
+                  onChangeText={setPassword} textContentType="newPassword" autoComplete="new-password" accessibilityLabel={t('New password')} />
                 <TextInput style={input} placeholder={t('New password again')} placeholderTextColor={c.mute} secureTextEntry value={again}
-                  onChangeText={setAgain} textContentType="newPassword" autoComplete="new-password" onSubmitEditing={reset} accessibilityLabel="New password again" />
+                  onChangeText={setAgain} textContentType="newPassword" autoComplete="new-password" onSubmitEditing={reset} accessibilityLabel={t('New password again')} />
                 {error && <Text style={{ color: c.bad }}>{error}</Text>}
                 <Btn primary label={busy ? t('Saving…') : t('Set new password')} onPress={reset} disabled={busy || !username || !code || !password || !again} />
                 <Btn label={t('Back to sign in')} onPress={() => switchTo('signin')} />
