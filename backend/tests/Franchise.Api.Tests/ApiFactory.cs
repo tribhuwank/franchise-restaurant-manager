@@ -2,10 +2,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
-using Franchise.Api.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
-using Franchise.Api.Payments;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -51,9 +49,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
             services.AddSingleton<IPaymentGateway>(Khalti);
             services.AddSingleton<IPaymentGateway>(Upi);
-            services.AddSingleton<Franchise.Api.Alerts.IPushSender>(Alerts);
-            services.AddSingleton<Franchise.Api.Alerts.IWebPushSender>(Alerts);
-            services.AddSingleton<Franchise.Api.Alerts.ISmsSender>(Alerts);
+            services.AddSingleton<IPushSender>(Alerts);
+            services.AddSingleton<IWebPushSender>(Alerts);
+            services.AddSingleton<ISmsSender>(Alerts);
         });
     }
 

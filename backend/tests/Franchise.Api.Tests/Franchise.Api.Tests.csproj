@@ -23,4 +23,14 @@
     <ProjectReference Include="..\..\src\Franchise.Api\Franchise.Api.csproj" />
   </ItemGroup>
 
+  <!-- The API is one server split into modules (src/Franchise.Api/Modules). Each module's public types are visible everywhere; ModuleRulesTests keeps their data apart. -->
+  <ItemGroup>
+    <Using Include="Franchise.Api.Modules.Platform" />
+    <Using Include="Franchise.Api.Modules.Selling" />
+    <Using Include="Franchise.Api.Modules.MenuSupply" />
+    <Using Include="Franchise.Api.Modules.Finance" />
+    <Using Include="Franchise.Api.Modules.Workforce" />
+    <Using Include="Franchise.Api.Modules.Growth" />
+    <Using Include="Franchise.Api.Modules.Reporting" />
+  </ItemGroup>
 </Project>

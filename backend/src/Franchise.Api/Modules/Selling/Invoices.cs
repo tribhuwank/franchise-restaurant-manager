@@ -1,0 +1,290 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text;
+using Franchise.Api.Auth;
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Franchise.Api.Modules.Selling;
+
+public record IssueInvoice(string? BuyerName, string? BuyerAddress, string? BuyerTaxId, string? BuyerState, bool Full = false);
+public record CancelInvoice(string Reason);
+public record InvoiceLine(string Name, int Quantity, decimal Rate, decimal Amount);
+public record InvoiceTax(string Label, decimal Rate, decimal Amount);
+public record InvoiceDto(
+    int Id, int OrderId, int OrderNumber, InvoiceKind Kind, InvoiceStatus Status, string Title, string Number, string FiscalYear,
+    DateTimeOffset IssuedAt, string LocalDate,
+    string SellerName, string? SellerAddress, string SellerTaxIdLabel, string SellerTaxId, string? PlaceOfSupply, string? Sac,
+    string? BuyerName, string? BuyerAddress, string? BuyerTaxId, string? BuyerState,
+    IReadOnlyList<InvoiceLine> Lines, string Currency,
+    /// <summary>Taken off the lines above, on the same basis as them (before VAT on a full Nepal invoice).</summary>
+    decimal Discount, string? DiscountLabel,
+    decimal Taxable, IReadOnlyList<InvoiceTax> Taxes, decimal Total,
+    bool PricesIncludeTax, string AmountInWords, int PrintCount, string? CancelReason,
+    /// <summary>Plain text, 42 characters wide, for 80 mm thermal printers.</summary>
+    string Text);
+
+public static class Invoices
+{
+    const int Width = Receipts.Width;
+
+    public static InvoiceDto Build(Invoice inv, Order order)
+    {
+        var c = Countries.All.Values.Single(x => x.Currency == inv.Currency);
+        var local = TimeZoneInfo.ConvertTime(inv.IssuedAt, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone));
+        var abbreviated = inv.Kind == InvoiceKind.AbbreviatedTaxInvoice;
+
+        IReadOnlyList<InvoiceLine> lines;
+        var discount = order.Discount;
+        // An own-delivery charge is billed as one more line.
+        var items = order.Lines.Select(l => (l.Name, l.Quantity, l.UnitPrice)).ToList();
+        if (order.DeliveryFee > 0) items.Add((DeliveryCharge.Name, 1, order.DeliveryFee));
+        if (c.TaxMode == TaxMode.Inclusive && !abbreviated)
+        {
+            // A full Nepal invoice shows each line's value before VAT, then any discount, then VAT on what's left.
+            var gross = items.Sum(l => l.UnitPrice * l.Quantity);
+            var grossTaxable = discount == 0 ? inv.Taxable : Math.Round(gross / (1 + c.TaxRate), 2, MidpointRounding.AwayFromZero);
+            var taxable = Invoicing.TaxableLines(items.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, grossTaxable);
+            lines = items.Select((l, i) => new InvoiceLine(l.Name, l.Quantity,
+                Math.Round(taxable[i] / l.Quantity, 2, MidpointRounding.AwayFromZero), taxable[i])).ToList();
+            discount = grossTaxable - inv.Taxable;
+        }
+        else lines = items.Select(l => new InvoiceLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
+
+        IReadOnlyList<InvoiceTax> taxes;
+        if (c.Code == "IN")
+        {
+            // Restaurant service is supplied where the outlet is, so it is always intra-state: half CGST, half SGST.
+            var cgst = Math.Round(inv.Tax / 2, 2, MidpointRounding.AwayFromZero);
+            taxes = [new("CGST", c.TaxRate / 2, cgst), new("SGST", c.TaxRate / 2, inv.Tax - cgst)];
+        }
+        else taxes = [new(c.TaxName, c.TaxRate, inv.Tax)];
+
+        var title = abbreviated ? "Abbreviated Tax Invoice" : "Tax Invoice";
+        var dto = new InvoiceDto(inv.Id, order.Id, order.Number, inv.Kind, inv.Status, title, inv.Number, inv.FiscalYear,
+            inv.IssuedAt, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture),
+            inv.SellerName, inv.SellerAddress, c.TaxRegistrationLabel, inv.SellerTaxId, inv.PlaceOfSupply, c.Code == "IN" ? Invoicing.RestaurantSac : null,
+            inv.BuyerName, inv.BuyerAddress, inv.BuyerTaxId, inv.BuyerState,
+            lines, inv.Currency, discount, order.DiscountLabel, inv.Taxable, taxes, inv.Total, c.TaxMode == TaxMode.Inclusive && abbreviated,
+            Invoicing.InWords(inv.Total, inv.Currency), inv.PrintCount, inv.CancelReason, "");
+        return dto with { Text = ToText(dto, c) };
+    }
+
+    static string ToText(InvoiceDto d, CountryRules c)
+    {
+        var sb = new StringBuilder();
+        var rule = new string('-', Width);
+        void Center(string? s) { if (string.IsNullOrWhiteSpace(s)) return; foreach (var p in Wrap(s, Width)) sb.AppendLine(p.PadLeft((Width + p.Length) / 2)); }
+        void Line(string? s) { if (string.IsNullOrWhiteSpace(s)) return; foreach (var p in Wrap(s, Width)) sb.AppendLine(p); }
+        void Pair(string left, string right)
+        {
+            var parts = Wrap(left, Math.Max(Width - right.Length - 1, 10)).ToList();
+            for (var i = 0; i < parts.Count - 1; i++) sb.AppendLine(parts[i]);
+            sb.AppendLine(parts[^1].PadRight(Width - right.Length) + right);
+        }
+        string Pct(decimal r) => $"{r * 100:0.##}%";
+
+        if (d.Status == InvoiceStatus.Cancelled) Center("*** CANCELLED ***");
+        Center(Brand.Name.ToUpperInvariant());
+        Center(d.Title.ToUpperInvariant());
+        if (d.PrintCount > 1) Center($"COPY OF ORIGINAL - {d.PrintCount - 1}");
+        Center(d.SellerName);
+        Center(d.SellerAddress);
+        Center($"{d.SellerTaxIdLabel}: {d.SellerTaxId}");
+        sb.AppendLine(rule);
+        Pair("Invoice no.", d.Number);
+        Pair("Date", d.LocalDate);
+        Pair("Fiscal year", d.FiscalYear);
+        Pair("Order", $"#{d.OrderNumber}");
+        if (d.PlaceOfSupply is not null) Pair("Place of supply", d.PlaceOfSupply);
+        if (d.BuyerName is not null || d.BuyerTaxId is not null)
+        {
+            sb.AppendLine(rule);
+            Line($"Buyer: {d.BuyerName}");
+            Line(d.BuyerAddress);
+            if (d.BuyerState is not null) Line($"State: {d.BuyerState}");
+            if (d.BuyerTaxId is not null) Line($"Buyer {d.SellerTaxIdLabel}: {d.BuyerTaxId}");
+        }
+        sb.AppendLine(rule);
+        if (d.Sac is not null) Line($"SAC {d.Sac} Restaurant service");
+        foreach (var l in d.Lines)
+        {
+            sb.AppendLine(l.Name.Length <= Width ? l.Name : l.Name[..Width]);
+            Pair($"  {l.Quantity} x {Invoicing.Money(l.Rate)}", Invoicing.Money(l.Amount));
+        }
+        sb.AppendLine(rule);
+        if (d.Discount > 0) Pair($"Less discount ({d.DiscountLabel})", "-" + Invoicing.Money(d.Discount));
+        if (d.PricesIncludeTax)
+        {
+            Pair($"Total {d.Currency} (incl. {c.TaxName})", Invoicing.Money(d.Total));
+            Pair("  Taxable amount", Invoicing.Money(d.Taxable));
+            foreach (var t in d.Taxes) Pair($"  {t.Label} {Pct(t.Rate)}", Invoicing.Money(t.Amount));
+        }
+        else
+        {
+            Pair("Taxable amount", Invoicing.Money(d.Taxable));
+            foreach (var t in d.Taxes) Pair($"{t.Label} {Pct(t.Rate)}", Invoicing.Money(t.Amount));
+            Pair($"Total {d.Currency}", Invoicing.Money(d.Total));
+        }
+        Line(d.AmountInWords);
+        sb.AppendLine(rule);
+        if (d.Kind == InvoiceKind.TaxInvoice)
+        {
+            sb.AppendLine();
+            sb.AppendLine("Authorised signatory");
+        }
+        if (d.Status == InvoiceStatus.Cancelled) Line($"Cancelled: {d.CancelReason}");
+        return sb.ToString();
+    }
+
+    static IEnumerable<string> Wrap(string text, int width)
+    {
+        var line = new StringBuilder();
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var w = word;
+            while (w.Length > width) { if (line.Length > 0) { yield return line.ToString(); line.Clear(); } yield return w[..width]; w = w[width..]; }
+            if (line.Length > 0 && line.Length + 1 + w.Length > width) { yield return line.ToString(); line.Clear(); }
+            if (line.Length > 0) line.Append(' ');
+            line.Append(w);
+        }
+        if (line.Length > 0) yield return line.ToString();
+    }
+
+    static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
+
+    /// <summary>Checks the buyer details against the country's rules and decides which kind of invoice to issue.</summary>
+    public static (InvoiceKind Kind, string? Error) Decide(CountryRules c, decimal total, string? name, string? address, string? taxId, string? state, bool full)
+    {
+        if (taxId is not null && !Invoicing.IsValidTaxId(c, taxId))
+            return (default, c.Code == "IN" ? "GSTIN must be 15 characters, like 29ABCDE1234F1Z5." : "PAN must be 9 digits.");
+
+        if (c.Code == "IN")
+        {
+            if (taxId is not null && (name is null || address is null))
+                return (default, "A registered buyer needs a name and address on the invoice.");
+            if (taxId is null && total >= Invoicing.IndiaUnregisteredDetailsLimit && (name is null || address is null || state is null))
+                return (default, $"For bills of ₹{Invoicing.IndiaUnregisteredDetailsLimit:#,##0} or more, give the buyer's name, address and state.");
+            return (InvoiceKind.TaxInvoice, null);
+        }
+
+        if (total >= Invoicing.NepalAbbreviatedLimit && taxId is null)
+            return (default, $"For bills of NPR {Invoicing.NepalAbbreviatedLimit:#,##0} or more, the buyer's PAN is required.");
+        if (taxId is null && !full && total < Invoicing.NepalAbbreviatedLimit)
+            return (InvoiceKind.AbbreviatedTaxInvoice, null);
+        if (name is null || address is null)
+            return (default, "A full tax invoice needs the buyer's name and address.");
+        return (InvoiceKind.TaxInvoice, null);
+    }
+
+    static async Task<Invoice?> Live(AppDb db, int outletId, int orderId) =>
+        await db.Invoices.SingleOrDefaultAsync(i => i.OutletId == outletId && i.OrderId == orderId && i.Status == InvoiceStatus.Issued);
+
+    static Task<Order?> LoadOrder(AppDb db, int outletId, int orderId) =>
+        db.Orders.Include(o => o.Lines.OrderBy(l => l.Id)).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        const string route = "/api/outlets/{outletId:int}/orders/{orderId:int}/invoice";
+
+        app.MapPost(route, async (int outletId, int orderId, IssueInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var outlet = await db.Outlets.FindAsync(outletId);
+            var order = await LoadOrder(db, outletId, orderId);
+            if (outlet is null || order is null) return Results.NotFound();
+            if (await Live(db, outletId, orderId) is { } existing) return Results.Ok(Build(existing, order));
+            if (order.Status is OrderStatus.AwaitingPayment or OrderStatus.Cancelled)
+                return Results.Problem("Only paid orders can get a tax invoice.", statusCode: 409);
+            if (order.Kind == OrderKind.TabRound)
+                return Results.Problem("A table round is invoiced on the table's bill.", statusCode: 409);
+            if (order.TaxPaidByPlatform)
+                return Results.Problem($"{order.Channel} collects and pays the GST on this order, so it issues the customer's tax invoice.", statusCode: 409);
+            var c = Countries.Get(outlet.CountryCode);
+            if (string.IsNullOrWhiteSpace(outlet.TaxRegistration))
+                return Results.Problem($"Head office must set this outlet's {c.TaxRegistrationLabel} before tax invoices can be issued.", statusCode: 409);
+            if (c.Code == "IN" && string.IsNullOrWhiteSpace(outlet.Region))
+                return Results.Problem("Head office must set this outlet's state (place of supply) first.", statusCode: 409);
+
+            var name = Clean(req.BuyerName, 120);
+            var address = Clean(req.BuyerAddress, 200);
+            var taxId = Clean(req.BuyerTaxId, 15)?.ToUpperInvariant();
+            var state = Clean(req.BuyerState, 40);
+            var (kind, error) = Decide(c, order.Total, name, address, taxId, state, req.Full);
+            if (error is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["buyer"] = [error] }, detail: error);
+
+            var now = clock.GetUtcNow();
+            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
+            FiscalYear fy;
+            try { fy = Invoicing.FiscalYearOf(c, localDate); }
+            catch (InvalidOperationException e) { return Results.Problem(e.Message, statusCode: 409); }
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {outletId})");
+            if (await Live(db, outletId, orderId) is { } raced) { await tx.RollbackAsync(); return Results.Ok(Build(raced, order)); }
+            var series = await db.InvoiceSeries.FindAsync(outletId, fy.Label);
+            if (series is null) { series = new InvoiceSeries { OutletId = outletId, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
+            var seq = series.Next++;
+            var inv = new Invoice
+            {
+                OutletId = outletId, OrderId = orderId, Kind = kind, Status = InvoiceStatus.Issued,
+                Number = Invoicing.Number(outletId, fy, seq), FiscalYear = fy.Label, Sequence = seq,
+                IssuedAt = now, IssuedByUserId = user.UserId(),
+                SellerName = outlet.LegalName ?? outlet.Name, SellerAddress = outlet.Address ?? outlet.City, SellerTaxId = outlet.TaxRegistration!,
+                PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
+                BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
+                Currency = order.Currency, Taxable = order.Subtotal, Tax = order.Tax, Total = order.Total, PrintCount = 1,
+            };
+            db.Invoices.Add(inv);
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv, order));
+        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+
+        app.MapGet(route, async (int outletId, int orderId, AppDb db) =>
+        {
+            var order = await LoadOrder(db, outletId, orderId);
+            var inv = order is null ? null : await Live(db, outletId, orderId);
+            return inv is null ? Results.NotFound() : Results.Ok(Build(inv, order!));
+        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+
+        // Every reprint after the first is marked as a copy of the original.
+        app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db) =>
+        {
+            var order = await LoadOrder(db, outletId, orderId);
+            var inv = order is null ? null : await Live(db, outletId, orderId);
+            if (inv is null) return Results.NotFound();
+            await db.Invoices.Where(i => i.Id == inv.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.PrintCount, i => i.PrintCount + 1));
+            await db.Entry(inv).ReloadAsync();
+            return Results.Ok(Build(inv, order!));
+        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+
+        app.MapPost(route + "/cancel", async (int outletId, int orderId, CancelInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        {
+            var reason = Clean(req.Reason, 200);
+            if (reason is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Give a reason."] });
+            var order = await LoadOrder(db, outletId, orderId);
+            var inv = order is null ? null : await Live(db, outletId, orderId);
+            if (inv is null) return Results.NotFound();
+            inv.Status = InvoiceStatus.Cancelled;
+            inv.CancelReason = reason;
+            inv.CancelledAt = clock.GetUtcNow();
+            inv.CancelledByUserId = user.UserId();
+            await db.SaveChangesAsync();
+            return Results.Ok(Build(inv, order!));
+        }).WithTags("Invoices").ForOutlet(Roles.Manager);
+
+        // Sales register for the accountant: every invoice number in the period, cancelled ones included.
+        app.MapGet("/api/outlets/{outletId:int}/invoices", async (int outletId, string? fiscalYear, AppDb db) =>
+        {
+            var q = db.Invoices.Where(i => i.OutletId == outletId);
+            if (!string.IsNullOrWhiteSpace(fiscalYear)) q = q.Where(i => i.FiscalYear == fiscalYear);
+            var list = await q.OrderBy(i => i.FiscalYear).ThenBy(i => i.Sequence)
+                .Select(i => new { i.Id, i.OrderId, i.Number, i.FiscalYear, i.Kind, i.Status, i.IssuedAt, i.BuyerName, i.BuyerTaxId,
+                    i.Currency, i.Taxable, i.Tax, i.Total, i.CancelReason })
+                .ToListAsync();
+            return Results.Ok(list);
+        }).WithTags("Invoices").ForOutlet(Roles.Manager);
+    }
+}
