@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Icon } from '@/components/icon';
 import { Btn, Screen } from '@/components/screen';
 import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
@@ -17,7 +18,7 @@ import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, shadow, useColors } from '@/lib/theme';
 
 const TYPES: [OrderType, string][] = [['DineIn', 'Dine in'], ['Takeaway', 'Takeaway'], ['Delivery', 'Delivery']];
 
@@ -34,6 +35,9 @@ function PosScreen() {
   const { outlet } = useOutlet();
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cat, setCat] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  // Tablets and the web till: menu on the left, the order on the right, like a counter screen.
+  const wide = useWindowDimensions().width >= 900;
   const [cart, setCart] = useState<Record<number, number>>({});
   const [type, setType] = useState<OrderType>('DineIn');
   const [pay, setPay] = useState('Cash');
@@ -206,26 +210,49 @@ function PosScreen() {
         🖨 {printer ? `${printer.name}${printer.autoPrint ? ` · ${t('prints every order')}` : ''}` : t('No receipt printer · set one up')}
       </Text>
       <OutboxPanel outletId={outlet.id} />
-      <View style={s.row}>
-        {cats.map(k => (
-          <Pressable key={k} onPress={() => setCat(k)} style={[s.pill, { backgroundColor: k === cat ? c.red : c.soft }]}>
-            <Text style={{ color: k === cat ? c.bg : c.ink, fontWeight: '600' }}>{k}</Text>
+      <View style={wide ? s.split : undefined}>
+      <View style={wide ? { flex: 1.5 } : undefined}>
+      <View style={[s.search, shadow, { backgroundColor: c.card }]}>
+        <Icon name="Search" color={c.mute} size={18} />
+        <TextInput value={search} onChangeText={setSearch} placeholder={t('Search the menu')} placeholderTextColor={c.mute}
+          accessibilityLabel={t('Search the menu')} style={{ flex: 1, minHeight: 44, fontSize: 16, color: c.ink, fontFamily: fonts.regular }} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pills}>
+        {cats.map(k => {
+          const on = k === cat && !search.trim();
+          return (
+            <Pressable key={k} onPress={() => { setCat(k); setSearch(''); }} accessibilityRole="button" accessibilityState={{ selected: on }}
+              style={[s.pill, { backgroundColor: on ? c.ink : c.card, borderColor: on ? c.ink : c.line }]}>
+              <Text style={{ color: on ? c.bg : c.ink, fontFamily: fonts.semi }}>{k}</Text>
+              <Text style={[s.pillCount, { color: on ? c.bg : c.mute }]}>{menu.filter(m => m.category === k).length}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <View style={s.grid}>
+        {menu.filter(m => search.trim() ? m.name.toLowerCase().includes(search.trim().toLowerCase()) : m.category === cat).map(m => (
+          <Pressable key={m.id} disabled={!m.available} onPress={() => add(m.id, 1)} accessibilityRole="button"
+            accessibilityLabel={`${m.name}, ${money(m.price, m.currency)}`}
+            style={({ pressed }) => [s.item, wide && s.itemWide, shadow, { backgroundColor: c.card, borderColor: cart[m.id] ? c.red : 'transparent',
+              opacity: !m.available ? 0.4 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+            <View style={[s.plate, { backgroundColor: c.tint }]}><Text style={{ color: c.red, fontSize: 20, fontFamily: fonts.bold }}>{m.name.slice(0, 1)}</Text></View>
+            <Text style={{ color: c.ink, fontSize: 16, fontFamily: fonts.semi }} numberOfLines={2}>{m.name}</Text>
+            <View style={s.itemFoot}>
+              <Text style={{ color: m.available ? c.red : c.mute, fontFamily: fonts.bold, fontSize: 15 }}>{m.available ? money(m.price, m.currency) : t('Not sold here')}</Text>
+              {m.available && <View style={[s.plus, { backgroundColor: cart[m.id] ? c.red : c.soft }]}>
+                <Text style={{ color: cart[m.id] ? '#fff' : c.ink, fontFamily: fonts.bold }}>{cart[m.id] ? cart[m.id] : '+'}</Text>
+              </View>}
+            </View>
           </Pressable>
         ))}
       </View>
-      <View style={s.grid}>
-        {menu.filter(m => m.category === cat).map(m => (
-          <Pressable key={m.id} disabled={!m.available} onPress={() => add(m.id, 1)}
-            style={({ pressed }) => [s.item, { backgroundColor: c.soft, opacity: !m.available ? 0.4 : pressed ? 0.75 : 1 }]}>
-            <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{m.name}</Text>
-            <Text style={{ color: c.mute }}>{m.available ? money(m.price, m.currency) : t('Not sold here')}</Text>
-            {cart[m.id] ? <Text style={[s.badge, { backgroundColor: c.red }]}>{cart[m.id]}</Text> : null}
-          </Pressable>
-        ))}
       </View>
 
-      <View style={[s.cart, { backgroundColor: c.soft }]}>
-        <Text style={[s.h, { color: c.ink }]}>{t('Current order')}</Text>
+      <View style={[s.cart, shadow, { backgroundColor: c.card }, wide && { marginTop: 0, flex: 1 }]}>
+        <View style={s.cartHead}>
+          <Text style={[s.h, { color: c.ink, marginBottom: 0 }]}>{t('Current order')}</Text>
+          {lines.length > 0 && <Text style={[s.count, { backgroundColor: c.tint, color: c.red }]}>{(n => n === 1 ? t('1 item') : t('{n} items', { n }))(lines.reduce((a, l) => a + l.qty, 0))}</Text>}
+        </View>
         {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={t(l)} on={type === k} onPress={() => setType(k)} />)}</View>}
         {!tabId && type === 'Delivery' && channels.length > 0 && (
           <View style={{ marginBottom: 8 }}>
@@ -318,6 +345,7 @@ function PosScreen() {
             disabled={!lines.length || busy || !deliveryReady || (gift && giftCode.trim().length < 16) || (wallet && walletCode.trim().length !== 6) || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
+      </View>
       {!tabId && !fromApp && !offline && <View style={{ marginTop: 12 }}><Btn label={t('Sell a gift card')} onPress={() => setSelling(true)} /></View>}
       {selling && <GiftCardSheet outlet={outlet} onClose={() => setSelling(false)} />}
       {walletOpen && offer.member && <WalletSheet outlet={outlet} member={offer.member} onClose={w => { setWalletOpen(false); if (w) setWalletBalance(w.balance); }} />}
@@ -374,14 +402,24 @@ const s = StyleSheet.create({
   note: { fontWeight: '600', marginBottom: 12 },
   outbox: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 14 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  pill: { paddingHorizontal: 16, minHeight: 40, justifyContent: 'center', borderRadius: 10 },
+  pill: { paddingHorizontal: 16, minHeight: 40, alignItems: 'center', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 8 },
+  pills: { gap: 8, paddingVertical: 4, marginBottom: 12 },
+  pillCount: { fontSize: 12, fontFamily: fonts.semi },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 16, marginBottom: 10 },
+  split: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  plate: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  itemFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  plus: { minWidth: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  itemWide: { width: '31.5%' },
+  cartHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  count: { fontFamily: fonts.semi, fontSize: 13, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  item: { width: '48%', minHeight: 92, padding: 14, borderRadius: 14, justifyContent: 'space-between' },
+  item: { width: '48%', minHeight: 150, padding: 14, borderRadius: 18, borderWidth: 2 },
   badge: { position: 'absolute', top: 8, right: 8, color: '#fff', fontWeight: '800', minWidth: 24, textAlign: 'center', borderRadius: 12, overflow: 'hidden', paddingHorizontal: 6 },
-  cart: { marginTop: 20, padding: 16, borderRadius: 16 },
+  cart: { marginTop: 20, padding: 18, borderRadius: 20 },
   h: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
   total: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  seg: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
+  seg: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
 });
