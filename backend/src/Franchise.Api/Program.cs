@@ -161,6 +161,7 @@ Customers.Map(app);
 RiderPay.Map(app);
 ArMenu.Map(app);
 AlertEndpoints.Map(app);
+KitchenLink.Map(app);
 PayrollEndpoints.Map(app);
 Costing.Map(app);
 Insights.Map(app);

@@ -80,6 +80,14 @@ It applies database migrations first, and refuses to run once any owner exists. 
 
 The POS saves every order on the phone first and sends it straight away. If there's no connection it keeps the order and sends it when the connection returns (it tries every 15 seconds, on reconnect, and when the app comes back to the front). Each order carries an id made on the phone, so an order sent twice is only saved once. An order taken offline keeps the time it was taken, up to 72 hours back. The menu and outlet list are kept on the phone so the POS opens offline. Offline, only cash and card can be taken, because wallets and UPI need the internet to confirm.
 
+## Kitchen when the internet drops
+
+The kitchen screen saves its tickets on the tablet and keeps showing them offline. Cooks' taps (Start, Ready, Served) are kept with the time they happened and sent when the connection is back (`POST /api/outlets/{id}/orders/kitchen-status`, forward only, safe to repeat).
+
+Tills on the same Wi-Fi can still reach the kitchen: the kitchen tablet listens on port 8899 and tells the server its Wi-Fi address (`/api/outlets/{id}/kitchen-link`); tills remember that address and the outlet's kitchen key while online. When an order can't reach the server, the till hands the ticket straight to the tablet, signed with HMAC-SHA256 using that key. The tablet refuses unsigned tickets, tickets for another outlet and tickets over 12 hours old. When the till's order finally reaches the server, the kitchen swaps its local ticket for the real order and sends any taps made on it.
+
+Needs the installed app build (react-native-tcp-socket, MIT), not Expo Go or a browser. Tills and the kitchen tablet must be on the outlet's Wi-Fi router (not mobile data), and the kitchen screen must stay open. A manager can change the key with `POST /api/outlets/{id}/kitchen-link/new-key`.
+
 ## Receipts
 
 `GET /api/outlets/{id}/orders/{orderId}/receipt` returns the receipt, including a 42-column text version for 80 mm printers. India receipts add 5% GST under the subtotal. Nepal receipts show the 13% VAT inside the total. Head office sets each outlet's legal name, address, GSTIN or PAN and footer with `PUT /api/outlets/{id}/details`. The app prints through the phone's print service (AirPrint, or Android printing). Printing straight to a Bluetooth thermal printer needs a native printer library and an Expo development build, and isn't done yet.

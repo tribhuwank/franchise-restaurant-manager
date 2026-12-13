@@ -32,6 +32,11 @@ public class Outlet
     public string? SmsGatewayUrl { get; set; }
     public string? SmsGatewayUser { get; set; }
     public string? SmsGatewayPassword { get; set; }
+    /// <summary>The kitchen tablet's address on the outlet's own Wi-Fi (like 192.168.1.20:8899), so tills can reach it when the internet is down.</summary>
+    public string? KitchenAddress { get; set; }
+    public DateTimeOffset? KitchenAddressAt { get; set; }
+    /// <summary>Shared secret the tills sign local kitchen tickets with. Only staff of this outlet can read it.</summary>
+    public string? KitchenKey { get; set; }
     /// <summary>Staff clocking in on their own phone must be within this many metres of the outlet. 0 turns the check off; null means 150.</summary>
     public int? ClockRadiusM { get; set; }
     /// <summary>Draft purchase orders are made automatically when stock falls to its reorder point.</summary>

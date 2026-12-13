@@ -2725,6 +2725,15 @@ namespace Franchise.Api.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("KitchenAddress")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("KitchenAddressAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KitchenKey")
+                        .HasColumnType("text");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 

@@ -8,7 +8,7 @@ import { GiftCardSheet } from '@/components/gift-card-sheet';
 import { WalletSheet } from '@/components/wallet-sheet';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
-import { shortCode, useOutbox } from '@/lib/outbox';
+import { refreshKitchenLink, shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -90,6 +90,9 @@ function PosScreen() {
   }, [outlet, memberId, offline]);
   useEffect(() => { if (wallet && (!memberId || offline)) setPay('Cash'); }, [wallet, memberId, offline]);
 
+  // Remember where the kitchen tablet is, so orders can still reach it over the Wi-Fi if the internet drops.
+  useEffect(() => { if (outlet && !offline) refreshKitchenLink(outlet.id); }, [outlet, offline]);
+
   useEffect(() => {
     if (!outlet) return;
     setCart({}); setPay('Cash'); setNote(null); setOffer(emptyOffer);
@@ -153,7 +156,8 @@ function PosScreen() {
               ...(gift ? { giftCardCode: giftCode.trim() } : {}),
               ...(wallet ? { walletCode: walletCode.trim() } : {}),
               ...(own && zone ? { deliveryZoneId: zone.id, deliveryAddress: address.trim(), deliveryNote: directions.trim() || undefined } : {}) },
-        { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency });
+        { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency,
+          label: tabId ? params.table ?? null : null });
       setCart({});
       setOffer(emptyOffer);
       if (gift) { setGiftCode(''); setGiftInfo(null); setPay('Cash'); }
@@ -345,6 +349,7 @@ function OutboxPanel({ outletId }: { outletId: number }) {
         <View key={p.clientOrderId} style={s.line}>
           <Text style={{ color: p.state === 'failed' ? c.bad : c.ink, flex: 1 }}>
             {shortCode(p.clientOrderId)} · {p.summary.map(x => `${x.quantity}× ${x.name}`).join(', ')} · {money(p.total, p.currency)}
+            {p.kitchen === 'sent' ? ` · ${t('kitchen has it (Wi-Fi)')}` : ''}
             {p.error ? `\n${p.error}` : ''}
           </Text>
           {p.state === 'failed' && <Btn small label={t('Discard')} onPress={() => discard(p.clientOrderId)} />}

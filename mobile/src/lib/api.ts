@@ -8,6 +8,8 @@ export type Outlet = {
   dailyTarget: number; paymentMethods: string[];
 };
 export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
+/** Where tills find the kitchen tablet on the outlet's Wi-Fi, and the key they sign local tickets with. */
+export type KitchenLinkInfo = { address: string | null; updatedAt: string | null; key: string };
 export type OrderType = 'DineIn' | 'Takeaway' | 'Delivery';
 export type OrderStatus = 'AwaitingPayment' | 'New' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled';
 export type Order = {
@@ -313,6 +315,12 @@ export const api = {
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),
   placeOrder: (outletId: number, o: NewOrder) => post<Order>(`/api/outlets/${outletId}/orders`, o),
   advance: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance`),
+  /** Moves an order forward to a status (never back); safe to repeat. Used by the kitchen to catch up after being offline. */
+  kitchenStatus: (outletId: number, a: { orderId?: number; clientOrderId?: string; status: 'Preparing' | 'Ready' | 'Served'; at: string }) =>
+    post<Order>(`/api/outlets/${outletId}/orders/kitchen-status`, a),
+  kitchenLink: (outletId: number) => call<KitchenLinkInfo>(`/api/outlets/${outletId}/kitchen-link`),
+  setKitchenLink: (outletId: number, address: string | null) =>
+    call<KitchenLinkInfo>(`/api/outlets/${outletId}/kitchen-link`, { method: 'PUT', body: JSON.stringify({ address }) }),
   checkPayment: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/check`),
   retryPayment: (outletId: number, orderId: number, method: string) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/payment/retry`, { method }),
   settle: (outletId: number, orderId: number, method: 'Cash' | 'Card', reference?: string) =>
