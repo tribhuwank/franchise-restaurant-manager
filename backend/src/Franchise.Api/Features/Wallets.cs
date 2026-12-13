@@ -28,12 +28,11 @@ public static class Wallets
     const int MaxTries = 5;
 
     /// <summary>Most a wallet may hold. Placeholders kept low, like small prepaid instruments: confirm the licence position (RBI/NRB) before launch.</summary>
-    public static decimal MaxBalance(string countryCode) => countryCode == "NP" ? 25_000 : 10_000;
+    public static decimal MaxBalance(Settings s, string countryCode) => s.Num(SettingKeys.WalletMax, countryCode);
     public const decimal MinTopUp = 100;
 
     /// <summary>Cashback paid into the wallet on wallet bills, as a percentage (Wallet:CashbackPercent, off by default).</summary>
-    public static decimal CashbackPercent(HttpContext http) =>
-        Math.Clamp(http.RequestServices.GetRequiredService<IConfiguration>().GetValue<decimal?>("Wallet:CashbackPercent") ?? 0, 0, 20);
+    public static decimal CashbackPercent(HttpContext http) => http.RequestServices.GetRequiredService<Settings>().Num(SettingKeys.WalletCashback);
 
     static string Hash(int customerId, string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{customerId}:{code}")));
 
@@ -120,13 +119,13 @@ public static class Wallets
         db.WalletEntries.Add(e);
     }
 
-    static async Task<WalletDto> DtoAsync(AppDb db, Customer c, bool texted = false)
+    static async Task<WalletDto> DtoAsync(AppDb db, Settings settings, Customer c, bool texted = false)
     {
         var entries = await db.WalletEntries.Where(e => e.CustomerId == c.Id).OrderByDescending(e => e.Id).Take(50).ToListAsync();
         var outlets = await db.Outlets.ToDictionaryAsync(o => o.Id, o => o.Name);
         var ids = entries.Where(e => e.OrderId != null).Select(e => e.OrderId!.Value).ToList();
         var numbers = await db.Orders.Where(o => ids.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number);
-        return new WalletDto(c.Id, c.Phone, c.Name, Countries.Get(c.CountryCode).Currency, c.WalletBalance, MaxBalance(c.CountryCode), texted,
+        return new WalletDto(c.Id, c.Phone, c.Name, Countries.Get(c.CountryCode).Currency, c.WalletBalance, MaxBalance(settings, c.CountryCode), texted,
             entries.Select(e => new WalletEntryDto(e.Kind.ToString(), e.Amount, e.BalanceAfter, e.OutletId is int o ? outlets.GetValueOrDefault(o) : null,
                 e.OrderId is int oid ? numbers.GetValueOrDefault(oid) : null, e.Method, e.Note, e.At)).ToList());
     }
@@ -142,18 +141,18 @@ public static class Wallets
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}/wallet/{customerId:int}").WithTags("Wallet").ForOutlet(Roles.Manager, Roles.Cashier);
 
-        g.MapGet("/", async (int outletId, int customerId, AppDb db) =>
-            await FindAsync(db, outletId, customerId) is (not null, { } c) ? Results.Ok(await DtoAsync(db, c)) : Results.NotFound());
+        g.MapGet("/", async (int outletId, int customerId, AppDb db, Settings settings) =>
+            await FindAsync(db, outletId, customerId) is (not null, { } c) ? Results.Ok(await DtoAsync(db, settings, c)) : Results.NotFound());
 
         // Money in at the till. Staff take it first (cash, card terminal or the outlet's own wallet QR).
-        g.MapPost("/top-up", async (int outletId, int customerId, TopUp req, AppDb db, ClaimsPrincipal user, HttpContext http, ISmsSender sms, TimeProvider clock) =>
+        g.MapPost("/top-up", async (int outletId, int customerId, TopUp req, AppDb db, ClaimsPrincipal user, HttpContext http, ISmsSender sms, TimeProvider clock, Settings settings) =>
         {
             if (await FindAsync(db, outletId, customerId) is not ({ } o, { } c)) return Results.NotFound();
             var country = Countries.Get(o.CountryCode);
             var amount = Math.Round(req.Amount, 2);
             var errors = new List<string>();
             if (amount < MinTopUp) errors.Add($"Top up at least {MinTopUp:0} {country.Currency}.");
-            if (c.WalletBalance + amount > MaxBalance(o.CountryCode)) errors.Add($"A wallet can hold up to {MaxBalance(o.CountryCode):N0} {country.Currency}. This one can take {Invoicing.Money(Math.Max(0, MaxBalance(o.CountryCode) - c.WalletBalance))} more.");
+            if (c.WalletBalance + amount > MaxBalance(settings, o.CountryCode)) errors.Add($"A wallet can hold up to {MaxBalance(settings, o.CountryCode):N0} {country.Currency}. This one can take {Invoicing.Money(Math.Max(0, MaxBalance(settings, o.CountryCode) - c.WalletBalance))} more.");
             if (!country.PaymentMethods.Contains(req.PaymentMethod ?? "")) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = errors.ToArray() });
             var now = clock.GetUtcNow();
@@ -163,7 +162,7 @@ public static class Wallets
             http.AuditNote($"wallet top-up {amount} {country.Currency} by {req.PaymentMethod}");
             var texted = await Bookings.TextAsync(db, sms, o, c.Phone,
                 $"{Brand.Name}: {Invoicing.Money(amount)} {country.Currency} added to your wallet at {o.Name}. Balance {Invoicing.Money(c.WalletBalance)} {country.Currency}.", now);
-            return Results.Ok(await DtoAsync(db, c, texted));
+            return Results.Ok(await DtoAsync(db, settings, c, texted));
         });
 
         // Texts the member a code to confirm a wallet payment. Without the outlet's SMS phone, wallet payments can't be confirmed at the till.
@@ -200,17 +199,17 @@ public static class Wallets
             return Results.Ok(new { summary = rows, wallets = top });
         });
 
-        hq.MapGet("/{customerId:int}", async (int customerId, AppDb db) =>
-            await db.Customers.FindAsync(customerId) is { } c ? Results.Ok(await DtoAsync(db, c)) : Results.NotFound());
+        hq.MapGet("/{customerId:int}", async (int customerId, AppDb db, Settings settings) =>
+            await db.Customers.FindAsync(customerId) is { } c ? Results.Ok(await DtoAsync(db, settings, c)) : Results.NotFound());
 
         // The signed-in customer's own wallet on the website.
-        app.MapGet("/api/shop/account/wallet", async (HttpContext http, AppDb db, TimeProvider clock) =>
+        app.MapGet("/api/shop/account/wallet", async (HttpContext http, AppDb db, TimeProvider clock, Settings settings) =>
         {
             var account = await Customers.CurrentAsync(http, db, clock.GetUtcNow());
             if (account is null) return Results.Unauthorized();
             var c = await db.Customers.SingleOrDefaultAsync(x => x.CountryCode == account.CountryCode && x.Phone == account.Phone);
-            if (c is null) return Results.Ok(new WalletDto(0, account.Phone, account.Name, Countries.Get(account.CountryCode).Currency, 0, MaxBalance(account.CountryCode), false, []));
-            return Results.Ok(await DtoAsync(db, c));
+            if (c is null) return Results.Ok(new WalletDto(0, account.Phone, account.Name, Countries.Get(account.CountryCode).Currency, 0, MaxBalance(settings, account.CountryCode), false, []));
+            return Results.Ok(await DtoAsync(db, settings, c));
         }).AllowAnonymous().WithTags("Shop");
     }
 }

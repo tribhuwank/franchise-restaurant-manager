@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@/lib/api";
 
@@ -60,7 +61,7 @@ export default function ComplaintsPage() {
   return (
     <>
       <h1>Complaints</h1>
-      <p className="sub">From the website (/help, and the &ldquo;Something wrong?&rdquo; link on every order), logged at the till or from a call, and opened automatically for 1 or 2 star ratings. Target: a fix within 4 hours for food safety and hygiene, 24 hours for the rest (placeholders). Wallet credit and gift cards given back are booked to 6130 Complaint goodwill; managers can give up to Rs 2,000 / ₹1,000, head office any amount (placeholders).</p>
+      <p className="sub">From the website (/help, and the &ldquo;Something wrong?&rdquo; link on every order), logged at the till or from a call, and opened automatically for 1 or 2 star ratings. Target times and how much a manager can give back without head office are set on <Link href="/settings">Settings</Link>. Wallet credit and gift cards given back are booked to 6130 Complaint goodwill.</p>
       {ov && <div className="kpis">
         <div><b className={ov.open ? "" : ""}>{ov.open}</b><span>Open now</span></div>
         <div><b className={ov.overdue ? "err" : ""}>{ov.overdue}</b><span>Past target</span></div>

@@ -184,7 +184,7 @@ public static class OwnDelivery
             }
             job.Status = DeliveryStatus.Delivered;
             job.FinishedAt = clock.GetUtcNow();
-            RiderPay.Settle(job, (await db.Outlets.FindAsync(outletId))!);
+            RiderPay.Settle(http.RequestServices.GetRequiredService<Settings>(), job, (await db.Outlets.FindAsync(outletId))!);
             await db.SaveChangesAsync();
             await Dispatcher.AssignAsync(db, outletId, clock.GetUtcNow()); // the rider is free for the next one
             return Results.Ok(ToDto(job));
@@ -201,7 +201,7 @@ public static class OwnDelivery
             job.Status = DeliveryStatus.Failed;
             job.FailReason = reason;
             job.FinishedAt = clock.GetUtcNow();
-            RiderPay.Settle(job, (await db.Outlets.FindAsync(outletId))!);
+            RiderPay.Settle(http.RequestServices.GetRequiredService<Settings>(), job, (await db.Outlets.FindAsync(outletId))!);
             await db.SaveChangesAsync();
             http.AuditNote($"#{job.Order!.Number}: {reason}");
             await Dispatcher.AssignAsync(db, outletId, clock.GetUtcNow()); // the rider is free for the next one

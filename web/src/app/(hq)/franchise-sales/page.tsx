@@ -205,7 +205,7 @@ export default function FranchiseSalesPage() {
               <label>Signed on<input type="date" value={form.agreementSignedOn} onChange={set("agreementSignedOn")} /></label>
               <label>Target opening<input type="date" value={form.targetOpenDate} onChange={set("targetOpenDate")} /></label>
             </div>
-            <p className="sub" style={{ marginBottom: 8 }}>Empty terms use the starting values shown (placeholders: confirm the real terms and fee tax with your accountant).</p>
+            <p className="sub" style={{ marginBottom: 8 }}>Empty terms use the starting values from <Link href="/settings">Settings</Link> (New franchisee terms).</p>
             <button>Save</button>
           </form>
 

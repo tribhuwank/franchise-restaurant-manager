@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@/lib/api";
 
@@ -56,7 +57,7 @@ export default function CateringOrdersPage() {
   return (
     <>
       <h1>Catering</h1>
-      <p className="sub">Bulk and event orders from the website (/catering) or taken by phone. Price each request (bulk discount, delivery fee) and the customer accepts on their link; a 50% deposit confirms it and puts it on the kitchen&apos;s prep list. Payments sit in 2600 until delivery, then become sales. Minimum 10 guests and 2 days&apos; notice online (placeholders).</p>
+      <p className="sub">Bulk and event orders from the website (/catering) or taken by phone. Price each request (bulk discount, delivery fee) and the customer accepts on their link; the deposit confirms it and puts it on the kitchen&apos;s prep list. Payments sit in 2600 until delivery, then become sales. Deposit, minimum guests and days&apos; notice are set on <Link href="/settings">Settings</Link>.</p>
       {ov && <div className="kpis">
         <div><b className={ov.toQuote ? "err" : ""}>{ov.toQuote}</b><span>Waiting for a price</span></div>
         <div><b>{ov.upcoming}</b><span>Confirmed and coming up</span></div>
@@ -118,7 +119,7 @@ export default function CateringOrdersPage() {
             <div className="sum"><span>Before {o.taxName}{o.discountPercent ? ` (after ${o.discountPercent}% off)` : ""}</span><b>{money(o.subtotal, o.currency)}</b></div>
             <div className="sum"><span>{o.taxName}</span><b>{money(o.tax, o.currency)}</b></div>
             <div className="sum"><span>Total</span><b>{money(o.total, o.currency)}</b></div>
-            <div className="sum"><span>Deposit (50%)</span><b>{money(o.depositDue, o.currency)}</b></div>
+            <div className="sum"><span>Deposit</span><b>{money(o.depositDue, o.currency)}</b></div>
             <div className="sum"><span>Paid</span><b>{money(o.paid, o.currency)}</b></div>
             {o.payments.map((p, i) => <div key={i} className="sub" style={{ margin: 0, fontSize: 13 }}>{new Date(p.at).toLocaleDateString("en-IN")} · {p.method} {money(p.amount, o.currency)}{p.reference ? ` · ${p.reference}` : ""}</div>)}
           </div>

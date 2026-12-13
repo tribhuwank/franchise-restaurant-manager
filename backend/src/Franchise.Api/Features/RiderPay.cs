@@ -29,12 +29,12 @@ public static class RiderPay
     public const double RoadFactor = 1.4;
     public static readonly string[] PayoutMethods = ["Cash", "Bank", "eSewa", "Khalti", "UPI"];
 
-    /// <summary>Starting values per country (placeholders until the franchise sets real rates).</summary>
-    public static (decimal Base, decimal PerKm) Defaults(string countryCode) => countryCode == "NP" ? (50m, 15m) : (30m, 8m);
+    /// <summary>Rates for outlets that haven't set their own (Settings page).</summary>
+    public static (decimal Base, decimal PerKm) Defaults(Settings s, string countryCode) => (s.Num(SettingKeys.RiderBase, countryCode), s.Num(SettingKeys.RiderPerKm, countryCode));
 
-    public static RiderPayTerms Terms(Outlet o)
+    public static RiderPayTerms Terms(Settings s, Outlet o)
     {
-        var (b, k) = Defaults(o.CountryCode);
+        var (b, k) = Defaults(s, o.CountryCode);
         return new(o.RiderBasePay ?? b, o.RiderPerKm ?? k, Countries.Get(o.CountryCode).Currency, o.RiderBasePay is null && o.RiderPerKm is null);
     }
 
@@ -42,10 +42,10 @@ public static class RiderPay
     /// Puts the rider's pay on a job that just finished. A delivery earns the fixed amount, the distance and the tip.
     /// A failed one earns only the fixed amount, and only if the rider had set off with it.
     /// </summary>
-    public static void Settle(DeliveryJob job, Outlet outlet)
+    public static void Settle(Settings s, DeliveryJob job, Outlet outlet)
     {
         if (job.RiderId is null) return;
-        var t = Terms(outlet);
+        var t = Terms(s, outlet);
         double? km = Geo.Valid(outlet.Latitude, outlet.Longitude) && Geo.Valid(job.Latitude, job.Longitude)
             ? Math.Round(Geo.Km(outlet.Latitude!.Value, outlet.Longitude!.Value, job.Latitude!.Value, job.Longitude!.Value) * RoadFactor, 1)
             : null;
@@ -74,24 +74,24 @@ public static class RiderPay
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Rider pay");
 
-        g.MapGet("/rider-pay/terms", async (int outletId, AppDb db) =>
-            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(Terms(o)) : Results.NotFound())
+        g.MapGet("/rider-pay/terms", async (int outletId, AppDb db, Settings settings) =>
+            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(Terms(settings, o)) : Results.NotFound())
             .ForOutlet(Roles.Manager, Roles.Rider);
 
-        g.MapPut("/rider-pay/terms", async (int outletId, SaveRiderPayTerms req, AppDb db, HttpContext http) =>
+        g.MapPut("/rider-pay/terms", async (int outletId, SaveRiderPayTerms req, AppDb db, HttpContext http, Settings settings) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             if (req.BasePay is < 0 or > 10_000 || req.PerKm is < 0 or > 1_000) return Invalid("Pay per delivery up to 10,000 and per km up to 1,000.");
             (o.RiderBasePay, o.RiderPerKm) = (req.BasePay, req.PerKm);
             await db.SaveChangesAsync();
-            var t = Terms(o);
+            var t = Terms(settings, o);
             http.AuditNote($"{t.BasePay} + {t.PerKm}/km {t.Currency}");
             return Results.Ok(t);
         }).ForOutlet(Roles.Manager);
 
         // A manager sees every rider at the outlet; a rider sees only themselves.
-        g.MapGet("/rider-pay", async (int outletId, int? riderId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapGet("/rider-pay", async (int outletId, int? riderId, AppDb db, ClaimsPrincipal user, TimeProvider clock, Settings settings) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -110,7 +110,7 @@ public static class RiderPay
             var todays = recent.Where(j => Loyalty.Today(c, j.FinishedAt!.Value) == today).ToList();
             var payouts = await db.RiderPayouts.Where(p => p.OutletId == outletId && (only == null || p.RiderId == only))
                 .OrderByDescending(p => p.PaidAt).Take(20).ToListAsync();
-            return Results.Ok(new RiderPaySheet(Terms(o),
+            return Results.Ok(new RiderPaySheet(Terms(settings, o),
                 riders.Select(r =>
                 {
                     var mine = owed.Where(j => j.RiderId == r.Id).ToList();

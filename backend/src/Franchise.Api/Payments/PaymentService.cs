@@ -12,7 +12,7 @@ public record PaymentDto(int Id, string Method, decimal Amount, string Currency,
 
 /// <summary>Takes an order from "awaiting payment" to paid (and on to the kitchen), or to cancelled.</summary>
 public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gateways, IHubContext<KitchenHub> hub, TimeProvider clock, ILogger<PaymentService> log,
-    Alerts.ISmsSender sms, IConfiguration cfg)
+    Alerts.ISmsSender sms, IConfiguration cfg, Settings settings)
 {
     public static readonly string[] Immediate = ["Cash", "Card"];
     public static bool IsImmediate(string method) => Immediate.Contains(method);
@@ -115,7 +115,7 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
             order.Status = OrderStatus.Served;
             order.PaymentMethod = method;
             order.UpdatedAt = clock.GetUtcNow();
-            await GiftCards.IssuePurchaseAsync(db, sms, cfg, order, method, clock.GetUtcNow(), ct);
+            await GiftCards.IssuePurchaseAsync(db, sms, cfg, settings, order, method, clock.GetUtcNow(), ct);
             return;
         }
         // A table's bill has nothing left to cook: paying it settles it.

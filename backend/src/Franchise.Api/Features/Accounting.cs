@@ -316,7 +316,8 @@ public static class Accounting
         {
             var c = Countries.Get(l.CountryCode);
             var fee = l.FranchiseFee!.Value;
-            var tax = R(fee * FranchiseSales.Defaults(l.CountryCode).FeeTaxRate);
+            // Rate fixed when the fee was recorded; older rows fall back to the usual VAT/GST rate.
+            var tax = R(fee * (l.FeeTaxRate ?? (l.CountryCode == "NP" ? 0.13m : 0.18m)));
             if (Make(ids, null, Local(l.FeePaidAt!.Value, c), "franchise-fee", $"franchise-fee:{l.Id}", $"Franchise fee from {l.CompanyName ?? l.Name} ({l.City})", "INR", now,
                 ("1010", Billing.ToInr(c, fee + tax), 0), ("4510", 0, Billing.ToInr(c, fee)), ("2100", 0, Billing.ToInr(c, tax))) is { } j) made.Add(j);
         }

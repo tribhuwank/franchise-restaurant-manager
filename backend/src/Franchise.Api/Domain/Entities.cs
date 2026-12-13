@@ -1284,6 +1284,8 @@ public class FranchiseLead
     /// <summary>One-time franchise fee before tax, in the country's currency.</summary>
     public decimal? FranchiseFee { get; set; }
     public DateTimeOffset? FeePaidAt { get; set; }
+    /// <summary>Tax rate on the fee, fixed when the fee is recorded as paid.</summary>
+    public decimal? FeeTaxRate { get; set; }
     public string? FeeReference { get; set; }
     /// <summary>Terms that go into the outlet's franchise agreement when it opens. Null means the starting values.</summary>
     public decimal? RoyaltyRate { get; set; }
@@ -1531,4 +1533,14 @@ public class ComplaintNote
     public int? UserId { get; set; }
     public required string Text { get; set; }
     public DateTimeOffset At { get; set; }
+}
+
+/// <summary>A value head office set on the Settings page. Scope is "" for the whole franchise, or a country code. Missing rows use the catalogue's default.</summary>
+public class Setting
+{
+    public required string Key { get; set; }
+    public required string Scope { get; set; }
+    public required string Value { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public int? UpdatedByUserId { get; set; }
 }

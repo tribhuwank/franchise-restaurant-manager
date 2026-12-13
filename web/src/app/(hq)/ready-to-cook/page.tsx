@@ -29,7 +29,7 @@ function Barcode({ code }: { code: string }) {
 }
 
 /** Label for one pack: what the law asks for on packaged food, plus barcode, batch, use-by and a QR to the cooking page. */
-function PackLabel({ p, batch, country }: { p: Product; batch: Batch | null; country: "NP" | "IN" }) {
+function PackLabel({ p, batch, country, licence }: { p: Product; batch: Batch | null; country: "NP" | "IN"; licence: string | null }) {
   const [qr, setQr] = useState("");
   useEffect(() => { QRCode.toString(`${window.location.origin}/rtc/${p.sku}`, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then(setQr); }, [p.sku]);
   const price = country === "NP" ? p.priceNP : p.priceIN;
@@ -54,7 +54,7 @@ function PackLabel({ p, batch, country }: { p: Product; batch: Batch | null; cou
         <Barcode code={p.barcode} />
         {qr && <div className="pl-qr" dangerouslySetInnerHTML={{ __html: qr }} />}
       </div>
-      <small>Scan for cooking steps · {country === "IN" ? "FSSAI Lic. No. ______________" : "DFTQC reg. ______________"}</small>
+      <small>Scan for cooking steps · {country === "IN" ? "FSSAI Lic. No." : "DFTQC reg."} {licence || "______________"}</small>
     </div>
   );
 }
@@ -68,6 +68,13 @@ export default function ReadyToCookPage() {
   const fail = (e: unknown) => { if (!(e instanceof SignedOut)) setMsg(e instanceof Error ? e.message : String(e)); };
   const load = useCallback(() => call<Product[]>("/api/ready-to-cook").then(l => { setList(l); setLabel(cur => cur ?? (l[0] ? { id: l[0].id, batchId: l[0].batches[0]?.id ?? null, country: l[0].priceNP ? "NP" : "IN" } : null)); }).catch(fail), []);
   useEffect(() => { load(); }, [load]);
+  // Licence numbers printed on the labels come from Settings (Business and tax).
+  const [licences, setLicences] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    call<{ settings: { key: string; values: { scope: string; value: string | null }[] }[] }>("/api/settings")
+      .then(r => setLicences(Object.fromEntries((r.settings.find(s => s.key === "business.packagedFoodLicence")?.values ?? []).map(v => [v.scope, v.value]))))
+      .catch(() => setLicences({}));
+  }, []);
 
   async function save() {
     if (!form) return;
@@ -143,7 +150,7 @@ export default function ReadyToCookPage() {
           <button onClick={() => window.print()}>Print</button>
         </div>
         <div className="label-sheet">
-          {Array.from({ length: 4 }, (_, i) => <PackLabel key={i} p={lp} batch={lp.batches.find(b => b.id === label.batchId) ?? null} country={label.country} />)}
+          {Array.from({ length: 4 }, (_, i) => <PackLabel key={i} p={lp} batch={lp.batches.find(b => b.id === label.batchId) ?? null} country={label.country} licence={licences[label.country] ?? null} />)}
         </div>
       </>}
     </>

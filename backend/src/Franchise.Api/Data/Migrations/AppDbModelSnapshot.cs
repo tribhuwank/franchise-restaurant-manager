@@ -1332,6 +1332,9 @@ namespace Franchise.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<decimal?>("FeeTaxRate")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("FranchiseFee")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -3685,6 +3688,32 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("AccountId");
 
                     b.ToTable("SavedAddresses");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.Setting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Scope")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Key", "Scope");
+
+                    b.ToTable("Settings");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Shift", b =>

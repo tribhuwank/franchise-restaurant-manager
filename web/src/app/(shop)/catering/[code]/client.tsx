@@ -49,7 +49,7 @@ export default function CateringQuote() {
         <div className="sum-row muted"><span>{q.taxName}</span><span>{r(q.tax)}</span></div>
         <div className="sum-row" style={{ fontWeight: 800, fontSize: 18 }}><span>Total</span><span>{r(q.total)}</span></div>
         {q.status !== "Requested" && <>
-          <div className="sum-row"><span>Deposit to confirm (50%)</span><span>{r(q.depositDue)}</span></div>
+          <div className="sum-row"><span>Deposit to confirm</span><span>{r(q.depositDue)}</span></div>
           {q.paid > 0 && <div className="sum-row"><span>Paid so far</span><span>{r(q.paid)}</span></div>}
         </>}
       </div>

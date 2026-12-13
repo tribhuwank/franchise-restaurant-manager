@@ -89,6 +89,7 @@ builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<Esewa
 builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<KhaltiGateway>());
 builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());
 builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
+builder.Services.AddSingleton<Settings>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddSingleton<PaymentWatcher>();
@@ -175,6 +176,7 @@ EquipmentCare.Map(app);
 Catering.Map(app);
 ReadyToCook.Map(app);
 Complaints.Map(app);
+SettingsEndpoints.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);

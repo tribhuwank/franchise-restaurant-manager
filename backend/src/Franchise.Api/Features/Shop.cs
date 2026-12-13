@@ -48,8 +48,8 @@ public static class Shop
     /// <summary>Unpaid or unfinished website orders one phone number can have at once, to keep out prank orders.</summary>
     public const int OpenOrdersPerPhone = 3;
     /// <summary>Starting tip choices and cap (placeholders until the franchise decides).</summary>
-    public static IReadOnlyList<decimal> TipChoices(string countryCode) => countryCode == "NP" ? [20m, 50m, 100m] : [10m, 20m, 50m];
-    public static decimal MaxTip(string countryCode) => countryCode == "NP" ? 1000m : 500m;
+    public static IReadOnlyList<decimal> TipChoices(Settings s, string countryCode) => s.List(SettingKeys.TipChoices, countryCode);
+    public static decimal MaxTip(Settings s, string countryCode) => s.Num(SettingKeys.TipMax, countryCode);
     const string CodeAlphabet = "23456789abcdefghjkmnpqrstuvwxyz";
 
     /// <summary>Wallets and UPI need no card machine, and cash is paid to the rider or at the counter. Card isn't offered online.</summary>
@@ -149,7 +149,7 @@ public static class Shop
             (await db.Outlets.OrderBy(o => o.CountryCode).ThenBy(o => o.City).ThenBy(o => o.Name).ToListAsync())
             .Select(o => new ShopOutletSummary(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering)));
 
-        g.MapGet("/outlets/{outletId:int}", async (int outletId, AppDb db) =>
+        g.MapGet("/outlets/{outletId:int}", async (int outletId, AppDb db, Settings settings) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -157,7 +157,7 @@ public static class Shop
             var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
             return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(o.CountryCode), o.Latitude, o.Longitude));
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude));
         });
 
         // The bill before ordering, worked out the same way the till does.
@@ -187,7 +187,7 @@ public static class Shop
         });
 
         g.MapPost("/outlets/{outletId:int}/orders", async (int outletId, ShopOrderRequest req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,
-            PaymentService payments, HttpContext http) =>
+            PaymentService payments, HttpContext http, Settings settings) =>
         {
             var account = await Customers.CurrentAsync(http, db, clock.GetUtcNow());
             var o = await db.Outlets.FindAsync(outletId);
@@ -209,7 +209,7 @@ public static class Shop
             else if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");
             if (req.Lines is not { Count: > 0 and <= 50 } || req.Lines.Any(l => l.Quantity is < 1 or > 50)) return Problem("lines", "Check the items in your basket.");
             if (!delivery && (req.ZoneId is not null || !string.IsNullOrWhiteSpace(req.Address))) return Problem("type", "A pickup order has no delivery address.");
-            if (req.Tip < 0 || req.Tip > MaxTip(o.CountryCode) || req.Tip != Math.Round(req.Tip, 0)) return Problem("tip", $"A tip can be up to {c.Currency} {MaxTip(o.CountryCode):0}, in whole rupees.");
+            if (req.Tip < 0 || req.Tip > MaxTip(settings, o.CountryCode) || req.Tip != Math.Round(req.Tip, 0)) return Problem("tip", $"A tip can be up to {c.Currency} {MaxTip(settings, o.CountryCode):0}, in whole rupees.");
             if (!delivery && req.Tip > 0) return Problem("tip", "Tips are for the rider, so only for delivery.");
 
             // A retry of an order already placed returns it, before the open-orders limit counts it.

@@ -107,7 +107,7 @@ public static class CentralKitchen
         return new KitchenDto(await SummaryAsync(db, k, now), stock, batches, toSend, await DeliveriesAsync(db, db.KitchenDeliveries.Where(d => d.KitchenId == k.Id)), recipes);
     }
 
-    static decimal Markup(IConfiguration cfg) => Math.Clamp(cfg.GetValue<decimal?>("Kitchen:MarkupPercent") ?? 0, 0, 100);
+    static decimal Markup(Settings s) => Math.Clamp(s.Num(SettingKeys.KitchenMarkup), 0, 100);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -227,7 +227,7 @@ public static class CentralKitchen
         });
 
         // ---- Sending to outlets ----
-        hq.MapPost("/{id:int}/deliveries", async (int id, SendDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock, IConfiguration cfg) =>
+        hq.MapPost("/{id:int}/deliveries", async (int id, SendDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock, Settings settings) =>
         {
             var k = await db.Kitchens.FindAsync(id);
             if (k is null) return Results.NotFound();
@@ -237,7 +237,7 @@ public static class CentralKitchen
             var now = clock.GetUtcNow();
             var c = Countries.Get(k.CountryCode);
             var today = Loyalty.Today(c, now);
-            var markup = 1 + Markup(cfg) / 100m;
+            var markup = 1 + Markup(settings) / 100m;
             var poIds = req.Lines.Where(l => l.PurchaseOrderId != null).Select(l => l.PurchaseOrderId!.Value).ToList();
             var pos = await db.PurchaseOrders.Where(p => poIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
             foreach (var l in req.Lines.Where(l => l.PurchaseOrderId is int))

@@ -54,6 +54,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<CateringPayment> CateringPayments => Set<CateringPayment>();
     public DbSet<RtcProduct> RtcProducts => Set<RtcProduct>();
     public DbSet<Complaint> Complaints => Set<Complaint>();
+    public DbSet<Setting> Settings => Set<Setting>();
     public DbSet<ComplaintNote> ComplaintNotes => Set<ComplaintNote>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
@@ -574,6 +575,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         });
         b.Entity<CateringLine>(e => { e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.UnitPrice).HasPrecision(12, 2); });
         b.Entity<CateringPayment>(e => { e.Property(x => x.Amount).HasPrecision(12, 2); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Reference).HasMaxLength(80); });
+        b.Entity<Setting>(e => { e.HasKey(x => new { x.Key, x.Scope }); e.Property(x => x.Key).HasMaxLength(60); e.Property(x => x.Scope).HasMaxLength(2);
+            e.Property(x => x.Value).HasMaxLength(500); });
         b.Entity<Complaint>(e =>
         {
             e.HasIndex(x => x.Code).IsUnique();

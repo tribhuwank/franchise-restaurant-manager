@@ -1,11 +1,11 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { shop, type ShopOutletSummary } from "@/lib/shop";
+import { shop, type ShopOutletSummary, type ShopRules } from "@/lib/shop";
 
 const CATEGORIES = ["Food quality", "Wrong or missing item", "Late delivery", "Rider", "Staff", "Food safety", "Hygiene", "Billing", "Other"];
 
-/** Tell us what went wrong: the outlet replies on a private link, within 4 hours for food safety and hygiene, 24 hours for the rest. */
+/** Tell us what went wrong: the outlet replies on a private link, within the target times set on the Settings page. */
 export default function HelpForm() {
   const router = useRouter();
   const order = useSearchParams().get("order");
@@ -14,6 +14,8 @@ export default function HelpForm() {
   const [form, setForm] = useState({ name: "", phone: "", category: "", details: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rules, setRules] = useState<ShopRules | null>(null);
+  useEffect(() => { shop<ShopRules>("/rules").then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l[0]?.id ?? null); }).catch(e => setError(e.message)); }, []);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
@@ -30,7 +32,7 @@ export default function HelpForm() {
   return (
     <>
       <h1>Something not right?</h1>
-      <p className="muted">We&apos;re sorry. Tell us what happened and the outlet will reply on a private link we text you: within 4 hours for food safety or hygiene, within a day for anything else.</p>
+      <p className="muted">We&apos;re sorry. Tell us what happened and the outlet will reply on a private link we text you{rules ? `: within ${rules.complaintUrgentHours} hours for food safety or hygiene, within ${rules.complaintNormalHours} hours for anything else` : ""}.</p>
       <form onSubmit={send}>
         {order ? <p className="card-lite">About your order <b>{order}</b></p> :
           <label className="field">Outlet

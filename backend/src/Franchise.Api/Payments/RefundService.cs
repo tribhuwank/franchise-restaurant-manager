@@ -14,7 +14,7 @@ public class RefundException(string message, int status = 409) : Exception(messa
 /// Gives money back on a paid order. The refund is saved first, so two managers can't refund the same money twice,
 /// then sent to the provider when it has a refund API. Anything else (cash, card, eSewa, Fonepay) staff hand back themselves.
 /// </summary>
-public sealed class RefundService(AppDb db, PaymentService payments, TimeProvider clock, ILogger<RefundService> log)
+public sealed class RefundService(AppDb db, PaymentService payments, TimeProvider clock, ILogger<RefundService> log, Settings settings)
 {
     /// <summary>What is left to refund on an order: paid money less refunds that haven't failed.</summary>
     public async Task<(Payment? Paid, decimal Left)> RefundableAsync(int orderId, CancellationToken ct = default)
@@ -48,8 +48,8 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
                 if (order.CustomerId is not int member) throw new RefundException("Only a loyalty member's bill can be refunded into a wallet.", 400);
                 if (paid.Method == GiftCards.Method) throw new RefundException("A gift card bill is refunded back onto the gift card.", 400);
                 var c = await db.Customers.FindAsync([member], ct);
-                if (c is not null && c.WalletBalance + want > Wallets.MaxBalance(c.CountryCode))
-                    throw new RefundException($"The wallet can only take {Invoicing.Money(Math.Max(0, Wallets.MaxBalance(c.CountryCode) - c.WalletBalance))} {order.Currency} more. Refund the usual way.", 400);
+                if (c is not null && c.WalletBalance + want > Wallets.MaxBalance(settings, c.CountryCode))
+                    throw new RefundException($"The wallet can only take {Invoicing.Money(Math.Max(0, Wallets.MaxBalance(settings, c.CountryCode) - c.WalletBalance))} {order.Currency} more. Refund the usual way.", 400);
             }
             var method = toWallet ? Wallets.Method : paid.Method;
             var gateway = payments.Gateway(method);

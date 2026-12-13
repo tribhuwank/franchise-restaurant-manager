@@ -41,10 +41,12 @@ public static class FranchiseSales
 {
     static readonly LeadStage[] Order = [LeadStage.New, LeadStage.Contacted, LeadStage.Qualified, LeadStage.Applied, LeadStage.Approved, LeadStage.Agreement, LeadStage.FitOut, LeadStage.Opened];
 
-    /// <summary>Starting terms when a lead has none of its own. Placeholders: head office sets the real ones.</summary>
-    public static LeadTerms Defaults(string countryCode) => countryCode == "NP"
-        ? new(0.06m, 0.02m, 15000, 0.13m)
-        : new(0.06m, 0.02m, 10000, 0.18m);
+    /// <summary>Starting terms when a lead has none of its own (Settings page, "New franchisee terms").</summary>
+    public static LeadTerms Defaults(Settings s, string countryCode) => new(s.Num(SettingKeys.RoyaltyRate, countryCode) / 100m,
+        s.Num(SettingKeys.MarketingRate, countryCode) / 100m, s.Num(SettingKeys.MonthlyFee, countryCode), s.Num(SettingKeys.FeeTax, countryCode) / 100m);
+
+    /// <summary>Tax rate on a lead's franchise fee: fixed when the fee is recorded, so later changes to the setting don't rewrite the books.</summary>
+    public static decimal FeeTaxRate(Settings s, FranchiseLead l) => l.FeeTaxRate ?? Defaults(s, l.CountryCode).FeeTaxRate;
 
     static IResult Problem(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["lead"] = [message] });
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
@@ -75,17 +77,17 @@ public static class FranchiseSales
     static void Log(FranchiseLead l, int? userId, string kind, string text, DateTimeOffset now) =>
         l.Events.Add(new FranchiseLeadEvent { At = now, UserId = userId, Kind = kind, Text = text.Length > 1000 ? text[..1000] : text });
 
-    static async Task<LeadDto> DtoAsync(AppDb db, FranchiseLead l)
+    static async Task<LeadDto> DtoAsync(AppDb db, Settings settings, FranchiseLead l)
     {
         var ids = l.Events.Select(e => e.UserId ?? 0).Distinct().ToList();
         var names = await db.Users.Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
         var c = Countries.Get(l.CountryCode);
-        var d = Defaults(l.CountryCode);
+        var d = Defaults(settings, l.CountryCode);
         var outlet = l.OutletId is int o ? (await db.Outlets.FindAsync(o))?.Name : null;
         var next = l.Stage == LeadStage.FitOut ? null : Next(l.Stage);
         return new(l.Id, l.Name, l.Phone, l.Email, l.CountryCode, c.Currency, l.City, l.Area, l.Investment, l.Experience, l.Message, l.Source.ToString(),
             l.Stage.ToString(), l.LostReason, l.OwnerUserId, l.NextStep, l.NextStepDue, l.CompanyName, l.FranchiseFee,
-            l.FranchiseFee is decimal f ? Math.Round(f * d.FeeTaxRate, 2) : null, l.FeePaidAt, l.FeeReference, l.RoyaltyRate, l.MarketingRate, l.MonthlyFee, d,
+            l.FranchiseFee is decimal f ? Math.Round(f * FeeTaxRate(settings, l), 2) : null, l.FeePaidAt, l.FeeReference, l.RoyaltyRate, l.MarketingRate, l.MonthlyFee, d,
             l.AgreementSignedOn, l.TargetOpenDate, l.OutletId, outlet, l.CreatedAt, l.StageChangedAt, next is LeadStage n ? Missing(l, n) : [],
             l.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new LeadEventDto(e.At, e.UserId is int u ? names.GetValueOrDefault(u) : null, e.Kind, e.Text)).ToList());
     }
@@ -128,7 +130,7 @@ public static class FranchiseSales
 
         var g = app.MapGroup("/api/franchise-leads").WithTags("Franchise sales").RequireAuthorization(Access.HeadOfficePolicy);
 
-        g.MapGet("/", async (string? stage, string? q, string? country, AppDb db, TimeProvider clock) =>
+        g.MapGet("/", async (string? stage, string? q, string? country, AppDb db, Settings settings, TimeProvider clock) =>
         {
             var now = clock.GetUtcNow();
             var all = await db.FranchiseLeads.AsNoTracking().OrderByDescending(l => l.Id).ToListAsync();
@@ -162,10 +164,10 @@ public static class FranchiseSales
                 closed == 0 ? null : Math.Round(100m * won / closed, 1), people));
         });
 
-        g.MapGet("/{id:int}", async (int id, AppDb db) =>
-            await db.FranchiseLeads.Include(l => l.Events).SingleOrDefaultAsync(l => l.Id == id) is { } l ? Results.Ok(await DtoAsync(db, l)) : Results.NotFound());
+        g.MapGet("/{id:int}", async (int id, AppDb db, Settings settings) =>
+            await db.FranchiseLeads.Include(l => l.Events).SingleOrDefaultAsync(l => l.Id == id) is { } l ? Results.Ok(await DtoAsync(db, settings, l)) : Results.NotFound());
 
-        g.MapPost("/", async (CreateLead req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/", async (CreateLead req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             if (!Countries.All.ContainsKey(req.CountryCode ?? "")) return Problem("Choose Nepal or India.");
             var name = Clean(req.Name, 80);
@@ -185,10 +187,10 @@ public static class FranchiseSales
             Log(lead, user.UserId(), "Enquiry", $"Added by head office ({req.Source})", now);
             db.FranchiseLeads.Add(lead);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/franchise-leads/{lead.Id}", await DtoAsync(db, lead));
+            return Results.Created($"/api/franchise-leads/{lead.Id}", await DtoAsync(db, settings, lead));
         });
 
-        g.MapPut("/{id:int}", async (int id, SaveLead req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPut("/{id:int}", async (int id, SaveLead req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var l = await db.FranchiseLeads.Include(x => x.Events).SingleOrDefaultAsync(x => x.Id == id);
             if (l is null) return Results.NotFound();
@@ -213,16 +215,16 @@ public static class FranchiseSales
             l.FranchiseFee = req.FranchiseFee; l.RoyaltyRate = req.RoyaltyRate; l.MarketingRate = req.MarketingRate; l.MonthlyFee = req.MonthlyFee;
             l.AgreementSignedOn = req.AgreementSignedOn; l.TargetOpenDate = req.TargetOpenDate;
             await db.SaveChangesAsync();
-            return Results.Ok(await DtoAsync(db, l));
+            return Results.Ok(await DtoAsync(db, settings, l));
         });
 
-        g.MapPost("/{id:int}/stage", async (int id, MoveLead req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/{id:int}/stage", async (int id, MoveLead req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var l = await db.FranchiseLeads.Include(x => x.Events).SingleOrDefaultAsync(x => x.Id == id);
             if (l is null) return Results.NotFound();
             if (l.Stage == LeadStage.Opened) return Problem("This franchisee's outlet is already open.");
             if (req.Stage == LeadStage.Opened) return Problem("Use \"Open the outlet\" to finish: it sets up the outlet.");
-            if (req.Stage == l.Stage) return Results.Ok(await DtoAsync(db, l));
+            if (req.Stage == l.Stage) return Results.Ok(await DtoAsync(db, settings, l));
             var note = Clean(req.Note, 200);
             if (req.Stage == LeadStage.Lost && note is null) return Problem("Say why the lead was lost.");
             var missing = Missing(l, req.Stage);
@@ -234,10 +236,10 @@ public static class FranchiseSales
             l.LostReason = req.Stage == LeadStage.Lost ? note : null;
             Log(l, user.UserId(), "Stage", $"{from} → {req.Stage}{(note is null ? "" : $": {note}")}", now);
             await db.SaveChangesAsync();
-            return Results.Ok(await DtoAsync(db, l));
+            return Results.Ok(await DtoAsync(db, settings, l));
         });
 
-        g.MapPost("/{id:int}/notes", async (int id, LeadNote req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/{id:int}/notes", async (int id, LeadNote req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var l = await db.FranchiseLeads.Include(x => x.Events).SingleOrDefaultAsync(x => x.Id == id);
             if (l is null) return Results.NotFound();
@@ -245,10 +247,10 @@ public static class FranchiseSales
             if (text is null) return Problem("Write a note.");
             Log(l, user.UserId(), "Note", text, clock.GetUtcNow());
             await db.SaveChangesAsync();
-            return Results.Ok(await DtoAsync(db, l));
+            return Results.Ok(await DtoAsync(db, settings, l));
         });
 
-        g.MapPost("/{id:int}/fee-paid", async (int id, FeePaid req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/{id:int}/fee-paid", async (int id, FeePaid req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var l = await db.FranchiseLeads.Include(x => x.Events).SingleOrDefaultAsync(x => x.Id == id);
             if (l is null) return Results.NotFound();
@@ -264,14 +266,15 @@ public static class FranchiseSales
                 ? new DateTimeOffset(d.ToDateTime(new TimeOnly(12, 0)), TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone).GetUtcOffset(d.ToDateTime(new TimeOnly(12, 0)))).ToUniversalTime()
                 : now;
             l.FeeReference = Clean(req.Reference, 80);
-            var tax = Math.Round(fee * Defaults(l.CountryCode).FeeTaxRate, 2);
+            l.FeeTaxRate = Defaults(settings, l.CountryCode).FeeTaxRate;
+            var tax = Math.Round(fee * l.FeeTaxRate.Value, 2);
             Log(l, user.UserId(), "Fee", $"Franchise fee received: {c.Currency} {fee + tax:N2} ({fee:N2} + tax {tax:N2}){(l.FeeReference is null ? "" : $", ref {l.FeeReference}")}", now);
             await db.SaveChangesAsync();
             await Accounting.PostAsync(db, clock);
-            return Results.Ok(await DtoAsync(db, l));
+            return Results.Ok(await DtoAsync(db, settings, l));
         });
 
-        g.MapPost("/{id:int}/open", async (int id, OpenOutlet req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/{id:int}/open", async (int id, OpenOutlet req, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var l = await db.FranchiseLeads.Include(x => x.Events).SingleOrDefaultAsync(x => x.Id == id);
             if (l is null) return Results.NotFound();
@@ -286,7 +289,7 @@ public static class FranchiseSales
             var phone = Clean(req.Phone, 20); // the outlet's own line, which may be a landline
             var now = clock.GetUtcNow();
             var today = Today(l.CountryCode, now);
-            var d = Defaults(l.CountryCode);
+            var d = Defaults(settings, l.CountryCode);
 
             await using var tx = await db.Database.BeginTransactionAsync();
             // New outlets start quiet: no website orders, bookings or automatic reordering until the manager turns them on.
@@ -322,7 +325,7 @@ public static class FranchiseSales
             Log(l, user.UserId(), "Stage", $"FitOut → Opened: outlet \"{name}\" set up", now);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
-            return Results.Ok(await DtoAsync(db, l));
+            return Results.Ok(await DtoAsync(db, settings, l));
         });
     }
 }

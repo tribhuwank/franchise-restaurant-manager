@@ -220,7 +220,7 @@ public static class Bookings
         s.MapPost("/bookings/{id:int}/no-show", (int outletId, int id, AppDb db, IConfiguration cfg) => SetStatus(outletId, id, BookingStatus.NoShow, db, cfg));
 
         // ---- Waitlist ----
-        s.MapPost("/waitlist", async (int outletId, NewWait req, AppDb db, ISmsSender sms, IConfiguration cfg, TimeProvider clock) =>
+        s.MapPost("/waitlist", async (int outletId, NewWait req, AppDb db, ISmsSender sms, IConfiguration cfg, Settings settings, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -231,8 +231,8 @@ public static class Bookings
                 return Problem("phone", $"Enter a {Countries.Get(o.CountryCode).Name} mobile number, or leave it empty.");
             var now = clock.GetUtcNow();
             var ahead = await db.WaitList.CountAsync(w => w.OutletId == outletId && (w.Status == WaitStatus.Waiting || w.Status == WaitStatus.Notified));
-            // A starting guess staff can change: 15 minutes, plus 10 for each party ahead.
-            var quote = req.QuoteMinutes is int q and >= 0 and <= 240 ? q : 15 + 10 * ahead;
+            // A starting guess staff can change (Settings page: first wait, plus extra per party ahead).
+            var quote = req.QuoteMinutes is int q and >= 0 and <= 240 ? q : settings.Int(SettingKeys.WaitBase) + settings.Int(SettingKeys.WaitPerParty) * ahead;
             var w = new WaitEntry { OutletId = outletId, Code = TableQr.NewToken(), Name = req.Name.Trim(), Phone = phone, PartySize = req.PartySize, QuoteMinutes = quote,
                 Status = WaitStatus.Waiting, AddedAt = now };
             db.WaitList.Add(w);

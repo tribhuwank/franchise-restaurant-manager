@@ -34,8 +34,7 @@ public record CateringOverview(IReadOnlyList<CateringDto> Orders, int ToQuote, i
 /// </summary>
 public static class Catering
 {
-    /// <summary>Placeholders: head office should set its own rules.</summary>
-    public const int MinGuests = 10, MinLeadDays = 2, DepositPercent = 50;
+    // Minimum guests, days' notice and deposit come from the Settings page (catering.*).
 
     static IResult Problem(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["catering"] = [message] });
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
@@ -45,7 +44,7 @@ public static class Catering
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(Countries.Get(o.CountryCode).TimeZone)).DateTime);
 
     /// <summary>Prices the lines at today's menu prices for the outlet and works out discount, tax, total and deposit.</summary>
-    static async Task<string?> PriceAsync(AppDb db, Outlet o, CateringOrder c, List<CateringLineIn> lines)
+    static async Task<string?> PriceAsync(AppDb db, Settings settings, Outlet o, CateringOrder c, List<CateringLineIn> lines)
     {
         if (lines is null || lines.Count == 0 || lines.Any(l => l.Quantity <= 0 || l.Quantity > 5000)) return "Add dishes with a quantity.";
         var menu = (await Shop.MenuAsync(db, o)).ToDictionary(m => m.Id);
@@ -59,7 +58,7 @@ public static class Catering
         var priced = Math.Round(food * (1 - c.DiscountPercent / 100m), 2, MidpointRounding.AwayFromZero) + (c.Delivery ? c.DeliveryFee : 0);
         var t = Billing.Calculate(Countries.Get(o.CountryCode), priced);
         c.Subtotal = t.Subtotal; c.Tax = t.Tax; c.Total = t.Total;
-        c.DepositDue = Math.Round(c.Total * DepositPercent / 100m, 0, MidpointRounding.AwayFromZero);
+        c.DepositDue = Math.Round(c.Total * settings.Num(SettingKeys.CateringDeposit) / 100m, 0, MidpointRounding.AwayFromZero);
         return null;
     }
 
@@ -80,7 +79,7 @@ public static class Catering
     public static void Map(WebApplication app)
     {
         // Website: ask for a quote.
-        app.MapPost("/api/shop/catering", async (RequestCatering req, AppDb db, TimeProvider clock) =>
+        app.MapPost("/api/shop/catering", async (RequestCatering req, AppDb db, Settings settings, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(req.OutletId);
             if (o is null) return Results.NotFound();
@@ -90,9 +89,11 @@ public static class Catering
             if (name is null) return Problem("Your name is needed.");
             var phone = Loyalty.NormalizePhone(o.CountryCode, req.Phone ?? "");
             if (phone is null) return Problem("That phone number doesn't look right.");
-            if (req.EventDate < today.AddDays(MinLeadDays)) return Problem($"Please ask at least {MinLeadDays} days before the event.");
+            var leadDays = settings.Int(SettingKeys.CateringLeadDays);
+            if (req.EventDate < today.AddDays(leadDays)) return Problem($"Please ask at least {leadDays} days before the event.");
             if (req.EventDate > today.AddDays(365)) return Problem("Events can be booked up to a year ahead.");
-            if (req.Guests < MinGuests || req.Guests > 5000) return Problem($"Catering is for {MinGuests} guests or more.");
+            var minGuests = settings.Int(SettingKeys.CateringMinGuests);
+            if (req.Guests < minGuests || req.Guests > 5000) return Problem($"Catering is for {minGuests} guests or more.");
             if (req.Delivery && Clean(req.Address, 300) is null) return Problem("Add the delivery address.");
             var c = new CateringOrder
             {
@@ -100,7 +101,7 @@ public static class Catering
                 Company = Clean(req.Company, 120), EventDate = req.EventDate, EventTime = req.EventTime, Guests = req.Guests, Delivery = req.Delivery,
                 Address = req.Delivery ? Clean(req.Address, 300) : null, Notes = Clean(req.Notes, 1000), Status = CateringStatus.Requested, CreatedAt = now,
             };
-            if (await PriceAsync(db, o, c, req.Lines) is { } p) return Problem(p);
+            if (await PriceAsync(db, settings, o, c, req.Lines) is { } p) return Problem(p);
             db.CateringOrders.Add(c);
             await db.SaveChangesAsync();
             return Results.Created($"/api/shop/catering/{c.Code}", new { c.Code });
@@ -154,7 +155,7 @@ public static class Catering
                 ingredients));
         });
 
-        g.MapPost("/", async (int outletId, RequestCatering req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/", async (int outletId, RequestCatering req, AppDb db, ClaimsPrincipal user, Settings settings, TimeProvider clock) =>
         {
             // Taken by phone: staff fill in the same details; no lead-time rule, since staff can judge it.
             if (!CanManage(user)) return Results.Forbid();
@@ -171,13 +172,13 @@ public static class Catering
                 Company = Clean(req.Company, 120), EventDate = req.EventDate, EventTime = req.EventTime, Guests = req.Guests, Delivery = req.Delivery,
                 Address = req.Delivery ? Clean(req.Address, 300) : null, Notes = Clean(req.Notes, 1000), Status = CateringStatus.Requested, CreatedAt = clock.GetUtcNow(),
             };
-            if (await PriceAsync(db, o, c, req.Lines) is { } p) return Problem(p);
+            if (await PriceAsync(db, settings, o, c, req.Lines) is { } p) return Problem(p);
             db.CateringOrders.Add(c);
             await db.SaveChangesAsync();
             return Results.Ok(Dto(c, o, Today(o, clock.GetUtcNow())));
         });
 
-        g.MapPut("/{id:int}/quote", async (int outletId, int id, CateringQuote req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPut("/{id:int}/quote", async (int outletId, int id, CateringQuote req, AppDb db, ClaimsPrincipal user, Settings settings, TimeProvider clock) =>
         {
             if (!CanManage(user)) return Results.Forbid();
             var c = await LoadAsync(db, outletId, id);
@@ -190,7 +191,7 @@ public static class Catering
             if (req.EventTime is TimeOnly t) c.EventTime = t;
             if (req.Guests is int n and > 0) c.Guests = n;
             if (req.Notes is not null) c.Notes = Clean(req.Notes, 1000);
-            if (await PriceAsync(db, o, c, req.Lines) is { } p) return Problem(p);
+            if (await PriceAsync(db, settings, o, c, req.Lines) is { } p) return Problem(p);
             var now = clock.GetUtcNow();
             c.Status = CateringStatus.Quoted; // a changed price must be accepted again
             c.QuotedAt = now;

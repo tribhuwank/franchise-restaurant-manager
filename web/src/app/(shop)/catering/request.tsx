@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { rupees, shop, type ShopOutlet, type ShopOutletSummary } from "@/lib/shop";
+import { rupees, shop, type ShopOutlet, type ShopOutletSummary, type ShopRules } from "@/lib/shop";
 
 const ahead = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
 
@@ -16,8 +16,10 @@ export default function CateringRequest() {
   const [delivery, setDelivery] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rules, setRules] = useState<ShopRules | null>(null);
 
   useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l[0]?.id ?? null); }).catch(e => setError(e.message)); }, []);
+  useEffect(() => { shop<ShopRules>("/rules").then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { if (outletId !== null) shop<ShopOutlet>(`/outlets/${outletId}`).then(o => { setOutlet(o); setQty({}); }).catch(e => setError(e.message)); }, [outletId]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
   const lines = Object.entries(qty).filter(([, q]) => q > 0).map(([id, q]) => ({ menuItemId: Number(id), quantity: q }));
@@ -39,7 +41,7 @@ export default function CateringRequest() {
   return (
     <>
       <h1>Catering and bulk orders</h1>
-      <p className="muted">Office lunches, parties, weddings and puja: 10 guests or more, at least 2 days ahead. Tell us what you&apos;d like and we&apos;ll send a price on a private link, with any bulk discount. A 50% deposit confirms the booking.</p>
+      <p className="muted">Office lunches, parties, weddings and puja{rules ? `: ${rules.cateringMinGuests} guests or more, at least ${rules.cateringLeadDays} days ahead` : ""}. Tell us what you&apos;d like and we&apos;ll send a price on a private link, with any bulk discount. {rules && rules.cateringDepositPercent > 0 ? `A ${rules.cateringDepositPercent}% deposit confirms the booking.` : ""}</p>
       <form onSubmit={send}>
         <h2>The event</h2>
         <label className="field">Outlet
@@ -47,7 +49,7 @@ export default function CateringRequest() {
             {outlets.map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}
           </select></label>
         <div className="two">
-          <label className="field">Date<input type="date" required min={ahead(2)} value={form.eventDate} onChange={set("eventDate")} /></label>
+          <label className="field">Date<input type="date" required min={ahead(rules?.cateringLeadDays ?? 0)} value={form.eventDate} onChange={set("eventDate")} /></label>
           <label className="field">Time<input type="time" value={form.eventTime} onChange={set("eventTime")} /></label>
         </div>
         <label className="field">Guests<input inputMode="numeric" required value={form.guests} onChange={e => setForm({ ...form, guests: e.target.value.replace(/\D/g, "") })} /></label>

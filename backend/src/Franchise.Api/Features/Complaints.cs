@@ -49,23 +49,23 @@ public static class Complaints
     static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";
 
     /// <summary>Hours to put it right. Placeholders: 4 hours for food safety and hygiene, 24 for the rest.</summary>
-    static int TargetHours(IConfiguration cfg, bool urgent) => urgent ? cfg.GetValue<int?>("Complaints:UrgentHours") ?? 4 : cfg.GetValue<int?>("Complaints:NormalHours") ?? 24;
-    /// <summary>Most a manager can give back as wallet credit or a gift card without head office: placeholder, NP 2,000 / IN 1,000.</summary>
-    public static decimal MaxGoodwill(string countryCode) => countryCode == "NP" ? 2_000 : 1_000;
+    static int TargetHours(Settings s, bool urgent) => s.Int(urgent ? SettingKeys.ComplaintUrgentHours : SettingKeys.ComplaintNormalHours);
+    /// <summary>Most a manager can give back as wallet credit or a gift card without head office (Settings page).</summary>
+    public static decimal MaxGoodwill(Settings s, string countryCode) => s.Num(SettingKeys.ComplaintGoodwillMax, countryCode);
 
-    static Complaint Make(IConfiguration cfg, Outlet o, Order? order, string name, string? phone, string channel, string category, string details, DateTimeOffset now)
+    static Complaint Make(Settings settings, Outlet o, Order? order, string name, string? phone, string channel, string category, string details, DateTimeOffset now)
     {
         var urgent = UrgentCategories.Contains(category);
         return new Complaint
         {
             Code = Shop.NewCode(), OutletId = o.Id, OrderId = order?.Id, CustomerId = order?.CustomerId, Name = name, Phone = phone, Channel = channel, Category = category,
-            Details = details, Urgent = urgent, Status = ComplaintStatus.Open, CreatedAt = now, DueAt = now.AddHours(TargetHours(cfg, urgent)),
+            Details = details, Urgent = urgent, Status = ComplaintStatus.Open, CreatedAt = now, DueAt = now.AddHours(TargetHours(settings, urgent)),
             Currency = Countries.Get(o.CountryCode).Currency,
         };
     }
 
     /// <summary>Opens a complaint for a 1 or 2 star rating so the outlet calls the customer back. Not texted: staff ring them.</summary>
-    public static async Task FromRatingAsync(AppDb db, IConfiguration cfg, Order order, OrderRating r, DateTimeOffset now)
+    public static async Task FromRatingAsync(AppDb db, Settings settings, Order order, OrderRating r, DateTimeOffset now)
     {
         if (r.Food > 2 && r.Rider is null or > 2) return;
         if (await db.Complaints.AnyAsync(c => c.OrderId == order.Id && c.Channel == "Rating")) return;
@@ -74,7 +74,7 @@ public static class Complaints
         var foodBad = r.Food <= 2;
         var stars = foodBad ? $"Food {r.Food}★" : "";
         if (r.Rider is <= 2) stars += (stars.Length > 0 ? ", " : "") + $"rider {r.Rider}★";
-        var c = Make(cfg, o, order, order.ContactName ?? "Customer", Loyalty.NormalizePhone(o.CountryCode, order.ContactPhone) ?? order.ContactPhone, "Rating", foodBad ? "Food quality" : "Rider",
+        var c = Make(settings, o, order, order.ContactName ?? "Customer", Loyalty.NormalizePhone(o.CountryCode, order.ContactPhone) ?? order.ContactPhone, "Rating", foodBad ? "Food quality" : "Rider",
             $"Rated order #{order.Number}: {stars}.{(r.Comment is null ? "" : $" \"{r.Comment}\"")}", now);
         db.Complaints.Add(c);
         await db.SaveChangesAsync();
@@ -124,7 +124,7 @@ public static class Complaints
         // ---- Customers ----
         var shop = app.MapGroup("/api/shop/complaints").WithTags("Shop").AllowAnonymous().RequireRateLimiting(Shop.RateLimit);
 
-        shop.MapPost("/", async (NewComplaint req, AppDb db, ISmsSender sms, IConfiguration cfg, TimeProvider clock) =>
+        shop.MapPost("/", async (NewComplaint req, AppDb db, ISmsSender sms, IConfiguration cfg, Settings settings, TimeProvider clock) =>
         {
             Order? order = null;
             Outlet? o = null;
@@ -145,11 +145,11 @@ public static class Complaints
             var phone = Loyalty.NormalizePhone(o.CountryCode, req.Phone);
             if (phone is null) return Problem($"Give a {Countries.Get(o.CountryCode).Name} mobile number so we can reach you.");
             var now = clock.GetUtcNow();
-            var c = Make(cfg, o, order, name, phone, "Website", req.Category, details, now);
+            var c = Make(settings, o, order, name, phone, "Website", req.Category, details, now);
             c.CustomerId ??= await db.Customers.Where(x => x.CountryCode == o.CountryCode && x.Phone == phone).Select(x => (int?)x.Id).FirstOrDefaultAsync();
             db.Complaints.Add(c);
             await db.SaveChangesAsync();
-            await TextAsync(db, sms, cfg, o, c, $"sorry about this. We have your complaint and will reply within {TargetHours(cfg, c.Urgent)} hours. Follow it here:", now);
+            await TextAsync(db, sms, cfg, o, c, $"sorry about this. We have your complaint and will reply within {TargetHours(settings, c.Urgent)} hours. Follow it here:", now);
             return Results.Created($"/api/shop/complaints/{c.Code}", await PublicAsync(db, c));
         });
 
@@ -173,7 +173,7 @@ public static class Complaints
         });
 
         // After the fix: happy closes it; not happy opens it again with a fresh target time.
-        shop.MapPost("/{code}/feedback", async (string code, ComplaintFeedback req, AppDb db, IConfiguration cfg, TimeProvider clock) =>
+        shop.MapPost("/{code}/feedback", async (string code, ComplaintFeedback req, AppDb db, Settings settings, TimeProvider clock) =>
         {
             var c = code.Length <= 16 ? await db.Complaints.Include(x => x.Notes).SingleOrDefaultAsync(x => x.Code == code) : null;
             if (c is null) return Results.NotFound();
@@ -184,7 +184,7 @@ public static class Complaints
             if (req.Satisfied) c.Status = ComplaintStatus.Closed;
             else
             {
-                c.Status = ComplaintStatus.Open; c.Reopened++; c.ResolvedAt = null; c.DueAt = now.AddHours(TargetHours(cfg, c.Urgent));
+                c.Status = ComplaintStatus.Open; c.Reopened++; c.ResolvedAt = null; c.DueAt = now.AddHours(TargetHours(settings, c.Urgent));
             }
             await db.SaveChangesAsync();
             return Results.Ok(await PublicAsync(db, c));
@@ -193,7 +193,7 @@ public static class Complaints
         // ---- Outlet staff (and head office for any outlet) ----
         var g = app.MapGroup("/api/outlets/{outletId:int}/complaints").WithTags("Complaints").ForOutlet(Roles.Manager, Roles.Cashier);
 
-        g.MapGet("/", async (int outletId, AppDb db, TimeProvider clock) =>
+        g.MapGet("/", async (int outletId, AppDb db, Settings settings, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -206,11 +206,11 @@ public static class Complaints
             var recent = dtos.Where(d => d.Status is "Resolved" or "Closed").OrderByDescending(d => d.ResolvedAt).Take(30).ToList();
             var staff = await db.Users.Where(u => u.OutletId == outletId && u.Active && (u.Role == Roles.Manager || u.Role == Roles.Cashier))
                 .OrderBy(u => u.Role).ThenBy(u => u.DisplayName).Select(u => new ComplaintStaff(u.Id, u.DisplayName, u.Role)).ToListAsync();
-            return Results.Ok(new OutletComplaints(open, recent, staff, open.Count(d => d.Overdue), Categories, Remedies, MaxGoodwill(o.CountryCode), Countries.Get(o.CountryCode).Currency));
+            return Results.Ok(new OutletComplaints(open, recent, staff, open.Count(d => d.Overdue), Categories, Remedies, MaxGoodwill(settings, o.CountryCode), Countries.Get(o.CountryCode).Currency));
         });
 
         // Logged by staff at the counter or from a phone call.
-        g.MapPost("/", async (int outletId, StaffComplaint req, AppDb db, ClaimsPrincipal user, IConfiguration cfg, TimeProvider clock) =>
+        g.MapPost("/", async (int outletId, StaffComplaint req, AppDb db, ClaimsPrincipal user, Settings settings, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -226,7 +226,7 @@ public static class Complaints
             if (req.OrderNumber is long n && (order = await db.Orders.Where(x => x.OutletId == outletId && x.Number == n).OrderByDescending(x => x.Id).FirstOrDefaultAsync()) is null)
                 return Problem($"No bill #{n} at this outlet.");
             var now = clock.GetUtcNow();
-            var c = Make(cfg, o, order, name, phone ?? order?.ContactPhone, channel, req.Category, details, now);
+            var c = Make(settings, o, order, name, phone ?? order?.ContactPhone, channel, req.Category, details, now);
             if (phone is not null) c.CustomerId ??= await db.Customers.Where(x => x.CountryCode == o.CountryCode && x.Phone == phone).Select(x => (int?)x.Id).FirstOrDefaultAsync();
             c.Notes.Add(new ComplaintNote { Public = false, Author = user.FindFirstValue(Claims.DisplayName), UserId = user.UserId(), Text = $"Logged at the {channel.ToLowerInvariant()}.", At = now });
             db.Complaints.Add(c);
@@ -266,7 +266,7 @@ public static class Complaints
 
         // Put it right: what was done, and anything given back. Wallet credit and gift cards are booked to 6130 Complaint goodwill.
         g.MapPost("/{id:int}/resolve", async (int outletId, int id, ResolveComplaint req, AppDb db, ClaimsPrincipal user, HttpContext http, ISmsSender sms,
-            IConfiguration cfg, TimeProvider clock) =>
+            IConfiguration cfg, Settings settings, TimeProvider clock) =>
         {
             if (!CanManage(user)) return Results.Forbid();
             var c = await db.Complaints.Include(x => x.Notes).SingleOrDefaultAsync(x => x.Id == id && x.OutletId == outletId);
@@ -281,8 +281,8 @@ public static class Complaints
             if (money && amount is not > 0) return Problem("Enter the amount.");
             if (!money) amount = null;
             var hq = Roles.IsHeadOffice(user.Role());
-            if (req.Remedy is "WalletCredit" or "GiftCard" && amount > MaxGoodwill(o.CountryCode) && !hq)
-                return Problem($"Above {MaxGoodwill(o.CountryCode):N0} {c.Currency} needs head office.");
+            if (req.Remedy is "WalletCredit" or "GiftCard" && amount > MaxGoodwill(settings, o.CountryCode) && !hq)
+                return Problem($"Above {MaxGoodwill(settings, o.CountryCode):N0} {c.Currency} needs head office.");
             var now = clock.GetUtcNow();
 
             await using var tx = await db.Database.BeginTransactionAsync();
@@ -296,7 +296,7 @@ public static class Complaints
                     db.Customers.Add(cust);
                     await db.SaveChangesAsync();
                 }
-                if (cust.WalletBalance + amount!.Value > Wallets.MaxBalance(o.CountryCode)) return Problem("That would take their wallet over its limit. Give a gift card instead.");
+                if (cust.WalletBalance + amount!.Value > Wallets.MaxBalance(settings, o.CountryCode)) return Problem("That would take their wallet over its limit. Give a gift card instead.");
                 var e = Wallets.Goodwill(db, cust, amount.Value, outletId, user.UserId(), $"Sorry about complaint {c.Code[..4]}", now);
                 await db.SaveChangesAsync();
                 c.WalletEntryId = e.Id;
@@ -305,7 +305,7 @@ public static class Complaints
             GiftCard? card = null;
             if (req.Remedy == "GiftCard")
             {
-                card = GiftCards.Goodwill(cfg, o, amount!.Value, c.Name, c.Phone, user.FindFirstValue(Claims.DisplayName) ?? "Staff", user.UserId(), now);
+                card = GiftCards.Goodwill(settings, o, amount!.Value, c.Name, c.Phone, user.FindFirstValue(Claims.DisplayName) ?? "Staff", user.UserId(), now);
                 db.GiftCards.Add(card);
                 await db.SaveChangesAsync();
                 c.GiftCardId = card.Id;
