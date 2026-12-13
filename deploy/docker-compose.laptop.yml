@@ -1,0 +1,15 @@
+# Laptop server (Windows + Ubuntu in WSL): Tailscale Funnel gives the public HTTPS address,
+# so Caddy is not used. The website and API listen only on this machine; Funnel forwards to them.
+# Use:  docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build
+# Full steps: deploy/LAPTOP.md
+services:
+  caddy:
+    profiles: ["caddy"]   # off on the laptop
+
+  api:
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  web:
+    ports:
+      - "127.0.0.1:3000:3000"
