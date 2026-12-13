@@ -436,3 +436,12 @@ HQ web **Franchise sales** tracks everyone who wants to open a Nepali Grains, fr
 - **Follow-ups**: each lead has an owner, a next step and a date; overdue ones are counted and filterable. Notes and every change are kept in the lead's history.
 - **Franchise fee**: recorded with a bank reference and date; head office's INR book gets Dr 1010 Bank, Cr 4510 fee income and Cr 2100 tax (13% VAT Nepal / 18% GST India, placeholders to confirm with an accountant).
 - **Open the outlet** (at fit-out) creates the outlet with the lead's royalty, marketing and monthly fee terms (starting values 6% / 2% / NPR 15,000 or INR 10,000 are placeholders), 8 tables, delivery areas, the country's stock list at zero and the onboarding checklist. Website orders, bookings and automatic reordering start off. Then add the manager on **Users**.
+
+## Staff training
+
+Short courses staff take on their own phone (Rota tab): a few lessons, then a quiz.
+
+- **Courses** are written on HQ web **Training**: title, who takes it (roles; none = everyone at an outlet), country, required or optional, pass mark, refresh period (a pass expires after that many months), lessons (text and an optional https video link) and multiple-choice questions.
+- **Starting courses** (Welcome, Food safety basics every 12 months, Allergens every 24 months, Using the till) are examples to replace with your own standards and local food-safety rules.
+- **Taking a course**: lessons one page at a time, then the quiz. A failed try shows which questions were wrong but not the right answers, so a retake still tests; a pass shows everything. Every try is kept.
+- **Tracking**: managers see their team's status on the Rota tab; head office sees every outlet's score, expired passes and a person-by-course grid. Passes due again within 30 days show as "due again soon".

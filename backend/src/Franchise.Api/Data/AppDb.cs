@@ -46,6 +46,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<KitchenGoodsIn> KitchenGoodsIn => Set<KitchenGoodsIn>();
     public DbSet<FranchiseLead> FranchiseLeads => Set<FranchiseLead>();
     public DbSet<FranchiseLeadEvent> FranchiseLeadEvents => Set<FranchiseLeadEvent>();
+    public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
+    public DbSet<TrainingResult> TrainingResults => Set<TrainingResult>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -512,5 +514,13 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasMany(x => x.Events).WithOne().HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<FranchiseLeadEvent>(e => { e.Property(x => x.Kind).HasMaxLength(10); e.Property(x => x.Text).HasMaxLength(1000); });
+        b.Entity<TrainingCourse>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(100);
+            e.Property(x => x.Summary).HasMaxLength(300);
+            e.Property(x => x.Roles).HasMaxLength(60);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+        });
+        b.Entity<TrainingResult>(e => { e.HasIndex(x => new { x.UserId, x.CourseId }); e.HasIndex(x => x.OutletId); });
     }
 }

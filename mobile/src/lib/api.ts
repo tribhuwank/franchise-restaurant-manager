@@ -65,6 +65,13 @@ export type OpsRun = { id: number; templateId: number; name: string; kind: strin
 export type OpsSummary = { id: number; templateId: number; name: string; kind: string; date: string; completedAt: string | null; score: number | null; criticalFails: number; answered: number; total: number };
 export type OpsAction = { id: number; text: string; note: string | null; critical: boolean; due: string; overdue: boolean; status: string; donePhotoUrl: string | null };
 export type OutletOps = { date: string; daily: { template: { id: number; name: string }; run: OpsSummary | null }[]; audits: OpsSummary[]; onboarding: OpsSummary | null; actions: OpsAction[] };
+export type MyCourse = { id: number; title: string; summary: string | null; required: boolean; lessons: number; questions: number; passPercent: number;
+  status: 'NotStarted' | 'Failed' | 'Done' | 'DueSoon' | 'Expired'; passedAt: string | null; validUntil: string | null; lastScore: number | null };
+export type CourseToTake = { id: number; title: string; summary: string | null; passPercent: number; lessons: { title: string; text: string; videoUrl: string | null }[];
+  quiz: { index: number; text: string; options: string[] }[]; status: MyCourse };
+export type QuizResult = { score: number; passed: boolean; passPercent: number; wrong: number[]; correct: number[] | null; status: MyCourse };
+export type TeamTraining = { outletId: number; people: number; requiredDone: number; requiredTotal: number; expired: number; courses: { id: number; title: string; required: boolean }[];
+  peopleRows: { userId: number; name: string; role: string; requiredDone: number; requiredTotal: number; courses: { courseId: number; status: string; validUntil: string | null }[] }[] };
 export type Photo = { uri: string; mimeType?: string | null; fileName?: string | null };
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
@@ -374,6 +381,10 @@ export const api = {
   logWaste: (outletId: number, body: { ingredientId: number; quantity: number; reason: WasteReason; note?: string }) =>
     post<WasteEntry>(`/api/outlets/${outletId}/waste`, body),
   undoWaste: (outletId: number, id: number) => post<WasteEntry>(`/api/outlets/${outletId}/waste/${id}/undo`),
+  myTraining: () => call<MyCourse[]>('/api/me/training'),
+  course: (id: number) => call<CourseToTake>(`/api/me/training/${id}`),
+  submitQuiz: (id: number, answers: number[]) => post<QuizResult>(`/api/me/training/${id}/submit`, { answers }),
+  teamTraining: (outletId: number) => call<TeamTraining>(`/api/outlets/${outletId}/training`),
   kitchenDeliveries: (outletId: number) => call<KitchenDeliveries>(`/api/outlets/${outletId}/kitchen-deliveries`),
   receiveKitchen: (outletId: number, id: number, lines?: { lineId: number; receivedQuantity: number }[]) =>
     post<KitchenDelivery>(`/api/outlets/${outletId}/kitchen-deliveries/${id}/receive`, { lines }),

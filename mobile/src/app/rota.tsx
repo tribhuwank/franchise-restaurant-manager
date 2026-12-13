@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, 
 import { Btn, Screen } from '@/components/screen';
 import { ClockCard } from '@/components/clock-card';
 import { OpsCard } from '@/components/ops-card';
+import { TrainingCard } from '@/components/training-card';
 import { api, money, type Rota, type RotaShift } from '@/lib/api';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -48,6 +49,7 @@ export default function RotaScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         <ClockCard />
         <OpsCard />
+        <TrainingCard />
         {r && (
           <>
             <View style={s.row}>

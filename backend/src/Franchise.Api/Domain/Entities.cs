@@ -1307,3 +1307,40 @@ public class FranchiseLeadEvent
     public required string Kind { get; set; }
     public required string Text { get; set; }
 }
+
+/// <summary>A short course staff take on their phone: a few lessons, then a quiz. Courses that need refreshing (food safety) expire.</summary>
+public class TrainingCourse
+{
+    public int Id { get; set; }
+    public required string Title { get; set; }
+    public string? Summary { get; set; }
+    /// <summary>Comma-separated outlet roles who take it ("Cook,Cashier"). Empty means everyone at an outlet.</summary>
+    public string Roles { get; set; } = "";
+    /// <summary>Null means both countries.</summary>
+    public string? CountryCode { get; set; }
+    /// <summary>Counts towards the outlet's training compliance.</summary>
+    public bool Required { get; set; }
+    /// <summary>A pass lasts this many months, then the course must be taken again. Null means it never expires.</summary>
+    public int? RefreshMonths { get; set; }
+    public int PassPercent { get; set; } = 80;
+    /// <summary>JSON list of lessons: title, text, optional video link.</summary>
+    public string Lessons { get; set; } = "[]";
+    /// <summary>JSON list of questions: text, options, index of the right option.</summary>
+    public string Quiz { get; set; } = "[]";
+    public bool Active { get; set; } = true;
+    public int SortOrder { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>One try at a course's quiz. Every try is kept; the latest pass counts.</summary>
+public class TrainingResult
+{
+    public int Id { get; set; }
+    public int CourseId { get; set; }
+    public int UserId { get; set; }
+    public int? OutletId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int Score { get; set; }
+    public bool Passed { get; set; }
+    public string Answers { get; set; } = "[]";
+}
