@@ -10,6 +10,7 @@
   --wash: none;
   --shadow: 0 4px 24px light-dark(rgba(0,0,0,.05), rgba(0,0,0,.4)); --font: "Josefin Sans Variable", "Josefin Sans", system-ui, sans-serif; }
 * { box-sizing: border-box; min-width: 0; }
+:root { accent-color: var(--red); }
 body { margin: 0; background: var(--page); background-attachment: fixed; color: var(--ink); font: 16px/1.55 var(--font); }
 main { padding: 24px max(4vw, 16px) 48px; max-width: 1240px; margin: 0 auto; }
 h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.1; margin: 0 0 8px; }
@@ -283,3 +284,32 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 @media (max-width: 1100px) { .stat-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stat.target { grid-column: 1 / -1; } .dash-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .stat-row { gap: 8px; } .stat { padding: 14px; } .stat b { font-size: 26px; } .dot { width: 36px; height: 36px; } .dish-chart { height: 200px; gap: 4px; } .dish-col em { font-size: 10px; } .tile { min-height: 100px; } }
 .seg.compact { background: var(--soft); border-radius: 999px; padding: 3px; } .seg.compact button { min-height: 32px; font-size: 13px; padding: 0 12px; background: none; } .seg.compact button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+
+/* ---- Lists: search, filter pills with counts, pager, table cards ---- */
+.stat-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat b small { font-size: .55em; color: var(--mute); font-weight: 500; } .stat b.smaller { font-size: 26px; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 999px; padding: 0 14px; box-shadow: var(--shadow); color: var(--mute); }
+.search input { border: 0; background: none; width: min(280px, 60vw); box-shadow: none !important; padding: 0; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.pills button { min-height: 36px; background: var(--soft); color: var(--ink); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.pills button span { background: var(--bg); border-radius: 99px; padding: 0 8px; font-size: 12px; line-height: 20px; color: var(--mute); }
+.pills button.on { background: var(--ink); color: var(--bg); } .pills button.on span { background: var(--red); color: #fff; }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; } .pager div { display: flex; gap: 6px; }
+.table-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.table-card { border-radius: 16px; padding: 14px; border: 1px solid var(--line); background: var(--bg); display: grid; gap: 6px; border-top: 4px solid var(--line); }
+.table-card.ok { border-top-color: var(--ok); } .table-card.info { border-top-color: var(--red); background: linear-gradient(170deg, var(--p-orange), var(--bg) 70%); }
+.table-card.warn { border-top-color: var(--warn); } .table-card.bad { border-top-color: var(--bad); } .table-card.off { opacity: .6; }
+.tc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; } .tc-top b { font-size: 20px; }
+.table-card .sub { margin: 0; font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.tc-tab { display: grid; gap: 2px; font-size: 14px; padding-top: 6px; border-top: 1px dashed var(--line); } .tc-tab b { font-size: 20px; }
+@media (max-width: 900px) { .stat-row.four { grid-template-columns: 1fr 1fr; } }
+
+/* ---- Older pages inside the new frame: tables, lists and forms sit on white cards ---- */
+.frame main > table, .frame main > div:not(.scroll):not(.table-wrap) > table, .frame main section > table:not(.plain) {
+  background: var(--bg); border-collapse: separate; border-spacing: 0; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+.frame main > table th:first-child, .frame main > table td:first-child, .frame main > div:not(.scroll):not(.table-wrap) > table th:first-child, .frame main > div:not(.scroll):not(.table-wrap) > table td:first-child { padding-left: 16px; }
+.frame main > table th, .frame main > div:not(.scroll):not(.table-wrap) > table th { background: var(--soft); }
+.frame main > table tr:last-child td, .frame main > div:not(.scroll):not(.table-wrap) > table tr:last-child td { border-bottom: 0; }
+.frame main > h2 { margin-top: 28px; }
+.frame main > form:not(.login), .frame main > .filters { background: var(--bg); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow); }
+.frame main > .card, .frame main > .card-lite { margin-bottom: 16px; }

@@ -17,6 +17,7 @@
     "./live-map": "./src/live-map.tsx",
     "./shell": "./src/shell.tsx",
     "./zone-layout": "./src/zone-layout.tsx",
-    "./zone": "./src/zone.ts"
+    "./zone": "./src/zone.ts",
+    "./outlets": "./src/outlets.ts"
   }
 }

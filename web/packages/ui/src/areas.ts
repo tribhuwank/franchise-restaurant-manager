@@ -10,6 +10,8 @@ export const AREAS: Area[] = [
   ] },
   { key: "sell", label: "Sell", icon: "ShoppingBag", home: "/sales", pages: [
     { href: "/sales", label: "Sales", icon: "BarChart3" },
+    { href: "/orders", label: "Orders", icon: "Receipt" },
+    { href: "/tables", label: "Tables", icon: "Armchair" },
     { href: "/delivery", label: "Delivery", icon: "Truck" },
     { href: "/live", label: "Live map", icon: "MapPin" },
     { href: "/areas", label: "Delivery areas", icon: "Map" },
