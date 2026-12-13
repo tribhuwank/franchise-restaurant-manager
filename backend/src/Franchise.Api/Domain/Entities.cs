@@ -1455,3 +1455,28 @@ public class CateringPayment
     public string? Reference { get; set; }
     public int? UserId { get; set; }
 }
+
+/// <summary>
+/// A packaged Nepali Grains "Ready to Cook" product. It is stocked as an ingredient (unit "pack"), so outlets order it from the
+/// central kitchen, which makes it in batches with use-by dates, and sold as a menu item (category "Ready to Cook") whose recipe is one pack.
+/// This row holds what goes on the label.
+/// </summary>
+public class RtcProduct
+{
+    public int Id { get; set; }
+    public required string Sku { get; set; }
+    public int IngredientId { get; set; }
+    public int MenuItemId { get; set; }
+    /// <summary>As printed, for example "500 g".</summary>
+    public required string NetQuantity { get; set; }
+    public string? Description { get; set; }
+    public required string IngredientsText { get; set; }
+    public string? Allergens { get; set; }
+    /// <summary>India's green (veg) or brown (non-veg) mark.</summary>
+    public bool Veg { get; set; } = true;
+    public string? Storage { get; set; }
+    public string? CookingSteps { get; set; }
+    public int? CookMinutes { get; set; }
+    public int? Serves { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

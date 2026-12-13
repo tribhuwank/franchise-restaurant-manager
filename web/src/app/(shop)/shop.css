@@ -73,3 +73,6 @@
 .shop .qty-row input { width: 72px; text-align: center; min-height: 40px; }
 .shop .qty-row .chip { min-height: 36px; padding: 4px 10px; font-size: 13px; }
 .shop .sum-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.shop .card + .card { margin-top: 14px; }
+.shop .cook-steps { padding-left: 22px; margin: 8px 0; display: grid; gap: 10px; line-height: 1.5; }
+.shop .cook-steps li::marker { font-weight: 700; color: var(--red); }

@@ -462,3 +462,10 @@ HQ web **Equipment** and the phone's Rota tab.
 - **Deposit**: a 50% deposit (placeholder) confirms the order. Payments by cash, bank, card or the country's wallets are recorded by the manager or head office.
 - **Kitchen**: confirmed events in the next 7 days show on the phone's Kitchen tab with the dishes and the total ingredients to prepare (from the recipes). The manager taps "Delivered".
 - **Books**: payments go to 2600 "Catering deposits (less balances due)"; on delivery the order becomes food sales (4000) and output tax (2100), cleared against 2600. Catering is not on the till's sales report or tax invoices yet.
+
+## Ready to Cook packaged products
+
+- **Head office** (HQ web **Ready to Cook**) adds packaged products: name, net quantity, ingredients, allergens, veg or non-veg, storage, cooking steps, cook time, and a price per country (Nepal incl. VAT, India MRP). Each product gets a SKU (`RTC-001`) and an in-store EAN-13 barcode (prefix 200).
+- **One product, three roles**: it is a menu item in the "Ready to Cook" category (sold at the till, on the website and by table QR in countries where it has a price), a stock item counted in packs, and a central-kitchen product. Set its kitchen recipe and shelf life on **Central kitchen**; batches get use-by dates; outlets order packs and receive kitchen deliveries; every sale takes packs off the outlet's stock.
+- **Pack labels**: pick a batch and country and print a sheet of labels with net quantity, ingredients, allergens, storage, batch, packed-on and use-by dates, price/MRP, the India veg mark, barcode and a QR code to the cooking page `/rtc/<sku>`.
+- **To confirm before selling**: FSSAI licence number (India) and DFTQC registration (Nepal) are blank lines on the label; the tax rate for packaged food (bills use the restaurant rules today); and a GS1 company prefix if the packs will be sold in other shops (prefix 200 barcodes only work in your own tills).

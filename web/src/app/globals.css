@@ -151,3 +151,25 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--soft); } tr.pi
 .matrix td.DueSoon { color: light-dark(#b45309, #fbbf24); }
 .pill.bad { background: light-dark(#fee2e2, #3b1111); color: var(--bad); }
 .lead .sum { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+/* ---- Ready to Cook pack labels ---- */
+.label-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.pack-label { background: #fff; color: #111; border: 1px dashed #9ca3af; border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.35; break-inside: avoid; }
+.pack-label h3 { margin: 6px 0 4px; font-size: 15px; }
+.pack-label p { margin: 3px 0; }
+.pack-label small { color: #4b5563; font-size: 9.5px; }
+.pl-head { display: flex; align-items: center; gap: 8px; }
+.pl-head div { display: grid; flex: 1; } .pl-head b { font-size: 13px; } .pl-head small { letter-spacing: .12em; }
+.pl-row { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #e5e7eb; padding: 2px 0; }
+.pl-foot { display: flex; justify-content: space-between; align-items: flex-end; margin: 6px 0 2px; }
+.pl-qr svg { width: 58px; height: 58px; display: block; }
+.vegmark { width: 18px; height: 18px; border: 2px solid; display: grid; place-items: center; flex: none; }
+.vegmark i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.vegmark.veg { color: #15803d; } .vegmark.nonveg { color: #7c2d12; }
+.vegmark.nonveg i { border-radius: 0; width: 0; height: 0; background: none; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid currentColor; }
+@media print {
+  nav, .no-print { display: none !important; }
+  body:has(.label-sheet) * { visibility: hidden; }
+  body:has(.label-sheet) .label-sheet, body:has(.label-sheet) .label-sheet * { visibility: visible; }
+  .label-sheet { position: absolute; left: 0; top: 0; width: 190mm; grid-template-columns: repeat(2, 90mm); gap: 6mm; }
+  .pack-label { border-color: #6b7280; }
+}

@@ -52,6 +52,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<EquipmentJob> EquipmentJobs => Set<EquipmentJob>();
     public DbSet<CateringOrder> CateringOrders => Set<CateringOrder>();
     public DbSet<CateringPayment> CateringPayments => Set<CateringPayment>();
+    public DbSet<RtcProduct> RtcProducts => Set<RtcProduct>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -571,5 +572,18 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         });
         b.Entity<CateringLine>(e => { e.Property(x => x.Name).HasMaxLength(100); e.Property(x => x.UnitPrice).HasPrecision(12, 2); });
         b.Entity<CateringPayment>(e => { e.Property(x => x.Amount).HasPrecision(12, 2); e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Reference).HasMaxLength(80); });
+        b.Entity<RtcProduct>(e =>
+        {
+            e.HasIndex(x => x.Sku).IsUnique();
+            e.HasIndex(x => x.IngredientId).IsUnique();
+            e.HasIndex(x => x.MenuItemId).IsUnique();
+            e.Property(x => x.Sku).HasMaxLength(20);
+            e.Property(x => x.NetQuantity).HasMaxLength(30);
+            e.Property(x => x.Description).HasMaxLength(300);
+            e.Property(x => x.IngredientsText).HasMaxLength(1000);
+            e.Property(x => x.Allergens).HasMaxLength(200);
+            e.Property(x => x.Storage).HasMaxLength(200);
+            e.Property(x => x.CookingSteps).HasMaxLength(2000);
+        });
     }
 }
