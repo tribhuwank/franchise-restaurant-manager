@@ -90,7 +90,7 @@ export default function Tables() {
                 <Pressable key={tb.id} accessibilityRole="button"
                   accessibilityLabel={`${t('Table {name}', { name: tb.name })}, ${tb.tab ? t('{n} guests', { n: tb.tab.covers }) : t('free')}`}
                   onPress={() => (tb.tab ? setTabId(tb.tab.id) : setSeating(tb))}
-                  style={({ pressed }) => [s.table, { backgroundColor: tb.tab ? c.ink : c.soft, opacity: pressed ? 0.8 : 1 }]}>
+                  style={({ pressed }) => [s.table, { backgroundColor: tb.tab ? c.red : c.soft, opacity: pressed ? 0.8 : 1 }]}>
                   <Text style={{ color: tb.tab ? c.bg : c.ink, fontSize: 20, fontWeight: '800' }}>{tb.name}{tb.tab && tb.call ? ' 🔔' : ''}</Text>
                   {tb.tab ? (
                     <>
@@ -331,7 +331,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
       <View style={[s.row, { flexWrap: 'wrap', marginTop: 8 }]}>
         {outlet.paymentMethods.map(p => (
           <Pressable key={p} onPress={() => setPay(p)} accessibilityState={{ selected: pay === p }}
-            style={[s.seg, { backgroundColor: pay === p ? c.ink : c.card }]}>
+            style={[s.seg, { backgroundColor: pay === p ? c.red : c.card }]}>
             <Text style={{ color: pay === p ? c.bg : c.ink, fontWeight: '600' }}>{t(p)}</Text>
           </Pressable>
         ))}

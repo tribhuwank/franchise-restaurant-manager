@@ -35,9 +35,9 @@ export function LangSwitch({ light }: { light?: boolean } = {}) {
         return (
           <Pressable key={l.code} onPress={() => setLang(l.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
             accessibilityLabel={l.english} style={[s.chip, light
-              ? { backgroundColor: on ? c.red : 'rgba(138,61,20,.10)' }
+              ? { backgroundColor: on ? c.red : c.tint }
               : { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]}>
-            <Text style={{ color: light ? (on ? '#fff' : '#5c2a12') : (on ? c.red : '#fff'), fontWeight: '700', fontSize: 14 }}>{l.label}</Text>
+            <Text style={{ color: light ? (on ? '#fff' : c.red) : (on ? c.red : '#fff'), fontWeight: '700', fontSize: 14 }}>{l.label}</Text>
           </Pressable>
         );
       })}

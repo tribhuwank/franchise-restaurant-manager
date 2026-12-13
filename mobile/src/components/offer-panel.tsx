@@ -72,7 +72,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
           return (
             <Pressable key={d.id} disabled={locked} accessibilityState={{ selected: on, disabled: locked }}
               onPress={() => onChange({ ...offer, discountId: on ? undefined : d.id })}
-              style={[s.chip, { backgroundColor: on ? c.ink : c.card, opacity: locked ? 0.4 : 1 }]}>
+              style={[s.chip, { backgroundColor: on ? c.red : c.card, opacity: locked ? 0.4 : 1 }]}>
               <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600' }}>{d.name}{locked ? ` · ${t('manager')}` : ''}</Text>
             </Pressable>
           );
@@ -93,7 +93,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
           <Text style={{ color: c.ink }}>{offer.member.name ?? t('Member')} · {t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
           {offer.member.canRedeem && (
             <Pressable onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} accessibilityRole="checkbox"
-              accessibilityState={{ checked: offer.usePoints }} style={[s.chip, { backgroundColor: offer.usePoints ? c.ink : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
+              accessibilityState={{ checked: offer.usePoints }} style={[s.chip, { backgroundColor: offer.usePoints ? c.red : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
               <Text style={{ color: offer.usePoints ? c.bg : c.ink, fontWeight: '600' }}>
                 {offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * POINT_VALUE, outlet.currency) }) : t('Use points')}
               </Text>

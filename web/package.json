@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/josefin-sans": "^5.3.1",
     "@google/model-viewer": "^4.4.0",
     "@types/qrcode": "^1.5.6",
     "leaflet": "^1.9.4",

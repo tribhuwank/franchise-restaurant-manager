@@ -8,9 +8,12 @@ import { OutboxProvider } from '@/lib/outbox';
 import { OutletProvider } from '@/lib/outlet';
 import { onPushTap } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { useFonts, JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold } from '@expo-google-fonts/josefin-sans';
+import { fonts, useColors } from '@/lib/theme';
 
 export default function Layout() {
+  // Josefin Sans is bundled with the app; screens use the system font for the moment it takes to load.
+  useFonts({ JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold });
   return (
     <LangProvider>
       <SessionProvider>
@@ -43,7 +46,7 @@ function Gate() {
           tabBarInactiveTintColor: c.mute,
           tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
           tabBarIconStyle: { display: 'none' },
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+          tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.semi },
           tabBarLabelPosition: 'below-icon',
         }}>
         <Tabs.Screen name="index" options={{ title: t('POS'), ...show(can('Manager', 'Cashier')) }} />

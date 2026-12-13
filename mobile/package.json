@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/josefin-sans": "^0.4.2",
     "@expo/ui": "~58.1.1",
     "@microsoft/signalr": "^11.0.0",
     "@react-native-async-storage/async-storage": "2.2.0",

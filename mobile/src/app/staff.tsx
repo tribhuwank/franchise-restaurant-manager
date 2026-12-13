@@ -103,7 +103,7 @@ export default function StaffScreen() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['Cashier', 'Cook', 'Rider'] as Role[]).map(r => (
               <Pressable key={r} onPress={() => setAdding({ ...adding, role: r })} accessibilityRole="radio" accessibilityState={{ checked: adding.role === r }}
-                style={[s.chip, { backgroundColor: adding.role === r ? c.ink : c.soft }]}>
+                style={[s.chip, { backgroundColor: adding.role === r ? c.red : c.soft }]}>
                 <Text style={{ color: adding.role === r ? c.bg : c.ink, fontWeight: '600' }}>{r}</Text>
               </Pressable>
             ))}

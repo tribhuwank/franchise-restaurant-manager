@@ -6,10 +6,9 @@ import { PasswordForm } from '@/components/password-form';
 import { api } from '@/lib/api';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, shadow, useColors } from '@/lib/theme';
 
 // Brand cream sampled from the Nepali Grains logo, so the logo sits on its own background.
-const BRAND_CREAM = '#f8f4eb';
 
 export function Login() {
   const c = useColors();
@@ -43,12 +42,12 @@ export function Login() {
       value={username} onChangeText={setUsername} textContentType="username" autoComplete="username" accessibilityLabel="Username" />
   );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: BRAND_CREAM }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <Image source={require('../../assets/images/logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nepali Grains" />
           <View style={{ alignSelf: 'center' }}><LangSwitch light /></View>
-          <View style={[s.card, { backgroundColor: c.bg }]}>
+          <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
             {mode === 'signin' ? (
               <>
                 <Text style={[s.h, { color: c.ink }]}>{t('Sign in')}</Text>
@@ -88,10 +87,10 @@ export function MustChangePassword() {
   const { user, signOut } = useSession();
   const { t } = useT();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: BRAND_CREAM }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-          <View style={[s.card, { backgroundColor: c.bg }]}>
+          <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
             <Text style={[s.h, { color: c.ink }]}>{t('Choose your own password')}</Text>
             <PasswordForm intro={t('Hi {name}. Your password was set by someone else, so pick a new one only you know.', { name: user?.displayName ?? '' })} />
             <Btn label={t('Sign out')} onPress={signOut} />
@@ -105,7 +104,7 @@ export function MustChangePassword() {
 const s = StyleSheet.create({
   wrap: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 20 },
   logo: { width: 220, height: 243, alignSelf: 'center' },
-  card: { borderRadius: 18, padding: 20, gap: 12, maxWidth: 420, width: '100%', alignSelf: 'center' },
-  h: { fontSize: 22, fontWeight: '800' },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  card: { borderRadius: 20, borderWidth: 1, padding: 20, gap: 12, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  h: { fontSize: 24, fontFamily: fonts.bold },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, fontFamily: fonts.regular, paddingHorizontal: 12, fontSize: 16 },
 });

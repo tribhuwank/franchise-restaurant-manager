@@ -181,7 +181,7 @@ function PosScreen() {
       <OutboxPanel outletId={outlet.id} />
       <View style={s.row}>
         {cats.map(k => (
-          <Pressable key={k} onPress={() => setCat(k)} style={[s.pill, { backgroundColor: k === cat ? c.ink : c.soft }]}>
+          <Pressable key={k} onPress={() => setCat(k)} style={[s.pill, { backgroundColor: k === cat ? c.red : c.soft }]}>
             <Text style={{ color: k === cat ? c.bg : c.ink, fontWeight: '600' }}>{k}</Text>
           </Pressable>
         ))}
@@ -309,7 +309,7 @@ function Seg({ label, on, onPress, disabled }: { label: string; on: boolean; onP
   const c = useColors();
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityState={{ selected: on, disabled }}
-      style={[s.seg, { backgroundColor: on ? c.ink : c.card, opacity: disabled ? 0.4 : 1 }]}>
+      style={[s.seg, { backgroundColor: on ? c.red : c.card, opacity: disabled ? 0.4 : 1 }]}>
       <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text>
     </Pressable>
   );

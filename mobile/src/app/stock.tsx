@@ -139,7 +139,7 @@ function WasteSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletI
       <View style={[s.top, { flexWrap: 'wrap' }]}>
         {WASTE_REASONS.map(r => (
           <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="radio" accessibilityState={{ checked: reason === r }}
-            style={[s.chip, { backgroundColor: reason === r ? c.ink : c.soft }]}>
+            style={[s.chip, { backgroundColor: reason === r ? c.red : c.soft }]}>
             <Text style={{ color: reason === r ? c.bg : c.ink, fontWeight: '600' }}>{t(r)}</Text>
           </Pressable>
         ))}
