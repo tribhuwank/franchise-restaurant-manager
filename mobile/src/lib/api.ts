@@ -49,6 +49,7 @@ export type WaitEntry = { id: number; code: string; name: string; phone: string 
   addedAt: string; notifiedAt: string | null; position: number; link: string };
 export type BookingSettings = { bookings: boolean; hours: string; maxParty: number; sms: boolean };
 export type BookingDay = { date: string; bookings: Booking[]; waiting: WaitEntry[]; settings: BookingSettings };
+export type AccountsPnl = { currency: string; from: string; totalIncome: number; totalExpenses: number; profit: number; foodCostShare: number | null; labourShare: number | null };
 export type OutletInsight = { outletId: number; currency: string; forecast: { date: string; weekday: string; sales: number | null; low: number | null; high: number | null; weeks: number }[];
   nextWeekInr: number | null; prepFor: string; prep: { menuItemId: number; name: string; quantity: number }[]; worstDish?: string | null };
 export type OpsItem = { index: number; text: string; photo: boolean; critical: boolean; ok: boolean | null; note: string | null; photoUrl: string | null; by: string | null };
@@ -314,6 +315,9 @@ export const api = {
   waitLeft: (outletId: number, id: number) => post<WaitEntry>(`/api/outlets/${outletId}/waitlist/${id}/left`),
   setBookingSettings: (outletId: number, b: { bookings: boolean; hours: string | null; maxParty: number | null }) =>
     call<BookingSettings>(`/api/outlets/${outletId}/booking-settings`, { method: 'PUT', body: JSON.stringify(b) }),
+  accountsPnl: (outletId: number) => call<AccountsPnl>(`/api/accounting/${outletId}/pnl`),
+  accountsCash: (outletId: number) => call<{ closing: number; currency: string }>(`/api/accounting/${outletId}/ledger?account=1000`),
+  accountsTax: (outletId: number) => call<{ taxName: string; net: number; currency: string }>(`/api/accounting/${outletId}/tax`),
   insights: () => call<{ outlets: OutletInsight[]; worst: { name: string; quantity: number }[] }>(`/api/insights`),
   ops: (outletId: number) => call<OutletOps>(`/api/outlets/${outletId}/ops`),
   startOps: (outletId: number, templateId: number) => post<OpsRun>(`/api/outlets/${outletId}/ops/runs`, { templateId }),

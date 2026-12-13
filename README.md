@@ -383,3 +383,13 @@ All alert channels are free and open source; nothing needs a paid account.
 - **New outlet onboarding**: head office starts the onboarding list for a new outlet; head office and the outlet manager tick steps off (licences, fit-out, staff, training, trial run, opening day).
 - **Operations** on the HQ website shows every outlet today: checklists done or missing, last audit score, open and overdue actions, onboarding progress. Head office edits the lists there; the four starting lists are general guesses to change to your own standards and local rules (e.g. FSSAI in India, DFTQC in Nepal).
 - Photos are saved under `Storage:LocalPath` with random names and served from `/api/ops/photos/{file}`.
+
+## Accounts (own double-entry books)
+
+Every outlet keeps its own book in its currency and head office keeps one in rupees (`/api/accounting`, HQ web **Accounts**, a summary on the manager's phone Sales tab).
+
+- **Posted automatically, once each** (unique source key): sales (cash, card, wallet/UPI, delivery apps with commission), cancelled sales, refunds, received supplier orders, final payroll and each salary paid, royalty statements (a cost at the outlet, income at head office) and rider payouts. The sweeper runs every `Accounting:PostMinutes` (15); reports also post before they open.
+- **Manual journals** for rent, bills, paying suppliers, card and wallet money landing in the bank, opening balances. They must balance and are never edited: reverse them instead.
+- **Reports**: profit and loss (with food and labour share of sales), balance sheet, trial balance, any account's ledger (cash book is account 1000), VAT/GST by month, and a franchise-wide view in INR with royalties netted out. Financial years start 1 April (India) and on Shrawan 1 (Nepal, from `Invoicing.NepalFiscalYearStarts`).
+- **Exports (extra)**: ERPNext Journal Entry CSV and Tally XML vouchers.
+- Managers see only their outlet's book; head office sees all. Have an accountant check the chart of accounts and tax figures before filing.

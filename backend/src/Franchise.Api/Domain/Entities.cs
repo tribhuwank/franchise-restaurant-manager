@@ -956,3 +956,49 @@ public class OpsAction
     public string? DoneNote { get; set; }
     public string? DonePhoto { get; set; }
 }
+
+public enum AccountType { Asset, Liability, Equity, Income, Expense }
+
+/// <summary>One account in the chart of accounts, shared by every book (each outlet's and head office's).</summary>
+public class LedgerAccount
+{
+    public int Id { get; set; }
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public AccountType Type { get; set; }
+    /// <summary>Made by the app and used by automatic postings; can be renamed but not removed.</summary>
+    public bool System { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+/// <summary>
+/// A double-entry journal in one book: an outlet's (in its own currency) or head office's (OutletId null, in rupees).
+/// Automatic ones come from sales, refunds, purchases, payroll, royalties and rider pay, one per source, keyed by SourceKey.
+/// </summary>
+public class Journal
+{
+    public long Id { get; set; }
+    public int? OutletId { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>sale, refund, purchase, payroll, salary-paid, royalty, royalty-paid, rider-pay, void, manual.</summary>
+    public required string Source { get; set; }
+    /// <summary>Unique for automatic postings, for example "sale:123"; null for manual journals.</summary>
+    public string? SourceKey { get; set; }
+    public required string Memo { get; set; }
+    public required string Currency { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public int? CreatedByUserId { get; set; }
+    /// <summary>For a manual journal that was reversed, the journal that reverses it.</summary>
+    public long? ReversedById { get; set; }
+    public List<JournalLine> Lines { get; set; } = [];
+}
+
+public class JournalLine
+{
+    public long Id { get; set; }
+    public long JournalId { get; set; }
+    public int AccountId { get; set; }
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+    public string? Note { get; set; }
+}

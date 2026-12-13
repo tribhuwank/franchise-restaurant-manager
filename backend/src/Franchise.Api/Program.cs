@@ -96,6 +96,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>())
 builder.Services.AddHostedService<DispatchSweeper>();
 builder.Services.AddHostedService<ReorderSweeper>();
 builder.Services.AddHostedService<BookingSweeper>();
+builder.Services.AddHostedService<AccountingSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -162,6 +163,7 @@ PayrollEndpoints.Map(app);
 Costing.Map(app);
 Insights.Map(app);
 Ops.Map(app);
+Accounting.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);

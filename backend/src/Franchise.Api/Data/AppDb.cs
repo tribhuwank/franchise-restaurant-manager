@@ -32,6 +32,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<OpsTemplate> OpsTemplates => Set<OpsTemplate>();
     public DbSet<OpsRun> OpsRuns => Set<OpsRun>();
     public DbSet<OpsAction> OpsActions => Set<OpsAction>();
+    public DbSet<LedgerAccount> Accounts => Set<LedgerAccount>();
+    public DbSet<Journal> Journals => Set<Journal>();
+    public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<LoyaltyEntry> LoyaltyEntries => Set<LoyaltyEntry>();
@@ -109,6 +112,13 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(15);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
         b.Entity<Outlet>().Property(x => x.BookingHours).HasMaxLength(20);
+        b.Entity<LedgerAccount>(e => { e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(10); e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(10); });
+        b.Entity<Journal>(e => { e.HasIndex(x => x.SourceKey).IsUnique(); e.HasIndex(x => new { x.OutletId, x.Date }); e.Property(x => x.Source).HasMaxLength(20);
+            e.Property(x => x.SourceKey).HasMaxLength(40); e.Property(x => x.Memo).HasMaxLength(200); e.Property(x => x.Currency).HasMaxLength(3);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.JournalId).OnDelete(DeleteBehavior.Cascade); });
+        b.Entity<JournalLine>(e => { e.Property(x => x.Debit).HasPrecision(14, 2); e.Property(x => x.Credit).HasPrecision(14, 2); e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => x.AccountId); e.HasOne<LedgerAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict); });
         b.Entity<OpsTemplate>(e => { e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.CountryCode).HasMaxLength(2); e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12); });
         b.Entity<OpsRun>(e => { e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12); e.Property(x => x.Score).HasPrecision(5, 3);
             e.HasIndex(x => new { x.OutletId, x.Date }); e.HasIndex(x => new { x.OutletId, x.TemplateId, x.Date });

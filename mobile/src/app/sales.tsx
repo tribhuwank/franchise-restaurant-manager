@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
-import { api, money, type OutletInsight, type SalesSummary } from '@/lib/api';
+import { api, money, type AccountsPnl, type OutletInsight, type SalesSummary } from '@/lib/api';
 import { useOutlet } from '@/lib/outlet';
 import { useColors } from '@/lib/theme';
 
@@ -22,12 +22,16 @@ export default function SalesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [ahead, setAhead] = useState<{ o: OutletInsight; slow: string[] } | null>(null);
+  const [books, setBooks] = useState<{ pnl: AccountsPnl; cash: number; taxName: string; tax: number } | null>(null);
   const load = useCallback(() => {
     if (!outlet) return;
     setLoading(true);
     api.sales(outlet.id, isoDaysAgo(range), isoDaysAgo(0)).then(x => { setR(x); setError(null); })
       .catch(e => setError(e.message)).finally(() => setLoading(false));
     api.insights().then(x => { const o = x.outlets.find(y => y.outletId === outlet.id); setAhead(o ? { o, slow: x.worst.slice(0, 3).map(w => w.name) } : null); }).catch(() => setAhead(null));
+    // The outlet's own books for this financial year (managers only; others get 403 and see nothing).
+    Promise.all([api.accountsPnl(outlet.id), api.accountsCash(outlet.id), api.accountsTax(outlet.id)])
+      .then(([pnl, cash, tax]) => setBooks({ pnl, cash: cash.closing, taxName: tax.taxName, tax: tax.net })).catch(() => setBooks(null));
   }, [outlet, range]);
   useEffect(load, [load]);
 
@@ -95,6 +99,18 @@ export default function SalesScreen() {
               ))}
             </>}
             {ahead && ahead.slow.length > 0 && <Text style={{ color: c.mute, marginTop: 8 }}>Slowest dishes: {ahead.slow.join(', ')}</Text>}
+            {books && <>
+              <Text style={[s.h, { color: c.ink }]}>Accounts this financial year</Text>
+              <Text style={{ color: c.mute }}>Since {books.pnl.from}, from the outlet&apos;s own books</Text>
+              {([['Income', books.pnl.totalIncome], ['Expenses', books.pnl.totalExpenses], [books.pnl.profit >= 0 ? 'Profit' : 'Loss', books.pnl.profit],
+                ['Cash in till (books)', books.cash], [`${books.taxName} to pay`, books.tax]] as [string, number][]).map(([l, v]) => (
+                <View key={l} style={[s.line, { borderColor: c.line }]}>
+                  <Text style={{ color: c.ink, flex: 1 }}>{l}</Text>
+                  <Text style={{ color: c.ink, fontVariant: ['tabular-nums'] }}>{money(v, books.pnl.currency)}</Text>
+                </View>
+              ))}
+              {books.pnl.foodCostShare !== null && <Text style={{ color: c.mute }}>Food purchases {Math.round(books.pnl.foodCostShare * 100)}% of sales{books.pnl.labourShare !== null ? ` · staff and riders ${Math.round(books.pnl.labourShare * 100)}%` : ''}</Text>}
+            </>}
             {busy.length > 0 && <>
               <Text style={[s.h, { color: c.ink }]}>Busiest hours</Text>
               <Text style={{ color: c.ink }}>{busy.map(h => `${hour(h.hour)} (${h.orders} orders)`).join(' · ')}</Text>
