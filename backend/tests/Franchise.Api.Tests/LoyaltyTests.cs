@@ -31,7 +31,7 @@ public class LoyaltyRuleTests
         var off = new Discount { Name = "100 off", Kind = DiscountKind.Amount, Value = 100, MinSpend = 1000 };
         Assert.NotNull(Loyalty.Apply(off, 999).Error);
         Assert.Equal(100m, Loyalty.Apply(off, 1000).Amount);
-        Assert.Equal(12, Loyalty.PointsFor(1299));
+        Assert.Equal(12, new LoyaltyRules(100, 1, 100).PointsFor(1299));
     }
 }
 
@@ -102,6 +102,33 @@ public class LoyaltyApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Head_office_sets_the_loyalty_rules_per_country_on_the_settings_page()
+    {
+        var hq = await factory.As("hq");
+        (await hq.PutAsJsonAsync("/api/settings", new { values = new object[] {
+            new { key = "loyalty.earnPer", scope = "IN", value = "50" },
+            new { key = "loyalty.pointValue", scope = "IN", value = "0.5" },
+            new { key = "loyalty.minRedeem", scope = "IN", value = "20" } } }, Json)).EnsureSuccessStatusCode();
+
+        var (http, outlet, menu, _) = await Setup("koramangala.cashier");
+        var item = menu.Values.Where(m => m.Available).OrderBy(m => m.Price).First();
+        var qty = (int)Math.Ceiling(1_200 / item.Price);
+        var first = await Ok(Place(http, outlet, item.Id, qty, "Cash", new { customerPhone = "9876543210" }));
+        Assert.Equal((int)Math.Floor(first.Total / 50), first.PointsEarned);
+        var member = (await http.GetFromJsonAsync<CustomerDto>($"/api/outlets/{outlet}/customers/lookup?phone=9876543210", Json))!;
+        Assert.Equal((50m, 0.5m, 20), (member.EarnPer, member.PointValue, member.MinRedeem));
+        Assert.Equal(member.Points * 0.5m, member.PointsValue);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Place(http, outlet, item.Id, 1, "Cash", new { customerPhone = "9876543210", redeemPoints = 19 })).StatusCode);
+        var second = await Ok(Place(http, outlet, item.Id, 1, "Cash", new { customerPhone = "9876543210", redeemPoints = 20 }));
+        Assert.Equal(10m, second.Discount);
+
+        // Nepal keeps its own (default) rules.
+        var np = (await hq.GetFromJsonAsync<SettingsPage>("/api/settings", Json))!.Settings.Single(s => s.Key == "loyalty.earnPer");
+        Assert.Equal("100", np.Values.Single(v => v.Scope == "NP").Value);
+    }
+
+    [Fact]
     public async Task Members_earn_points_on_paid_bills_and_spend_them_later()
     {
         var (http, outlet, menu, _) = await Setup("lakeside.cashier");
@@ -112,7 +139,7 @@ public class LoyaltyApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var qty = (int)Math.Ceiling(12_000 / pizza.Price);
         var first = await Ok(Place(http, outlet, pizza.Id, qty, "Cash", new { customerPhone = "+977 980-111-2233", customerName = "Asha" }));
-        Assert.Equal(Loyalty.PointsFor(first.Total), first.PointsEarned);
+        Assert.Equal(new LoyaltyRules(100, 1, 100).PointsFor(first.Total), first.PointsEarned);
         var member = (await http.GetFromJsonAsync<CustomerDto>($"/api/outlets/{outlet}/customers/lookup?phone={phone}", Json))!;
         Assert.Equal("Asha", member.Name);
         Assert.Equal(first.PointsEarned, member.Points);
@@ -128,7 +155,7 @@ public class LoyaltyApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("100 points", second.DiscountLabel);
         Assert.Equal(pizza.Price - 100, second.Total);
         var after = (await http.GetFromJsonAsync<CustomerDto>($"/api/outlets/{outlet}/customers/lookup?phone={phone}", Json))!;
-        Assert.Equal(member.Points - 100 + Loyalty.PointsFor(second.Total), after.Points);
+        Assert.Equal(member.Points - 100 + new LoyaltyRules(100, 1, 100).PointsFor(second.Total), after.Points);
         Assert.Equal(2, after.Visits);
 
         var history = (await http.GetFromJsonAsync<List<LoyaltyEntryDto>>($"/api/outlets/{outlet}/customers/{after.Id}/history", Json))!;

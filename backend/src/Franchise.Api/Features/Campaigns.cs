@@ -191,7 +191,7 @@ public static class Campaigns
             c.MarketingChangedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             http.AuditNote(req.OptIn ? "offers by SMS: yes" : "offers by SMS: no");
-            return Results.Ok(Loyalty.ToDto(c));
+            return Results.Ok(Loyalty.ToDto(c, http.RequestServices.GetRequiredService<Settings>()));
         }).WithTags("Offers and loyalty").ForOutlet(Roles.Manager, Roles.Cashier);
 
         // The stop link in every campaign text. No sign-in; the token is the member's secret.

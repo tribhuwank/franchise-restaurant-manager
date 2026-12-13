@@ -26,6 +26,7 @@ public static class SettingKeys
     public const string RoyaltyRate = "franchise.royaltyPercent", MarketingRate = "franchise.marketingPercent", MonthlyFee = "franchise.monthlyFee", FeeTax = "franchise.feeTaxPercent";
     public const string WaitBase = "waitlist.baseMinutes", WaitPerParty = "waitlist.perPartyMinutes";
     public const string KitchenMarkup = "kitchen.markupPercent";
+    public const string LoyaltyEarnPer = "loyalty.earnPer", LoyaltyPointValue = "loyalty.pointValue", LoyaltyMinRedeem = "loyalty.minRedeem";
     public const string FoodLicence = "business.packagedFoodLicence", CompanyName = "business.companyName", CompanyTaxId = "business.companyTaxId";
 
     public static readonly IReadOnlyList<SettingDef> All =
@@ -40,6 +41,11 @@ public static class SettingKeys
         new(TipMax, "Online orders and riders", "Largest tip", "Most a customer can add as a tip.", SettingKind.Money, true, "1000", "500", Min: 0, Max: 100000),
         new(RiderBase, "Online orders and riders", "Rider pay per delivery", "Starting rate for outlets that haven't set their own.", SettingKind.Money, true, "50", "30", Min: 0, Max: 10000),
         new(RiderPerKm, "Online orders and riders", "Rider pay per km", "Added per kilometre, for outlets that haven't set their own.", SettingKind.Money, true, "15", "8", Min: 0, Max: 1000),
+
+        new(LoyaltyEarnPer, "Loyalty points", "Spend for 1 point", "Members earn 1 point for every this much paid on a bill.", SettingKind.Money, true, "100", "100", Min: 1, Max: 100000),
+        new(LoyaltyPointValue, "Loyalty points", "Each point is worth", "Taken off a later bill for every point used. Changing it changes the worth of points members already hold.",
+            SettingKind.Money, true, "1", "1", Min: 0.01m, Max: 1000),
+        new(LoyaltyMinRedeem, "Loyalty points", "Fewest points used at a time", "Members need at least this many points to use them on a bill.", SettingKind.Number, true, "100", "100", Min: 1, Max: 100000),
 
         new(WalletMax, "Wallet and gift cards", "Largest wallet balance", "Most a member's wallet can hold. Kept low like a small prepaid instrument: confirm the RBI/NRB position first.",
             SettingKind.Money, true, "25000", "10000", Min: 100, Max: 1000000),

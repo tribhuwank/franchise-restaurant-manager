@@ -30,7 +30,9 @@ export type Discount = {
   id: number; name: string; kind: 'Percent' | 'Amount'; value: number; countryCode: string | null;
   minSpend: number; maxAmount: number; managerOnly: boolean; active: boolean; validFrom: string | null; validTo: string | null;
 };
-export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean; marketingOptIn?: boolean };
+export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean; marketingOptIn?: boolean;
+  /** The country's loyalty rules from head office's Settings page. */
+  earnPer?: number; pointValue?: number; minRedeem?: number };
 /** Offer and loyalty fields sent with an order or a table bill. */
 export type KitchenLine = { id: number; ingredientId: number; item: string; unit: string; quantity: number; receivedQuantity: number | null; batchCode: string | null; useBy: string | null; unitCost: number };
 export type KitchenDelivery = { id: number; kitchen: string; status: 'Sent' | 'Received' | 'Cancelled'; currency: string; value: number; sentAt: string; receivedAt: string | null; note: string | null; lines: KitchenLine[] };
@@ -40,9 +42,11 @@ export type Wallet = { customerId: number; phone: string; name: string | null; c
 export type GiftCard = { id: number; code: string; currency: string; value: number; balance: number; status: string; soldAt: string; recipientName: string | null;
   expiresOn: string | null; texted: boolean; slip: string; entries: { kind: string; amount: number; outlet: string; orderNumber: number | null; at: string }[] };
 export type OfferFields = { discountId?: number; customerPhone?: string; customerName?: string; redeemPoints?: number };
-/** Loyalty: each point is worth this much off, and at least this many are used at a time. Mirrors the API. */
+/** Loyalty defaults, used only when a member's record doesn't carry head office's rules. */
 export const POINT_VALUE = 1;
 export const MIN_REDEEM = 100;
+export const pointValue = (m: Customer | null | undefined) => m?.pointValue ?? POINT_VALUE;
+export const minRedeem = (m: Customer | null | undefined) => m?.minRedeem ?? MIN_REDEEM;
 /** Mirrors the API: what an offer takes off a menu total, or null if the bill is too small. */
 export function offerAmount(d: Discount, menuSum: number): number | null {
   if (menuSum < d.minSpend) return null;

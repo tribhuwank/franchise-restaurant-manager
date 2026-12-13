@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@/lib/api";
 
@@ -56,7 +58,7 @@ export default function OffersPage() {
   return (
     <>
       <h1>Offers and loyalty</h1>
-      <p className="sub">Offers come off the menu price before tax. Members earn 1 point for every 100 rupees paid and spend at least 100 points at a time, each worth 1 rupee off.</p>
+      <p className="sub">Offers come off the menu price before tax. Members earn and spend points by the rules on the <Link href="/settings">Settings</Link> page (to start: 1 point for every 100 rupees paid, at least 100 points at a time, each worth 1 rupee off).</p>
       {msg && <p>{msg}</p>}
       <div className="scroll">
         <table>

@@ -14,6 +14,7 @@ public record PaymentDto(int Id, string Method, decimal Amount, string Currency,
 public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gateways, IHubContext<KitchenHub> hub, TimeProvider clock, ILogger<PaymentService> log,
     Alerts.ISmsSender sms, IConfiguration cfg, Settings settings)
 {
+    public Settings Settings => settings;
     public static readonly string[] Immediate = ["Cash", "Card"];
     public static bool IsImmediate(string method) => Immediate.Contains(method);
 
@@ -123,7 +124,7 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         order.PaymentMethod = method;
         order.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
-        await Loyalty.EarnAsync(db, order, clock.GetUtcNow(), ct);
+        await Loyalty.EarnAsync(db, settings, order, clock.GetUtcNow(), ct);
         if (order.TabId is int tabId) await Tables.CloseIfSettledAsync(db, tabId, clock.GetUtcNow(), ct);
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }

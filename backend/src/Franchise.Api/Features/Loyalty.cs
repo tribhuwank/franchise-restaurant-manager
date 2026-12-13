@@ -13,7 +13,13 @@ public record DiscountDto(int Id, string Name, DiscountKind Kind, decimal Value,
     bool ManagerOnly, bool Active, DateOnly? ValidFrom, DateOnly? ValidTo);
 public record CustomerDto(int Id, string CountryCode, string Phone, string? Name, int Points, int Visits, DateTimeOffset? LastVisitAt,
     /// <summary>What the points are worth off a bill, in the country's currency.</summary>
-    decimal PointsValue, bool CanRedeem, bool MarketingOptIn = false);
+    decimal PointsValue, bool CanRedeem, bool MarketingOptIn = false, decimal EarnPer = 100, decimal PointValue = 1, int MinRedeem = 100);
+
+/// <summary>A country's loyalty scheme, from the Settings page.</summary>
+public sealed record LoyaltyRules(decimal EarnPer, decimal PointValue, int MinRedeem)
+{
+    public int PointsFor(decimal paid) => paid <= 0 ? 0 : (int)Math.Floor(paid / EarnPer);
+}
 public record LoyaltyEntryDto(int Points, string Reason, int? OrderId, DateTimeOffset CreatedAt);
 
 /// <summary>What to take off an order: a head office offer, a loyalty member to credit, and points to spend.</summary>
@@ -22,14 +28,11 @@ public record OfferRequest(int? DiscountId, string? CustomerPhone, string? Custo
 /// <summary>An order's prices after offers. Discount is in menu-price terms; tax is worked out on what's left.</summary>
 public sealed record Priced(decimal Discount, string? Label, Discount? Rule, Customer? Customer, int Redeemed, BillTotals Totals);
 
-/// <summary>Head office offers and the loyalty scheme: 1 point for every 100 paid, each point worth 1 off a later bill.</summary>
+/// <summary>Head office offers and the loyalty scheme: 1 point for every EarnPer paid, each point worth PointValue off a later bill (Settings page).</summary>
 public static class Loyalty
 {
-    public const decimal EarnPer = 100m;
-    public const decimal PointValue = 1m;
-    public const int MinRedeem = 100;
-
-    public static int PointsFor(decimal paid) => paid <= 0 ? 0 : (int)Math.Floor(paid / EarnPer);
+    public static LoyaltyRules Rules(Settings s, string countryCode) =>
+        new(s.Num(SettingKeys.LoyaltyEarnPer, countryCode), s.Num(SettingKeys.LoyaltyPointValue, countryCode), s.Int(SettingKeys.LoyaltyMinRedeem, countryCode));
 
     /// <summary>A 10-digit mobile number without the country code, or null if it isn't one. Nepal: 97/98. India: starts 6 to 9.</summary>
     public static string? NormalizePhone(string countryCode, string? raw)
@@ -49,8 +52,12 @@ public static class Loyalty
 
     public static DiscountDto ToDto(Discount d) => new(d.Id, d.Name, d.Kind, d.Value, d.CountryCode, d.MinSpend, d.MaxAmount, d.ManagerOnly, d.Active, d.ValidFrom, d.ValidTo);
 
-    public static CustomerDto ToDto(Customer c) => new(c.Id, c.CountryCode, c.Phone, c.Name, c.Points, c.Visits, c.LastVisitAt,
-        c.Points * PointValue, c.Points >= MinRedeem, c.MarketingOptIn);
+    public static CustomerDto ToDto(Customer c, Settings s)
+    {
+        var r = Rules(s, c.CountryCode);
+        return new(c.Id, c.CountryCode, c.Phone, c.Name, c.Points, c.Visits, c.LastVisitAt,
+            c.Points * r.PointValue, c.Points >= r.MinRedeem, c.MarketingOptIn, r.EarnPer, r.PointValue, r.MinRedeem);
+    }
 
     static bool UsableOn(Discount d, string countryCode, DateOnly today) =>
         d.Active && (d.CountryCode is null || d.CountryCode == countryCode)
@@ -72,7 +79,7 @@ public static class Loyalty
     /// Works out an order's discount and totals. A new member is added to the context (not saved). Nothing is spent until
     /// <see cref="CommitAsync"/>, so a refused order changes nothing.
     /// </summary>
-    public static async Task<(Priced? Priced, string? Error)> PriceAsync(AppDb db, ClaimsPrincipal user, Outlet outlet, CountryRules country,
+    public static async Task<(Priced? Priced, string? Error)> PriceAsync(AppDb db, Settings settings, ClaimsPrincipal user, Outlet outlet, CountryRules country,
         decimal menuSum, OfferRequest offer, DateTimeOffset now)
     {
         decimal off = 0;
@@ -109,11 +116,12 @@ public static class Loyalty
         if (redeem > 0)
         {
             if (customer is null) return (null, "Add the member's mobile number to use points.");
-            if (redeem < MinRedeem) return (null, $"Use at least {MinRedeem} points at a time.");
+            var rules = Rules(settings, outlet.CountryCode);
+            if (redeem < rules.MinRedeem) return (null, $"Use at least {rules.MinRedeem} points at a time.");
             if (redeem > customer.Points) return (null, $"This member has only {customer.Points} points.");
-            var most = (int)Math.Floor((menuSum - off) / PointValue);
+            var most = (int)Math.Floor((menuSum - off) / rules.PointValue);
             if (redeem > most) return (null, $"Only {most} points can be used on this bill.");
-            off += redeem * PointValue;
+            off += redeem * rules.PointValue;
             labels.Add($"{redeem} points");
         }
         return (new Priced(off, labels.Count == 0 ? null : string.Join(" + ", labels), rule, customer, redeem,
@@ -132,23 +140,23 @@ public static class Loyalty
     }
 
     /// <summary>After the order is saved: links a new member and records points spent, then earns points if it's paid.</summary>
-    public static async Task CommitAsync(AppDb db, Order order, Priced p, DateTimeOffset now, CancellationToken ct = default)
+    public static async Task CommitAsync(AppDb db, Settings settings, Order order, Priced p, DateTimeOffset now, CancellationToken ct = default)
     {
         if (p.Customer is null) return;
         order.CustomerId = p.Customer.Id;
         if (p.Redeemed > 0)
             db.LoyaltyEntries.Add(new LoyaltyEntry { CustomerId = p.Customer.Id, OrderId = order.Id, Points = -p.Redeemed, Reason = "Used on a bill", CreatedAt = now });
         await db.SaveChangesAsync(ct);
-        if (order.Status is OrderStatus.New or OrderStatus.Served) await EarnAsync(db, order, now, ct);
+        if (order.Status is OrderStatus.New or OrderStatus.Served) await EarnAsync(db, settings, order, now, ct);
     }
 
     /// <summary>Gives points for a paid order, once.</summary>
-    public static async Task EarnAsync(AppDb db, Order order, DateTimeOffset now, CancellationToken ct = default)
+    public static async Task EarnAsync(AppDb db, Settings settings, Order order, DateTimeOffset now, CancellationToken ct = default)
     {
         if (order.CustomerId is not int cid || order.PointsEarned > 0 || order.Kind == OrderKind.TabRound) return;
         var customer = await db.Customers.FindAsync([cid], ct);
         if (customer is null) return;
-        var pts = PointsFor(order.Total);
+        var pts = Rules(settings, customer.CountryCode).PointsFor(order.Total);
         customer.Visits++;
         customer.LastVisitAt = now;
         if (pts > 0)
@@ -213,12 +221,12 @@ public static class Loyalty
             return Results.Ok(ToDto(d));
         });
 
-        hq.MapGet("/customers", async (string? country, string? q, AppDb db) =>
+        hq.MapGet("/customers", async (string? country, string? q, AppDb db, Settings settings) =>
         {
             var query = db.Customers.AsQueryable();
             if (!string.IsNullOrWhiteSpace(country)) query = query.Where(c => c.CountryCode == country);
             if (!string.IsNullOrWhiteSpace(q)) query = query.Where(c => c.Phone.Contains(q) || (c.Name != null && EF.Functions.ILike(c.Name, $"%{q}%")));
-            return (await query.OrderByDescending(c => c.Points).ThenBy(c => c.Id).Take(200).ToListAsync()).Select(ToDto);
+            return (await query.OrderByDescending(c => c.Points).ThenBy(c => c.Id).Take(200).ToListAsync()).Select(c => ToDto(c, settings));
         });
 
         var outlet = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Offers and loyalty").ForOutlet(Roles.Manager, Roles.Cashier);
@@ -233,14 +241,14 @@ public static class Loyalty
             return Results.Ok(all.Where(d => UsableOn(d, o.CountryCode, today)).Select(ToDto));
         });
 
-        outlet.MapGet("/customers/lookup", async (int outletId, string phone, AppDb db) =>
+        outlet.MapGet("/customers/lookup", async (int outletId, string phone, AppDb db, Settings settings) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             var p = NormalizePhone(o.CountryCode, phone);
             if (p is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["phone"] = [$"{phone} isn't a {Countries.Get(o.CountryCode).Name} mobile number."] });
             var c = await db.Customers.SingleOrDefaultAsync(x => x.CountryCode == o.CountryCode && x.Phone == p);
-            return c is null ? Results.NotFound() : Results.Ok(ToDto(c));
+            return c is null ? Results.NotFound() : Results.Ok(ToDto(c, settings));
         });
 
         outlet.MapGet("/customers/{customerId:int}/history", async (int outletId, int customerId, AppDb db) =>

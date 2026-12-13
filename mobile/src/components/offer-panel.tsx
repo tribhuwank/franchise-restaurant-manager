@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn } from '@/components/screen';
-import { ApiError, api, MIN_REDEEM, money, offerAmount, POINT_VALUE, type Customer, type Discount, type OfferFields, type Outlet } from '@/lib/api';
+import { ApiError, api, minRedeem, money, offerAmount, pointValue, type Customer, type Discount, type OfferFields, type Outlet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { store } from '@/lib/store';
 import { useSession } from '@/lib/session';
@@ -26,16 +26,16 @@ export function useDiscounts(outletId: number | undefined) {
 export function priceOffer(offer: OfferState, discounts: Discount[], menuSum: number) {
   const rule = discounts.find(d => d.id === offer.discountId);
   const ruleOff = rule ? offerAmount(rule, menuSum) ?? 0 : 0;
-  const most = Math.floor((menuSum - ruleOff) / POINT_VALUE);
+  const most = Math.floor((menuSum - ruleOff) / pointValue(offer.member));
   const points = offer.usePoints && offer.member ? Math.min(offer.member.points, most) : 0;
-  const redeem = points >= MIN_REDEEM ? points : 0;
+  const redeem = points >= minRedeem(offer.member) ? points : 0;
   const fields: OfferFields = {
     discountId: rule && offerAmount(rule, menuSum) !== null ? rule.id : undefined,
     customerPhone: offer.phone.trim() || undefined,
     customerName: offer.name.trim() || undefined,
     redeemPoints: redeem || undefined,
   };
-  return { discount: ruleOff + redeem * POINT_VALUE, redeem, fields, rule, ruleBlocked: rule ? offerAmount(rule, menuSum) === null : false };
+  return { discount: ruleOff + redeem * pointValue(offer.member), redeem, fields, rule, ruleBlocked: rule ? offerAmount(rule, menuSum) === null : false };
 }
 
 /** Offer chips and the loyalty member's mobile number, for the POS cart and a table's bill. */
@@ -95,7 +95,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
             <Pressable onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} accessibilityRole="checkbox"
               accessibilityState={{ checked: offer.usePoints }} style={[s.chip, { backgroundColor: offer.usePoints ? c.red : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
               <Text style={{ color: offer.usePoints ? c.bg : c.ink, fontWeight: '600' }}>
-                {offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * POINT_VALUE, outlet.currency) }) : t('Use points')}
+                {offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * pointValue(offer.member), outlet.currency) }) : t('Use points')}
               </Text>
             </Pressable>
           )}
@@ -106,7 +106,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
               {offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')}
             </Text>
           </Pressable>
-          {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: MIN_REDEEM })}</Text>}
+          {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: minRedeem(offer.member) })}</Text>}
         </View>
       ) : !phoneElsewhere && offer.phone.trim() !== '' && (
         <>

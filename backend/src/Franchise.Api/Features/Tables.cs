@@ -97,7 +97,7 @@ public static class Tables
         var bills = new List<Order>();
         foreach (var (b, lines) in planned)
         {
-            var (priced, offerError) = await Loyalty.PriceAsync(db, user, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
+            var (priced, offerError) = await Loyalty.PriceAsync(db, payments.Settings, user, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
                 new OfferRequest(b.DiscountId, b.CustomerPhone, b.CustomerName, b.RedeemPoints), now);
             if (priced is null) return Problem(offerError!);
             var totals = priced.Totals;
@@ -132,7 +132,7 @@ public static class Tables
             {
                 return Results.Conflict("The wallet was used at the same moment somewhere else. Check its balance and try again.");
             }
-            await Loyalty.CommitAsync(db, bill, priced, now);
+            await Loyalty.CommitAsync(db, payments.Settings, bill, priced, now);
             bills.Add(bill);
         }
         await tx.CommitAsync();

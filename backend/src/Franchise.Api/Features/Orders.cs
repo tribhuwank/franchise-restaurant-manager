@@ -177,7 +177,7 @@ public static class Orders
             return new OrderLine { MenuItemId = m.Id, Name = m.Name, Quantity = grp.Sum(l => l.Quantity),
                 UnitPrice = m.Prices.Single(p => p.CountryCode == outlet.CountryCode).Price };
         }).ToList();
-        var (priced, offerError) = await Loyalty.PriceAsync(db, http.User, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
+        var (priced, offerError) = await Loyalty.PriceAsync(db, payments.Settings, http.User, outlet, country, lines.Sum(l => l.UnitPrice * l.Quantity),
             new OfferRequest(req.DiscountId, req.CustomerPhone, req.CustomerName, req.RedeemPoints), now);
         if (priced is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = [offerError!] });
         var totals = priced.Totals;
@@ -252,7 +252,7 @@ public static class Orders
                 Wallets.Spend(db, payer, order, order.Total + order.Tip, Wallets.CashbackPercent(http), http.User.UserIdOrNull(), now);
                 await db.SaveChangesAsync();
             }
-            await Loyalty.CommitAsync(db, order, priced, now);
+            await Loyalty.CommitAsync(db, payments.Settings, order, priced, now);
             await tx.CommitAsync();
         }
         catch (DbUpdateConcurrencyException) when (payer is not null)
