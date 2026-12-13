@@ -317,6 +317,17 @@ public static class Accounting
                 ("1010", Billing.ToInr(c, fee + tax), 0), ("4510", 0, Billing.ToInr(c, fee)), ("2100", 0, Billing.ToInr(c, tax))) is { } j) made.Add(j);
         }
 
+        var repairs = await db.EquipmentJobs.Where(j => j.Status == EquipmentJobStatus.Fixed && j.Cost > 0
+            && !db.Journals.Any(x => x.SourceKey == "repair:" + j.Id.ToString())).ToListAsync(ct);
+        foreach (var r in repairs)
+        {
+            var c = Countries.Get(outlets[r.OutletId].CountryCode);
+            var credit = r.PaidWith switch { "Cash" => "1000", "Bank" => "1010", _ => "2000" };
+            if (Make(ids, r.OutletId, Local(r.FixedAt ?? r.ReportedAt, c), "repair", $"repair:{r.Id}",
+                $"{(r.Kind == EquipmentJobKind.Service ? "Service" : "Repair")}: {r.Description}{(r.Vendor is null ? "" : $" ({r.Vendor})")}", r.Currency, now,
+                ("6300", r.Cost!.Value, 0), (credit, 0, r.Cost!.Value)) is { } j) made.Add(j);
+        }
+
         if (made.Count == 0) return 0;
         db.Journals.AddRange(made);
         try { await db.SaveChangesAsync(ct); }

@@ -445,3 +445,12 @@ Short courses staff take on their own phone (Rota tab): a few lessons, then a qu
 - **Starting courses** (Welcome, Food safety basics every 12 months, Allergens every 24 months, Using the till) are examples to replace with your own standards and local food-safety rules.
 - **Taking a course**: lessons one page at a time, then the quiz. A failed try shows which questions were wrong but not the right answers, so a retake still tests; a pass shows everything. Every try is kept.
 - **Tracking**: managers see their team's status on the Rota tab; head office sees every outlet's score, expired passes and a person-by-course grid. Passes due again within 30 days show as "due again soon".
+
+## Equipment maintenance
+
+HQ web **Equipment** and the phone's Rota tab.
+
+- **Equipment list** per outlet: kind, make, model, serial number, install date, warranty end, service interval, last service and the service contact. "Add a starter list" fills a new outlet with typical kitchen machines (service intervals are placeholders: use the makers' manuals).
+- **Breakdowns**: any cashier, cook or manager taps "Report a problem" on the phone, picks the machine, says what is wrong and whether it is urgent. The machine shows as broken; the phone says if it is still in warranty and who to call.
+- **Fixes and services**: the manager or head office marks a problem fixed, or logs a routine service, with what was done, who did it and the cost (paid cash, by bank, or not paid yet). Costs go to 6300 Repairs and maintenance in the outlet's books (credit cash 1000, bank 1010 or 2000 owed).
+- **Head office** sees what is broken in every outlet and for how long, services due within 7 days, and this month's repair spend.

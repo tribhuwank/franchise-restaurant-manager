@@ -1344,3 +1344,52 @@ public class TrainingResult
     public bool Passed { get; set; }
     public string Answers { get; set; } = "[]";
 }
+
+public enum EquipmentStatus { Working, Broken, Retired }
+public enum EquipmentJobKind { Breakdown, Service }
+public enum EquipmentJobStatus { Open, Fixed }
+
+/// <summary>A fridge, oven, fryer or other machine at an outlet, with its warranty and service schedule.</summary>
+public class Equipment
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Name { get; set; }
+    public required string Kind { get; set; }
+    public string? Make { get; set; }
+    public string? Model { get; set; }
+    public string? SerialNumber { get; set; }
+    public DateOnly? InstalledOn { get; set; }
+    public DateOnly? WarrantyUntil { get; set; }
+    /// <summary>Days between routine services. Null means no schedule.</summary>
+    public int? ServiceEveryDays { get; set; }
+    public DateOnly? LastServicedOn { get; set; }
+    /// <summary>Who services or repairs it: a name and number.</summary>
+    public string? ServiceContact { get; set; }
+    public EquipmentStatus Status { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A breakdown reported by staff, or a routine service, and what it cost to put right.</summary>
+public class EquipmentJob
+{
+    public int Id { get; set; }
+    public int EquipmentId { get; set; }
+    public int OutletId { get; set; }
+    public EquipmentJobKind Kind { get; set; }
+    public required string Description { get; set; }
+    public bool Urgent { get; set; }
+    public EquipmentJobStatus Status { get; set; }
+    public DateTimeOffset ReportedAt { get; set; }
+    public int? ReportedByUserId { get; set; }
+    public DateTimeOffset? FixedAt { get; set; }
+    public int? FixedByUserId { get; set; }
+    public string? FixNote { get; set; }
+    public string? Vendor { get; set; }
+    /// <summary>What the repair or service cost, in the outlet's currency. Booked to 6300 Repairs and maintenance.</summary>
+    public decimal? Cost { get; set; }
+    /// <summary>Cash, Bank or Owed (not paid yet, owed to the vendor).</summary>
+    public string? PaidWith { get; set; }
+    public required string Currency { get; set; }
+}

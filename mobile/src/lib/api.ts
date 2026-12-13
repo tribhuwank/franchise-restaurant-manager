@@ -72,6 +72,11 @@ export type CourseToTake = { id: number; title: string; summary: string | null; 
 export type QuizResult = { score: number; passed: boolean; passPercent: number; wrong: number[]; correct: number[] | null; status: MyCourse };
 export type TeamTraining = { outletId: number; people: number; requiredDone: number; requiredTotal: number; expired: number; courses: { id: number; title: string; required: boolean }[];
   peopleRows: { userId: number; name: string; role: string; requiredDone: number; requiredTotal: number; courses: { courseId: number; status: string; validUntil: string | null }[] }[] };
+export type EquipmentItem = { id: number; name: string; kind: string; status: 'Working' | 'Broken' | 'Retired'; nextServiceDue: string | null; daysToService: number | null;
+  inWarranty: boolean; serviceContact: string | null; openJobId: number | null };
+export type EquipmentJob = { id: number; equipmentId: number; equipment: string; kind: string; description: string; urgent: boolean; status: string; reportedAt: string;
+  reportedBy: string | null; fixedAt: string | null; fixNote: string | null; cost: number | null; currency: string; hoursDown: number };
+export type OutletEquipment = { items: EquipmentItem[]; open: EquipmentJob[]; recent: EquipmentJob[]; broken: number; serviceDue: number; spendThisMonth: number; currency: string };
 export type Photo = { uri: string; mimeType?: string | null; fileName?: string | null };
 export type TableInfo = {
   id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
@@ -381,6 +386,12 @@ export const api = {
   logWaste: (outletId: number, body: { ingredientId: number; quantity: number; reason: WasteReason; note?: string }) =>
     post<WasteEntry>(`/api/outlets/${outletId}/waste`, body),
   undoWaste: (outletId: number, id: number) => post<WasteEntry>(`/api/outlets/${outletId}/waste/${id}/undo`),
+  equipment: (outletId: number) => call<OutletEquipment>(`/api/outlets/${outletId}/equipment`),
+  reportProblem: (outletId: number, id: number, description: string, urgent: boolean) => post(`/api/outlets/${outletId}/equipment/${id}/report`, { description, urgent }),
+  fixJob: (outletId: number, jobId: number, body: { note: string | null; vendor: string | null; cost: number | null; paidWith: string | null }) =>
+    post(`/api/outlets/${outletId}/equipment/jobs/${jobId}/fix`, body),
+  logService: (outletId: number, id: number, body: { note: string | null; vendor: string | null; cost: number | null; paidWith: string | null }) =>
+    post(`/api/outlets/${outletId}/equipment/${id}/service`, body),
   myTraining: () => call<MyCourse[]>('/api/me/training'),
   course: (id: number) => call<CourseToTake>(`/api/me/training/${id}`),
   submitQuiz: (id: number, answers: number[]) => post<QuizResult>(`/api/me/training/${id}/submit`, { answers }),

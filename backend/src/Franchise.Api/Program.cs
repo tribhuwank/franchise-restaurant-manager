@@ -171,6 +171,7 @@ Wallets.Map(app);
 CentralKitchen.Map(app);
 FranchiseSales.Map(app);
 Training.Map(app);
+EquipmentCare.Map(app);
 TableQr.Map(app);
 Bookings.Map(app);
 Refunds.MapWebhooks(app);

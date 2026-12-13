@@ -48,6 +48,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<FranchiseLeadEvent> FranchiseLeadEvents => Set<FranchiseLeadEvent>();
     public DbSet<TrainingCourse> TrainingCourses => Set<TrainingCourse>();
     public DbSet<TrainingResult> TrainingResults => Set<TrainingResult>();
+    public DbSet<Equipment> Equipment => Set<Equipment>();
+    public DbSet<EquipmentJob> EquipmentJobs => Set<EquipmentJob>();
     public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
@@ -522,5 +524,30 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.CountryCode).HasMaxLength(2);
         });
         b.Entity<TrainingResult>(e => { e.HasIndex(x => new { x.UserId, x.CourseId }); e.HasIndex(x => x.OutletId); });
+        b.Entity<Equipment>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Kind).HasMaxLength(30);
+            e.Property(x => x.Make).HasMaxLength(60);
+            e.Property(x => x.Model).HasMaxLength(60);
+            e.Property(x => x.SerialNumber).HasMaxLength(60);
+            e.Property(x => x.ServiceContact).HasMaxLength(120);
+            e.Property(x => x.Notes).HasMaxLength(500);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.HasIndex(x => x.OutletId);
+        });
+        b.Entity<EquipmentJob>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.FixNote).HasMaxLength(500);
+            e.Property(x => x.Vendor).HasMaxLength(80);
+            e.Property(x => x.PaidWith).HasMaxLength(10);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Cost).HasPrecision(12, 2);
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.HasIndex(x => x.EquipmentId);
+        });
     }
 }
