@@ -47,7 +47,7 @@ public static class Orders
     public static async Task<int> NextNumberAsync(AppDb db, int outletId)
     {
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
-        return (await db.Orders.Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
+        return (await db.Orders.IgnoreQueryFilters().Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
     }
 
     /// <summary>How far back a device may date an order it took offline.</summary>

@@ -5,6 +5,7 @@ using Franchise.Api.Alerts;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Features;
@@ -17,6 +18,11 @@ public record GiftCardDto(int Id, string Code, string CountryCode, string Curren
 public record GiftCardBalance(string Code, string Currency, decimal Balance, string Status, DateOnly? ExpiresOn, bool Usable, string? Problem);
 public record GiftCardSummary(string CountryCode, string Currency, int Cards, decimal Sold, decimal Outstanding, decimal Spent);
 public record VoidGiftCard(string Reason);
+/// <summary>A customer buying a gift card on the website, for themselves or as a present (the code is texted to <paramref name="RecipientPhone"/>).</summary>
+public record BuyGiftCard(int OutletId, decimal Amount, string PaymentMethod, string BuyerName, string BuyerPhone,
+    string? RecipientName = null, string? RecipientPhone = null, string? Message = null);
+public record GiftCardBought(string Code, string Outlet, string CountryCode, decimal Amount, string Currency, string Status, TrackPayment? Payment,
+    string? CardCode, string? RecipientName, string? RecipientPhone, string? Message, bool Texted);
 
 /// <summary>
 /// Nepali Grains gift cards: sold at the till for a fixed amount, then spent as a payment method on later bills in the same country.
@@ -112,6 +118,53 @@ public static class GiftCards
             OrderId = refund.OrderId, RefundId = refund.Id, Note = refund.Reason, At = now, UserId = refund.CreatedByUserId });
     }
 
+    static GiftCard New(IConfiguration cfg, Outlet o, decimal amount, string method, string soldBy, string? buyer, string? recipient, string? phone, string? message,
+        DateTimeOffset now, int? userId)
+    {
+        var c = Countries.Get(o.CountryCode);
+        var months = cfg.GetValue<int?>("GiftCards:ExpiryMonths");
+        var card = new GiftCard
+        {
+            Code = NewCode(), CountryCode = o.CountryCode, Currency = c.Currency, Value = amount, Balance = amount, Status = GiftCardStatus.Active,
+            SoldAtOutletId = o.Id, SoldBy = soldBy, PaymentMethod = method,
+            BuyerName = Clean(buyer, 80), RecipientName = Clean(recipient, 80), RecipientPhone = phone, Message = Clean(message, 200),
+            CreatedAt = now, ExpiresOn = months is > 0 ? Loyalty.Today(c, now).AddMonths(months.Value) : null,
+        };
+        card.Entries.Add(new GiftCardEntry { Kind = GiftCardEntryKind.Issued, Amount = amount, OutletId = o.Id, Method = method, At = now, UserId = userId });
+        return card;
+    }
+
+    static Task<bool> TextRecipientAsync(AppDb db, ISmsSender sms, IConfiguration cfg, Outlet o, GiftCard card, DateTimeOffset now)
+    {
+        var c = Countries.Get(o.CountryCode);
+        var from = card.BuyerName is null ? "" : $" from {card.BuyerName}";
+        var note = card.Message is null ? "" : $" \"{card.Message}\"";
+        return Bookings.TextAsync(db, sms, o, card.RecipientPhone!,
+            $"{Brand.Name}: you've got a {Invoicing.Money(card.Value)} {c.Currency} gift card{from}.{note} Code {card.Code}. Show it at any {Brand.Name} in {c.Name}. Balance: {Link(cfg, $"/gift/{card.Code}")}", now);
+    }
+
+    /// <summary>Issues the card for a website purchase once its payment is in, and texts the code. Safe to call twice.</summary>
+    public static async Task IssuePurchaseAsync(AppDb db, ISmsSender sms, IConfiguration cfg, Order order, string method, DateTimeOffset now, CancellationToken ct = default)
+    {
+        var buy = await db.GiftCardPurchases.SingleOrDefaultAsync(b => b.OrderId == order.Id, ct);
+        var o = await db.Outlets.FindAsync([order.OutletId], ct);
+        if (buy is null || o is null || buy.GiftCardId is not null) { await db.SaveChangesAsync(ct); return; }
+        var card = New(cfg, o, buy.Amount, method, "Website", buy.BuyerName, buy.RecipientName, buy.RecipientPhone, buy.Message, now, null);
+        card.Entries[0].OrderId = order.Id;
+        card.Entries[0].Note = $"Bought online by {buy.BuyerName}";
+        db.GiftCards.Add(card);
+        await db.SaveChangesAsync(ct);
+        buy.GiftCardId = card.Id;
+        await db.SaveChangesAsync(ct);
+        var c = Countries.Get(o.CountryCode);
+        var toThem = buy.RecipientPhone is not null && await TextRecipientAsync(db, sms, cfg, o, card, now);
+        var forWhom = buy.RecipientName is null ? "" : $" for {buy.RecipientName}";
+        var toBuyer = await Bookings.TextAsync(db, sms, o, buy.BuyerPhone,
+            $"{Brand.Name}: thank you! Your {Invoicing.Money(card.Value)} {c.Currency} gift card{forWhom} is ready. Code {card.Code}.{(toThem ? " We've texted it to them too." : "")} {Link(cfg, $"/gift/{card.Code}")}", now);
+        buy.Texted = toThem || toBuyer;
+        await db.SaveChangesAsync(ct);
+    }
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var outlet = app.MapGroup("/api/outlets/{outletId:int}/gift-cards").WithTags("Gift cards").ForOutlet(Roles.Manager, Roles.Cashier);
@@ -133,27 +186,11 @@ public static class GiftCards
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["giftCard"] = errors.ToArray() });
 
             var now = clock.GetUtcNow();
-            var months = cfg.GetValue<int?>("GiftCards:ExpiryMonths");
-            var card = new GiftCard
-            {
-                Code = NewCode(), CountryCode = o.CountryCode, Currency = c.Currency, Value = amount, Balance = amount, Status = GiftCardStatus.Active,
-                SoldAtOutletId = o.Id, SoldBy = user.FindFirstValue(Claims.DisplayName) ?? "Staff", PaymentMethod = req.PaymentMethod!,
-                BuyerName = Clean(req.BuyerName, 80), RecipientName = Clean(req.RecipientName, 80), RecipientPhone = phone, Message = Clean(req.Message, 200),
-                CreatedAt = now, ExpiresOn = months is > 0 ? Loyalty.Today(c, now).AddMonths(months.Value) : null,
-            };
-            card.Entries.Add(new GiftCardEntry { Kind = GiftCardEntryKind.Issued, Amount = amount, OutletId = o.Id, Method = req.PaymentMethod, At = now, UserId = user.UserId() });
+            var card = New(cfg, o, amount, req.PaymentMethod!, user.FindFirstValue(Claims.DisplayName) ?? "Staff", req.BuyerName, req.RecipientName, phone, req.Message, now, user.UserId());
             db.GiftCards.Add(card);
             await db.SaveChangesAsync();
             http.AuditNote($"{card.Code[..4]}… {amount} {c.Currency} by {req.PaymentMethod}");
-
-            var texted = false;
-            if (phone is not null)
-            {
-                var from = card.BuyerName is null ? "" : $" from {card.BuyerName}";
-                var note = card.Message is null ? "" : $" \"{card.Message}\"";
-                texted = await Bookings.TextAsync(db, sms, o, phone,
-                    $"{Brand.Name}: you've got a {Invoicing.Money(amount)} {c.Currency} gift card{from}.{note} Code {card.Code}. Show it at any {Brand.Name} in {c.Name}. Balance: {Link(cfg, $"/gift/{card.Code}")}", now);
-            }
+            var texted = phone is not null && await TextRecipientAsync(db, sms, cfg, o, card, now);
             return Results.Created($"/api/outlets/{outletId}/gift-cards/{card.Code}", await DtoAsync(db, card, texted));
         });
 
@@ -207,6 +244,75 @@ public static class GiftCards
             return Results.Ok(new { summary, cards = list });
         });
 
+        // Buying a card on the website: paid with the country's online methods, or the signed-in member's Nepali Grains wallet.
+        app.MapPost("/api/shop/gift-cards/buy", async (BuyGiftCard req, AppDb db, PaymentService payments, HttpContext http, ISmsSender sms, IConfiguration cfg, TimeProvider clock) =>
+        {
+            var o = await db.Outlets.FindAsync(req.OutletId);
+            if (o is null) return Results.NotFound();
+            var c = Countries.Get(o.CountryCode);
+            var now = clock.GetUtcNow();
+            var account = await Customers.CurrentAsync(http, db, now);
+            var errors = new List<string>();
+            var amount = Math.Round(req.Amount, 0);
+            if (amount != req.Amount || amount < MinValue || amount > MaxValue(o.CountryCode)) errors.Add($"Choose {MinValue:0} to {MaxValue(o.CountryCode):N0} {c.Currency}, in whole rupees.");
+            var buyer = Clean(req.BuyerName, 80);
+            if (buyer is null || buyer.Length < 2) errors.Add("Enter your name.");
+            var buyerPhone = Loyalty.NormalizePhone(o.CountryCode, req.BuyerPhone);
+            if (buyerPhone is null) errors.Add($"Enter your {c.Name} mobile number. We text the code to it.");
+            string? phone = null;
+            if (!string.IsNullOrWhiteSpace(req.RecipientPhone) && (phone = Loyalty.NormalizePhone(o.CountryCode, req.RecipientPhone)) is null)
+                errors.Add($"{req.RecipientPhone} isn't a {c.Name} mobile number.");
+            if (req.Message?.Trim().Length > 200) errors.Add("Keep the message under 200 characters.");
+            var wallet = req.PaymentMethod == Wallets.Method;
+            if (wallet && (account is null || account.CountryCode != o.CountryCode || account.Phone != buyerPhone))
+                errors.Add("Sign in to your account, with your own number, to pay from your Nepali Grains wallet.");
+            else if (!wallet && (!Shop.OnlineMethods(c).Contains(req.PaymentMethod ?? "") || req.PaymentMethod == "Cash"))
+                errors.Add($"Pay with {string.Join(", ", Shop.OnlineMethods(c).Where(m => m != "Cash"))}.");
+            if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["giftCard"] = errors.ToArray() });
+
+            Customer? payer = null;
+            if (wallet)
+            {
+                var (who, walletError) = await Wallets.PayerAsync(db, o.CountryCode, buyerPhone, null, account!.Id, now);
+                if ((walletError ?? Wallets.Problem(who, amount)) is { } problem) return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [problem] });
+                payer = who;
+            }
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var order = new Order
+            {
+                Kind = OrderKind.GiftCardSale, OutletId = o.Id, Number = await Orders.NextNumberAsync(db, o.Id), Type = OrderType.Takeaway, PaymentMethod = req.PaymentMethod!,
+                Status = wallet ? OrderStatus.Served : OrderStatus.AwaitingPayment, Currency = c.Currency, Subtotal = amount, Tax = 0, Total = amount,
+                CreatedAt = now, ReceivedAt = now, UpdatedAt = now, Online = true, TrackingCode = Shop.NewCode(), ContactName = buyer, ContactPhone = buyerPhone,
+                AccountId = account?.CountryCode == o.CountryCode ? account.Id : null,
+            };
+            if (wallet) order.Payments.Add(new Payment { OutletId = o.Id, Method = Wallets.Method, Amount = amount, Currency = c.Currency, Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+            db.Orders.Add(order);
+            await db.SaveChangesAsync();
+            db.GiftCardPurchases.Add(new GiftCardPurchase { OrderId = order.Id, OutletId = o.Id, Amount = amount, Currency = c.Currency, BuyerName = buyer!, BuyerPhone = buyerPhone!,
+                RecipientName = Clean(req.RecipientName, 80), RecipientPhone = phone, Message = Clean(req.Message, 200), CreatedAt = now });
+            if (payer is not null) Wallets.Spend(db, payer, order, amount, 0, null, now, "Gift card bought online");
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateConcurrencyException) { await tx.RollbackAsync(); return Results.Conflict("Your wallet changed at the same moment. Please try again."); }
+            await tx.CommitAsync();
+
+            if (wallet) await IssuePurchaseAsync(db, sms, cfg, order, Wallets.Method, now);
+            else await payments.StartAsync(order, o, req.PaymentMethod!);
+            return Results.Created($"/api/shop/gift-cards/bought/{order.TrackingCode}", await BoughtAsync(db, order.TrackingCode!));
+        }).AllowAnonymous().WithTags("Shop").RequireRateLimiting(Shop.RateLimit);
+
+        // The buyer's page after paying: the card's code once the money is in. The link itself is the secret.
+        app.MapGet("/api/shop/gift-cards/bought/{code}", async (string code, AppDb db) =>
+            await BoughtAsync(db, code) is { } b ? Results.Ok(b) : Results.NotFound()).AllowAnonymous().WithTags("Shop").RequireRateLimiting(Shop.RateLimit);
+
+        app.MapPost("/api/shop/gift-cards/bought/{code}/check", async (string code, AppDb db, PaymentService payments) =>
+        {
+            var order = await db.Orders.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.TrackingCode == code && x.Kind == OrderKind.GiftCardSale);
+            if (order is null) return Results.NotFound();
+            foreach (var p in await db.Payments.Where(p => p.OrderId == order.Id && p.Status == PaymentStatus.Pending).ToListAsync()) await payments.CheckAsync(p);
+            return Results.Ok(await BoughtAsync(db, code));
+        }).AllowAnonymous().WithTags("Shop").RequireRateLimiting(Shop.RateLimit);
+
         // The customer's balance page. Only the code is needed; no personal details are shown.
         app.MapGet("/api/shop/gift-cards/{code}", async (string code, AppDb db, TimeProvider clock) =>
         {
@@ -216,6 +322,20 @@ public static class GiftCards
             var problem = Problem(card, card.CountryCode, 0, Loyalty.Today(Countries.Get(card.CountryCode), clock.GetUtcNow()));
             return Results.Ok(new GiftCardBalance(card.Code, card.Currency, card.Balance, card.Status.ToString(), card.ExpiresOn, problem is null, problem));
         }).AllowAnonymous().WithTags("Shop").RequireRateLimiting(Shop.RateLimit);
+    }
+
+    static async Task<GiftCardBought?> BoughtAsync(AppDb db, string code)
+    {
+        var order = await db.Orders.IgnoreQueryFilters().Include(x => x.Payments).SingleOrDefaultAsync(x => x.TrackingCode == code && x.Kind == OrderKind.GiftCardSale);
+        if (order is null) return null;
+        var buy = await db.GiftCardPurchases.SingleAsync(b => b.OrderId == order.Id);
+        var o = (await db.Outlets.FindAsync(order.OutletId))!;
+        var card = buy.GiftCardId is int id ? await db.GiftCards.FindAsync(id) : null;
+        var p = order.Payments.OrderByDescending(x => x.Id).FirstOrDefault();
+        var status = card is not null ? "Paid" : p?.Status == PaymentStatus.Failed ? "Failed" : "AwaitingPayment";
+        return new GiftCardBought(code, o.Name, o.CountryCode, buy.Amount, buy.Currency, status,
+            p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError),
+            card?.Code, buy.RecipientName, Mask(buy.RecipientPhone), buy.Message, buy.Texted);
     }
 
     static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";

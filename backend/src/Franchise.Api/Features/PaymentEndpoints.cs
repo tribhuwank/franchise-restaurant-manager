@@ -105,7 +105,7 @@ public static class PaymentEndpoints
 
         pay.MapGet("/esewa/{publicId:guid}", async (Guid publicId, AppDb db, PaymentService svc, PaymentOptions options) =>
         {
-            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.PublicId == publicId && x.Method == "eSewa");
+            var p = await db.Payments.IgnoreQueryFilters().Include(x => x.Order).SingleOrDefaultAsync(x => x.PublicId == publicId && x.Method == "eSewa");
             if (p is null || p.Status != PaymentStatus.Pending) return Page("This payment link has closed", "Ask the cashier for a new one.");
             var esewa = svc.Gateway<EsewaGateway>();
             var fields = string.Join("", esewa.FormFields(p, p.Order!).Select(f => $"<input type=\"hidden\" name=\"{Enc(f.Key)}\" value=\"{Enc(f.Value)}\">"));
@@ -122,7 +122,7 @@ public static class PaymentEndpoints
         {
             var r = svc.Gateway<EsewaGateway>().ReadReturn(data);
             if (r is null || !Guid.TryParse(r.TransactionUuid, out _)) return Page("We couldn't confirm this payment", "Show this screen to the cashier.");
-            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.TransactionUuid && x.Method == "eSewa");
+            var p = await db.Payments.IgnoreQueryFilters().Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.TransactionUuid && x.Method == "eSewa");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             if (r.Status == "COMPLETE" && decimal.TryParse(r.TotalAmount.Replace(",", ""), System.Globalization.CultureInfo.InvariantCulture, out var paid) && paid == p.Amount)
                 await svc.ApplyAsync(p, new CheckResult(CheckState.Paid, r.TransactionCode));
@@ -134,7 +134,7 @@ public static class PaymentEndpoints
 
         pay.MapGet("/khalti/return", async (string? pidx, AppDb db, PaymentService svc, IConfiguration cfg) =>
         {
-            var p = pidx is null ? null : await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == pidx && x.Method == "Khalti");
+            var p = pidx is null ? null : await db.Payments.IgnoreQueryFilters().Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == pidx && x.Method == "Khalti");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             await svc.CheckAsync(p); // Never trust the return link alone: ask Khalti.
             return Finished(p, cfg);
@@ -142,7 +142,7 @@ public static class PaymentEndpoints
 
         pay.MapGet("/fonepay/{publicId:guid}", async (Guid publicId, AppDb db, PaymentService svc, TimeProvider clock) =>
         {
-            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.PublicId == publicId && x.Method == "Fonepay");
+            var p = await db.Payments.IgnoreQueryFilters().Include(x => x.Order).SingleOrDefaultAsync(x => x.PublicId == publicId && x.Method == "Fonepay");
             if (p is null || p.Status != PaymentStatus.Pending) return Page("This payment link has closed", "Ask the cashier for a new one.");
             return Results.Redirect(svc.Gateway<FonepayGateway>().RedirectUrl(p, p.Order!, clock.GetUtcNow()));
         });
@@ -151,7 +151,7 @@ public static class PaymentEndpoints
         {
             var r = svc.Gateway<FonepayGateway>().ReadReturn(k => http.Request.Query[k].FirstOrDefault());
             if (r is null) return Page("We couldn't confirm this payment", "Show this screen to the cashier.");
-            var p = await db.Payments.Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.Prn && x.Method == "Fonepay");
+            var p = await db.Payments.IgnoreQueryFilters().Include(x => x.Order).SingleOrDefaultAsync(x => x.ProviderReference == r.Prn && x.Method == "Fonepay");
             if (p is null) return Page("We couldn't find this payment", "Show this screen to the cashier.");
             var ok = r.Success && decimal.TryParse(r.PaidAmount, System.Globalization.CultureInfo.InvariantCulture, out var paid) && paid == p.Amount;
             await svc.ApplyAsync(p, ok ? new CheckResult(CheckState.Paid, r.TransactionId) : new CheckResult(CheckState.Failed, Detail: "Fonepay payment failed."));
@@ -165,6 +165,8 @@ public static class PaymentEndpoints
     static IResult Finished(Payment p, IConfiguration cfg)
     {
         var site = cfg["Shop:PublicUrl"];
+        if (p.Order is { Kind: OrderKind.GiftCardSale, TrackingCode: { } gift } && !string.IsNullOrWhiteSpace(site))
+            return Results.Redirect($"{site.TrimEnd('/')}/gifts/bought/{gift}");
         if (p.Order?.TrackingCode is { } code && !string.IsNullOrWhiteSpace(site))
             return Results.Redirect($"{site.TrimEnd('/')}/track/{code}");
         return p.Status == PaymentStatus.Paid ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");

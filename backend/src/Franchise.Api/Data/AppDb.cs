@@ -38,6 +38,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Discount> Discounts => Set<Discount>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<GiftCardPurchase> GiftCardPurchases => Set<GiftCardPurchase>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -148,6 +149,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Outlet>(e => { e.Property(x => x.RiderBasePay).HasPrecision(12, 2); e.Property(x => x.RiderPerKm).HasPrecision(12, 2); });
         b.Entity<Order>(e =>
         {
+            // Gift cards bought online ride on an order for the payment providers' sake, but they're never food or sales.
+            e.HasQueryFilter(x => x.Kind != OrderKind.GiftCardSale);
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();
             e.HasIndex(x => new { x.OutletId, x.Status });
             e.HasIndex(x => new { x.OutletId, x.CreatedAt });
@@ -155,7 +158,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Type).HasConversion<string>();
             e.Property(x => x.Status).HasConversion<string>();
             e.Property(x => x.Currency).HasMaxLength(3);
-            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
             e.HasIndex(x => x.TabId);
             e.Property(x => x.TableName).HasMaxLength(20);
             e.HasOne<TableTab>().WithMany().HasForeignKey(x => x.TabId).OnDelete(DeleteBehavior.Restrict);
@@ -274,6 +277,17 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
             e.Property(x => x.CountryCode).HasMaxLength(2);
             foreach (var p in new[] { "Value", "MinSpend", "MaxAmount" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<GiftCardPurchase>(e =>
+        {
+            e.HasIndex(x => x.OrderId).IsUnique();
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.BuyerName).HasMaxLength(80);
+            e.Property(x => x.BuyerPhone).HasMaxLength(15);
+            e.Property(x => x.RecipientName).HasMaxLength(80);
+            e.Property(x => x.RecipientPhone).HasMaxLength(15);
+            e.Property(x => x.Message).HasMaxLength(200);
         });
         b.Entity<Customer>(e =>
         {

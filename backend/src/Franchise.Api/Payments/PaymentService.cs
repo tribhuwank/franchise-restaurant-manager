@@ -11,7 +11,8 @@ public record PaymentDto(int Id, string Method, decimal Amount, string Currency,
     string? TransactionId, string? Error, DateTimeOffset CreatedAt, DateTimeOffset? PaidAt);
 
 /// <summary>Takes an order from "awaiting payment" to paid (and on to the kitchen), or to cancelled.</summary>
-public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gateways, IHubContext<KitchenHub> hub, TimeProvider clock, ILogger<PaymentService> log)
+public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gateways, IHubContext<KitchenHub> hub, TimeProvider clock, ILogger<PaymentService> log,
+    Alerts.ISmsSender sms, IConfiguration cfg)
 {
     public static readonly string[] Immediate = ["Cash", "Card"];
     public static bool IsImmediate(string method) => Immediate.Contains(method);
@@ -106,8 +107,17 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
 
     async Task ReleaseToKitchenAsync(int orderId, string method, CancellationToken ct)
     {
-        var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleAsync(o => o.Id == orderId, ct);
+        var order = await db.Orders.IgnoreQueryFilters().Include(o => o.Lines).Include(o => o.Payments).SingleAsync(o => o.Id == orderId, ct);
         if (order.Status != OrderStatus.AwaitingPayment) return;
+        // A gift card bought online: the money is in, so issue the card.
+        if (order.Kind == OrderKind.GiftCardSale)
+        {
+            order.Status = OrderStatus.Served;
+            order.PaymentMethod = method;
+            order.UpdatedAt = clock.GetUtcNow();
+            await GiftCards.IssuePurchaseAsync(db, sms, cfg, order, method, clock.GetUtcNow(), ct);
+            return;
+        }
         // A table's bill has nothing left to cook: paying it settles it.
         order.Status = order.Kind == OrderKind.TabBill ? OrderStatus.Served : OrderStatus.New;
         order.PaymentMethod = method;

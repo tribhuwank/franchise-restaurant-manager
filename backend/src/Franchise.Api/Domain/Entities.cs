@@ -382,7 +382,12 @@ public enum OrderKind
     /// <summary>A round of food for a table, sent to the kitchen and paid later on the table's bill. Not counted as a sale itself.</summary>
     TabRound,
     /// <summary>The bill (or one part of a split bill) for a table. This is the sale: it is paid, receipted, invoiced and refunded.</summary>
-    TabBill
+    TabBill,
+    /// <summary>
+    /// A gift card bought on the website, kept as an order only so the online payment providers can take the money. Not food and not
+    /// a sale: hidden from every order query (a global filter), and paying it issues the card.
+    /// </summary>
+    GiftCardSale
 }
 /// <summary>AwaitingPayment: paid by wallet or UPI and not confirmed yet; the kitchen doesn't see it until it's paid.</summary>
 public enum OrderStatus { AwaitingPayment, New, Preparing, Ready, Served, Cancelled }
@@ -1040,6 +1045,24 @@ public class GiftCard
     /// <summary>Postgres row version, so two tills can't spend the same balance at once.</summary>
     public uint Version { get; set; }
     public List<GiftCardEntry> Entries { get; set; } = [];
+}
+
+/// <summary>A gift card a customer is buying on the website: the details wait here until the payment arrives, then the card is issued.</summary>
+public class GiftCardPurchase
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public int OutletId { get; set; }
+    public decimal Amount { get; set; }
+    public required string Currency { get; set; }
+    public required string BuyerName { get; set; }
+    public required string BuyerPhone { get; set; }
+    public string? RecipientName { get; set; }
+    public string? RecipientPhone { get; set; }
+    public string? Message { get; set; }
+    public int? GiftCardId { get; set; }
+    public bool Texted { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Every change to a gift card's balance. Amount is positive for money put on the card.</summary>

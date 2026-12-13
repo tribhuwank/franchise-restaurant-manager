@@ -95,9 +95,9 @@ public static class Wallets
     }
 
     /// <summary>Takes a bill off the wallet as part of saving the order, plus cashback if head office has switched it on.</summary>
-    public static void Spend(AppDb db, Customer c, Order order, decimal amount, decimal cashbackPercent, int? userId, DateTimeOffset now)
+    public static void Spend(AppDb db, Customer c, Order order, decimal amount, decimal cashbackPercent, int? userId, DateTimeOffset now, string? note = null)
     {
-        db.WalletEntries.Add(Entry(c, WalletEntryKind.Spent, -amount, order.OutletId, now, userId, order.Id, note: $"Bill #{order.Number}"));
+        db.WalletEntries.Add(Entry(c, WalletEntryKind.Spent, -amount, order.OutletId, now, userId, order.Id, note: note ?? $"Bill #{order.Number}"));
         var back = Math.Round(order.Total * cashbackPercent / 100m, 2, MidpointRounding.AwayFromZero);
         if (back > 0) db.WalletEntries.Add(Entry(c, WalletEntryKind.Cashback, back, order.OutletId, now, null, order.Id, note: $"{cashbackPercent:0.##}% back on bill #{order.Number}"));
     }
