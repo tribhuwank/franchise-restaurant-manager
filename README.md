@@ -414,3 +414,15 @@ A closed-loop balance on a loyalty member's phone number. It can only be spent a
 - **Cashback**: `Wallet:CashbackPercent` (0 by default, at most 20) pays a share of each wallet bill back in.
 - **History**: the member sees their balance and history on the website account page; head office sees every wallet on HQ web **Wallets**.
 - **Books**: top-ups credit 2510 "Wallet balances owed to members" (a liability); spending is a sale paid from 2510; cashback is a cost (6120). Each outlet's books show what was topped up or spent there, so a wallet topped up in one outlet and spent in another needs settling between them (as with gift cards).
+
+## Central kitchen
+
+A commissary per country that makes sauces, bases and doughs in batches and sends them to outlets.
+
+- **Set up** on HQ web **Central kitchen**: add a kitchen (name, city, country, 2–4 letter batch prefix) and a recipe for each made item (what one batch yields, shelf life in days, ingredients per batch).
+- **Raw ingredients** come in with "Goods in" (quantity and unit cost; costs are averaged).
+- **Make a batch**: uses up the raw ingredients and gives the batch a code like `KTM-261213-01`, a use-by date and a cost per unit. Batches can be thrown away with a reason.
+- **To send**: open outlet orders with no supplier (from automatic reordering or a manager) show up here; "Send all" fills them, oldest use-by first, from good batches and then raw stock. Deliveries can be cancelled until received; stock goes back.
+- **Outlets** (phone, Stock tab) see what is on its way with batch codes and use-by dates and tap "Everything arrived" or enter what was short. A "Use soon" list shows kitchen items with two days or less left. When a kitchen exists in the country, a no-supplier order can only be received through the kitchen's delivery.
+- **Cost to outlets** is the kitchen's cost plus `Kitchen:MarkupPercent` (0 by default).
+- **Books**: goods in debit 5000 / credit 2000 in the HQ book; a received delivery is a purchase in the outlet's book owed to head office (5000 / 2400) and, in the HQ book, money owed by the outlet against 4520 "Central kitchen supplies to outlets".

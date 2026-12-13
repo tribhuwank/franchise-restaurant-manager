@@ -32,6 +32,9 @@ export type Discount = {
 };
 export type Customer = { id: number; countryCode: string; phone: string; name: string | null; points: number; visits: number; pointsValue: number; canRedeem: boolean; marketingOptIn?: boolean };
 /** Offer and loyalty fields sent with an order or a table bill. */
+export type KitchenLine = { id: number; ingredientId: number; item: string; unit: string; quantity: number; receivedQuantity: number | null; batchCode: string | null; useBy: string | null; unitCost: number };
+export type KitchenDelivery = { id: number; kitchen: string; status: 'Sent' | 'Received' | 'Cancelled'; currency: string; value: number; sentAt: string; receivedAt: string | null; note: string | null; lines: KitchenLine[] };
+export type KitchenDeliveries = { deliveries: KitchenDelivery[]; useSoon: KitchenLine[]; hasKitchen: boolean };
 export type WalletEntry = { kind: 'TopUp' | 'Spent' | 'Refund' | 'Cashback' | 'Adjustment'; amount: number; balanceAfter: number; outlet: string | null; orderNumber: number | null; method: string | null; note: string | null; at: string };
 export type Wallet = { customerId: number; phone: string; name: string | null; currency: string; balance: number; maxBalance: number; texted: boolean; entries: WalletEntry[] };
 export type GiftCard = { id: number; code: string; currency: string; value: number; balance: number; status: string; soldAt: string; recipientName: string | null;
@@ -371,6 +374,9 @@ export const api = {
   logWaste: (outletId: number, body: { ingredientId: number; quantity: number; reason: WasteReason; note?: string }) =>
     post<WasteEntry>(`/api/outlets/${outletId}/waste`, body),
   undoWaste: (outletId: number, id: number) => post<WasteEntry>(`/api/outlets/${outletId}/waste/${id}/undo`),
+  kitchenDeliveries: (outletId: number) => call<KitchenDeliveries>(`/api/outlets/${outletId}/kitchen-deliveries`),
+  receiveKitchen: (outletId: number, id: number, lines?: { lineId: number; receivedQuantity: number }[]) =>
+    post<KitchenDelivery>(`/api/outlets/${outletId}/kitchen-deliveries/${id}/receive`, { lines }),
   receive: (outletId: number, poId: number) => post<PurchaseOrder>(`/api/outlets/${outletId}/purchase-orders/${poId}/receive`),
   staff: (outletId: number) => call<Staff[]>(`/api/outlets/${outletId}/staff`),
   clock: (outletId: number, staffId: number, inOut: 'in' | 'out') => post<void>(`/api/outlets/${outletId}/staff/${staffId}/clock-${inOut}`),

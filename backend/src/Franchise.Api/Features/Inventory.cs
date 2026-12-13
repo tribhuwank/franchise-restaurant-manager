@@ -65,6 +65,9 @@ public static class Inventory
             if (po is null) return Results.NotFound();
             if (po.Status == PurchaseOrderStatus.Received) return Results.Conflict("Already received.");
             if (po.Status == PurchaseOrderStatus.Draft) return Results.Conflict("Approve the draft order first.");
+            // With a central kitchen in the country, its orders come in through the kitchen's delivery (batch, use-by and cost).
+            if (po.SupplierId is null && await db.Kitchens.AnyAsync(k => k.Active && db.Outlets.Any(o => o.Id == outletId && o.CountryCode == k.CountryCode)))
+                return Results.Conflict("This comes from the central kitchen. Receive it from the kitchen's delivery.");
             var stock = await db.StockLevels.FindAsync(outletId, po.IngredientId);
             stock!.Quantity += po.Quantity;
             po.Status = PurchaseOrderStatus.Received;

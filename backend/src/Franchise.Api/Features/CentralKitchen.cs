@@ -30,7 +30,8 @@ public record SendLine(int IngredientId, decimal Quantity, int? PurchaseOrderId 
 public record SendDelivery(int OutletId, List<SendLine> Lines, string? Note = null);
 public record ReceiveLine(int LineId, decimal ReceivedQuantity);
 public record ReceiveDelivery(List<ReceiveLine>? Lines = null);
-public record OutletKitchenDeliveriesDto(IReadOnlyList<KitchenDeliveryDto> Deliveries, IReadOnlyList<KitchenDeliveryLineDto> UseSoon);
+/// <param name="HasKitchen">A central kitchen serves this outlet's country, so its orders arrive as deliveries.</param>
+public record OutletKitchenDeliveriesDto(IReadOnlyList<KitchenDeliveryDto> Deliveries, IReadOnlyList<KitchenDeliveryLineDto> UseSoon, bool HasKitchen);
 
 /// <summary>
 /// Central kitchens: they buy raw ingredients, make prepared items (sauces, doughs, bases) in batches with a code and a use-by date,
@@ -310,7 +311,7 @@ public static class CentralKitchen
             // Kitchen-made goods received recently that reach their use-by date soon (or already have).
             var soon = deliveries.Where(d => d.Status == "Received" && d.ReceivedAt >= clock.GetUtcNow().AddDays(-30))
                 .SelectMany(d => d.Lines).Where(l => l.UseBy is { } u && u <= today.AddDays(SoonDays)).OrderBy(l => l.UseBy).ToList();
-            return Results.Ok(new OutletKitchenDeliveriesDto(deliveries, soon));
+            return Results.Ok(new OutletKitchenDeliveriesDto(deliveries, soon, await db.Kitchens.AnyAsync(k => k.Active && k.CountryCode == o.CountryCode)));
         });
 
         outlet.MapPost("/{id:int}/receive", async (int outletId, int id, ReceiveDelivery req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>

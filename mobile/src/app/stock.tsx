@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Btn, Screen } from '@/components/screen';
+import { KitchenDeliveriesPanel } from '@/components/kitchen-deliveries';
 import { ReorderPanel } from '@/components/reorder-panel';
 import { api, money, WASTE_REASONS, type PurchaseOrder, type Stock, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -26,6 +27,7 @@ export default function StockScreen() {
   const [ordering, setOrdering] = useState<Stock | null>(null);
   const [levels, setLevels] = useState<Stock | null>(null);
   const [changed, setChanged] = useState(0);
+  const [hasKitchen, setHasKitchen] = useState(false);
 
   const load = useCallback(() => {
     if (!outlet) return;
@@ -55,6 +57,7 @@ export default function StockScreen() {
         {low ? t('{n} items are at or below their reorder point.', { n: low }) : t('Everything is above its reorder point.')} {t('Stock goes down as orders go through the POS.')}
       </Text>
       <Btn label={t('Refresh')} onPress={() => { load(); setChanged(x => x + 1); }} />
+      <KitchenDeliveriesPanel outletId={outlet.id} changed={changed} onChange={load} onLoaded={d => setHasKitchen(d.hasKitchen)} />
       {manager && <ReorderPanel outletId={outlet.id} changed={changed} onChange={load} />}
 
       <View style={[s.box, { backgroundColor: c.soft }]}>
@@ -89,6 +92,8 @@ export default function StockScreen() {
             <View style={[s.top, { flexWrap: 'wrap' }]}>
               {manager && (x.drafted > 0 && !po
                 ? <Text style={{ color: c.mute, alignSelf: 'center' }}>{t('In a draft order')}</Text>
+                : po && po.supplierId === null && hasKitchen
+                ? <Text style={{ color: c.mute, alignSelf: 'center' }}>{t('On order from the central kitchen')}</Text>
                 : po
                 ? <Btn small label={t('Receive {n} {unit} from {from}', { n: qty(po.quantity), unit: x.unit, from: t(po.supplier) })}
                     onPress={() => api.receive(outlet.id, po.id).then(load).catch(e => Alert.alert(t('Not done'), err(e)))} />
