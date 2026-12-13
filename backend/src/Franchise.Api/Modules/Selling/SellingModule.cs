@@ -1,0 +1,49 @@
+using Franchise.Api.Domain;
+
+namespace Franchise.Api.Modules.Selling;
+
+/// <summary>Orders, payments, refunds, invoices, tables, bookings, delivery and riders, the customer website and catering.</summary>
+public static class SellingModule
+{
+    public static void AddServices(IServiceCollection s, IConfiguration config)
+    {
+        // Payments: wallets and UPI. Each gateway stays switched off until its keys are set.
+        s.AddSingleton(config.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions());
+        s.AddHttpClient<EsewaGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        s.AddHttpClient<KhaltiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        s.AddHttpClient<RazorpayUpiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        s.AddSingleton<FonepayGateway>();
+        s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
+        s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<KhaltiGateway>());
+        s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());
+        s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
+        s.AddScoped<PaymentService>();
+        s.AddScoped<RefundService>();
+        s.AddSingleton<PaymentWatcher>();
+        s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
+        s.AddHostedService<DispatchSweeper>();
+        s.AddHostedService<BookingSweeper>();
+    }
+
+    public static void Map(WebApplication app)
+    {
+        Orders.Map(app);
+        Receipts.Map(app);
+        PaymentEndpoints.Map(app);
+        Invoices.Map(app);
+        Refunds.Map(app);
+        Tables.Map(app);
+        Delivery.Map(app);
+        OwnDelivery.Map(app);
+        Shop.Map(app);
+        Dispatcher.Map(app);
+        Customers.Map(app);
+        RiderPay.Map(app);
+        KitchenLink.Map(app);
+        Catering.Map(app);
+        TableQr.Map(app);
+        Bookings.Map(app);
+        Refunds.MapWebhooks(app);
+        app.MapHub<KitchenHub>("/hubs/kitchen");
+    }
+}

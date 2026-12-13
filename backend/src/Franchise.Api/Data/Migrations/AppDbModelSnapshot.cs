@@ -65,7 +65,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "At");
 
-                    b.ToTable("AlertLogs");
+                    b.ToTable("AlertLogs", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.AppUser", b =>
@@ -134,7 +134,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.AuditEntry", b =>
@@ -196,7 +196,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("UserId", "Id");
 
-                    b.ToTable("AuditEntries");
+                    b.ToTable("AuditEntries", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Campaign", b =>
@@ -258,7 +258,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Campaigns");
+                    b.ToTable("Campaigns", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CampaignMessage", b =>
@@ -300,7 +300,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("CampaignId", "CustomerId")
                         .IsUnique();
 
-                    b.ToTable("CampaignMessages");
+                    b.ToTable("CampaignMessages", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CateringLine", b =>
@@ -333,7 +333,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("CateringOrderId");
 
-                    b.ToTable("CateringLine");
+                    b.ToTable("CateringLine", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CateringOrder", b =>
@@ -454,7 +454,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "EventDate");
 
-                    b.ToTable("CateringOrders");
+                    b.ToTable("CateringOrders", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CateringPayment", b =>
@@ -491,7 +491,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("CateringOrderId");
 
-                    b.ToTable("CateringPayments");
+                    b.ToTable("CateringPayments", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Complaint", b =>
@@ -604,7 +604,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("Complaints");
+                    b.ToTable("Complaints", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.ComplaintNote", b =>
@@ -643,7 +643,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("ComplaintId");
 
-                    b.ToTable("ComplaintNotes");
+                    b.ToTable("ComplaintNotes", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Customer", b =>
@@ -718,7 +718,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("CountryCode", "Phone")
                         .IsUnique();
 
-                    b.ToTable("Customers");
+                    b.ToTable("Customers", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CustomerAccount", b =>
@@ -762,7 +762,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("CountryCode", "Phone")
                         .IsUnique();
 
-                    b.ToTable("CustomerAccounts");
+                    b.ToTable("CustomerAccounts", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.CustomerSession", b =>
@@ -794,7 +794,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.ToTable("CustomerSessions");
+                    b.ToTable("CustomerSessions", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.DeliveryChannel", b =>
@@ -839,7 +839,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Channels");
+                    b.ToTable("Channels", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.DeliveryJob", b =>
@@ -961,7 +961,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "RiderId", "PayoutId");
 
-                    b.ToTable("DeliveryJobs");
+                    b.ToTable("DeliveryJobs", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.DeliveryZone", b =>
@@ -1013,7 +1013,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "Name")
                         .IsUnique();
 
-                    b.ToTable("DeliveryZones");
+                    b.ToTable("DeliveryZones", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.DiningTable", b =>
@@ -1064,7 +1064,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "Name")
                         .IsUnique();
 
-                    b.ToTable("Tables");
+                    b.ToTable("Tables", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Discount", b =>
@@ -1115,7 +1115,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Discounts");
+                    b.ToTable("Discounts", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Equipment", b =>
@@ -1183,7 +1183,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId");
 
-                    b.ToTable("Equipment");
+                    b.ToTable("Equipment", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.EquipmentJob", b =>
@@ -1257,7 +1257,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("EquipmentJobs");
+                    b.ToTable("EquipmentJobs", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.FranchiseAgreement", b =>
@@ -1294,7 +1294,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("OutletId");
 
-                    b.ToTable("Agreements");
+                    b.ToTable("Agreements", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.FranchiseLead", b =>
@@ -1421,7 +1421,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("Stage");
 
-                    b.ToTable("FranchiseLeads");
+                    b.ToTable("FranchiseLeads", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.FranchiseLeadEvent", b =>
@@ -1455,7 +1455,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("LeadId");
 
-                    b.ToTable("FranchiseLeadEvents");
+                    b.ToTable("FranchiseLeadEvents", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.GiftCard", b =>
@@ -1540,7 +1540,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("GiftCards");
+                    b.ToTable("GiftCards", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.GiftCardEntry", b =>
@@ -1592,7 +1592,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OrderId");
 
-                    b.ToTable("GiftCardEntries");
+                    b.ToTable("GiftCardEntries", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.GiftCardPurchase", b =>
@@ -1654,7 +1654,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OrderId")
                         .IsUnique();
 
-                    b.ToTable("GiftCardPurchases");
+                    b.ToTable("GiftCardPurchases", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Ingredient", b =>
@@ -1675,7 +1675,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Ingredients");
+                    b.ToTable("Ingredients", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Invoice", b =>
@@ -1788,7 +1788,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "FiscalYear", "Sequence")
                         .IsUnique();
 
-                    b.ToTable("Invoices");
+                    b.ToTable("Invoices", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.InvoiceSeries", b =>
@@ -1805,7 +1805,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("OutletId", "FiscalYear");
 
-                    b.ToTable("InvoiceSeries");
+                    b.ToTable("InvoiceSeries", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Journal", b =>
@@ -1857,7 +1857,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Date");
 
-                    b.ToTable("Journals");
+                    b.ToTable("Journals", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.JournalLine", b =>
@@ -1892,7 +1892,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("JournalId");
 
-                    b.ToTable("JournalLines");
+                    b.ToTable("JournalLines", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Kitchen", b =>
@@ -1928,7 +1928,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Kitchens");
+                    b.ToTable("Kitchens", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.KitchenBatch", b =>
@@ -1989,7 +1989,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("KitchenId", "IngredientId", "Status");
 
-                    b.ToTable("KitchenBatches");
+                    b.ToTable("KitchenBatches", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.KitchenDelivery", b =>
@@ -2038,7 +2038,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("KitchenDeliveries");
+                    b.ToTable("KitchenDeliveries", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.KitchenDeliveryLine", b =>
@@ -2088,7 +2088,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("KitchenDeliveryId");
 
-                    b.ToTable("KitchenDeliveryLine");
+                    b.ToTable("KitchenDeliveryLine", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.KitchenGoodsIn", b =>
@@ -2127,7 +2127,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("KitchenId");
 
-                    b.ToTable("KitchenGoodsIn");
+                    b.ToTable("KitchenGoodsIn", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.KitchenStock", b =>
@@ -2150,7 +2150,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("IngredientId");
 
-                    b.ToTable("KitchenStock");
+                    b.ToTable("KitchenStock", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.LedgerAccount", b =>
@@ -2187,7 +2187,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Accounts");
+                    b.ToTable("Accounts", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.LoyaltyEntry", b =>
@@ -2219,7 +2219,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("CustomerId");
 
-                    b.ToTable("LoyaltyEntries");
+                    b.ToTable("LoyaltyEntries", "growth");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.MenuItem", b =>
@@ -2272,7 +2272,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("MenuItems");
+                    b.ToTable("MenuItems", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.MenuPrice", b =>
@@ -2300,7 +2300,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("MenuItemId", "CountryCode")
                         .IsUnique();
 
-                    b.ToTable("MenuPrices");
+                    b.ToTable("MenuPrices", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OpsAction", b =>
@@ -2358,7 +2358,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("OpsActions");
+                    b.ToTable("OpsActions", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OpsRun", b =>
@@ -2417,7 +2417,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "TemplateId", "Date");
 
-                    b.ToTable("OpsRuns");
+                    b.ToTable("OpsRuns", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OpsTemplate", b =>
@@ -2454,7 +2454,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("OpsTemplates");
+                    b.ToTable("OpsTemplates", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Order", b =>
@@ -2623,7 +2623,7 @@ namespace Franchise.Api.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"ChannelOrderId\" IS NOT NULL");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OrderLine", b =>
@@ -2655,7 +2655,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OrderId");
 
-                    b.ToTable("OrderLines");
+                    b.ToTable("OrderLines", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OrderRating", b =>
@@ -2691,7 +2691,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "At");
 
-                    b.ToTable("OrderRatings");
+                    b.ToTable("OrderRatings", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Outlet", b =>
@@ -2805,7 +2805,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Outlets");
+                    b.ToTable("Outlets", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.OutletMenuExclusion", b =>
@@ -2818,7 +2818,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("OutletId", "MenuItemId");
 
-                    b.ToTable("MenuExclusions");
+                    b.ToTable("MenuExclusions", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PayLine", b =>
@@ -2919,7 +2919,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("PayRunId", "StaffId")
                         .IsUnique();
 
-                    b.ToTable("PayLines");
+                    b.ToTable("PayLines", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PayRun", b =>
@@ -2964,7 +2964,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "Month")
                         .IsUnique();
 
-                    b.ToTable("PayRuns");
+                    b.ToTable("PayRuns", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Payment", b =>
@@ -3032,7 +3032,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("PublicId")
                         .IsUnique();
 
-                    b.ToTable("Payments");
+                    b.ToTable("Payments", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PrepRecipe", b =>
@@ -3062,7 +3062,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("IngredientId")
                         .IsUnique();
 
-                    b.ToTable("PrepRecipes");
+                    b.ToTable("PrepRecipes", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PrepRecipeLine", b =>
@@ -3089,7 +3089,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("PrepRecipeId");
 
-                    b.ToTable("PrepRecipeLine");
+                    b.ToTable("PrepRecipeLine", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PurchaseOrder", b =>
@@ -3135,7 +3135,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("PurchaseOrders");
+                    b.ToTable("PurchaseOrders", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.PushDevice", b =>
@@ -3171,7 +3171,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("PushDevices");
+                    b.ToTable("PushDevices", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RecipeLine", b =>
@@ -3198,7 +3198,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("MenuItemId");
 
-                    b.ToTable("RecipeLines");
+                    b.ToTable("RecipeLines", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Refund", b =>
@@ -3283,7 +3283,7 @@ namespace Franchise.Api.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"CreditNoteNumber\" IS NOT NULL");
 
-                    b.ToTable("Refunds");
+                    b.ToTable("Refunds", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Reservation", b =>
@@ -3352,7 +3352,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "At");
 
-                    b.ToTable("Reservations");
+                    b.ToTable("Reservations", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderDuty", b =>
@@ -3376,7 +3376,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "OnDuty");
 
-                    b.ToTable("RiderDuties");
+                    b.ToTable("RiderDuties", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderPayout", b =>
@@ -3440,7 +3440,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "RiderId", "PaidAt");
 
-                    b.ToTable("RiderPayouts");
+                    b.ToTable("RiderPayouts", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RiderPosition", b =>
@@ -3470,7 +3470,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId");
 
-                    b.ToTable("RiderPositions");
+                    b.ToTable("RiderPositions", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RotaShift", b =>
@@ -3515,7 +3515,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("StaffId", "Date");
 
-                    b.ToTable("RotaShifts");
+                    b.ToTable("RotaShifts", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RoyaltyStatement", b =>
@@ -3599,7 +3599,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "Month")
                         .IsUnique();
 
-                    b.ToTable("RoyaltyStatements");
+                    b.ToTable("RoyaltyStatements", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.RtcProduct", b =>
@@ -3670,7 +3670,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("Sku")
                         .IsUnique();
 
-                    b.ToTable("RtcProducts");
+                    b.ToTable("RtcProducts", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.SavedAddress", b =>
@@ -3708,7 +3708,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("AccountId");
 
-                    b.ToTable("SavedAddresses");
+                    b.ToTable("SavedAddresses", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Setting", b =>
@@ -3734,7 +3734,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Key", "Scope");
 
-                    b.ToTable("Settings");
+                    b.ToTable("Settings", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Shift", b =>
@@ -3782,7 +3782,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("StaffId");
 
-                    b.ToTable("Shifts");
+                    b.ToTable("Shifts", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Staff", b =>
@@ -3825,7 +3825,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("UserId")
                         .IsUnique();
 
-                    b.ToTable("Staff");
+                    b.ToTable("Staff", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.StockLevel", b =>
@@ -3852,7 +3852,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("IngredientId");
 
-                    b.ToTable("StockLevels");
+                    b.ToTable("StockLevels", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Supplier", b =>
@@ -3896,7 +3896,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("CountryCode", "Name")
                         .IsUnique();
 
-                    b.ToTable("Suppliers");
+                    b.ToTable("Suppliers", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.SupplierPrice", b =>
@@ -3915,7 +3915,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("IngredientId");
 
-                    b.ToTable("SupplierPrices");
+                    b.ToTable("SupplierPrices", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.TableTab", b =>
@@ -3957,7 +3957,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("Tabs");
+                    b.ToTable("Tabs", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.TrainingCourse", b =>
@@ -4014,7 +4014,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("TrainingCourses");
+                    b.ToTable("TrainingCourses", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.TrainingResult", b =>
@@ -4053,7 +4053,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("UserId", "CourseId");
 
-                    b.ToTable("TrainingResults");
+                    b.ToTable("TrainingResults", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.WaitEntry", b =>
@@ -4112,7 +4112,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "Status");
 
-                    b.ToTable("WaitList");
+                    b.ToTable("WaitList", "selling");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.WalletEntry", b =>
@@ -4173,7 +4173,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OrderId");
 
-                    b.ToTable("WalletEntries");
+                    b.ToTable("WalletEntries", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.WasteEntry", b =>
@@ -4232,7 +4232,7 @@ namespace Franchise.Api.Data.Migrations
 
                     b.HasIndex("OutletId", "At");
 
-                    b.ToTable("Waste");
+                    b.ToTable("Waste", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.WebPushSubscription", b =>
@@ -4269,7 +4269,7 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OrderId", "Endpoint")
                         .IsUnique();
 
-                    b.ToTable("WebPushSubscriptions");
+                    b.ToTable("WebPushSubscriptions", "platform");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.AppUser", b =>

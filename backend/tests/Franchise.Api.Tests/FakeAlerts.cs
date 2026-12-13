@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Franchise.Api.Alerts;
 
 namespace Franchise.Api.Tests;
 

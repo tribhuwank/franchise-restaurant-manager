@@ -1,0 +1,10 @@
+{
+  "name": "@ng/people",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3105",
+    "build": "next build",
+    "start": "next start"
+  }
+}

@@ -1,11 +1,9 @@
+using Franchise.Api.Modules;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
-using Franchise.Api.Features;
-using Franchise.Api.Payments;
-using Franchise.Api.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -14,23 +12,17 @@ using Microsoft.IdentityModel.Tokens;
 // Once, for browser notifications: dotnet Franchise.Api.dll vapid-keys, then put the keys in Alerts:WebPush.
 if (args is ["vapid-keys", ..])
 {
-    var (pub, priv) = Franchise.Api.Alerts.VapidWebPushSender.NewKeys();
+    var (pub, priv) = VapidWebPushSender.NewKeys();
     Console.WriteLine($"Alerts__WebPush__PublicKey={pub}\nAlerts__WebPush__PrivateKey={priv}");
     return;
 }
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<Franchise.Api.Alerts.AlertQueue>();
-builder.Services.AddSingleton<Franchise.Api.Alerts.AlertInterceptor>();
+// Each module adds its own services (alerts, payments, background jobs). See Modules/Modules.cs.
+builder.AddModules();
 builder.Services.AddDbContext<AppDb>((sp, o) => o.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
-    .AddInterceptors(sp.GetRequiredService<Franchise.Api.Alerts.AlertInterceptor>()));
-// Alerts with free tools only: Expo push (staff phones), Web Push (customer browsers), SMS Gateway for Android (texts).
-builder.Services.AddHttpClient<Franchise.Api.Alerts.IPushSender, Franchise.Api.Alerts.ExpoPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<Franchise.Api.Alerts.IWebPushSender, Franchise.Api.Alerts.VapidWebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<Franchise.Api.Alerts.ISmsSender, Franchise.Api.Alerts.SmsGatewaySender>(c => c.Timeout = TimeSpan.FromSeconds(20));
-builder.Services.AddScoped<Franchise.Api.Alerts.AlertSender>();
-builder.Services.AddHostedService<Franchise.Api.Alerts.AlertWorker>();
+    .AddInterceptors(sp.GetRequiredService<AlertInterceptor>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -80,27 +72,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         },
     };
 });
-// Payments: wallets and UPI. Each gateway stays switched off until its keys are set.
-var paymentOptions = builder.Configuration.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions();
-builder.Services.AddSingleton(paymentOptions);
-builder.Services.AddHttpClient<EsewaGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<KhaltiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddHttpClient<RazorpayUpiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
-builder.Services.AddSingleton<FonepayGateway>();
-builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
-builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<KhaltiGateway>());
-builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());
-builder.Services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
-builder.Services.AddSingleton<Settings>();
-builder.Services.AddScoped<PaymentService>();
-builder.Services.AddScoped<RefundService>();
-builder.Services.AddSingleton<PaymentWatcher>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
-builder.Services.AddHostedService<DispatchSweeper>();
-builder.Services.AddHostedService<ReorderSweeper>();
-builder.Services.AddHostedService<BookingSweeper>();
-builder.Services.AddHostedService<AccountingSweeper>();
-builder.Services.AddHostedService<CampaignSweeper>();
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Access.HeadOfficePolicy, p => p.RequireRole(Roles.HeadOfficeRoles));
@@ -146,53 +117,7 @@ app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-AuthEndpoints.Map(app);
-Outlets.Map(app);
-Menu.Map(app);
-Orders.Map(app);
-Inventory.Map(app);
-People.Map(app);
-Reports.Map(app);
-SalesReport.Map(app);
-Rota.Map(app);
-Receipts.Map(app);
-PaymentEndpoints.Map(app);
-Invoices.Map(app);
-Refunds.Map(app);
-Tables.Map(app);
-Loyalty.Map(app);
-Royalties.Map(app);
-Audit.Map(app);
-Delivery.Map(app);
-Suppliers.Map(app);
-OwnDelivery.Map(app);
-Shop.Map(app);
-Dispatcher.Map(app);
-Customers.Map(app);
-RiderPay.Map(app);
-ArMenu.Map(app);
-AlertEndpoints.Map(app);
-KitchenLink.Map(app);
-PayrollEndpoints.Map(app);
-Costing.Map(app);
-Insights.Map(app);
-Ops.Map(app);
-Accounting.Map(app);
-GiftCards.Map(app);
-Campaigns.Map(app);
-Wallets.Map(app);
-CentralKitchen.Map(app);
-FranchiseSales.Map(app);
-Training.Map(app);
-EquipmentCare.Map(app);
-Catering.Map(app);
-ReadyToCook.Map(app);
-Complaints.Map(app);
-SettingsEndpoints.Map(app);
-TableQr.Map(app);
-Bookings.Map(app);
-Refunds.MapWebhooks(app);
-app.MapHub<KitchenHub>("/hubs/kitchen");
+app.MapModules();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
 {

@@ -2,7 +2,6 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Franchise.Api.Domain;
-using Franchise.Api.Payments;
 
 namespace Franchise.Api.Tests;
 

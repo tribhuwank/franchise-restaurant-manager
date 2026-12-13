@@ -11,7 +11,7 @@ This guide puts Nepali Grains on one free server and the staff app on Google Pla
 | App builds: Expo EAS free plan (a limited number of builds each month) | Free |
 | Google Play developer account | **USD 25, once.** This is the one paid step; there is no free way onto Play. |
 
-What runs on the server (`deploy/docker-compose.yml`): PostgreSQL, the API, the website (head office and customer pages), Caddy (HTTPS), and a backup job.
+What runs on the server (`deploy/docker-compose.yml`): PostgreSQL, the API, the web gateway (`web`: the seven head office area apps as plain files, about 20 MB of memory), the customer website (`shop`), Caddy (HTTPS), and a backup job.
 
 ---
 

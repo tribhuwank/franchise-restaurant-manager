@@ -15,6 +15,11 @@ export const LANGS: { code: Lang; label: string; english: string }[] = [
 
 /** Keys the app passes to t() through a variable (kitchen columns, order types, statuses, tax notes, payment methods). */
 export const DYNAMIC_KEYS = [
+  // Screen names and hints from lib/nav.ts (bottom bar and More).
+  'POS', 'Tables', 'Orders', 'Deliveries', 'Kitchen', 'Stock', 'Rota', 'Sales', 'Staff', 'Printer',
+  'Take counter, takeaway and delivery orders', 'Open tables, add rounds, split the bill', "Today's orders, refunds and receipts",
+  'Riders, delivery areas and cash', 'Tickets to cook, in the order they came', 'Counts, waste and reorders', 'Shifts, clock in and pay',
+  'How today is going against target', 'People, accounts and reset codes', 'Receipt printer and cash drawer',
   'New', 'Start', 'Preparing', 'Ready', 'Ready to serve', 'Served',
   'Dine in', 'Takeaway', 'Delivery',
   'new', 'preparing', 'ready', 'served', 'cancelled', 'waiting',
@@ -40,6 +45,21 @@ const T: Record<string, [string, string]> = {
   'Sales': ['बिक्री विवरण', 'बिक्री रिपोर्ट'],
   'Printer': ['प्रिन्टर', 'प्रिंटर'],
   'Staff': ['कर्मचारी', 'स्टाफ'],
+  'More': ['थप', 'और'],
+  'Take counter, takeaway and delivery orders': ['काउन्टर, टेकअवे र डेलिभरी अर्डर लिनुहोस्', 'काउंटर, टेकअवे और डिलीवरी ऑर्डर लें'],
+  'Open tables, add rounds, split the bill': ['टेबल खोल्नुहोस्, राउन्ड थप्नुहोस्, बिल बाँड्नुहोस्', 'टेबल खोलें, राउंड जोड़ें, बिल बाँटें'],
+  "Today's orders, refunds and receipts": ['आजका अर्डर, फिर्ता र रसिद', 'आज के ऑर्डर, रिफंड और रसीदें'],
+  'Riders, delivery areas and cash': ['राइडर, डेलिभरी क्षेत्र र नगद', 'राइडर, डिलीवरी क्षेत्र और नकद'],
+  'Tickets to cook, in the order they came': ['पकाउनुपर्ने टिकट, आएकै क्रममा', 'पकाने वाले टिकट, आने के क्रम में'],
+  'Counts, waste and reorders': ['गणना, खेर र फेरि अर्डर', 'गिनती, बर्बादी और दोबारा ऑर्डर'],
+  'Shifts, clock in and pay': ['सिफ्ट, हाजिरी र तलब', 'शिफ्ट, हाजिरी और वेतन'],
+  'How today is going against target': ['आज लक्ष्य अनुसार कस्तो चल्दैछ', 'आज लक्ष्य के मुकाबले कैसा चल रहा है'],
+  'People, accounts and reset codes': ['मानिस, खाता र रिसेट कोड', 'लोग, खाते और रीसेट कोड'],
+  'Receipt printer and cash drawer': ['रसिद प्रिन्टर र नगद दराज', 'रसीद प्रिंटर और कैश ड्रॉअर'],
+  'Search the menu': ['मेनु खोज्नुहोस्', 'मेनू खोजें'],
+  '{n} items': ['{n} वटा', '{n} आइटम'],
+  '1 item': ['१ वटा', '1 आइटम'],
+  'All': ['सबै', 'सभी'],
   'Password': ['पासवर्ड', 'पासवर्ड'],
   'Sign out': ['बाहिर निस्कनुहोस्', 'साइन आउट'],
   "Can't reach the server.": ['सर्भरसँग जोडिन सकिएन।', 'सर्वर से जुड़ नहीं पाए।'],
