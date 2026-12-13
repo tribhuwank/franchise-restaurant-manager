@@ -1,0 +1,108 @@
+# Nepali Grains on one server: database, API, website, HTTPS and nightly backups.
+# Set up:  cp .env.example .env  (fill it in), then  docker compose up -d --build
+# Full steps: deploy/DEPLOY.md
+name: nepaligrains
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: franchise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: franchise
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U franchise -d franchise"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Default: Host=db;Database=franchise;Username=franchise;Password=${POSTGRES_PASSWORD}
+      Database__MigrateAndSeedOnStartup: "true"
+      Database__SeedDemoUsers: "false"
+      # Caddy sits in front: trust its X-Forwarded-For so per-customer rate limits see the real address.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
+      Cors__Origins__0: https://${SHOP_DOMAIN}
+      Shop__PublicUrl: https://${SHOP_DOMAIN}
+      Payments__PublicBaseUrl: https://${API_DOMAIN}
+      Payments__Esewa__ProductCode: ${ESEWA_PRODUCT_CODE:-}
+      Payments__Esewa__SecretKey: ${ESEWA_SECRET_KEY:-}
+      Payments__Khalti__SecretKey: ${KHALTI_SECRET_KEY:-}
+      Payments__Fonepay__MerchantCode: ${FONEPAY_MERCHANT_CODE:-}
+      Payments__Fonepay__SecretKey: ${FONEPAY_SECRET_KEY:-}
+      Payments__Razorpay__KeyId: ${RAZORPAY_KEY_ID:-}
+      Payments__Razorpay__KeySecret: ${RAZORPAY_KEY_SECRET:-}
+      Payments__Razorpay__WebhookSecret: ${RAZORPAY_WEBHOOK_SECRET:-}
+      Alerts__WebPush__PublicKey: ${VAPID_PUBLIC_KEY:-}
+      Alerts__WebPush__PrivateKey: ${VAPID_PRIVATE_KEY:-}
+      Alerts__WebPush__Subject: ${VAPID_SUBJECT:-}
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+      TZ: UTC
+    volumes:
+      - uploads:/data/uploads
+
+  web:
+    build:
+      context: ../web
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    depends_on: [api]
+
+  # Free automatic HTTPS (Let's Encrypt) for both addresses.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api, web]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SHOP_DOMAIN: ${SHOP_DOMAIN:?set SHOP_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Nightly database dump and copy of uploads, kept 14 days (and 8 Sundays), optionally copied off the server.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "/scripts/backup-cron.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: franchise
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: franchise
+      TZ: ${BACKUP_TZ:-Asia/Kathmandu}
+      BACKUP_AT: ${BACKUP_AT:-30 2}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: s3
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${BACKUP_S3_PROVIDER:-Other}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_REGION: ${BACKUP_S3_REGION:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+      - uploads:/uploads:ro
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

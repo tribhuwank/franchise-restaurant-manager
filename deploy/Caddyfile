@@ -1,0 +1,10 @@
+{$SHOP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	# Kitchen screens use websockets (SignalR); Caddy passes them through.
+	reverse_proxy api:8080
+}

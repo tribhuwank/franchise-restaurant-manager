@@ -9,6 +9,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | `backend/` | REST API and live kitchen updates | ASP.NET Core on .NET 10 (LTS), EF Core, PostgreSQL, SignalR |
 | `mobile/` | Outlet app: POS, kitchen display, stock, staff | React Native with Expo (Expo Router), TypeScript |
 | `web/` | Head office: today's sales across outlets, central menu and prices | Next.js, TypeScript |
+| `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)** | Docker Compose, Caddy |
 
 ## Country rules built in
 
