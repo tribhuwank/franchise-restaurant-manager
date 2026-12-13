@@ -42,7 +42,7 @@ export function Login() {
       value={username} onChangeText={setUsername} textContentType="username" autoComplete="username" accessibilityLabel="Username" />
   );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <Image source={require('../../assets/images/logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nepali Grains" />
@@ -87,7 +87,7 @@ export function MustChangePassword() {
   const { user, signOut } = useSession();
   const { t } = useT();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>

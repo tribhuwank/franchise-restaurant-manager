@@ -88,7 +88,7 @@ const s = StyleSheet.create({
   head: { marginHorizontal: 10, marginTop: 6, marginBottom: 4, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, gap: 8 },
   title: { fontSize: 24, fontFamily: fonts.bold, flexShrink: 1 },
   who: { fontSize: 14, fontFamily: fonts.regular, marginLeft: 'auto', flexShrink: 1, textAlign: 'right' },
-  emblem: { width: 36, height: 36, borderRadius: 10 },
+  emblem: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#fff' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   toolRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   out: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
