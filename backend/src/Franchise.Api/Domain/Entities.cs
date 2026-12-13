@@ -201,6 +201,8 @@ public class CustomerAccount
     public required string Name { get; set; }
     public required string PasswordHash { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public int FailedLogins { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
     public List<SavedAddress> Addresses { get; set; } = [];
 }
 
@@ -583,6 +585,9 @@ public class AppUser
     public string? ResetCodeHash { get; set; }
     public DateTimeOffset? ResetCodeExpires { get; set; }
     public int ResetAttempts { get; set; }
+    /// <summary>Wrong passwords in a row; too many locks the account for a while.</summary>
+    public int FailedLogins { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
 }
 
 public enum PaymentStatus { Pending, Paid, Failed, Cancelled }

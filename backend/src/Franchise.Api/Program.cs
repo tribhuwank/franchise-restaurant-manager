@@ -42,6 +42,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 
 // Sign-in: username and password give a signed token that carries the user's role and outlet.
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+if (!builder.Environment.IsDevelopment() && jwt.Key.Contains("development-only", StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Jwt:Key is still the development key. Set a long random one (see deploy/DEPLOY.md).");
 builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<TokenIssuer>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
@@ -117,6 +119,15 @@ builder.Services.AddRateLimiter(o =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+// The API only returns JSON and files: tell browsers not to guess types, frame it or leak addresses.
+app.Use((http, next) =>
+{
+    var h = http.Response.Headers;
+    h.XContentTypeOptions = "nosniff";
+    h.XFrameOptions = "DENY";
+    h["Referrer-Policy"] = "no-referrer";
+    return next(http);
+});
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

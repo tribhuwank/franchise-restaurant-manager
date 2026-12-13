@@ -37,14 +37,29 @@ public static class AuthEndpoints
     {
         var auth = app.MapGroup("/api/auth").WithTags("Auth");
 
-        auth.MapPost("/login", async (LoginRequest req, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens) =>
+        auth.MapPost("/login", async (LoginRequest req, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens, TimeProvider clock) =>
         {
             var name = (req.Username ?? "").Trim().ToLowerInvariant();
             var user = await db.Users.SingleOrDefaultAsync(u => u.Username == name);
-            // Same answer for an unknown name, a wrong password or a disabled account.
-            if (user is null || !user.Active || string.IsNullOrEmpty(req.Password)
-                || hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
-                return Results.Problem("Wrong username or password.", statusCode: StatusCodes.Status401Unauthorized);
+            var now = clock.GetUtcNow();
+            var wrong = Results.Problem("Wrong username or password.", statusCode: StatusCodes.Status401Unauthorized);
+            if (user is null)
+            {
+                // Same answer, and about the same time, for an unknown name.
+                hasher.VerifyHashedPassword(new AppUser { Username = "", DisplayName = "", Role = "", PasswordHash = "" }, Passwords.DummyHash, req.Password ?? "");
+                return wrong;
+            }
+            if (user.LockedUntil > now)
+                return Results.Problem("Too many wrong passwords. Try again in 15 minutes, or ask your manager for a reset code.", statusCode: StatusCodes.Status429TooManyRequests);
+            if (!user.Active || string.IsNullOrEmpty(req.Password) || hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
+            {
+                int failed = user.FailedLogins; DateTimeOffset? until = user.LockedUntil;
+                Passwords.Failed(ref failed, ref until, now);
+                (user.FailedLogins, user.LockedUntil) = (failed, until);
+                await db.SaveChangesAsync();
+                return wrong;
+            }
+            if (user.FailedLogins > 0 || user.LockedUntil is not null) { user.FailedLogins = 0; user.LockedUntil = null; await db.SaveChangesAsync(); }
             var (token, expires) = tokens.Issue(user);
             return Results.Ok(new LoginResponse(token, expires, ToDto(user)));
         }).AllowAnonymous().RequireRateLimiting(LoginRateLimit);
@@ -183,6 +198,8 @@ public static class AuthEndpoints
         user.ResetCodeHash = null;
         user.ResetCodeExpires = null;
         user.ResetAttempts = 0;
+        user.FailedLogins = 0;
+        user.LockedUntil = null;
     }
 
     /// <summary>

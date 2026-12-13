@@ -1,9 +1,25 @@
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
 {$SHOP_DOMAIN} {
+	import security
 	encode zstd gzip
+	header {
+		# The website can be framed only by itself. Camera (AR menu) and location (checkout pin) only for this site.
+		X-Frame-Options SAMEORIGIN
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
+	}
 	reverse_proxy web:3000
 }
 
 {$API_DOMAIN} {
+	import security
 	encode zstd gzip
 	# Kitchen screens use websockets (SignalR); Caddy passes them through.
 	reverse_proxy api:8080

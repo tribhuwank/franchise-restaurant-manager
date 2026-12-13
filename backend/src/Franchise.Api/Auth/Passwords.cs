@@ -8,6 +8,20 @@ public static class Passwords
     public const int MaxLength = 128;
     public static readonly TimeSpan ResetCodeLife = TimeSpan.FromMinutes(30);
     public const int ResetCodeTries = 5;
+    /// <summary>Wrong passwords in a row before an account is locked, and for how long.</summary>
+    public const int MaxFailedLogins = 10;
+    public static readonly TimeSpan LockFor = TimeSpan.FromMinutes(15);
+    /// <summary>A hash to check against when the name is unknown, so a wrong name takes as long as a wrong password.</summary>
+    public static readonly string DummyHash = new Microsoft.AspNetCore.Identity.PasswordHasher<object>().HashPassword(new object(), "not-a-real-password-" + Guid.NewGuid());
+
+    /// <summary>Counts a wrong password; returns true when that locks the account.</summary>
+    public static bool Failed(ref int failed, ref DateTimeOffset? lockedUntil, DateTimeOffset now)
+    {
+        if (++failed < MaxFailedLogins) return false;
+        failed = 0;
+        lockedUntil = now + LockFor;
+        return true;
+    }
 
     // The worst offenders; length and the username check do the rest.
     static readonly HashSet<string> Common = new(StringComparer.OrdinalIgnoreCase)

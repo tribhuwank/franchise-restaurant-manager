@@ -92,9 +92,25 @@ public static class Customers
         {
             var phone = Countries.All.ContainsKey(req.CountryCode ?? "") ? Loyalty.NormalizePhone(req.CountryCode!, req.Phone) : null;
             var a = phone is null ? null : await db.CustomerAccounts.Include(x => x.Addresses).SingleOrDefaultAsync(x => x.CountryCode == req.CountryCode && x.Phone == phone);
-            if (a is null || hasher.VerifyHashedPassword(a, a.PasswordHash, req.Password ?? "") == PasswordVerificationResult.Failed)
-                return Results.Problem("That number and password don't match.", statusCode: StatusCodes.Status401Unauthorized);
-            return Results.Ok(await StartAsync(db, a, clock.GetUtcNow()));
+            var now = clock.GetUtcNow();
+            var wrong = Results.Problem("That number and password don't match.", statusCode: StatusCodes.Status401Unauthorized);
+            if (a is null)
+            {
+                hasher.VerifyHashedPassword(new CustomerAccount { CountryCode = "", Phone = "", Name = "", PasswordHash = "" }, Passwords.DummyHash, req.Password ?? "");
+                return wrong;
+            }
+            if (a.LockedUntil > now)
+                return Results.Problem("Too many wrong passwords. Try again in 15 minutes.", statusCode: StatusCodes.Status429TooManyRequests);
+            if (hasher.VerifyHashedPassword(a, a.PasswordHash, req.Password ?? "") == PasswordVerificationResult.Failed)
+            {
+                int failed = a.FailedLogins; DateTimeOffset? until = a.LockedUntil;
+                Passwords.Failed(ref failed, ref until, now);
+                (a.FailedLogins, a.LockedUntil) = (failed, until);
+                await db.SaveChangesAsync();
+                return wrong;
+            }
+            if (a.FailedLogins > 0 || a.LockedUntil is not null) { a.FailedLogins = 0; a.LockedUntil = null; }
+            return Results.Ok(await StartAsync(db, a, now));
         }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
 
         g.MapPost("/logout", async (HttpContext http, AppDb db) =>
