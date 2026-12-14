@@ -9,13 +9,15 @@ public record StockDto(int IngredientId, string Name, string Unit, decimal Quant
 /// <summary>SupplierId null orders from the central kitchen.</summary>
 public record CreatePurchaseOrder(int IngredientId, decimal? Quantity, int? SupplierId = null);
 public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt,
-    int? SupplierId, string Supplier, decimal? UnitPrice, decimal? Cost);
+    int? SupplierId, string Supplier, decimal? UnitPrice, decimal? Cost, decimal? ReceivedQuantity = null, string? InvoiceNumber = null);
+/// <summary>Goods received: what actually came in (defaults to what was ordered) and any remark.</summary>
+public record ReceivePo(decimal? Quantity, string? Note);
 
 public static class Inventory
 {
     static PurchaseOrderDto ToDto(PurchaseOrder p) =>
         new(p.Id, p.IngredientId, p.Ingredient?.Name ?? "", p.Quantity, p.Status.ToString(), p.OrderedAt, p.ReceivedAt,
-            p.SupplierId, p.Supplier?.Name ?? "Central kitchen", p.UnitPrice, p.UnitPrice is decimal u ? Math.Round(u * p.Quantity, 2) : null);
+            p.SupplierId, p.Supplier?.Name ?? "Central kitchen", p.UnitPrice, p.UnitPrice is decimal u ? Math.Round(u * p.Quantity, 2) : null, p.ReceivedQuantity, p.InvoiceNumber);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -53,13 +55,14 @@ public static class Inventory
                 if (supplier is null || price is null) return Results.BadRequest("That supplier doesn't sell this here.");
             }
             var po = new PurchaseOrder { OutletId = outletId, IngredientId = req.IngredientId, Ingredient = stock.Ingredient, Quantity = qty,
-                Status = PurchaseOrderStatus.Ordered, OrderedAt = clock.GetUtcNow(), Supplier = supplier, UnitPrice = price };
+                Status = PurchaseOrderStatus.Ordered, OrderedAt = clock.GetUtcNow(), Supplier = supplier, UnitPrice = price,
+                ExpectedAt = clock.GetUtcNow().AddDays(supplier?.LeadDays ?? 1) };
             db.PurchaseOrders.Add(po);
             await db.SaveChangesAsync();
             return Results.Created($"/api/outlets/{outletId}/purchase-orders/{po.Id}", ToDto(po));
         }).ForOutlet(Roles.Manager);
 
-        g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, AppDb db, TimeProvider clock) =>
+        g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, ReceivePo? req, AppDb db, TimeProvider clock) =>
         {
             var po = await db.PurchaseOrders.Include(p => p.Ingredient).Include(p => p.Supplier).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
             if (po is null) return Results.NotFound();
@@ -68,10 +71,14 @@ public static class Inventory
             // With a central kitchen in the country, its orders come in through the kitchen's delivery (batch, use-by and cost).
             if (po.SupplierId is null && await db.Kitchens.AnyAsync(k => k.Active && db.Outlets.Any(o => o.Id == outletId && o.CountryCode == k.CountryCode)))
                 return Results.Conflict("This comes from the central kitchen. Receive it from the kitchen's delivery.");
+            var got = req?.Quantity ?? po.Quantity;
+            if (got < 0 || got > po.Quantity * 10) return Results.ValidationProblem(new Dictionary<string, string[]> { ["quantity"] = ["Enter what came in."] });
             var stock = await db.StockLevels.FindAsync(outletId, po.IngredientId);
-            stock!.Quantity += po.Quantity;
+            stock!.Quantity += got;
             po.Status = PurchaseOrderStatus.Received;
             po.ReceivedAt = clock.GetUtcNow();
+            po.ReceivedQuantity = got;
+            po.ReceiveNote = string.IsNullOrWhiteSpace(req?.Note) ? null : req.Note.Trim()[..Math.Min(req.Note.Trim().Length, 200)];
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(po));
         }).ForOutlet(Roles.Manager);

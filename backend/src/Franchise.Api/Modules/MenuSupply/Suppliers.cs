@@ -72,8 +72,8 @@ public static class Suppliers
             (await db.Ingredients.OrderBy(i => i.Name).ToListAsync()).Select(i => new IngredientDto(i.Id, i.Name, i.Unit)));
         hq.MapGet("/suppliers", async (AppDb db) =>
             (await db.Suppliers.Include(s => s.Prices).ThenInclude(p => p.Ingredient).OrderBy(s => s.CountryCode).ThenBy(s => s.Name).ToListAsync()).Select(ToDto));
-        hq.MapPost("/suppliers", (SaveSupplier req, AppDb db) => SaveAsync(null, req, db));
-        hq.MapPut("/suppliers/{id:int}", (int id, SaveSupplier req, AppDb db) => SaveAsync(id, req, db));
+        hq.MapPost("/suppliers", (SaveSupplier req, AppDb db, TimeProvider clock) => SaveAsync(null, req, db, clock));
+        hq.MapPut("/suppliers/{id:int}", (int id, SaveSupplier req, AppDb db, TimeProvider clock) => SaveAsync(id, req, db, clock));
 
         var outlet = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Suppliers");
 
@@ -168,7 +168,7 @@ public static class Suppliers
         }).WithTags("Suppliers").RequireAuthorization();
     }
 
-    static async Task<IResult> SaveAsync(int? id, SaveSupplier req, AppDb db)
+    static async Task<IResult> SaveAsync(int? id, SaveSupplier req, AppDb db, TimeProvider clock)
     {
         var name = req.Name?.Trim() ?? "";
         if (name.Length is 0 or > 80) return Invalid("Give the supplier a name of up to 80 characters.");
@@ -193,7 +193,12 @@ public static class Suppliers
             // Update in place: the price rows are keyed by supplier and ingredient.
             var wanted = prices.ToDictionary(p => p.IngredientId, p => p.UnitPrice);
             db.SupplierPrices.RemoveRange(s.Prices.Where(p => !wanted.ContainsKey(p.IngredientId)).ToList());
-            foreach (var p in s.Prices.Where(p => wanted.ContainsKey(p.IngredientId))) p.UnitPrice = wanted[p.IngredientId];
+            foreach (var p in s.Prices.Where(p => wanted.ContainsKey(p.IngredientId) && wanted[p.IngredientId] != p.UnitPrice))
+            {
+                // Keep the history, so a sudden rise can be flagged on the dishes that use it.
+                db.PriceChanges.Add(new SupplierPriceChange { SupplierId = s.Id, IngredientId = p.IngredientId, OldPrice = p.UnitPrice, NewPrice = wanted[p.IngredientId], ChangedAt = clock.GetUtcNow() });
+                p.UnitPrice = wanted[p.IngredientId];
+            }
             prices = prices.Where(p => !s.Prices.Any(x => x.IngredientId == p.IngredientId)).ToList();
         }
         else

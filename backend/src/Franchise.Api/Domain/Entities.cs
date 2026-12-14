@@ -144,6 +144,27 @@ public class PurchaseOrder
     public Supplier? Supplier { get; set; }
     /// <summary>The supplier's price per unit when ordered, in the outlet's currency.</summary>
     public decimal? UnitPrice { get; set; }
+    /// <summary>When it should arrive: ordered plus the supplier's lead days. For the delivery on-time record.</summary>
+    public DateTimeOffset? ExpectedAt { get; set; }
+    /// <summary>Goods received note: what actually came in, and any remark (short, damaged).</summary>
+    public decimal? ReceivedQuantity { get; set; }
+    public string? ReceiveNote { get; set; }
+    /// <summary>The vendor's invoice for it, for three-way matching (order vs goods received vs invoice).</summary>
+    public string? InvoiceNumber { get; set; }
+    public decimal? InvoiceQuantity { get; set; }
+    public decimal? InvoiceUnitPrice { get; set; }
+    public DateTimeOffset? InvoicedAt { get; set; }
+}
+
+/// <summary>Every change to a supplier's price, so sudden rises can be flagged against dish costs.</summary>
+public class SupplierPriceChange
+{
+    public int Id { get; set; }
+    public int SupplierId { get; set; }
+    public int IngredientId { get; set; }
+    public decimal OldPrice { get; set; }
+    public decimal NewPrice { get; set; }
+    public DateTimeOffset ChangedAt { get; set; }
 }
 
 /// <summary>A vendor outlets in one country can order ingredients from, with its price list.</summary>

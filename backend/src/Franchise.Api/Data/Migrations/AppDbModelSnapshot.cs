@@ -3184,8 +3184,23 @@ namespace Franchise.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset?>("ExpectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("IngredientId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("InvoiceQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("InvoiceUnitPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset?>("InvoicedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("OrderedAt")
                         .HasColumnType("timestamp with time zone");
@@ -3197,8 +3212,14 @@ namespace Franchise.Api.Data.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
 
+                    b.Property<string>("ReceiveNote")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset?>("ReceivedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("ReceivedQuantity")
+                        .HasColumnType("numeric");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4000,6 +4021,34 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("IngredientId");
 
                     b.ToTable("SupplierPrices", "menu");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.SupplierPriceChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("IngredientId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("NewPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OldPrice")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PriceChanges", "menu");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.TableTab", b =>

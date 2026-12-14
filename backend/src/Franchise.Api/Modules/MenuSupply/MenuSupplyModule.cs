@@ -19,5 +19,6 @@ public static class MenuSupplyModule
         Costing.Map(app);
         CentralKitchen.Map(app);
         ReadyToCook.Map(app);
+        Procurement.Map(app);
     }
 }
