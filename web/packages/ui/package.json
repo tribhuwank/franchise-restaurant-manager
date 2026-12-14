@@ -7,6 +7,8 @@
   "exports": {
     "./globals.css": "./src/globals.css",
     "./api": "./src/api.ts",
+    "./brand": "./src/brand.ts",
+    "./brand-boot": "./src/brand-boot.tsx",
     "./areas": "./src/areas.ts",
     "./columns": "./src/columns.tsx",
     "./dish-3d": "./src/dish-3d.tsx",

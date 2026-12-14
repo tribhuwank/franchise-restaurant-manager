@@ -9,13 +9,14 @@ import { OutletProvider } from '@/lib/outlet';
 import { onPushTap } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useFonts, JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold } from '@expo-google-fonts/josefin-sans';
-import { fonts, shadow, useColors } from '@/lib/theme';
+import { fonts, shadow, useBrandLoader, useColors } from '@/lib/theme';
 import { Icon } from '@/components/icon';
 import { barFor, moreFor, SCREENS, type ScreenKey } from '@/lib/nav';
 
 export default function Layout() {
   // Josefin Sans is bundled with the app; screens use the system font for the moment it takes to load.
   useFonts({ JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold });
+  useBrandLoader();
   return (
     <LangProvider>
       <SessionProvider>
