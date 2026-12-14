@@ -132,6 +132,19 @@ public static class SalesReport
         return new SalesTotalsDto(gross, refunds, gross - refunds, tax, orders, orders == 0 ? 0 : Round((gross - refunds) / orders));
     }
 
+    /// <summary>Just each outlet's net sales (after refunds) and orders for a range of local dates, without the detail.</summary>
+    public static async Task<IReadOnlyList<SalesPeriodOutletDto>> OutletTotalsAsync(AppDb db, IReadOnlyList<Outlet> outlets, DateOnly from, DateOnly to)
+    {
+        var rows = new List<SalesPeriodOutletDto>();
+        foreach (var o in outlets)
+        {
+            var d = await LoadAsync(db, o, from, to, detail: false);
+            var net = d.Days.Sum(x => x.Gross) - d.Refunds.Sum(x => x.Amount);
+            rows.Add(new SalesPeriodOutletDto(o.Id, net, Inr(d.Country, net), d.Days.Sum(x => x.Orders)));
+        }
+        return rows;
+    }
+
     public static async Task<SalesReportDto> BuildAsync(AppDb db, IReadOnlyList<Outlet> outlets, DateOnly from, DateOnly to, SalesGroup groupBy)
     {
         var days = to.DayNumber - from.DayNumber + 1;
