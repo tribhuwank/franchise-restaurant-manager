@@ -2,18 +2,22 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { call, session, type Session, type User } from "./api";
 
-const HEAD_OFFICE = ["Owner", "HeadOffice"];
-/** Outlet managers may sign in too, and only see their own outlet's dashboard. */
-const WEB_ROLES = [...HEAD_OFFICE, "Manager"];
+/** Which site this sign-in is for. Head office and outlet managers each have their own site, sign-in and saved session. */
+export type Audience = "hq" | "outlet";
+const ROLES: Record<Audience, string[]> = { hq: ["Owner", "HeadOffice"], outlet: ["Manager"] };
+const WRONG_SITE: Record<Audience, string> = {
+  hq: "Outlet managers have their own site: sign in at /outlet.",
+  outlet: "This site is for outlet managers. Head office signs in on the head office site.",
+};
 
 type Account = { user: User; signOut: () => void; changePassword: () => void; note: string | null };
 const AccountContext = createContext<Account | null>(null);
-/** The signed-in head office user, for the page shell. */
+/** The signed-in user, for the page shell. */
 export const useAccount = () => useContext(AccountContext);
 type Mode = "signin" | "reset" | "change";
 
-/** Shows the sign-in form until a head office user or outlet manager signs in, and makes them replace a password someone else set. */
-export function Gate({ children }: { children: ReactNode }) {
+/** Shows the sign-in form until someone allowed on this site signs in, and makes them replace a password someone else set. */
+export function Gate({ children, audience = "hq" }: { children: ReactNode; audience?: Audience }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("signin");
   const [username, setUsername] = useState("");
@@ -33,7 +37,11 @@ export function Gate({ children }: { children: ReactNode }) {
   }, []);
 
   function adopt(res: Session) {
-    if (!WEB_ROLES.includes(res.user.role)) { setError("This site is for head office and outlet managers. Outlet staff use the mobile app."); return; }
+    if (!ROLES[audience].includes(res.user.role)) {
+      const other = audience === "hq" ? ROLES.outlet : ROLES.hq;
+      setError(other.includes(res.user.role) ? WRONG_SITE[audience] : "Outlet staff use the mobile app.");
+      return;
+    }
     session.set(res);
     setUser(res.user);
     setPassword(""); setNext(""); setAgain(""); setCode("");
@@ -58,9 +66,9 @@ export function Gate({ children }: { children: ReactNode }) {
   if (user === undefined) return null;
   if (!user && mode === "reset") {
     return (
-      <form className="login" onSubmit={e => run(e, async () => { same(); adopt(await post("/api/auth/reset", { username, code, newPassword: next })); })}>
+      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => { same(); adopt(await post("/api/auth/reset", { username, code, newPassword: next })); })}>
         <h1>Reset password</h1>
-        <p className="sub">Ask the owner or another head office user for a reset code. It works once, for 30 minutes.</p>
+        <p className="sub">{audience === "outlet" ? "Ask head office for a reset code." : "Ask the owner or another head office user for a reset code."} It works once, for 30 minutes.</p>
         <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         <label>Reset code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required /></label>
         {newFields}
@@ -72,8 +80,11 @@ export function Gate({ children }: { children: ReactNode }) {
   }
   if (!user) {
     return (
-      <form className="login" onSubmit={e => run(e, async () => adopt(await post("/api/auth/login", { username, password })))}>
-        <h1>Sign in</h1>
+      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => adopt(await post("/api/auth/login", { username, password })))}>
+        {audience === "outlet" ? <>
+          <h1>Outlet sign in</h1>
+          <p className="sub">For outlet managers: your outlet&apos;s sales, staff, payroll and accounts.</p>
+        </> : <h1>Sign in</h1>}
         <label>Username<input id="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         <label>Password<input id="password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
         {error && <p className="err">{error}</p>}
@@ -84,7 +95,7 @@ export function Gate({ children }: { children: ReactNode }) {
   }
   if (user.mustChangePassword || mode === "change") {
     return (
-      <form className="login" onSubmit={e => run(e, async () => {
+      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => {
         same();
         adopt(await post("/api/auth/password", { currentPassword: password, newPassword: next }));
         setNote("Password changed. Other devices signed in as you have been signed out.");

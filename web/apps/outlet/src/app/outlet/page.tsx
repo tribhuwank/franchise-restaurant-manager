@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { call, SignedOut } from "@ng/ui/api";
-import { useAccount } from "@ng/ui/gate";
 import { Icon } from "@ng/ui/icon";
-import { useOutlets } from "@ng/ui/outlets";
+import { OutletPicker, useOutletScope } from "@ng/ui/outlet-scope";
 
 type Period = "Week" | "Month" | "Days30";
 type Day = { day: string; orders: number; net: number };
@@ -63,18 +62,13 @@ function Delta({ value, children }: { value: number | null; children?: ReactNode
  * head office can pick any outlet. Money is in the outlet's own currency.
  */
 export default function OutletDashboard() {
-  const account = useAccount();
-  const own = account?.user.role === "Manager" ? account.user.outletId : null;
-  const { outlets } = useOutlets();
-  // Head office: the outlet in the address (?outlet=3), else the first one.
-  const [picked, setPicked] = useState<number | null>(() =>
-    typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("outlet")) || null);
+  const scope = useOutletScope();
+  const { outletId } = scope;
   const [period, setPeriod] = useState<Period>("Days30");
   const [d, setD] = useState<Dash | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
-  const outletId = own ?? picked ?? outlets?.[0]?.id ?? null;
 
   useEffect(() => {
     const t = setInterval(() => setTick(n => n + 1), 60_000);
@@ -90,12 +84,7 @@ export default function OutletDashboard() {
     return () => { live = false; };
   }, [outletId, period, tick]);
 
-  function pick(id: number) {
-    setPicked(id); setD(null);
-    window.history.replaceState(null, "", `?outlet=${id}`);
-  }
-
-  if (account?.user.role === "Manager" && !own) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
+  if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
   if (error) return <p className="err" role="alert">Can&apos;t load the outlet dashboard: {error}</p>;
   if (!d) return <p className="sub">Loading…</p>;
 
@@ -110,13 +99,7 @@ export default function OutletDashboard() {
     <div className="dash fo od">
       <div className="dash-head">
         <div>
-          {own ? <h1>{d.outlet}</h1> : (
-            <label className="od-pick"><span className="sr-only">Outlet</span>
-              <select value={outletId ?? ""} onChange={e => pick(Number(e.target.value))}>
-                {(outlets ?? []).map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}
-              </select>
-            </label>
-          )}
+          <OutletPicker scope={scope} title={scope.manager ? d.outlet : undefined} />
           <p className="fo-headline">
             {d.city}, {d.countryCode === "NP" ? "Nepal" : "India"}{d.royalty.franchisee && <> <i>·</i> {d.royalty.franchisee}</>} <i>·</i> {new Date(d.date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
           </p>

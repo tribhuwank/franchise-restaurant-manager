@@ -11,10 +11,13 @@ test("requests go to the right app", () => {
   assert.equal(zoneFor("/order/1"), null);
   assert.equal(zoneFor("/track/AB12"), null);
   assert.equal(zoneFor("/areasx"), null);
+  assert.equal(zoneFor("/outlet")?.key, "outlet");
+  assert.equal(zoneFor("/outlet/payroll")?.key, "outlet");
+  assert.equal(zoneFor("/outlets")?.key, "admin");
 });
 
 test("the gateway config names every area and falls back to the shop", () => {
   const c = gatewayCaddyfile();
-  for (const z of ["home", "sell", "menu", "money", "people", "growth", "admin"]) assert.match(c, new RegExp(`/srv/${z}`));
+  for (const z of ["home", "sell", "menu", "money", "people", "growth", "admin", "outlet"]) assert.match(c, new RegExp(`/srv/${z}`));
   assert.match(c, /reverse_proxy \{\$SHOP_UPSTREAM:shop:3000\}/);
 });
