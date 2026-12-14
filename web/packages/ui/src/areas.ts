@@ -7,6 +7,7 @@ export const AREAS: Area[] = [
   { key: "home", label: "Dashboard", icon: "LayoutDashboard", home: "/", pages: [
     { href: "/", label: "Today", icon: "LayoutDashboard" },
     { href: "/insights", label: "Owner dashboard", icon: "LineChart" },
+    { href: "/outlet", label: "Outlet dashboard", icon: "Store" },
     { href: "/franchise", label: "Franchise operations", icon: "Building2" },
   ] },
   { key: "sell", label: "Sell", icon: "ShoppingBag", home: "/sales", pages: [
