@@ -20,7 +20,7 @@ export const OUTLET_GROUPS: { title: string; pages: Page[] }[] = [
   ] },
   { title: "Selling", pages: [
     { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "pos till new order sell" },
-    { href: "/outlet/crm", label: "Front of house", icon: "Sparkles", keywords: "culina crm guests floor allergies waitlist concierge vip" },
+    { href: "/outlet/crm", label: "Guests & floor", icon: "Sparkles", keywords: "front of house crm guests floor allergies waitlist concierge vip" },
     { href: "/outlet/pos", label: "Bills & cash", icon: "Receipt", keywords: "pos bills refunds voids till drawer cash up" },
     { href: "/outlet/tables", label: "Tables & bookings", icon: "Armchair", keywords: "floor reservations waitlist qr" },
     { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders delivery" },
