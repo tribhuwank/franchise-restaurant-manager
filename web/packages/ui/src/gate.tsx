@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { call, session, type Session, type User } from "./api";
 
 const HEAD_OFFICE = ["Owner", "HeadOffice"];
+/** Outlet managers may sign in too, and only see their own outlet's dashboard. */
+const WEB_ROLES = [...HEAD_OFFICE, "Manager"];
 
 type Account = { user: User; signOut: () => void; changePassword: () => void; note: string | null };
 const AccountContext = createContext<Account | null>(null);
@@ -10,7 +12,7 @@ const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext);
 type Mode = "signin" | "reset" | "change";
 
-/** Shows the sign-in form until a head office user signs in, and makes them replace a password someone else set. */
+/** Shows the sign-in form until a head office user or outlet manager signs in, and makes them replace a password someone else set. */
 export function Gate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("signin");
@@ -31,7 +33,7 @@ export function Gate({ children }: { children: ReactNode }) {
   }, []);
 
   function adopt(res: Session) {
-    if (!HEAD_OFFICE.includes(res.user.role)) { setError("This site is for head office. Outlet staff use the mobile app."); return; }
+    if (!WEB_ROLES.includes(res.user.role)) { setError("This site is for head office and outlet managers. Outlet staff use the mobile app."); return; }
     session.set(res);
     setUser(res.user);
     setPassword(""); setNext(""); setAgain(""); setCode("");
