@@ -87,6 +87,13 @@ export type Complaint = { id: number; code: string; outletId: number; orderNumbe
   details: string; urgent: boolean; status: string; assignedTo: string | null; createdAt: string; dueAt: string; overdue: boolean; hoursOpen: number;
   resolution: string | null; remedy: string | null; remedyAmount: number | null; currency: string; satisfied: boolean | null; reopened: number; notes: ComplaintNote[] };
 export type OutletComplaints = { open: Complaint[]; recent: Complaint[]; overdue: number; categories: string[]; remedies: string[]; maxGoodwill: number; currency: string };
+export type SwapRow = { id: number; rotaShiftId: number; date: string; start: string; end: string; hours: number; role: string; from: string; takenBy: string | null;
+  status: string; note: string | null; mine: boolean; canTake: boolean };
+export type MyShift = { id: number; date: string; start: string; end: string; hours: number; swapId: number | null; swapStatus: string | null };
+export type MySwaps = { staffId: number | null; name: string | null; shifts: MyShift[]; open: SwapRow[]; mine: SwapRow[] };
+export type TempUnit = { id: number; name: string; kind: string; minC: number; maxC: number; device: boolean; active: boolean;
+  last: { at: string; celsius: number; outOfRange: boolean } | null; status: string; checksToday: number };
+export type OutletTemps = { sensors: TempUnit[]; inAlarm: number; due: number; logEveryHours: number };
 export type OutletEquipment = { items: EquipmentItem[]; open: EquipmentJob[]; recent: EquipmentJob[]; broken: number; serviceDue: number; spendThisMonth: number; currency: string };
 export type CateringPrep = { events: { id: number; customerName: string; eventDate: string; eventTime: string | null; guests: number; delivery: boolean;
   lines: { menuItemId: number; name: string; quantity: number }[] }[]; ingredients: { ingredientId: number; name: string; unit: string; quantity: number }[] };
@@ -419,6 +426,13 @@ export const api = {
     post(`/api/outlets/${outletId}/equipment/jobs/${jobId}/fix`, body),
   logService: (outletId: number, id: number, body: { note: string | null; vendor: string | null; cost: number | null; paidWith: string | null }) =>
     post(`/api/outlets/${outletId}/equipment/${id}/service`, body),
+  mySwaps: () => call<MySwaps>('/api/me/swaps'),
+  offerShift: (rotaShiftId: number, note: string | null) => post('/api/me/swaps', { rotaShiftId, note }),
+  takeShift: (id: number) => post(`/api/me/swaps/${id}/take`),
+  withdrawSwap: (id: number) => post(`/api/me/swaps/${id}/withdraw`),
+  temps: (outletId: number) => call<OutletTemps>(`/api/outlets/${outletId}/temps`),
+  logTemp: (outletId: number, sensorId: number, celsius: number, note: string | null) =>
+    post<{ outOfRange: boolean }>(`/api/outlets/${outletId}/temps/readings`, { sensorId, celsius, note }),
   myTraining: () => call<MyCourse[]>('/api/me/training'),
   course: (id: number) => call<CourseToTake>(`/api/me/training/${id}`),
   submitQuiz: (id: number, answers: number[]) => post<QuizResult>(`/api/me/training/${id}/submit`, { answers }),

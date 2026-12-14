@@ -1417,6 +1417,8 @@ public class Equipment
     public EquipmentStatus Status { get; set; }
     public string? Notes { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>The secret in the QR sticker on the machine. Scanning it opens a page that reports a breakdown.</summary>
+    public string? QrToken { get; set; }
 }
 
 /// <summary>A breakdown reported by staff, or a routine service, and what it cost to put right.</summary>
@@ -1650,4 +1652,54 @@ public class NoticeRead
     public int NoticeId { get; set; }
     public int UserId { get; set; }
     public DateTimeOffset ReadAt { get; set; }
+}
+
+
+public enum SwapStatus { Open, Taken, Approved, Declined, Withdrawn }
+
+/// <summary>A staff member offering a published shift to a colleague. The manager approves before the rota changes.</summary>
+public class ShiftSwap
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int RotaShiftId { get; set; }
+    public int FromStaffId { get; set; }
+    public int? TakenByStaffId { get; set; }
+    public SwapStatus Status { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public int? DecidedByUserId { get; set; }
+}
+
+/// <summary>A fridge, freezer or hot-holding unit whose temperature is watched, by a sensor that posts readings or by hand.</summary>
+public class TempSensor
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Fridge, Freezer, WalkIn or HotHold.</summary>
+    public required string Kind { get; set; }
+    public decimal MinC { get; set; }
+    public decimal MaxC { get; set; }
+    /// <summary>SHA-256 of the device key a sensor sends in X-Device-Key. Null when it is only logged by hand.</summary>
+    public string? DeviceKeyHash { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTimeOffset? LastAlarmAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class TempReading
+{
+    public long Id { get; set; }
+    public int SensorId { get; set; }
+    public int OutletId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public decimal Celsius { get; set; }
+    /// <summary>"device" or "manual".</summary>
+    public required string Source { get; set; }
+    public int? UserId { get; set; }
+    /// <summary>What was done about it, required when a manual reading is out of range.</summary>
+    public string? Note { get; set; }
+    public bool OutOfRange { get; set; }
 }

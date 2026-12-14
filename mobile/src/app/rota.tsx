@@ -6,6 +6,8 @@ import { OpsCard } from '@/components/ops-card';
 import { TrainingCard } from '@/components/training-card';
 import { EquipmentCard } from '@/components/equipment-card';
 import { ComplaintsCard } from '@/components/complaints-card';
+import { SwapCard } from '@/components/swap-card';
+import { TempCard } from '@/components/temp-card';
 import { api, money, type Rota, type RotaShift } from '@/lib/api';
 import { dateLocale, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
@@ -54,6 +56,8 @@ export default function RotaScreen() {
     <Screen title={t('Rota')} scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         <ClockCard />
+        <SwapCard />
+        <TempCard />
         <ComplaintsCard />
         <OpsCard />
         <TrainingCard />

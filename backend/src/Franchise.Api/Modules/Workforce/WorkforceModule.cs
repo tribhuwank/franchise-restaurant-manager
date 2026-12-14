@@ -17,5 +17,7 @@ public static class WorkforceModule
         Ops.Map(app);
         Training.Map(app);
         EquipmentCare.Map(app);
+        ShiftSwaps.Map(app);
+        FoodSafety.Map(app);
     }
 }

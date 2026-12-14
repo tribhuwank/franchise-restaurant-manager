@@ -52,6 +52,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TrainingResult> TrainingResults => Set<TrainingResult>();
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<EquipmentJob> EquipmentJobs => Set<EquipmentJob>();
+    public DbSet<ShiftSwap> ShiftSwaps => Set<ShiftSwap>();
+    public DbSet<TempSensor> TempSensors => Set<TempSensor>();
+    public DbSet<TempReading> TempReadings => Set<TempReading>();
     public DbSet<CateringOrder> CateringOrders => Set<CateringOrder>();
     public DbSet<CateringPayment> CateringPayments => Set<CateringPayment>();
     public DbSet<RtcProduct> RtcProducts => Set<RtcProduct>();
@@ -556,7 +559,36 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.ServiceContact).HasMaxLength(120);
             e.Property(x => x.Notes).HasMaxLength(500);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.QrToken).HasMaxLength(40);
             e.HasIndex(x => x.OutletId);
+            e.HasIndex(x => x.QrToken).IsUnique();
+        });
+        b.Entity<ShiftSwap>(e =>
+        {
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => new { x.OutletId, x.Status });
+            e.HasIndex(x => x.RotaShiftId);
+            e.HasOne<RotaShift>().WithMany().HasForeignKey(x => x.RotaShiftId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<TempSensor>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60);
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.MinC).HasPrecision(5, 1);
+            e.Property(x => x.MaxC).HasPrecision(5, 1);
+            e.Property(x => x.DeviceKeyHash).HasMaxLength(64);
+            e.HasIndex(x => x.OutletId);
+            e.HasIndex(x => x.DeviceKeyHash).IsUnique();
+        });
+        b.Entity<TempReading>(e =>
+        {
+            e.Property(x => x.Celsius).HasPrecision(5, 1);
+            e.Property(x => x.Source).HasMaxLength(6);
+            e.Property(x => x.Note).HasMaxLength(300);
+            e.HasIndex(x => new { x.SensorId, x.At });
+            e.HasIndex(x => new { x.OutletId, x.At });
+            e.HasOne<TempSensor>().WithMany().HasForeignKey(x => x.SensorId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<EquipmentJob>(e =>
         {
