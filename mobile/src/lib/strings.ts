@@ -858,6 +858,23 @@ const T: Record<string, [string, string]> = {
   'Smallest order ({currency})': ['सबैभन्दा सानो अर्डर ({currency})', 'सबसे छोटा ऑर्डर ({currency})'],
   'Promised minutes': ['वाचा गरिएको मिनेट', 'वादा किए गए मिनट'],
   'In use': ['प्रयोगमा', 'चालू'],
+  'Shift swaps': ['सिफ्ट साटासाट', 'शिफ्ट अदला-बदली'],
+  'No published shifts in the next 3 weeks.': ['आउँदो ३ हप्तामा प्रकाशित सिफ्ट छैन।', 'अगले 3 हफ़्तों में कोई प्रकाशित शिफ्ट नहीं।'],
+  'Withdraw': ['फिर्ता लिनुहोस्', 'वापस लें'],
+  'Waiting for manager': ['म्यानेजरको स्वीकृति कुर्दै', 'मैनेजर की मंज़ूरी का इंतज़ार'],
+  'Offer this shift?': ['यो सिफ्ट अरूलाई दिने?', 'यह शिफ्ट किसी और को दें?'],
+  'Your manager approves before the rota changes.': ['रोटा बदल्नु अघि म्यानेजरले स्वीकृत गर्नुहुन्छ।', 'रोटा बदलने से पहले मैनेजर मंज़ूरी देंगे।'],
+  'You took the shift of {name} on {day}. Waiting for manager.': ['तपाईंले {day} को {name} को सिफ्ट लिनुभयो। म्यानेजरको स्वीकृति कुर्दै।', 'आपने {day} को {name} की शिफ्ट ली। मैनेजर की मंज़ूरी का इंतज़ार।'],
+  'Shifts colleagues offered': ['सहकर्मीले दिएका सिफ्ट', 'साथियों की ऑफ़र की गई शिफ्ट'],
+  'Take': ['लिनुहोस्', 'लें'],
+  'Safe': ['सुरक्षित', 'सुरक्षित'],
+  'Out of range': ['सीमाबाहिर', 'सीमा से बाहर'],
+  'Check due': ['जाँच गर्नुपर्ने', 'जाँच बाकी'],
+  'Fridge temperatures': ['फ्रिजको तापक्रम', 'फ्रिज का तापमान'],
+  'Log temp': ['तापक्रम लेख्नुहोस्', 'तापमान लिखें'],
+  'Probe reading in °C': ['प्रोबको रिडिङ °C मा', 'प्रोब रीडिंग °C में'],
+  'Out of range. Say what you did: moved food, threw it away, called for repair.': ['सीमाबाहिर छ। के गर्नुभयो लेख्नुहोस्: खाना सार्नुभयो, फाल्नुभयो, मर्मत बोलाउनुभयो।', 'सीमा से बाहर है। बताएँ आपने क्या किया: खाना हटाया, फेंका, मरम्मत बुलाई।'],
+  'What did you do about it?': ['यसबारे के गर्नुभयो?', 'इसके बारे में क्या किया?'],
 };
 
 const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = {

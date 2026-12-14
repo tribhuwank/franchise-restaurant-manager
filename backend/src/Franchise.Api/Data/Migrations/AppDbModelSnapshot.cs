@@ -1172,6 +1172,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("OutletId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("QrToken")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("SerialNumber")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -1194,6 +1198,9 @@ namespace Franchise.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OutletId");
+
+                    b.HasIndex("QrToken")
+                        .IsUnique();
 
                     b.ToTable("Equipment", "workforce");
                 });
@@ -3890,6 +3897,53 @@ namespace Franchise.Api.Data.Migrations
                     b.ToTable("Shifts", "workforce");
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.ShiftSwap", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FromStaffId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RotaShiftId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("TakenByStaffId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RotaShiftId");
+
+                    b.HasIndex("OutletId", "Status");
+
+                    b.ToTable("ShiftSwaps", "workforce");
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.Staff", b =>
                 {
                     b.Property<int>("Id")
@@ -4097,6 +4151,103 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("OutletId", "Status");
 
                     b.ToTable("Tabs", "selling");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.TempReading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Celsius")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("OutOfRange")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SensorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutletId", "At");
+
+                    b.HasIndex("SensorId", "At");
+
+                    b.ToTable("TempReadings", "workforce");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.TempSensor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeviceKeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("LastAlarmAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MaxC")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)");
+
+                    b.Property<decimal>("MinC")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("numeric(5,1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceKeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("OutletId");
+
+                    b.ToTable("TempSensors", "workforce");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.TillMovement", b =>
@@ -4925,6 +5076,15 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.ShiftSwap", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.RotaShift", null)
+                        .WithMany()
+                        .HasForeignKey("RotaShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.Staff", b =>
                 {
                     b.HasOne("Franchise.Api.Domain.Outlet", null)
@@ -4973,6 +5133,15 @@ namespace Franchise.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("TableId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.TempReading", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.TempSensor", null)
+                        .WithMany()
+                        .HasForeignKey("SensorId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

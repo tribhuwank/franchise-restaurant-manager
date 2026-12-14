@@ -19,6 +19,9 @@ public record EquipmentJobDto(int Id, int EquipmentId, string Equipment, int Out
     string Currency, int HoursDown);
 public record OutletEquipment(IReadOnlyList<EquipmentDto> Items, IReadOnlyList<EquipmentJobDto> Open, IReadOnlyList<EquipmentJobDto> Recent, int Broken,
     int ServiceDue, decimal SpendThisMonth, string Currency);
+public record QrReport(string Description, bool Urgent, string? Name);
+public record QrEquipment(string Name, string Kind, string Outlet, string Status, string? OpenProblem, DateTimeOffset? ReportedAt, DateOnly? NextServiceDue);
+public record EquipmentQr(int Id, string Token);
 public record EquipmentOutletRow(int OutletId, string Outlet, int Items, int Broken, int ServiceDue, int OpenJobs, decimal SpendThisMonth, string Currency);
 public record EquipmentOverview(IReadOnlyList<EquipmentOutletRow> Outlets, IReadOnlyList<EquipmentJobDto> Open, IReadOnlyList<EquipmentDto> Due,
     decimal SpendThisMonthInr, int Broken);
@@ -160,7 +163,7 @@ public static class EquipmentCare
             return Results.NoContent();
         });
 
-        g.MapPost("/{id:int}/report", async (int outletId, int id, ReportProblem req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapPost("/{id:int}/report", async (int outletId, int id, ReportProblem req, AppDb db, ClaimsPrincipal user, TimeProvider clock, Platform.AlertSender alerts) =>
         {
             var e = await db.Equipment.SingleOrDefaultAsync(x => x.Id == id && x.OutletId == outletId);
             if (e is null || e.Status == EquipmentStatus.Retired) return Results.NotFound();
@@ -174,7 +177,58 @@ public static class EquipmentCare
             db.EquipmentJobs.Add(job);
             e.Status = EquipmentStatus.Broken;
             await db.SaveChangesAsync();
+            if (req.Urgent) await alerts.ManagersAsync(outletId, $"Urgent: {e.Name} broken", text, "/rota");
             return Results.Created($"/api/outlets/{outletId}/equipment/jobs/{job.Id}", new { job.Id });
+        });
+
+        // A QR sticker for the machine. Making a new one stops the old sticker working.
+        g.MapPost("/{id:int}/qr", async (int outletId, int id, bool? renew, AppDb db, ClaimsPrincipal user) =>
+        {
+            if (!CanManage(user)) return Results.Forbid();
+            var e = await db.Equipment.SingleOrDefaultAsync(x => x.Id == id && x.OutletId == outletId);
+            if (e is null) return Results.NotFound();
+            if (e.QrToken is null || renew == true) { e.QrToken = Selling.TableQr.NewToken(); await db.SaveChangesAsync(); }
+            return Results.Ok(new EquipmentQr(e.Id, e.QrToken));
+        });
+
+        g.MapPost("/qr-all", async (int outletId, AppDb db, ClaimsPrincipal user) =>
+        {
+            if (!CanManage(user)) return Results.Forbid();
+            var items = await db.Equipment.Where(x => x.OutletId == outletId && x.Status != EquipmentStatus.Retired).OrderBy(x => x.Name).ToListAsync();
+            foreach (var e in items.Where(x => x.QrToken is null)) e.QrToken = Selling.TableQr.NewToken();
+            await db.SaveChangesAsync();
+            return Results.Ok(items.Select(e => new EquipmentQr(e.Id, e.QrToken!)).ToList());
+        });
+
+        // Scanning the sticker: anyone standing at the machine can see its state and report it broken, without signing in.
+        var qr = app.MapGroup("/api/shop/equipment/{token}").WithTags("Equipment").AllowAnonymous().RequireRateLimiting(Selling.Shop.RateLimit);
+
+        qr.MapGet("/", async (string token, AppDb db, TimeProvider clock) =>
+        {
+            var e = await db.Equipment.SingleOrDefaultAsync(x => x.QrToken == token && x.Status != EquipmentStatus.Retired);
+            if (e is null) return Results.NotFound();
+            var o = (await db.Outlets.FindAsync(e.OutletId))!;
+            var open = await db.EquipmentJobs.Where(j => j.EquipmentId == e.Id && j.Kind == EquipmentJobKind.Breakdown && j.Status == EquipmentJobStatus.Open).FirstOrDefaultAsync();
+            return Results.Ok(new QrEquipment(e.Name, e.Kind, o.Name, e.Status.ToString(), open?.Description, open?.ReportedAt, NextService(e)));
+        });
+
+        qr.MapPost("/report", async (string token, QrReport req, AppDb db, TimeProvider clock, Platform.AlertSender alerts) =>
+        {
+            var e = await db.Equipment.SingleOrDefaultAsync(x => x.QrToken == token && x.Status != EquipmentStatus.Retired);
+            if (e is null) return Results.NotFound();
+            var text = Clean(req.Description, 400);
+            if (text is null) return Problem("Say what is wrong.");
+            if (await db.EquipmentJobs.AnyAsync(j => j.EquipmentId == e.Id && j.Kind == EquipmentJobKind.Breakdown && j.Status == EquipmentJobStatus.Open))
+                return Results.Conflict(new { message = "A problem with this is already reported and not fixed yet." });
+            var who = Clean(req.Name, 60);
+            var o = (await db.Outlets.FindAsync(e.OutletId))!;
+            var job = new EquipmentJob { EquipmentId = e.Id, OutletId = e.OutletId, Kind = EquipmentJobKind.Breakdown, Description = who is null ? $"{text} (QR)" : $"{text} (QR, {who})",
+                Urgent = req.Urgent, Status = EquipmentJobStatus.Open, ReportedAt = clock.GetUtcNow(), Currency = Countries.Get(o.CountryCode).Currency };
+            db.EquipmentJobs.Add(job);
+            e.Status = EquipmentStatus.Broken;
+            await db.SaveChangesAsync();
+            await alerts.ManagersAsync(e.OutletId, $"{(req.Urgent ? "Urgent: " : "")}{e.Name} reported broken", job.Description, "/rota");
+            return Results.Ok(new { job.Id });
         });
 
         g.MapPost("/jobs/{jobId:int}/fix", async (int outletId, int jobId, FixJob req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
