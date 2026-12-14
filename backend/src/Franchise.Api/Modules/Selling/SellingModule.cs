@@ -23,6 +23,8 @@ public static class SellingModule
         s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
         s.AddHostedService<DispatchSweeper>();
         s.AddHostedService<BookingSweeper>();
+        // Optional local AI for the front-of-house concierge (Ollama, free and open source). Off unless Ai:OllamaUrl is set.
+        s.AddHttpClient("ollama");
     }
 
     public static void Map(WebApplication app)
@@ -44,6 +46,7 @@ public static class SellingModule
         TableQr.Map(app);
         Bookings.Map(app);
         Pos.Map(app);
+        Crm.Map(app);
         Refunds.MapWebhooks(app);
         app.MapHub<KitchenHub>("/hubs/kitchen");
     }

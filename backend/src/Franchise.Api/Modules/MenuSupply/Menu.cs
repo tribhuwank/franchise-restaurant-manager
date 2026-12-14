@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.MenuSupply;
 
-public record CentralMenuItemDto(int Id, string Name, string Category, decimal FoodCostInr, bool Active, IReadOnlyDictionary<string, decimal> Prices);
-public record OutletMenuItemDto(int Id, string Name, string Category, decimal Price, string Currency, bool Available);
+public record CentralMenuItemDto(int Id, string Name, string Category, decimal FoodCostInr, bool Active, IReadOnlyDictionary<string, decimal> Prices,
+    string[]? Allergens = null, string? Diet = null);
+public record OutletMenuItemDto(int Id, string Name, string Category, decimal Price, string Currency, bool Available,
+    string[]? Allergens = null, string? Diet = null, int? Spice = null);
+/// <summary>Allergens from the fixed list, and "Vegan", "Vegetarian" or null.</summary>
+public record SetDishTags(string[]? Allergens, string? Diet);
 public record CreateMenuItem(string Name, string Category, decimal FoodCostInr, Dictionary<string, decimal> Prices);
 public record SetPrice(decimal Price);
 public record SetAvailability(bool Available);
@@ -20,7 +24,24 @@ public static class Menu
         hq.MapGet("/", async (AppDb db) =>
             (await db.MenuItems.Include(m => m.Prices).OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync())
             .Select(m => new CentralMenuItemDto(m.Id, m.Name, m.Category, m.FoodCostInr, m.Active,
-                m.Prices.ToDictionary(p => p.CountryCode, p => p.Price))));
+                m.Prices.ToDictionary(p => p.CountryCode, p => p.Price), Allergens.Parse(m.Allergens), m.Diet)));
+
+        hq.MapGet("/allergens", () => new { Allergens = Allergens.All, Diets = Allergens.Diets });
+
+        hq.MapPut("/{id:int}/tags", async (int id, SetDishTags req, AppDb db) =>
+        {
+            var item = await db.MenuItems.FindAsync(id);
+            if (item is null) return Results.NotFound();
+            var joined = Allergens.Join(req.Allergens, out var unknown);
+            if (unknown.Length > 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["allergens"] = [$"Not on the list: {string.Join(", ", unknown)}."] });
+            var diet = Allergens.Diet(req.Diet);
+            if (!string.IsNullOrWhiteSpace(req.Diet) && diet is null)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["diet"] = ["Diet is Vegan, Vegetarian or empty."] });
+            (item.Allergens, item.Diet) = (joined, diet);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { Allergens = Allergens.Parse(item.Allergens), item.Diet });
+        });
 
         hq.MapPost("/", async (CreateMenuItem req, AppDb db) =>
         {
@@ -64,10 +85,10 @@ public static class Menu
             var c = Countries.Get(o.CountryCode);
             var off = await db.MenuExclusions.Where(x => x.OutletId == outletId).Select(x => x.MenuItemId).ToListAsync();
             var items = await db.MenuItems.Where(m => m.Active)
-                .Select(m => new { m.Id, m.Name, m.Category, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
+                .Select(m => new { m.Id, m.Name, m.Category, m.Allergens, m.Diet, m.Spice, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
                 .OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
             return Results.Ok(items.Where(m => m.Price is not null)
-                .Select(m => new OutletMenuItemDto(m.Id, m.Name, m.Category, m.Price!.Value, c.Currency, !off.Contains(m.Id))));
+                .Select(m => new OutletMenuItemDto(m.Id, m.Name, m.Category, m.Price!.Value, c.Currency, !off.Contains(m.Id), Allergens.Parse(m.Allergens), m.Diet, m.Spice)));
         });
 
         outlet.MapPut("/{itemId:int}/availability", async (int outletId, int itemId, SetAvailability req, AppDb db) =>

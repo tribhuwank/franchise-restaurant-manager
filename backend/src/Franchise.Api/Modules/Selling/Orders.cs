@@ -17,7 +17,9 @@ public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRe
     int? DeliveryZoneId = null, string? DeliveryAddress = null, string? DeliveryNote = null,
     double? DeliveryLatitude = null, double? DeliveryLongitude = null, string? GiftCardCode = null,
     /// <summary>With payment method "Wallet" at the till: the code texted to the member (<paramref name="CustomerPhone"/>).</summary>
-    string? WalletCode = null);
+    string? WalletCode = null,
+    /// <summary>A note for the kitchen (allergy, "no onion", course pacing), shown on the kitchen screen.</summary>
+    string? Note = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
@@ -28,7 +30,7 @@ public record OrderDto(int Id, int OutletId, int Number, string Type, string Sta
     /// <summary>Placed by the customer on the website.</summary>
     bool Online = false, string? ContactName = null, string? ContactPhone = null,
     /// <summary>The code in the customer's tracking link, for website and own-delivery orders.</summary>
-    string? TrackingCode = null);
+    string? TrackingCode = null, string? Note = null);
 
 public static class Orders
 {
@@ -36,7 +38,7 @@ public static class Orders
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
         o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
         o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform, o.DeliveryFee,
-        o.Online, o.ContactName, o.ContactPhone, o.TrackingCode);
+        o.Online, o.ContactName, o.ContactPhone, o.TrackingCode, o.Note);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -214,6 +216,7 @@ public static class Orders
             CreatedAt = placedAt.ToUniversalTime(), ReceivedAt = now, UpdatedAt = now, ClientOrderId = req.ClientOrderId, Lines = lines,
             TrackingCode = online?.TrackingCode ?? (zone is not null ? Shop.NewCode() : null), Online = online is not null,
             ContactName = online?.Name, ContactPhone = online?.Phone, AccountId = online?.AccountId, Tip = zone is null ? 0 : online?.Tip ?? 0,
+            Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()[..Math.Min(req.Note.Trim().Length, 200)],
         };
         if (!round && (channel is not null || gift || wallet || PaymentService.IsImmediate(req.PaymentMethod)))
             order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total + order.Tip, Currency = country.Currency,

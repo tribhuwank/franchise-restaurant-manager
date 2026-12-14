@@ -28,7 +28,7 @@ public record PosSettings(bool OnlineOrdering, bool QrOrdering, bool Bookings, b
 /// </summary>
 public static class Pos
 {
-    static (DateTimeOffset Start, DateTimeOffset End) DayBounds(CountryRules c, DateOnly day)
+    internal static (DateTimeOffset Start, DateTimeOffset End) DayBounds(CountryRules c, DateOnly day)
     {
         var tz = TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone);
         var start = day.ToDateTime(TimeOnly.MinValue);

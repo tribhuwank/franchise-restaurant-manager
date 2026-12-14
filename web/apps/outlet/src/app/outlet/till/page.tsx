@@ -173,6 +173,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
   const [customer, setCustomer] = useState<Customer | null | "none">(null);
   const [redeem, setRedeem] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
   const toTable = !!table;
   const change = Number(given) - total;
 
@@ -191,7 +192,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
       const placed = await call<Placed>(`/api/outlets/${outletId}/orders`, { method: "POST", body: JSON.stringify({
         type: table ? "DineIn" : type, paymentMethod: table ? "Tab" : method, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })),
         clientOrderId: crypto.randomUUID(), tabId, discountId: table ? null : discountId,
-        customerPhone: !table && phone.trim() ? phone.trim() : null, redeemPoints: !table && c && redeem ? c.points : 0,
+        customerPhone: !table && phone.trim() ? phone.trim() : null, redeemPoints: !table && c && redeem ? c.points : 0, note: note.trim() || null,
       }) });
       onDone(placed);
     } catch (e) { fail(e); } finally { setBusy(false); }
@@ -203,6 +204,8 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
         {lines.map(l => <div key={l.item.id}><span>{l.qty} × {l.item.name}</span><span>{money(l.item.price * l.qty, cur)}</span></div>)}
         <div className="total"><span>Total before any offer</span><span>{money(total, cur)}</span></div>
       </div>
+      <label className="o-form" style={{ margin: "10px 0" }}><span className="o-field">Note for the kitchen (optional)
+        <input value={note} maxLength={180} onChange={e => setNote(e.target.value)} placeholder="Allergy, no onion, extra spicy…" /></span></label>
       {toTable ? <p className="sub">The dishes go to the kitchen now and onto the table&apos;s bill. Take payment when the guests ask for the bill.</p> : (
         <div className="o-form">
           <div className="o-field">Paid by

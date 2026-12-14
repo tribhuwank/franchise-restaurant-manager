@@ -118,11 +118,20 @@ public static class Bookings
         return sent;
     }
 
-    static async Task<IResult?> OpenTabAsync(AppDb db, int outletId, DiningTable t, int covers, ClaimsPrincipal user, DateTimeOffset now, Action<int> opened)
+    static async Task<IResult?> OpenTabAsync(AppDb db, int outletId, DiningTable t, int covers, ClaimsPrincipal user, DateTimeOffset now, Action<int> opened,
+        string? name = null, string? phone = null)
     {
         if (!t.Active) return Results.Conflict($"{t.Name} isn't in use.");
         if (await db.Tabs.AnyAsync(x => x.TableId == t.Id && x.Status == TabStatus.Open)) return Results.Conflict($"{t.Name} already has guests.");
-        var tab = new TableTab { OutletId = outletId, TableId = t.Id, Covers = covers, Status = TabStatus.Open, OpenedAt = now, OpenedByUserId = user.UserId() };
+        // A loyalty member with the same phone is the known guest, so front of house sees their allergies and likes.
+        int? member = null;
+        if (phone is not null)
+        {
+            var cc = await db.Outlets.Where(o => o.Id == outletId).Select(o => o.CountryCode).SingleAsync();
+            member = await db.Customers.Where(c => c.CountryCode == cc && c.Phone == phone).Select(c => (int?)c.Id).SingleOrDefaultAsync();
+        }
+        var tab = new TableTab { OutletId = outletId, TableId = t.Id, Covers = covers, Status = TabStatus.Open, OpenedAt = now, OpenedByUserId = user.UserId(),
+            CustomerId = member, GuestName = name };
         db.Tabs.Add(tab);
         await db.SaveChangesAsync();
         opened(tab.Id);
@@ -208,7 +217,7 @@ public static class Bookings
             var tables = await db.Tables.Where(t => t.OutletId == outletId).ToListAsync();
             var t = tables.SingleOrDefault(x => x.Id == (req.TableId ?? b.TableId));
             if (t is null) return Problem("tableId", "Pick a table.");
-            var fail = await OpenTabAsync(db, outletId, t, b.PartySize, user, clock.GetUtcNow(), tab => b.TabId = tab);
+            var fail = await OpenTabAsync(db, outletId, t, b.PartySize, user, clock.GetUtcNow(), tab => b.TabId = tab, b.Name, b.Phone);
             if (fail is not null) return fail;
             (b.Status, b.TableId) = (BookingStatus.Seated, t.Id);
             await db.SaveChangesAsync();
@@ -264,7 +273,7 @@ public static class Bookings
             var t = await db.Tables.SingleOrDefaultAsync(x => x.Id == req.TableId && x.OutletId == outletId);
             if (t is null) return Problem("tableId", "Pick a table.");
             var now = clock.GetUtcNow();
-            var fail = await OpenTabAsync(db, outletId, t, w.PartySize, user, now, tab => w.TabId = tab);
+            var fail = await OpenTabAsync(db, outletId, t, w.PartySize, user, now, tab => w.TabId = tab, w.Name, w.Phone);
             if (fail is not null) return fail;
             (w.Status, w.TableId, w.DoneAt) = (WaitStatus.Seated, t.Id, now);
             await db.SaveChangesAsync();

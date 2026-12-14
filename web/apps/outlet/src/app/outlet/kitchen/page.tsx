@@ -5,7 +5,7 @@ import { Icon } from "@ng/ui/icon";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Order = { id: number; number: number; type: string; status: "New" | "Preparing" | "Ready"; createdAt: string; kind: string; tableName: string | null;
-  channel: string | null; online: boolean; lines: { name: string; quantity: number }[] };
+  channel: string | null; online: boolean; note: string | null; lines: { name: string; quantity: number }[] };
 type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
 type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number };
 type Po = { id: number; ingredient: string; quantity: number; status: string; orderedAt: string; receivedAt: string | null; supplier: string; cost: number | null };
@@ -134,6 +134,7 @@ function Tickets({ outletId, fail }: Props) {
                   <article key={o.id} className={`kds-ticket${rush ? " rush" : ""}`}>
                     <div className="kds-head"><b>#{o.number}</b><span className="kds-tag">{where(o)}</span>{rush && <span className="kds-rush">Late</span>}<em className={`t-${timerTone(s)}`}>{clock(s)}</em></div>
                     <ul>{o.lines.map((x, i) => <li key={i}><span className="kds-qty">{x.quantity}x</span><b>{x.name}</b></li>)}</ul>
+                    {o.note && <p className={`kds-note${/allerg/i.test(o.note) ? " alg" : ""}`}>{/allerg/i.test(o.note) ? "⚠ " : ""}{o.note}</p>}
                     <div className="kds-actions">
                       <button type="button" className={l.btn} onClick={() => advance(o)}>{l.status === "Preparing" ? "✓ " : ""}{l.next}</button>
                     </div>

@@ -75,6 +75,10 @@ public class MenuItem
     public string? Taste { get; set; }
     public int? Spice { get; set; }
     public string? Portion { get; set; }
+    /// <summary>Allergens in the dish, comma separated from <see cref="Allergens.All"/>, set by head office.</summary>
+    public string? Allergens { get; set; }
+    /// <summary>"Vegan", "Vegetarian" or null for dishes with meat, fish or egg.</summary>
+    public string? Diet { get; set; }
 }
 
 /// <summary>The menu price of an item in one country, in that country's currency, as printed on the menu.</summary>
@@ -456,6 +460,8 @@ public class Order
     public string? ContactPhone { get; set; }
     /// <summary>The website account it was placed with, or claimed into.</summary>
     public int? AccountId { get; set; }
+    /// <summary>A note for the kitchen, such as an allergy, "no onion" or "mains after starters".</summary>
+    public string? Note { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }
@@ -739,6 +745,10 @@ public class TableTab
     public DateTimeOffset OpenedAt { get; set; }
     public int OpenedByUserId { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>The known guest at the table, so staff see their allergies and the bill can credit their points.</summary>
+    public int? CustomerId { get; set; }
+    /// <summary>A name for a guest who isn't a member.</summary>
+    public string? GuestName { get; set; }
 }
 
 public enum DiscountKind { Percent, Amount }
@@ -788,6 +798,11 @@ public class Customer
     public string? WalletCodeHash { get; set; }
     public DateTimeOffset? WalletCodeExpiresAt { get; set; }
     public int WalletCodeTries { get; set; }
+    /// <summary>Front of house: what the guest must not eat (comma separated from <see cref="Allergens.All"/>), what they like, a VIP flag and a note for staff.</summary>
+    public string? Allergies { get; set; }
+    public string? Preferences { get; set; }
+    public bool Vip { get; set; }
+    public string? GuestNote { get; set; }
 }
 
 /// <summary>Every change to a member's points, so the balance can always be explained.</summary>
