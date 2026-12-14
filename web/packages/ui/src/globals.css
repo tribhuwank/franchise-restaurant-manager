@@ -352,9 +352,6 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 @media (max-width: 600px) { .fo-kpis { gap: 8px; } .fo-kpi { padding: 12px 14px; } .fo-kpi > b { font-size: 24px; } .fo-headline i { display: none; } }
 
 /* ---- Outlet dashboard (one outlet, for its manager) ---- */
-.frame.solo { grid-template-columns: minmax(0, 1fr); max-width: 1320px; }
-@media (max-width: 900px) { .frame.solo { padding-bottom: 32px; } }
-.topbar.solo .me { margin-left: auto; }
 @media (min-width: 1101px) { .od .fo-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .od-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .od-pick select { font-size: clamp(22px, 3vw, 30px); font-weight: 700; border: 0; background: none; padding: 0 4px 0 0; min-height: 0; max-width: 100%; }
@@ -376,4 +373,47 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 @media (max-width: 1100px) { .od-live { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .od-live { grid-template-columns: 1fr 1fr; } .od-days { height: 140px; gap: 2px; } .od-controls { width: 100%; justify-content: space-between; } .od .fo-headline i { display: inline; } .od-live .stat:last-child { grid-column: 1 / -1; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.oc-name { color: inherit; text-decoration: none; } .oc-name:hover b { text-decoration: underline; }
+
+/* ---- Outlet site: its own look (Nepali Grains brown header), apart from head office ---- */
+.outlet-site { --brown: #8a3d14; --cream: #f8f4eb; background: light-dark(var(--cream), #1c1714); }
+.outlet-site .frame.solo { grid-template-columns: minmax(0, 1fr); max-width: 1320px; padding-top: 16px; }
+.outlet-bar { background: var(--brown); color: #fff; box-shadow: 0 2px 12px rgba(60, 25, 5, .25); }
+.outlet-bar .brand, .outlet-bar .brand small { color: #fff; } .outlet-bar .brand small { opacity: .8; }
+.outlet-bar .area-pills { background: rgba(255,255,255,.12); box-shadow: none; }
+.outlet-bar .area-pills a { color: rgba(255,255,255,.85); } .outlet-bar .area-pills a:hover { background: rgba(255,255,255,.16); color: #fff; }
+.outlet-bar .area-pills a.on { background: #fff; color: var(--brown); }
+.outlet-bar .me summary { background: rgba(255,255,255,.14); box-shadow: none; color: #fff; } .outlet-bar .me-name small { color: rgba(255,255,255,.75); }
+.outlet-site .bottombar a.on { color: var(--brown); background: light-dark(#f6e7dc, #3a2214); }
+.outlet-login { border-top: 6px solid var(--brown); text-align: left; } .outlet-login h1 { margin: 0; } .outlet-login .sub { margin: -6px 0 4px; }
+/* Staff, payroll and accounts pages on the outlet site */
+.op-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--bg); border-radius: 16px; padding: 10px 14px; box-shadow: var(--shadow); }
+.op-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mute); } .op-grow { flex: 1; }
+.op-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+.op-form h2, .op-form .fo-foot, .op-form .wide, .op-form .check { grid-column: 1 / -1; }
+.op-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--mute); } .op-form input:not([type=checkbox]), .op-form select { width: 100%; box-sizing: border-box; }
+.op-form .check { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); }
+.op-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.op-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.op-week .panel { padding: 12px; display: grid; gap: 8px; align-content: start; }
+.op-shift { border-radius: 12px; background: var(--soft); padding: 8px 10px; display: grid; gap: 2px; font-size: 13px; border-left: 4px solid var(--red); }
+.op-shift.draft { border-left-color: var(--line); background: transparent; border: 1px dashed var(--line); border-left-width: 4px; }
+.op-shift-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 4px; } .op-shift .linkish { font-size: 12px; }
+.op-num { width: 6.5em; min-height: 34px; text-align: right; }
+.op-pay td { font-size: 14px; }
+.op .seg.compact { flex-wrap: wrap; }
+@media (max-width: 1100px) { .op-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .op-week { grid-template-columns: 1fr; } }
+.seg.compact button[aria-selected=true] { background: var(--ink); color: var(--bg); }
+/* Kitchen page on the outlet site */
+.k-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.k-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.k-board .panel { display: grid; gap: 10px; }
+.k-ticket { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 6px; background: var(--bg); border-top: 4px solid var(--red); }
+.k-ticket.late { border-top-color: var(--bad); background: light-dark(#fff7f7, #2a1212); }
+.k-ticket header { display: flex; gap: 8px; align-items: baseline; } .k-ticket header b { font-size: 18px; } .k-ticket header span { color: var(--mute); font-size: 13px; flex: 1; }
+.k-ticket header em { font-style: normal; font-weight: 700; font-size: 13px; } .k-ticket.late header em { color: var(--bad); }
+.k-ticket ul { list-style: none; margin: 0; padding: 0; font-size: 14px; display: grid; gap: 2px; }
+.k-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: start; }
+.od-list li .small { margin-top: 6px; }
+@media (max-width: 900px) { .k-board { grid-template-columns: 1fr; } .k-stats { grid-template-columns: 1fr 1fr; } }
+.op-bar input[type=date] { width: 150px; } .op .fo-kpi > b { font-size: clamp(24px, 2.4vw, 34px); }

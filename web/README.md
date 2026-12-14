@@ -4,13 +4,14 @@ The web side is split into separate apps, one per area of the business, so each 
 
 | App | Addresses | What |
 |---|---|---|
-| `apps/home` | `/`, `/insights` | Dashboard: today's data, owner dashboard |
+| `apps/home` | `/`, `/insights`, `/franchise` | Dashboard: today's data, owner dashboard, franchise operations |
 | `apps/sell` | `/sales`, `/orders`, `/tables`, `/delivery`, `/live`, `/areas`, `/table-qr`, `/catering-orders` | Selling: sales, orders, tables, delivery |
 | `apps/menu` | `/menu`, `/ar-menu`, `/costing`, `/central-kitchen`, `/ready-to-cook`, `/suppliers`, `/waste` | Menu and supply |
 | `apps/money` | `/accounts`, `/royalties`, `/wallets`, `/gift-cards` | Money |
 | `apps/people` | `/payroll`, `/training`, `/operations`, `/equipment` | People and outlet operations |
 | `apps/growth` | `/offers`, `/campaigns`, `/ratings`, `/complaints`, `/franchise-sales` | Growth |
 | `apps/admin` | `/outlets`, `/users`, `/settings`, `/audit` | Admin |
+| `apps/outlet` | `/outlet`, `/outlet/kitchen`, `/outlet/staff`, `/outlet/payroll`, `/outlet/accounts` | The outlet managers' own site: its own sign-in (managers only), brown outlet layout and saved session, apart from head office |
 | `apps/shop` | everything else (`/order`, `/track`, `/book`, ...) | Customer website |
 | `packages/ui` | | Shared: theme (`globals.css`), sign-in (`gate`), top pills and sidebar (`shell`), `areas.ts` (which page lives where), API client |
 

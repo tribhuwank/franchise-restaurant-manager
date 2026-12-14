@@ -19,7 +19,8 @@ export type SalesReport = {
 };
 export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean };
 export type Session = { token: string; expiresAt: string; user: User };
-const KEY = "franchise.session";
+// Head office and the outlet site keep separate sessions, so signing in to one never signs you in to the other.
+const KEY = process.env.NEXT_PUBLIC_ZONE === "outlet" ? "outlet.session" : "franchise.session";
 
 /** The session lives for this browser tab only. */
 export const session = {
