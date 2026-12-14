@@ -132,6 +132,41 @@ public static class SalesReport
         return new SalesTotalsDto(gross, refunds, gross - refunds, tax, orders, orders == 0 ? 0 : Round((gross - refunds) / orders));
     }
 
+    /// <summary>Just each outlet's net sales (after refunds) and orders for a range of local dates, without the detail.</summary>
+    public static async Task<IReadOnlyList<SalesPeriodOutletDto>> OutletTotalsAsync(AppDb db, IReadOnlyList<Outlet> outlets, DateOnly from, DateOnly to)
+    {
+        var rows = new List<SalesPeriodOutletDto>();
+        foreach (var o in outlets)
+        {
+            var d = await LoadAsync(db, o, from, to, detail: false);
+            var net = d.Days.Sum(x => x.Gross) - d.Refunds.Sum(x => x.Amount);
+            rows.Add(new SalesPeriodOutletDto(o.Id, net, Inr(d.Country, net), d.Days.Sum(x => x.Orders)));
+        }
+        return rows;
+    }
+
+    public sealed record OutletDay(DateOnly Day, int Orders, decimal Net);
+    public sealed record OutletAmount(string Name, int Count, decimal Amount);
+    /// <summary>One outlet's sales in its own currency, net of refunds, for a range of its local dates.</summary>
+    public sealed record OutletDetail(IReadOnlyList<OutletDay> Days, decimal Net, int Orders, IReadOnlyList<OutletAmount> Methods,
+        IReadOnlyList<OutletAmount> Items, IReadOnlyList<OutletAmount> Hours);
+
+    /// <summary>One outlet's sales day by day, by payment method, by dish and by hour, in the outlet's own currency.</summary>
+    public static async Task<OutletDetail> OutletDetailAsync(AppDb db, Outlet o, DateOnly from, DateOnly to)
+    {
+        var d = await LoadAsync(db, o, from, to, detail: true);
+        var days = new List<OutletDay>();
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            var row = d.Days.SingleOrDefault(x => x.Day == day);
+            days.Add(new OutletDay(day, row?.Orders ?? 0, (row?.Gross ?? 0) - d.Refunds.Where(x => x.Day == day).Sum(x => x.Amount)));
+        }
+        return new OutletDetail(days, days.Sum(x => x.Net), days.Sum(x => x.Orders),
+            [.. d.Methods.OrderByDescending(m => m.Amount).Select(m => new OutletAmount(m.Method, m.Orders, m.Amount))],
+            [.. d.Items.OrderByDescending(i => i.Quantity).ThenByDescending(i => i.Amount).Select(i => new OutletAmount(i.Name, i.Quantity, i.Amount))],
+            [.. d.Hours.OrderBy(h => h.Hour).Select(h => new OutletAmount(h.Hour.ToString(CultureInfo.InvariantCulture), h.Orders, h.Gross))]);
+    }
+
     public static async Task<SalesReportDto> BuildAsync(AppDb db, IReadOnlyList<Outlet> outlets, DateOnly from, DateOnly to, SalesGroup groupBy)
     {
         var days = to.DayNumber - from.DayNumber + 1;

@@ -2,7 +2,7 @@ using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.Reporting;
 
-/// <summary>Read-only reports across every module: today, sales, owner insights. Owns no tables.</summary>
+/// <summary>Read-only reports across every module: today, sales, owner insights, franchise operations. Owns no tables.</summary>
 public static class ReportingModule
 {
     public static void AddServices(IServiceCollection s, IConfiguration config)
@@ -14,5 +14,7 @@ public static class ReportingModule
         Reports.Map(app);
         SalesReport.Map(app);
         Insights.Map(app);
+        FranchiseOps.Map(app);
+        OutletDashboard.Map(app);
     }
 }

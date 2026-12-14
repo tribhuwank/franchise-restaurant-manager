@@ -136,7 +136,7 @@ export default function Today() {
             const tone = share >= 1 ? "ok" : share >= 0.6 ? "info" : "warn";
             return (
               <div key={o.outletId} className="outlet-card">
-                <div className="oc-top"><b>{o.outlet}</b><span className={`badge ${tone}`}>{share >= 1 ? "Target hit" : share >= 0.6 ? "On pace" : "Behind"}</span></div>
+                <div className="oc-top"><Link href={`/outlet?outlet=${o.outletId}`} className="oc-name"><b>{o.outlet}</b></Link><span className={`badge ${tone}`}>{share >= 1 ? "Target hit" : share >= 0.6 ? "On pace" : "Behind"}</span></div>
                 <p className="sub">{o.countryCode === "NP" ? "Nepal" : "India"} · {o.orders} orders · {o.staffOnShift} on shift</p>
                 <div className="oc-money"><b>{money(o.sales, o.currency)}</b><span>{pct(share)} of {money(o.target, o.currency)}</span></div>
                 <div className="progress thin"><i style={{ width: `${Math.min(100, share * 100)}%` }} /></div>
