@@ -16,5 +16,6 @@ public static class ReportingModule
         Insights.Map(app);
         FranchiseOps.Map(app);
         OutletDashboard.Map(app);
+        OutletCustomersReport.Map(app);
     }
 }

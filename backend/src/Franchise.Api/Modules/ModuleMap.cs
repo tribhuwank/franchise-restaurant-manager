@@ -25,11 +25,12 @@ public static class ModuleMap
     public static readonly IReadOnlyDictionary<string, string> Owner = new Dictionary<string, string>
     {
         ["Outlet"] = "Platform", ["AppUser"] = "Platform", ["Setting"] = "Platform", ["AuditEntry"] = "Platform", ["PushDevice"] = "Platform", ["WebPushSubscription"] = "Platform",
-        ["AlertLog"] = "Platform",
+        ["AlertLog"] = "Platform", ["Notice"] = "Platform", ["NoticeRead"] = "Platform",
         ["Order"] = "Selling", ["OrderLine"] = "Selling", ["Payment"] = "Selling", ["Invoice"] = "Selling", ["InvoiceSeries"] = "Selling", ["Refund"] = "Selling",
         ["DiningTable"] = "Selling", ["TableTab"] = "Selling", ["Reservation"] = "Selling", ["WaitEntry"] = "Selling", ["DeliveryChannel"] = "Selling", ["DeliveryZone"] = "Selling",
         ["DeliveryJob"] = "Selling", ["RiderPosition"] = "Selling", ["RiderDuty"] = "Selling", ["RiderPayout"] = "Selling", ["OrderRating"] = "Selling", ["CateringOrder"] = "Selling",
         ["CateringPayment"] = "Selling", ["CateringLine"] = "Selling", ["Customer"] = "Selling", ["CustomerAccount"] = "Selling", ["SavedAddress"] = "Selling", ["CustomerSession"] = "Selling",
+        ["TillSession"] = "Selling", ["TillMovement"] = "Selling",
         ["MenuItem"] = "MenuSupply", ["MenuPrice"] = "MenuSupply", ["OutletMenuExclusion"] = "MenuSupply", ["Ingredient"] = "MenuSupply", ["RecipeLine"] = "MenuSupply", ["StockLevel"] = "MenuSupply",
         ["PurchaseOrder"] = "MenuSupply", ["Supplier"] = "MenuSupply", ["SupplierPrice"] = "MenuSupply", ["WasteEntry"] = "MenuSupply", ["Kitchen"] = "MenuSupply", ["KitchenStock"] = "MenuSupply",
         ["PrepRecipe"] = "MenuSupply", ["KitchenBatch"] = "MenuSupply", ["KitchenDelivery"] = "MenuSupply", ["KitchenGoodsIn"] = "MenuSupply", ["RtcProduct"] = "MenuSupply", ["KitchenDeliveryLine"] = "MenuSupply", ["PrepRecipeLine"] = "MenuSupply",
@@ -47,7 +48,7 @@ public static class ModuleMap
         ["Platform"] = ["Agreements", "DeliveryJobs", "DeliveryZones", "Orders"],
         ["Selling"] = ["AlertLogs", "GiftCards", "MenuExclusions", "MenuItems", "Outlets", "PushDevices", "RecipeLines", "StockLevels", "Users"],
         ["MenuSupply"] = ["AlertLogs", "OrderLines", "Orders", "Outlets", "PushDevices", "Users"],
-        ["Finance"] = ["CateringOrders", "CateringPayments", "Channels", "CustomerAccounts", "Customers", "EquipmentJobs", "FranchiseLeads", "Ingredients", "KitchenDeliveries", "KitchenGoodsIn", "Kitchens", "Orders", "Outlets", "PayLines", "PayRuns", "Payments", "PurchaseOrders", "Refunds", "RiderPayouts"],
+        ["Finance"] = ["CateringOrders", "CateringPayments", "Channels", "CustomerAccounts", "Customers", "EquipmentJobs", "FranchiseLeads", "Ingredients", "KitchenDeliveries", "KitchenGoodsIn", "Kitchens", "Orders", "Outlets", "PayLines", "PayRuns", "Payments", "PurchaseOrders", "Refunds", "RiderPayouts", "TillMovements", "TillSessions"],
         ["Workforce"] = ["Orders", "Outlets", "Users"],
         ["Growth"] = ["Agreements", "Customers", "DeliveryZones", "GiftCards", "OpsRuns", "OpsTemplates", "Orders", "Outlets", "StockLevels", "Tables", "Users"],
     };

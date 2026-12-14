@@ -1554,3 +1554,64 @@ public class Setting
     public DateTimeOffset UpdatedAt { get; set; }
     public int? UpdatedByUserId { get; set; }
 }
+
+/// <summary>
+/// One opening of an outlet's cash drawer, from the float counted in at the start to the cash counted out at the end.
+/// Only one can be open at a time per outlet.
+/// </summary>
+public class TillSession
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Currency { get; set; }
+    public DateTimeOffset OpenedAt { get; set; }
+    public int OpenedByUserId { get; set; }
+    /// <summary>Change put in the drawer at the start.</summary>
+    public decimal OpeningFloat { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public int? ClosedByUserId { get; set; }
+    /// <summary>At closing: float + cash sales - cash refunds + money put in - money taken out.</summary>
+    public decimal? ExpectedCash { get; set; }
+    /// <summary>What staff counted in the drawer at closing.</summary>
+    public decimal? CountedCash { get; set; }
+    public string? Note { get; set; }
+    public List<TillMovement> Movements { get; set; } = [];
+}
+
+/// <summary>Cash put into or taken out of the drawer that isn't a sale or a refund: more change from the bank, or a small purchase paid from the till.</summary>
+public class TillMovement
+{
+    public int Id { get; set; }
+    public int TillSessionId { get; set; }
+    /// <summary>True for money put in (from the bank), false for money taken out (an expense).</summary>
+    public bool In { get; set; }
+    public decimal Amount { get; set; }
+    public required string Reason { get; set; }
+    public int UserId { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+/// <summary>A message from head office to outlets: all of them, one country's, or one outlet. Managers mark it read.</summary>
+public class Notice
+{
+    public int Id { get; set; }
+    public required string Title { get; set; }
+    public required string Body { get; set; }
+    /// <summary>Only outlets in this country; null for every country.</summary>
+    public string? CountryCode { get; set; }
+    /// <summary>Only this outlet; null for every outlet (in <see cref="CountryCode"/>).</summary>
+    public int? OutletId { get; set; }
+    public bool Urgent { get; set; }
+    /// <summary>Last day it shows; null to show until removed.</summary>
+    public DateOnly? ShowUntil { get; set; }
+    public bool Removed { get; set; }
+    public int CreatedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public class NoticeRead
+{
+    public int NoticeId { get; set; }
+    public int UserId { get; set; }
+    public DateTimeOffset ReadAt { get; set; }
+}

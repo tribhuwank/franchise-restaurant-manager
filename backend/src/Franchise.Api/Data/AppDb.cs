@@ -74,6 +74,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<DeliveryJob> DeliveryJobs => Set<DeliveryJob>();
     public DbSet<RiderPosition> RiderPositions => Set<RiderPosition>();
     public DbSet<RiderDuty> RiderDuties => Set<RiderDuty>();
+    public DbSet<Notice> Notices => Set<Notice>();
+    public DbSet<NoticeRead> NoticeReads => Set<NoticeRead>();
+    public DbSet<TillSession> TillSessions => Set<TillSession>();
+    public DbSet<TillMovement> TillMovements => Set<TillMovement>();
     public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
@@ -151,6 +155,16 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<OpsAction>(e => { e.Property(x => x.Text).HasMaxLength(200); e.Property(x => x.Note).HasMaxLength(300); e.Property(x => x.DoneNote).HasMaxLength(300);
             e.Property(x => x.DonePhoto).HasMaxLength(60); e.Property(x => x.Status).HasConversion<string>().HasMaxLength(8); e.HasIndex(x => new { x.OutletId, x.Status });
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<Notice>(e => { e.Property(x => x.Title).HasMaxLength(120); e.Property(x => x.Body).HasMaxLength(2000); e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.HasIndex(x => new { x.Removed, x.CreatedAt }); });
+        b.Entity<NoticeRead>(e => { e.HasKey(x => new { x.NoticeId, x.UserId }); e.HasOne<Notice>().WithMany().HasForeignKey(x => x.NoticeId).OnDelete(DeleteBehavior.Cascade); });
+        b.Entity<TillSession>(e => { e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Note).HasMaxLength(300);
+            e.Property(x => x.OpeningFloat).HasPrecision(12, 2); e.Property(x => x.ExpectedCash).HasPrecision(12, 2); e.Property(x => x.CountedCash).HasPrecision(12, 2);
+            e.HasIndex(x => x.OutletId).IsUnique().HasFilter("\"ClosedAt\" IS NULL").HasDatabaseName("IX_TillSessions_OneOpen");
+            e.HasIndex(x => new { x.OutletId, x.OpenedAt });
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Movements).WithOne().HasForeignKey(x => x.TillSessionId).OnDelete(DeleteBehavior.Cascade); });
+        b.Entity<TillMovement>(e => { e.Property(x => x.Amount).HasPrecision(12, 2); e.Property(x => x.Reason).HasMaxLength(200); });
         b.Entity<RiderDuty>(e => { e.HasKey(x => x.UserId); e.HasIndex(x => new { x.OutletId, x.OnDuty }); });
         b.Entity<DeliveryJob>(e => { e.Property(x => x.DeclinedBy).HasMaxLength(200); e.Property(x => x.RiderPay).HasPrecision(12, 2); e.Property(x => x.Tip).HasPrecision(12, 2);
             e.HasIndex(x => new { x.OutletId, x.RiderId, x.PayoutId }); });

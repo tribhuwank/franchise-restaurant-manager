@@ -349,6 +349,25 @@ public static class Accounting
                 o.Currency, now, ("2600", o.Total, 0), ("4000", 0, o.Subtotal), ("2100", 0, o.Tax)) is { } j) made.Add(j);
         }
 
+        // The cash drawer: money put in comes from the bank, money taken out is a small expense, and a count that doesn't match is written off.
+        var moves = await db.TillMovements.Where(m => !db.Journals.Any(x => x.SourceKey == "till-move:" + m.Id.ToString()))
+            .Join(db.TillSessions, m => m.TillSessionId, t => t.Id, (m, t) => new { m, t }).ToListAsync(ct);
+        foreach (var x in moves)
+        {
+            var c = Countries.Get(outlets[x.t.OutletId].CountryCode);
+            if (Make(ids, x.t.OutletId, Local(x.m.At, c), "till", $"till-move:{x.m.Id}", $"{(x.m.In ? "Cash put in till" : "Paid from till")}: {x.m.Reason}", x.t.Currency, now,
+                x.m.In ? [("1000", x.m.Amount, 0), ("1010", 0, x.m.Amount)] : [("6900", x.m.Amount, 0), ("1000", 0, x.m.Amount)]) is { } j) made.Add(j);
+        }
+        var counts = await db.TillSessions.Where(t => t.ClosedAt != null && t.CountedCash != t.ExpectedCash
+            && !db.Journals.Any(x => x.SourceKey == "till:" + t.Id.ToString())).ToListAsync(ct);
+        foreach (var t in counts)
+        {
+            var c = Countries.Get(outlets[t.OutletId].CountryCode);
+            var diff = t.CountedCash!.Value - t.ExpectedCash!.Value;
+            if (Make(ids, t.OutletId, Local(t.ClosedAt!.Value, c), "till", $"till:{t.Id}", $"Till count {(diff > 0 ? "over" : "short")}{(t.Note is null ? "" : $": {t.Note}")}", t.Currency, now,
+                diff > 0 ? [("1000", diff, 0), ("6900", 0, diff)] : [("6900", -diff, 0), ("1000", 0, -diff)]) is { } j) made.Add(j);
+        }
+
         if (made.Count == 0) return 0;
         db.Journals.AddRange(made);
         try { await db.SaveChangesAsync(ct); }
