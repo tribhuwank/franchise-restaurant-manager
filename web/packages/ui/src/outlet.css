@@ -427,7 +427,7 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 
 /* Shifts & labour */
 .lp-bar { display: inline-block; width: 60px; height: 6px; background: #f1f1ef; border-radius: 99px; margin-right: 8px; vertical-align: middle; overflow: hidden; }
-.lp-bar i { display: block; height: 100%; background: var(--accent, #f2621c); }
+.lp-bar i { display: block; height: 100%; background: var(--accent, var(--red)); }
 .lp-hours { display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; }
 .lp-hours > div { display: grid; justify-items: center; gap: 2px; min-width: 30px; font-size: 11.5px; }
 .lp-hours > div.flag { background: #fef2f2; border-radius: 8px; }
@@ -444,7 +444,7 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 .fs-now b { font-size: 34px; letter-spacing: -.02em; } .fs-now small { color: var(--mute); margin-left: 8px; }
 .fs-alarm .fs-now b { color: var(--bad); }
 .fs-spark { width: 100%; height: 60px; display: block; } .fs-spark.empty { display: grid; place-items: center; background: #fafaf9; border-radius: 8px; color: var(--mute); }
-.fs-safe { fill: #dcfce7; } .fs-line { fill: none; stroke: #f2621c; stroke-width: 2; } .fs-bad { fill: var(--bad); }
+.fs-safe { fill: #dcfce7; } .fs-line { fill: none; stroke: var(--red); stroke-width: 2; } .fs-bad { fill: var(--bad); }
 .fs-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; } .fs-foot small { color: var(--mute); }
 .fs-foot span { display: flex; gap: 6px; }
 .fs-key code { display: block; padding: 14px; background: #fafaf9; border: 1px dashed var(--o-line); border-radius: 10px; word-break: break-all; font-size: 15px; }
@@ -453,5 +453,5 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 .qr-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
 .qr-tag { border: 2px solid #3b1a08; border-radius: 12px; padding: 10px; text-align: center; display: grid; gap: 4px; break-inside: avoid; background: #fff; }
-.qr-tag svg { width: 100%; height: auto; } .qr-tag small { color: #c2410c; font-weight: 700; }
+.qr-tag svg { width: 100%; height: auto; } .qr-tag small { color: var(--deep); font-weight: 700; }
 @media print { .no-print { display: none !important; } .qr-grid { grid-template-columns: repeat(3, 1fr); } }
