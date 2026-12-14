@@ -9,7 +9,9 @@ import { OutletProvider } from '@/lib/outlet';
 import { onPushTap } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useFonts, JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold } from '@expo-google-fonts/josefin-sans';
-import { fonts, useColors } from '@/lib/theme';
+import { fonts, shadow, useColors } from '@/lib/theme';
+import { Icon } from '@/components/icon';
+import { barFor, moreFor, SCREENS, type ScreenKey } from '@/lib/nav';
 
 export default function Layout() {
   // Josefin Sans is bundled with the app; screens use the system font for the moment it takes to load.
@@ -27,7 +29,7 @@ export default function Layout() {
 
 function Gate() {
   const c = useColors();
-  const { user, ready, can } = useSession();
+  const { user, ready } = useSession();
   const { t } = useT();
   // Tapping a notification opens its screen, for example Deliveries.
   useEffect(() => onPushTap(url => router.push(url as never)), []);
@@ -35,8 +37,15 @@ function Gate() {
   if (!user) return <Login />;
   if (user.mustChangePassword) return <MustChangePassword />;
 
-  // Each tab shows only for the roles the API lets use it. href: null hides a tab.
-  const show = (ok: boolean) => (ok ? {} : { href: null });
+  // Each role gets its own bottom bar: up to four busiest screens, then More for the rest (lib/nav.ts).
+  // href: null keeps a screen reachable by link but off the bar.
+  const bar = barFor(user.role);
+  const more = moreFor(user.role);
+  const tab = (key: ScreenKey) => ({
+    title: t(SCREENS[key].title),
+    tabBarIcon: ({ color }: { color: unknown }) => <Icon name={SCREENS[key].icon} color={String(color)} />,
+    ...(bar.includes(key) ? {} : { href: null }),
+  });
   return (
     <OutletProvider>
       <Tabs
@@ -44,21 +53,13 @@ function Gate() {
           headerShown: false,
           tabBarActiveTintColor: c.red,
           tabBarInactiveTintColor: c.mute,
-          tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.line },
-          tabBarIconStyle: { display: 'none' },
-          tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.semi },
+          tabBarStyle: { backgroundColor: c.card, borderTopWidth: 0, height: 68, paddingTop: 6, paddingBottom: 8, ...shadow, shadowOpacity: 0.1 },
+          tabBarLabelStyle: { fontSize: 11, fontFamily: fonts.semi },
           tabBarLabelPosition: 'below-icon',
         }}>
-        <Tabs.Screen name="index" options={{ title: t('POS'), ...show(can('Manager', 'Cashier')) }} />
-        <Tabs.Screen name="tables" options={{ title: t('Tables'), ...show(can('Manager', 'Cashier')) }} />
-        <Tabs.Screen name="orders" options={{ title: t('Orders'), ...show(can('Manager', 'Cashier')) }} />
-        <Tabs.Screen name="deliveries" options={{ title: t('Deliveries'), ...show(can('Manager', 'Cashier', 'Rider')) }} />
-        <Tabs.Screen name="kitchen" options={{ title: t('Kitchen'), ...show(!can('Rider')) }} />
-        <Tabs.Screen name="stock" options={{ title: t('Stock'), ...show(can('Manager', 'Cook')) }} />
-        <Tabs.Screen name="rota" options={{ title: t('Rota') }} />
-        <Tabs.Screen name="sales" options={{ title: t('Sales'), ...show(can('Manager')) }} />
-        <Tabs.Screen name="printer" options={{ title: t('Printer'), href: null }} />
-        <Tabs.Screen name="staff" options={{ title: t('Staff'), ...show(can('Manager')) }} />
+        {(['index', 'tables', 'orders', 'deliveries', 'kitchen', 'stock', 'rota', 'sales', 'printer', 'staff'] as ScreenKey[]).map(k =>
+          <Tabs.Screen key={k} name={k} options={tab(k)} />)}
+        <Tabs.Screen name="more" options={{ title: t('More'), tabBarIcon: ({ color }) => <Icon name="Ellipsis" color={String(color)} />, ...(more.length ? {} : { href: null }) }} />
       </Tabs>
     </OutletProvider>
   );

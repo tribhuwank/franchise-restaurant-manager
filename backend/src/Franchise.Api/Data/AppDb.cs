@@ -1,3 +1,4 @@
+using Franchise.Api.Modules;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -603,5 +604,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Storage).HasMaxLength(200);
             e.Property(x => x.CookingSteps).HasMaxLength(2000);
         });
+    
+        // Each module's tables live in its own schema (selling.Orders, menu.MenuItems, ...). See Modules/ModuleMap.cs.
+        foreach (var et in b.Model.GetEntityTypes())
+            if (!et.IsOwned() && ModuleMap.Owner.TryGetValue(et.ClrType.Name, out var module))
+                et.SetSchema(ModuleMap.Schemas[module]);
     }
 }

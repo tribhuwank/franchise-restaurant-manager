@@ -50,9 +50,21 @@ services:
     volumes:
       - uploads:/data/uploads
 
+  # Web gateway: serves the seven head office area apps as plain files (Caddy, about 20 MB of memory)
+  # and passes everything else to the customer website below. Still listens on port 3000.
   web:
     build:
       context: ../web
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    depends_on: [shop]
+
+  # The customer website (ordering, tracking, bookings). The only web app with a Node server.
+  shop:
+    build:
+      context: ../web
+      dockerfile: Dockerfile.shop
       args:
         NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
     restart: unless-stopped

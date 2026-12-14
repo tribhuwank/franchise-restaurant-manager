@@ -1,11 +1,11 @@
 import { useColorScheme } from 'react-native';
 
-// Light, airy surfaces with an indigo accent and warm beige lines, in the style the owner picked (4rth.ai).
+// Warm orange on light grey with white cards, matching the owner's reference designs (2026-12-13).
 const palette = {
-  light: { bg: '#ffffff', page: '#fbfbf9', ink: '#1c1917', mute: '#6b7280', soft: '#f4f3ee', line: '#e5e3d5', red: '#4f46e5', teal: '#0d9488', tint: '#eef0ff',
-    ok: '#0f7a55', bad: '#dc2626', card: '#ffffff' },
-  dark: { bg: '#070b19', page: '#070b19', ink: '#f1f5f9', mute: '#94a3b8', soft: '#141c2f', line: '#1e293b', red: '#6d66ef', teal: '#2dd4bf', tint: '#1b2150',
-    ok: '#34d399', bad: '#f87171', card: '#0f1629' },
+  light: { bg: '#ffffff', page: '#f4f4f2', ink: '#1c1917', mute: '#78716c', soft: '#f5f4f1', line: '#ebe9e4', red: '#f2621c', teal: '#15803d', tint: '#fff1e8',
+    ok: '#15803d', bad: '#dc2626', card: '#ffffff' },
+  dark: { bg: '#1c1917', page: '#0f0d0c', ink: '#f5f5f4', mute: '#a8a29e', soft: '#292524', line: '#3a3532', red: '#ff8a4c', teal: '#4ade80', tint: '#3a2214',
+    ok: '#4ade80', bad: '#f87171', card: '#1c1917' },
 };
 export type Palette = typeof palette.light;
 export const useColors = (): Palette => palette[useColorScheme() === 'dark' ? 'dark' : 'light'];

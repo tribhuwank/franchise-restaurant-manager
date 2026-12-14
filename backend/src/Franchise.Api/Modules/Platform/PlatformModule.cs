@@ -1,0 +1,29 @@
+using Franchise.Api.Domain;
+
+namespace Franchise.Api.Modules.Platform;
+
+/// <summary>Sign-in, outlets, settings, audit log and alerts (push, web push, SMS). Everyone else builds on it.</summary>
+public static class PlatformModule
+{
+    public static void AddServices(IServiceCollection s, IConfiguration config)
+    {
+        s.AddSingleton<Settings>();
+        s.AddSingleton<AlertQueue>();
+        s.AddSingleton<AlertInterceptor>();
+        // Alerts with free tools only: Expo push (staff phones), Web Push (customer browsers), SMS Gateway for Android (texts).
+        s.AddHttpClient<IPushSender, ExpoPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        s.AddHttpClient<IWebPushSender, VapidWebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
+        s.AddHttpClient<ISmsSender, SmsGatewaySender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+        s.AddScoped<AlertSender>();
+        s.AddHostedService<AlertWorker>();
+    }
+
+    public static void Map(WebApplication app)
+    {
+        AuthEndpoints.Map(app);
+        Outlets.Map(app);
+        Audit.Map(app);
+        AlertEndpoints.Map(app);
+        SettingsEndpoints.Map(app);
+    }
+}

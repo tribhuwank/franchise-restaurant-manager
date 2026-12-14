@@ -1,6 +1,6 @@
 # Franchise restaurant manager
 
-**Brand:** Nepali Grains. The logo is in `mobile/assets/images/` (icon, splash, sign-in logo) and `web/public/emblem.png`; the name printed on receipts and invoices is `Domain/Brand.cs`.
+**Brand:** Nepali Grains. The logo is in `mobile/assets/images/` (icon, splash, sign-in logo) and `web/apps/shop/public/emblem.png`; the name printed on receipts and invoices is `Domain/Brand.cs`.
 
 A restaurant management system for a franchise that starts in **Nepal and India** and can add more countries later. Staff use a mobile-first app. Head office uses a web dashboard. Both talk to one .NET API.
 
@@ -8,7 +8,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | --- | --- | --- |
 | `backend/` | REST API and live kitchen updates | ASP.NET Core on .NET 10 (LTS), EF Core, PostgreSQL, SignalR |
 | `mobile/` | Outlet app: POS, kitchen display, stock, staff | React Native with Expo (Expo Router), TypeScript |
-| `web/` | Head office: today's sales across outlets, central menu and prices | Next.js, TypeScript |
+| `web/` | Separate web apps: seven head office areas (`apps/home`, `sell`, `menu`, `money`, `people`, `growth`, `admin`) and the customer website (`apps/shop`), sharing `packages/ui` (look, sign-in, navigation, API client). See [web/README.md](web/README.md) | Next.js, TypeScript |
 | `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
 
 ## Country rules built in
@@ -32,7 +32,7 @@ cd backend/src/Franchise.Api
 dotnet run --launch-profile http           # API on http://localhost:5080. Migrates and seeds 4 sample outlets in Development
 
 cd web
-NEXT_PUBLIC_API_URL=http://localhost:5080 npm run dev        # http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:5080 npm run dev        # every web app behind http://localhost:3000 (npm run dev -- sell: only the shop and Sell)
 
 cd mobile
 EXPO_PUBLIC_API_URL=http://<your-computer-LAN-IP>:5080 npx expo start   # open in Expo Go, or press w for web

@@ -3,8 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Franchise.Api.Domain;
-using Franchise.Api.Features;
-using Franchise.Api.Payments;
 
 namespace Franchise.Api.Tests;
 
