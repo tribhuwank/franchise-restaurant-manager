@@ -375,16 +375,6 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- Outlet site: its own look (Nepali Grains brown header), apart from head office ---- */
-.outlet-site { --brown: #8a3d14; --cream: #f8f4eb; background: light-dark(var(--cream), #1c1714); }
-.outlet-site .frame.solo { grid-template-columns: minmax(0, 1fr); max-width: 1320px; padding-top: 16px; }
-.outlet-bar { background: var(--brown); color: #fff; box-shadow: 0 2px 12px rgba(60, 25, 5, .25); }
-.outlet-bar .brand, .outlet-bar .brand small { color: #fff; } .outlet-bar .brand small { opacity: .8; }
-.outlet-bar .area-pills { background: rgba(255,255,255,.12); box-shadow: none; }
-.outlet-bar .area-pills a { color: rgba(255,255,255,.85); } .outlet-bar .area-pills a:hover { background: rgba(255,255,255,.16); color: #fff; }
-.outlet-bar .area-pills a.on { background: #fff; color: var(--brown); }
-.outlet-bar .me summary { background: rgba(255,255,255,.14); box-shadow: none; color: #fff; } .outlet-bar .me-name small { color: rgba(255,255,255,.75); }
-.outlet-site .bottombar a.on { color: var(--brown); background: light-dark(#f6e7dc, #3a2214); }
-.outlet-login { border-top: 6px solid var(--brown); text-align: left; } .outlet-login h1 { margin: 0; } .outlet-login .sub { margin: -6px 0 4px; }
 /* Staff, payroll and accounts pages on the outlet site */
 .op-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--bg); border-radius: 16px; padding: 10px 14px; box-shadow: var(--shadow); }
 .op-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mute); } .op-grow { flex: 1; }

@@ -83,7 +83,7 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
       <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => adopt(await post("/api/auth/login", { username, password })))}>
         {audience === "outlet" ? <>
           <h1>Outlet sign in</h1>
-          <p className="sub">For outlet managers: your outlet&apos;s sales, staff, payroll and accounts.</p>
+          <p className="sub">For outlet managers: take orders, run the kitchen, staff, customers and money for your outlet.</p>
         </> : <h1>Sign in</h1>}
         <label>Username<input id="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         <label>Password<input id="password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>

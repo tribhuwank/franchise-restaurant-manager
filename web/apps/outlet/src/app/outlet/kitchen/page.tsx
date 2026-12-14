@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { useOutletScope } from "@ng/ui/outlet-scope";
@@ -15,22 +15,16 @@ type Job = { id: number; equipment: string; description: string; urgent: boolean
 type Equip = { id: number; name: string; kind: string; status: string; nextServiceDue: string | null; daysToService: number | null; inWarranty: boolean; openJobId: number | null; serviceContact: string | null };
 type Equipment = { items: Equip[]; open: Job[]; broken: number; serviceDue: number; spendThisMonth: number; currency: string };
 
-const TABS = ["Live orders", "Menu", "Stock", "Waste", "Equipment"] as const;
+const TABS = ["Live kitchen display", "Prep & insights", "Stations & staff", "Stock & orders", "Waste", "Equipment", "Menu on/off"] as const;
 type Tab = (typeof TABS)[number];
-const COLUMNS: { status: Order["status"]; label: string; next: string; tone: string }[] = [
-  { status: "New", label: "New", next: "Start cooking", tone: "warn" },
-  { status: "Preparing", label: "Cooking", next: "Mark ready", tone: "info" },
-  { status: "Ready", label: "Ready", next: "Served", tone: "ok" },
-];
 const REASONS = ["Expired", "Spoiled", "Dropped", "Overproduced", "Returned", "Other"];
-const mins = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
 const amount = (n: number, cur: string) => `${cur === "NPR" ? "Rs" : "₹"} ${Math.round(n).toLocaleString("en-IN")}`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The outlet's kitchen: tickets in the order they came, what's on or off the menu, stock and deliveries, waste and equipment. */
 export default function KitchenPage() {
   const scope = useOutletScope();
-  const [tab, setTab] = useState<Tab>("Live orders");
+  const [tab, setTab] = useState<Tab>("Live kitchen display");
   const [msg, setMsg] = useState<string | null>(null);
   const fail = useCallback((e: unknown) => { if (!(e instanceof SignedOut)) setMsg(e instanceof Error ? e.message : String(e)); }, []);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
@@ -40,17 +34,19 @@ export default function KitchenPage() {
     <div className="dash fo op">
       <div className="dash-head">
         <div>
-          <h1>Kitchen</h1>
-          <p className="sub">Tickets, menu, stock, waste and equipment at {scope.outlet?.name ?? "your outlet"}. Cooks use the Kitchen screen in the phone app; this is the manager&apos;s view.</p>
+          <h1>Smart kitchen</h1>
+          <p className="sub">Live tickets with timers, stock and prep, waste and equipment at {scope.outlet?.name ?? "your outlet"}. Put this page on a kitchen screen, or cooks can use the staff app.</p>
         </div>
         <div className="seg compact" role="tablist" aria-label="Kitchen pages">
           {TABS.map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}
         </div>
       </div>
       {msg && <p className="err" role="alert">{msg}</p>}
-      {id && tab === "Live orders" && <Tickets outletId={id} fail={fail} />}
-      {id && tab === "Menu" && <Menu outletId={id} fail={fail} />}
-      {id && tab === "Stock" && <StockView outletId={id} fail={fail} />}
+      {id && tab === "Live kitchen display" && <Tickets outletId={id} fail={fail} />}
+      {id && tab === "Prep & insights" && <PrepInsights outletId={id} fail={fail} />}
+      {id && tab === "Stations & staff" && <Stations outletId={id} fail={fail} />}
+      {id && tab === "Menu on/off" && <Menu outletId={id} fail={fail} />}
+      {id && tab === "Stock & orders" && <StockView outletId={id} fail={fail} />}
       {id && tab === "Waste" && <WasteView outletId={id} fail={fail} />}
       {id && tab === "Equipment" && <EquipmentView outletId={id} fail={fail} />}
     </div>
@@ -59,39 +55,97 @@ export default function KitchenPage() {
 
 type Props = { outletId: number; fail: (e: unknown) => void };
 
+const LANES: { status: Order["status"]; label: string; dot: string; next: string; btn: string }[] = [
+  { status: "New", label: "Queued / new", dot: "#38bdf8", next: "Start prep", btn: "kds-start" },
+  { status: "Preparing", label: "In preparation", dot: "#eab308", next: "Mark ready", btn: "kds-ready" },
+  { status: "Ready", label: "Ready / pass", dot: "#22c55e", next: "Bump / served", btn: "kds-ready" },
+];
+const FILTERS = ["All", "Dine in", "Takeaway", "Delivery", "Late"] as const;
+const secs = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}m ${String(s % 60).padStart(2, "0")}s`;
+const timerTone = (s: number) => s < 8 * 60 ? "g" : s < 14 * 60 ? "a" : "r";
+const where = (o: Order) => o.tableName ? `Table ${o.tableName}` : o.channel ? o.channel : o.online ? "Website" : o.type === "Delivery" ? "Delivery" : o.type === "DineIn" ? "Dine in" : "Takeaway";
+const kind = (o: Order) => o.tableName || o.type === "DineIn" ? "Dine in" : o.type === "Delivery" || o.channel || o.online ? "Delivery" : "Takeaway";
+
+/** Beeps through the browser when a new ticket arrives. No sound files, nothing to install. */
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.18].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.12); });
+  } catch { /* no sound on this device */ }
+}
+
+/** The kitchen display: tickets from the till, tables, website and delivery apps, oldest first, with live timers that turn amber then red. */
 function Tickets({ outletId, fail }: Props) {
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const load = useCallback(() => { call<Order[]>(`/api/outlets/${outletId}/orders?open=true`).then(setOrders).catch(fail); }, [outletId, fail]);
-  useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t); }, [load]);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const [sound, setSound] = useState(true);
+  const [, tick] = useState(0);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [low, setLow] = useState<number | null>(null);
+  const seen = useRef<Set<number> | null>(null);
+  const soundOn = useRef(sound);
+  useEffect(() => { soundOn.current = sound; }, [sound]);
+  const load = useCallback(() => {
+    call<Order[]>(`/api/outlets/${outletId}/orders?open=true`).then(list => {
+      const before = seen.current;
+      const added = before ? list.filter(o => !before.has(o.id)) : [];
+      seen.current = new Set(list.map(o => o.id));
+      if (added.length) { setFresh(`New order #${added[0].number} from ${where(added[0])}`); if (soundOn.current) beep(); setTimeout(() => setFresh(null), 5000); }
+      setOrders(list);
+    }).catch(fail);
+  }, [outletId, fail]);
+  useEffect(() => { load(); const t = setInterval(load, 8_000); const c = setInterval(() => tick(x => x + 1), 1000); return () => { clearInterval(t); clearInterval(c); }; }, [load]);
+  useEffect(() => { call<Stock[]>(`/api/outlets/${outletId}/stock`).then(s => setLow(s.filter(x => x.low).length)).catch(() => {}); }, [outletId]);
   const advance = (o: Order) => call(`/api/outlets/${outletId}/orders/${o.id}/advance`, { method: "POST" }).then(load).catch(fail);
   if (!orders) return <p className="sub">Loading…</p>;
-  const sorted = [...orders].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const active = orders.filter(o => o.status !== "Ready");
+  const avg = active.length ? Math.round(active.reduce((s, o) => s + secs(o.createdAt), 0) / active.length) : 0;
+  const late = orders.filter(o => o.status !== "Ready" && secs(o.createdAt) >= 14 * 60);
+  const shown = [...orders].filter(o => filter === "All" || (filter === "Late" ? late.includes(o) : kind(o) === filter))
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const count = (f: (typeof FILTERS)[number]) => f === "All" ? orders.length : f === "Late" ? late.length : orders.filter(o => kind(o) === f).length;
 
   return (
-    <>
-      <section className="stat-row od-live k-stats">
-        {COLUMNS.map(c => <div key={c.status} className="stat"><i className={`dot ${c.status === "New" ? "yellow" : c.status === "Preparing" ? "mint" : "orange"}`}><Icon name={c.status === "New" ? "Clock" : c.status === "Preparing" ? "CookingPot" : "Utensils"} /></i><b>{orders.filter(o => o.status === c.status).length}</b><span>{c.label}</span></div>)}
-        <div className="stat"><i className="dot salmon"><Icon name="TriangleAlert" /></i><b>{orders.filter(o => o.status !== "Ready" && mins(o.createdAt) >= 20).length}</b><span>Waiting 20 min+</span></div>
-      </section>
-      <div className="k-board">
-        {COLUMNS.map(c => (
-          <section key={c.status} className="panel">
-            <div className="panel-head"><h2 className="fo-cap">{c.label}</h2><span className={`badge ${c.tone}`}>{sorted.filter(o => o.status === c.status).length}</span></div>
-            {sorted.filter(o => o.status === c.status).length === 0 ? <p className="fo-foot">Nothing here.</p> : sorted.filter(o => o.status === c.status).map(o => {
-              const m = mins(o.createdAt);
-              return (
-                <article key={o.id} className={`k-ticket${m >= 20 && c.status !== "Ready" ? " late" : ""}`}>
-                  <header><b>#{o.number}</b><span>{o.tableName ?? (o.channel ?? (o.online ? "Website" : o.type === "DineIn" ? "Dine in" : o.type))}</span><em>{m} min</em></header>
-                  <ul>{o.lines.map((l, i) => <li key={i}><b>{l.quantity}×</b> {l.name}</li>)}</ul>
-                  <button type="button" className={c.status === "Ready" ? "small" : "pri small"} onClick={() => advance(o)}>{c.next}</button>
-                </article>
-              );
-            })}
-          </section>
-        ))}
+    <div className="kds">
+      <div className="kds-top">
+        <div className="kds-stat"><span>Avg ticket</span><b className={`t-${timerTone(avg)}`}>{clock(avg)}</b></div>
+        <div className="kds-stat"><span>Active orders</span><b>{active.length} <small>({late.length} late)</small></b></div>
+        <div className="kds-stat"><span>Stock alerts</span><b className={low ? "t-r" : ""}>{low ?? "–"} <small>low</small></b></div>
+        <div className="kds-clock"><b>{new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</b><span>{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span></div>
+        <button type="button" className={`kds-sound${sound ? " on" : ""}`} onClick={() => setSound(!sound)} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"}><Icon name="Bell" size={18} /></button>
       </div>
-      <p className="fo-foot">Refreshes every 10 seconds. Tickets over 20 minutes turn red.</p>
-    </>
+      <div className="kds-filter">
+        <span>Filter:</span>
+        {FILTERS.map(f => <button key={f} type="button" aria-pressed={filter === f} className={f === "Late" ? "late" : undefined} onClick={() => setFilter(f)}>{f} ({count(f)})</button>)}
+        <em><i className="g" /> &lt; 8m <i className="a" /> 8–14m <i className="r" /> &gt; 14m</em>
+      </div>
+      <div className="kds-lanes">
+        {LANES.map(l => {
+          const list = shown.filter(o => o.status === l.status);
+          return (
+            <section key={l.status} className="kds-lane">
+              <header><i style={{ background: l.dot }} />{l.label}<b>{list.length}</b></header>
+              {list.length === 0 ? <p className="kds-none">Nothing here</p> : list.map(o => {
+                const s = secs(o.createdAt);
+                const rush = s >= 14 * 60 && o.status !== "Ready";
+                return (
+                  <article key={o.id} className={`kds-ticket${rush ? " rush" : ""}`}>
+                    <div className="kds-head"><b>#{o.number}</b><span className="kds-tag">{where(o)}</span>{rush && <span className="kds-rush">Late</span>}<em className={`t-${timerTone(s)}`}>{clock(s)}</em></div>
+                    <ul>{o.lines.map((x, i) => <li key={i}><span className="kds-qty">{x.quantity}x</span><b>{x.name}</b></li>)}</ul>
+                    <div className="kds-actions">
+                      <button type="button" className={l.btn} onClick={() => advance(o)}>{l.status === "Preparing" ? "✓ " : ""}{l.next}</button>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+      {fresh && <div className="kds-toast"><Icon name="Bell" size={16} />{fresh}</div>}
+    </div>
   );
 }
 
@@ -282,5 +336,133 @@ function EquipmentView({ outletId, fail }: Props) {
         )}
       </section>
     </>
+  );
+}
+
+type Insight = { outlets: { currency: string; prepFor: string; prep: { menuItemId: number; name: string; quantity: number }[]; busiestTime: string | null; bestDish: string | null }[];
+  lowMargin: { name: string; foodShare: number | null }[]; worst: { name: string; quantity: number }[] };
+type DashK = { currency: string; live: { waiting: number; preparing: number; ready: number }; stock: { ingredient: string; unit: string; quantity: number; reorderAt: number; par: number; out: boolean }[];
+  onShift: { name: string; role: string; since: string }[]; notClockedIn: { name: string; role: string; start: string }[]; equipmentFaults: number; urgentFaults: number;
+  hours: { name: string; count: number; amount: number }[] };
+type Card = { tone: "bad" | "warn" | "ok" | "info"; icon: string; title: string; text: string };
+
+/** What to prep for tomorrow from the last 8 weeks of sales, low stock to top up now, and plain-language tips worked out from the kitchen's own numbers. */
+function PrepInsights({ outletId, fail }: Props) {
+  const [ins, setIns] = useState<Insight | null>(null);
+  const [dash, setDash] = useState<DashK | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [waste, setWaste] = useState<WasteList | null>(null);
+  const key = `prep.${outletId}.${new Date().toLocaleDateString("en-CA")}`;
+  const [done, setDone] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } });
+  useEffect(() => {
+    call<Insight>(`/api/insights?outletId=${outletId}&days=28`).then(setIns).catch(fail);
+    call<DashK>(`/api/outlets/${outletId}/dashboard?period=Week`).then(setDash).catch(fail);
+    call<Order[]>(`/api/outlets/${outletId}/orders?open=true`).then(setOrders).catch(fail);
+    call<WasteList>(`/api/outlets/${outletId}/waste`).then(setWaste).catch(() => {});
+  }, [outletId, fail]);
+  const toggle = (id: number) => { const next = done.includes(id) ? done.filter(x => x !== id) : [...done, id]; setDone(next); localStorage.setItem(key, JSON.stringify(next)); };
+  if (!ins || !dash) return <p className="sub">Working it out…</p>;
+  const o = ins.outlets[0];
+  const cur = dash.currency;
+  const late = orders.filter(x => x.status !== "Ready" && mins2(x.createdAt) >= 15);
+  const counts = new Map<string, number>();
+  orders.filter(x => x.status !== "Ready").forEach(x => x.lines.forEach(l => counts.set(l.name, (counts.get(l.name) ?? 0) + l.quantity)));
+  const hot = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const out = dash.stock.filter(s => s.out);
+  const low = dash.stock.filter(s => !s.out);
+  const cards: Card[] = [];
+  if (late.length) cards.push({ tone: "bad", icon: "TriangleAlert", title: `${late.length} ticket${late.length > 1 ? "s" : ""} waiting 15 min or more`, text: `Oldest: #${late[0].number} (${late[0].tableName ? `table ${late[0].tableName}` : late[0].type}). Bump it next or tell the guest how long.` });
+  if (hot && hot[1] >= 4) cards.push({ tone: "warn", icon: "TrendingUp", title: `${hot[0]} is flying: ${hot[1]} on the board`, text: "Batch them together and put a second cook on that station." });
+  if (out.length) cards.push({ tone: "bad", icon: "Package", title: `Out of ${out.map(s => s.ingredient).join(", ")}`, text: "Switch off the dishes that need it under Menu on/off, and order more under Stock & orders." });
+  if (low.length) cards.push({ tone: "warn", icon: "Package", title: `${low.length} item${low.length > 1 ? "s" : ""} running low`, text: low.slice(0, 4).map(s => `${s.ingredient} ${s.quantity} ${s.unit}`).join(", ") + ". Order before tonight's rush." });
+  if (dash.urgentFaults || dash.equipmentFaults) cards.push({ tone: dash.urgentFaults ? "bad" : "warn", icon: "Wrench", title: `${dash.equipmentFaults} piece${dash.equipmentFaults > 1 ? "s" : ""} of equipment reported broken`, text: "Check the Equipment tab and chase the repair." });
+  if (waste && waste.cost > 0) cards.push({ tone: "info", icon: "Trash2", title: `Waste this month: ${amount(waste.cost, cur)}`, text: `Most from ${topWaste(waste)}. Prep smaller batches of it, or run it as a special before it turns.` });
+  if (ins.lowMargin.length) cards.push({ tone: "info", icon: "Calculator", title: `${ins.lowMargin[0].name} costs too much to make`, text: `Food cost is ${Math.round((ins.lowMargin[0].foodShare ?? 0) * 100)}% of its price. Keep portions to the recipe; head office may reprice it.` });
+  if (o?.busiestTime) cards.push({ tone: "ok", icon: "Clock", title: `Busiest time: ${o.busiestTime}`, text: "Have prep finished and the line fully staffed half an hour before." });
+  if (cards.length === 0) cards.push({ tone: "ok", icon: "Check", title: "All calm", text: "No late tickets, nothing out of stock. Good time to prep ahead." });
+
+  return (
+    <div className="o-grid two">
+      <section className="o-card">
+        <div className="o-card-head"><div><h2>Smart prep list</h2><p>For {o?.prepFor ?? "tomorrow"}, from the same weekday over the last 8 weeks. Tick each one as it&apos;s done.</p></div>
+          <span className="o-pill info">{done.length} / {o?.prep.length ?? 0}</span></div>
+        {!o || o.prep.length === 0 ? <p className="sub">Needs a few weeks of sales before it can suggest amounts.</p> : (
+          <div className="o-list">{o.prep.map(p => (
+            <label key={p.menuItemId} className="o-item" style={{ cursor: "pointer", opacity: done.includes(p.menuItemId) ? .55 : 1 }}>
+              <input type="checkbox" checked={done.includes(p.menuItemId)} onChange={() => toggle(p.menuItemId)} style={{ width: 22, height: 22, accentColor: "var(--red)" }} />
+              <div><b style={{ textDecoration: done.includes(p.menuItemId) ? "line-through" : undefined }}>{p.name}</b><small>Expected to sell</small></div>
+              <b style={{ fontSize: 20 }}>{p.quantity}</b>
+            </label>
+          ))}</div>
+        )}
+      </section>
+      <section className="o-card">
+        <div className="o-card-head"><div><h2>Kitchen tips</h2><p>Worked out from your live tickets, stock, waste and sales. Nothing leaves the app.</p></div></div>
+        <div className="o-list">{cards.map(c => (
+          <div key={c.title} className={`o-item${c.tone === "bad" ? " urgent" : ""}`}>
+            <span className="o-avatar" style={{ background: c.tone === "ok" ? "var(--p-mint)" : c.tone === "info" ? "var(--p-blue)" : "var(--tint)", color: c.tone === "ok" ? "var(--ok)" : c.tone === "bad" ? "var(--bad)" : "var(--deep)" }}><Icon name={c.icon} size={18} /></span>
+            <div><b>{c.title}</b><small>{c.text}</small></div>
+          </div>
+        ))}</div>
+      </section>
+    </div>
+  );
+}
+
+const mins2 = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+function topWaste(w: WasteList) {
+  const by = new Map<string, number>();
+  w.entries.filter(e => !e.undone).forEach(e => by.set(e.ingredient, (by.get(e.ingredient) ?? 0) + (e.cost ?? 0)));
+  return [...by.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "a few items";
+}
+
+/** How busy each part of the menu is right now, and who is on the line. */
+function Stations({ outletId, fail }: Props) {
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [dash, setDash] = useState<DashK | null>(null);
+  const load = useCallback(() => {
+    call<Order[]>(`/api/outlets/${outletId}/orders?open=true`).then(setOrders).catch(fail);
+    call<DashK>(`/api/outlets/${outletId}/dashboard?period=Week`).then(setDash).catch(fail);
+  }, [outletId, fail]);
+  useEffect(() => { load(); call<MenuItem[]>(`/api/outlets/${outletId}/menu`).then(setMenu).catch(fail); const t = setInterval(load, 15_000); return () => clearInterval(t); }, [load, outletId, fail]);
+  if (!orders || !dash) return <p className="sub">Loading…</p>;
+  const cat = new Map(menu.map(m => [m.name, m.category]));
+  const load2 = new Map<string, { plates: number; tickets: Set<number> }>();
+  orders.filter(o => o.status !== "Ready").forEach(o => o.lines.forEach(l => {
+    const c = cat.get(l.name) ?? "Other";
+    const x = load2.get(c) ?? { plates: 0, tickets: new Set<number>() };
+    x.plates += l.quantity; x.tickets.add(o.id); load2.set(c, x);
+  }));
+  const cooks = Math.max(1, dash.onShift.filter(s => /cook|chef|kitchen/i.test(s.role)).length);
+  const cap = 6 * cooks; // a station is busy at about 6 plates a cook on the board at once
+  const rows = [...new Set([...menu.map(m => m.category)])].map(c => ({ name: c, plates: load2.get(c)?.plates ?? 0, tickets: load2.get(c)?.tickets.size ?? 0 }))
+    .sort((a, b) => b.plates - a.plates);
+  return (
+    <div className="o-grid split">
+      <section className="o-card">
+        <div className="o-card-head"><div><h2>Station load</h2><p>Plates on the board by menu section. Green under 60%, amber to 85%, red above.</p></div></div>
+        <div className="o-list">{rows.map(r => {
+          const pct = Math.min(100, Math.round(100 * r.plates / cap));
+          const tone = pct > 85 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#22c55e";
+          return (
+            <div key={r.name} className="o-item" style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6 }}>
+              <div><b>{r.name}</b><small>{r.plates} plates on {r.tickets} tickets</small></div><b style={{ color: tone }}>{pct}%</b>
+              <div className="o-progress" style={{ gridColumn: "1 / -1" }}><em style={{ width: `${pct}%`, background: tone }} /></div>
+            </div>
+          );
+        })}</div>
+      </section>
+      <section className="o-card">
+        <div className="o-card-head"><h2>On the line now</h2></div>
+        {dash.onShift.length === 0 ? <p className="sub">Nobody has clocked in yet.</p> : (
+          <div className="o-list">{dash.onShift.map(s => (
+            <div key={s.name} className="o-item"><span className="o-avatar">{s.name.split(" ").map(w => w[0]).slice(0, 2).join("")}</span>
+              <div><b>{s.name}</b><small>{s.role} · since {new Date(s.since).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</small></div></div>
+          ))}</div>
+        )}
+        {dash.notClockedIn.length > 0 && <p className="sub" style={{ marginTop: 10 }}>Rota&apos;d but not in yet: {dash.notClockedIn.map(s => `${s.name} (${s.start.slice(0, 5)})`).join(", ")}</p>}
+      </section>
+    </div>
   );
 }

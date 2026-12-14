@@ -154,6 +154,11 @@ public static class Costing
             return Results.Ok(await BuildAsync(db, cc, target ?? DefaultTarget));
         });
 
+        // The outlet's view of the same recipes and costs, in its own country's prices. Read-only: head office owns the menu.
+        app.MapGet("/api/outlets/{outletId:int}/recipes", async (int outletId, AppDb db) =>
+            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(await BuildAsync(db, o.CountryCode, DefaultTarget)) : Results.NotFound())
+            .WithTags("Costing").ForOutlet(Roles.Manager);
+
         hq.MapPut("/menu/{id:int}/recipe", async (int id, SaveRecipe req, AppDb db) =>
         {
             var item = await db.MenuItems.Include(m => m.Recipe).FirstOrDefaultAsync(m => m.Id == id);

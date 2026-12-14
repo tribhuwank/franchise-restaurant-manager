@@ -50,6 +50,7 @@ export const AREAS: Area[] = [
   { key: "admin", label: "Admin", icon: "Settings", home: "/outlets", pages: [
     { href: "/outlets", label: "Outlets", icon: "Store" },
     { href: "/users", label: "Users", icon: "UserCog" },
+    { href: "/notices", label: "Notices to outlets", icon: "Megaphone" },
     { href: "/settings", label: "Settings", icon: "Settings" },
     { href: "/audit", label: "Audit log", icon: "ScrollText" },
   ] },

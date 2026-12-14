@@ -71,7 +71,7 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && token) { session.clear(); throw new SignedOut("Signed out"); }
   if (!res.ok) {
     let msg = `${res.status}`;
-    try { const b = await res.json(); msg = b.detail ?? b.title ?? msg; } catch { /* not JSON */ }
+    try { const b = typeof res.json === "function" ? await res.json() : null; const first = b?.errors ? (Object.values(b.errors as Record<string, string[]>).flat()[0]) : null; msg = first ?? b?.detail ?? b?.title ?? msg; } catch { /* not JSON */ }
     throw new Error(msg);
   }
   return res.status === 204 ? (undefined as T) : res.json();

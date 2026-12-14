@@ -20,6 +20,7 @@
     "./zone": "./src/zone.ts",
     "./outlets": "./src/outlets.ts",
     "./outlet-scope": "./src/outlet-scope.tsx",
-    "./outlet-layout": "./src/outlet-layout.tsx"
+    "./outlet-layout": "./src/outlet-layout.tsx",
+    "./outlet-kit": "./src/outlet-kit.tsx"
   }
 }

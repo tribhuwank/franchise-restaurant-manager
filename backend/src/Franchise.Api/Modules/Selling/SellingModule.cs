@@ -43,6 +43,7 @@ public static class SellingModule
         Catering.Map(app);
         TableQr.Map(app);
         Bookings.Map(app);
+        Pos.Map(app);
         Refunds.MapWebhooks(app);
         app.MapHub<KitchenHub>("/hubs/kitchen");
     }
