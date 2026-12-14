@@ -654,6 +654,9 @@ namespace Franchise.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Allergies")
+                        .HasColumnType("text");
+
                     b.Property<string>("CountryCode")
                         .IsRequired()
                         .HasMaxLength(2)
@@ -661,6 +664,9 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GuestNote")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset?>("LastVisitAt")
                         .HasColumnType("timestamp with time zone");
@@ -683,6 +689,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("Points")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Preferences")
+                        .HasColumnType("text");
+
                     b.Property<string>("StopToken")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
@@ -692,6 +701,9 @@ namespace Franchise.Api.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<bool>("Vip")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Visits")
                         .HasColumnType("integer");
@@ -2233,6 +2245,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Allergens")
+                        .HasColumnType("text");
+
                     b.Property<bool>("ArEnabled")
                         .HasColumnType("boolean");
 
@@ -2249,6 +2264,9 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<string>("Category")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Diet")
                         .HasColumnType("text");
 
                     b.Property<decimal>("FoodCostInr")
@@ -2584,6 +2602,9 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
 
                     b.Property<int>("Number")
                         .HasColumnType("integer");
@@ -3994,6 +4015,12 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<int>("Covers")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GuestName")
+                        .HasColumnType("text");
 
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("timestamp with time zone");

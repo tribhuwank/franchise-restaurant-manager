@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Modules.Selling;
 
 public record SaveTable(string Name, int Seats, string? Area, int SortOrder = 0, bool Active = true);
-public record OpenTab(int Covers);
+/// <param name="CustomerId">A known guest (a loyalty member in the outlet's country), or just <paramref name="GuestName"/>.</param>
+public record OpenTab(int Covers, int? CustomerId = null, string? GuestName = null);
 public record UpdateTab(int? TableId, int? Covers);
 /// <param name="Lines">The items on this bill. Leave out to bill everything still unbilled.</param>
 /// <param name="WalletCode">With payment method "Wallet": the code texted to the member (<paramref name="CustomerPhone"/>).</param>
@@ -203,7 +204,13 @@ public static class Tables
             if (!t.Active) return Results.Conflict("This table isn't in use.");
             if (req.Covers is < 1 or > 100) return Results.ValidationProblem(new Dictionary<string, string[]> { ["covers"] = ["Enter how many guests, 1 to 100."] });
             if (await db.Tabs.AnyAsync(x => x.TableId == tableId && x.Status == TabStatus.Open)) return Results.Conflict($"{t.Name} already has guests.");
-            var tab = new TableTab { OutletId = outletId, TableId = tableId, Covers = req.Covers, Status = TabStatus.Open, OpenedAt = clock.GetUtcNow(), OpenedByUserId = user.UserId() };
+            if (req.CustomerId is int cid)
+            {
+                var country = await db.Outlets.Where(o => o.Id == outletId).Select(o => o.CountryCode).SingleAsync();
+                if (!await db.Customers.AnyAsync(c => c.Id == cid && c.CountryCode == country)) return Results.NotFound();
+            }
+            var tab = new TableTab { OutletId = outletId, TableId = tableId, Covers = req.Covers, Status = TabStatus.Open, OpenedAt = clock.GetUtcNow(), OpenedByUserId = user.UserId(),
+                CustomerId = req.CustomerId, GuestName = string.IsNullOrWhiteSpace(req.GuestName) ? null : req.GuestName.Trim()[..Math.Min(req.GuestName.Trim().Length, 60)] };
             db.Tabs.Add(tab);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict($"{t.Name} was just opened on another device."); }
