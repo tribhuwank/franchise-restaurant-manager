@@ -70,23 +70,40 @@ public class AlertSender(AppDb db, IPushSender push, IWebPushSender web, ISmsSen
     async Task StaffAsync(Outlet outlet, Order o, string title, string body, CancellationToken ct)
     {
         var ids = await db.Users.Where(u => u.OutletId == outlet.Id && u.Active && KitchenRoles.Contains(u.Role)).Select(u => u.Id).ToListAsync(ct);
-        await PushAsync(outlet, o, ids, "Staff phones", title, body, ct);
+        await PushAsync(outlet, o.Id, ids, "Staff phones", title, body, "/deliveries", ct);
     }
 
     Task RiderAsync(Outlet outlet, Order o, int riderId, string title, string body, CancellationToken ct) =>
-        PushAsync(outlet, o, [riderId], "Rider's phone", title, body, ct);
+        PushAsync(outlet, o.Id, [riderId], "Rider's phone", title, body, "/deliveries", ct);
 
-    async Task PushAsync(Outlet outlet, Order o, List<int> userIds, string who, string title, string body, CancellationToken ct)
+    /// <summary>
+    /// Tells an outlet's managers about something that needs a person now (a fridge out of range, a breakdown), by push to their phones.
+    /// Always logs, so a missed alarm can be traced even when nobody has a phone registered.
+    /// </summary>
+    public async Task ManagersAsync(int outletId, string title, string body, string path, CancellationToken ct = default)
+    {
+        var outlet = await db.Outlets.FindAsync([outletId], ct);
+        if (outlet is null) return;
+        var ids = await db.Users.Where(u => u.OutletId == outletId && u.Active && u.Role == Roles.Manager).Select(u => u.Id).ToListAsync(ct);
+        if (!await PushAsync(outlet, null, ids, "Managers' phones", title, body, path, ct))
+        {
+            Log(outletId, null, "push", "Managers' phones", $"{title}. {body}", new SendResult(false, "No manager phone is set up for alerts.", false));
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    async Task<bool> PushAsync(Outlet outlet, int? orderId, List<int> userIds, string who, string title, string body, string path, CancellationToken ct)
     {
         var devices = await db.PushDevices.Where(d => userIds.Contains(d.UserId)).ToListAsync(ct);
-        if (devices.Count == 0) return;
-        var results = await push.SendAsync(devices.Select(d => d.Token).ToList(), title, body, "/deliveries", ct);
+        if (devices.Count == 0) return false;
+        var results = await push.SendAsync(devices.Select(d => d.Token).ToList(), title, body, path, ct);
         for (var i = 0; i < devices.Count && i < results.Count; i++)
         {
-            Log(outlet.Id, o.Id, "push", who, $"{title}. {body}", results[i]);
+            Log(outlet.Id, orderId, "push", who, $"{title}. {body}", results[i]);
             if (results[i].Gone) db.PushDevices.Remove(devices[i]);
         }
         await db.SaveChangesAsync(ct);
+        return true;
     }
 
     void Log(int outletId, int? orderId, string channel, string to, string text, SendResult r) =>

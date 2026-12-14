@@ -85,6 +85,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(Shop.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         "shop:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Shop:RequestsPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
+    // Temperature sensors, per device key (many sensors share one outlet's address).
+    o.AddPolicy(Franchise.Api.Modules.Workforce.FoodSafety.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        "iot:" + http.Request.Headers["X-Device-Key"].ToString(),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();

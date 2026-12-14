@@ -21,7 +21,7 @@ export const OUTLET_GROUPS: { title: string; pages: Page[] }[] = [
   ] },
   { title: "Selling", pages: [
     { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "pos till new order sell" },
-    { href: "/outlet/crm", label: "Front of house", icon: "Sparkles", keywords: "culina crm guests floor allergies waitlist concierge vip" },
+    { href: "/outlet/crm", label: "Guests & floor", icon: "Sparkles", keywords: "front of house crm guests floor allergies waitlist concierge vip" },
     { href: "/outlet/pos", label: "Bills & cash", icon: "Receipt", keywords: "pos bills refunds voids till drawer cash up" },
     { href: "/outlet/tables", label: "Tables & bookings", icon: "Armchair", keywords: "floor reservations waitlist qr" },
     { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders delivery" },
@@ -31,9 +31,12 @@ export const OUTLET_GROUPS: { title: string; pages: Page[] }[] = [
     { href: "/outlet/menu", label: "Menu & recipes", icon: "BookOpen", keywords: "dishes recipe ingredients cost" },
     { href: "/outlet/menu-profit", label: "Menu profit", icon: "TrendingUp", keywords: "menu engineering margin stars plowhorse puzzle dog plate cost" },
     { href: "/outlet/buying", label: "Buying & suppliers", icon: "Truck", keywords: "purchase orders vendor invoice grn three way match sla price rise" },
+    { href: "/outlet/food-safety", label: "Food safety", icon: "Thermometer", keywords: "haccp temperature fridge freezer cold chain sensor log hot holding" },
+    { href: "/outlet/maintenance", label: "Maintenance", icon: "Wrench", keywords: "equipment repair service breakdown qr sticker asset preventive" },
   ] },
   { title: "People", pages: [
     { href: "/outlet/staff", label: "Staff", icon: "Users", keywords: "team rota attendance sign-ins" },
+    { href: "/outlet/shifts", label: "Shifts & labour", icon: "Repeat", keywords: "shift swap labour forecast rota cost staffing" },
     { href: "/outlet/payroll", label: "Payroll", icon: "HandCoins", keywords: "pay salary" },
     { href: "/outlet/customers", label: "Customers", icon: "Star", keywords: "loyalty points wallet complaints ratings" },
   ] },

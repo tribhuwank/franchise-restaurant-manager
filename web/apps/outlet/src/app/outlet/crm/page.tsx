@@ -31,7 +31,7 @@ const STATE_LABEL: Record<Table["state"], string> = { Free: "Free", Seated: "Sea
 const tierTone = (t: string) => t === "Platinum" ? "plat" : t === "Gold" ? "gold" : t === "Regular" ? "reg" : "new";
 const wa = (cc: string, phone: string, text: string) => `https://wa.me/${cc === "NP" ? "977" : "91"}${phone}?text=${encodeURIComponent(text)}`;
 
-/** Front of house (Culina CRM): the live floor, who is waiting, each guest's allergies and likes, an allergy-safe order builder, the order pipeline and a concierge. */
+/** Guests & floor: the live floor, who is waiting, each guest's allergies and likes, an allergy-safe order builder, the order pipeline and a concierge. */
 export default function CrmPage() {
   const { outletId: id, outlet } = useOutletScope();
   const board = useLoad<Board>(id ? `/api/outlets/${id}/crm` : null, 15000);
@@ -102,14 +102,14 @@ export default function CrmPage() {
     .then(() => { toast.show(`#${o.number} is ${NEXT[o.stage].toLowerCase()}`); board.reload(); }).catch(toast.fail);
 
   if (!id) return <Loading />;
-  if (!b) return board.error ? <Empty icon="TriangleAlert" title="Front of house didn't load">{board.error}</Empty> : <Loading what="Loading the floor" />;
+  if (!b) return board.error ? <Empty icon="TriangleAlert" title="Guests & floor didn't load">{board.error}</Empty> : <Loading what="Loading the floor" />;
 
   return (
     <div className="crm">
       <section className="crm-band" aria-label="Service right now">
         <div className="crm-brand">
           <i><Icon name="Sparkles" size={22} /></i>
-          <div><b>Culina <em>CRM</em></b><small>Front of house · {outlet?.name}</small>
+          <div><b>Guests <em>&amp; floor</em></b><small>Nepali Grains · {outlet?.name}</small>
             <span className="crm-live"><span />{b.kpis.tablesBusy} of {b.kpis.tablesBusy + b.kpis.tablesFree} tables in use</span></div>
         </div>
         <div className="crm-kpis">

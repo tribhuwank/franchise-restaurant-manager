@@ -38,6 +38,7 @@ public static class ModuleMap
         ["GiftCardPurchase"] = "Finance", ["GiftCardEntry"] = "Finance", ["WalletEntry"] = "Finance",
         ["Staff"] = "Workforce", ["Shift"] = "Workforce", ["PayRun"] = "Workforce", ["PayLine"] = "Workforce", ["RotaShift"] = "Workforce", ["OpsTemplate"] = "Workforce",
         ["OpsRun"] = "Workforce", ["OpsAction"] = "Workforce", ["TrainingCourse"] = "Workforce", ["TrainingResult"] = "Workforce", ["Equipment"] = "Workforce", ["EquipmentJob"] = "Workforce",
+        ["ShiftSwap"] = "Workforce", ["TempSensor"] = "Workforce", ["TempReading"] = "Workforce",
         ["Discount"] = "Growth", ["Campaign"] = "Growth", ["CampaignMessage"] = "Growth", ["LoyaltyEntry"] = "Growth", ["Complaint"] = "Growth", ["ComplaintNote"] = "Growth",
         ["FranchiseLead"] = "Growth", ["FranchiseLeadEvent"] = "Growth",
     };
