@@ -6,11 +6,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { fonts, shadow, useColors } from '@/lib/theme';
+import { fonts, shadow, useBrand, useColors } from '@/lib/theme';
 
 /** Common screen frame: title, outlet switcher, and loading or error states. */
 export function Screen({ title, children, scroll = true }: { title: string; children: ReactNode; scroll?: boolean }) {
   const c = useColors();
+  const logo = useBrand()?.logoUrl;
   const { outlets, outlet, select, error, reload } = useOutlet();
   const { user, signOut } = useSession();
   const [changing, setChanging] = useState(false);
@@ -26,7 +27,7 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.page }}>
       <View style={[s.head, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
         <View style={s.titleRow}>
-          <Image source={require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel="Nepali Grains" />
+          <Image source={logo ? { uri: logo } : require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel="Nepali Grains" />
           <Text style={[s.title, { color: c.ink }]} numberOfLines={1}>{title}</Text>
           <Text style={[s.who, { color: c.mute }]} numberOfLines={1}>{user?.displayName}</Text>
         </View>

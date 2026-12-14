@@ -30,7 +30,7 @@
 .shop .add { padding: 0 16px; font-size: 16px; color: var(--brown); }
 .shop .cta { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: light-dark(rgba(255,255,255,.92), rgba(7,11,25,.92)); backdrop-filter: blur(12px); border-top: 1px solid var(--line); z-index: 6; }
 .shop .cta > div { max-width: 720px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
-.shop .go { flex: 1; min-height: 52px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(242,98,28,.28); font-size: 17px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; text-decoration: none; }
+.shop .go { flex: 1; min-height: 52px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 6px 20px var(--brand-glow); font-size: 17px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; text-decoration: none; }
 .shop .cta .go, .shop a.go { width: 100%; gap: 12px; margin: 8px 0; }
 .shop .cta .go { margin: 0; }
 .shop .go:disabled { opacity: .45; cursor: default; }

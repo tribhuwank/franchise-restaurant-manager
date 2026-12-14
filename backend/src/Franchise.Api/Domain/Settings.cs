@@ -93,6 +93,9 @@ public sealed class Settings(IServiceScopeFactory scopes, IConfiguration cfg)
 
     public void Reload() => saved = null;
 
+    /// <summary>A saved row that isn't on the Settings page (for example the brand theme), or null.</summary>
+    public string? Raw(string key) => Saved().TryGetValue((key, ""), out var v) ? v : null;
+
     public bool IsSet(string key, string? country)
     {
         var def = SettingKeys.Find(key) ?? throw new ArgumentException($"Unknown setting {key}");

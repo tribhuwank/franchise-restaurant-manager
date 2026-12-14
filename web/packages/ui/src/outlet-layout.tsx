@@ -6,6 +6,7 @@ import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { call } from "./api";
+import { BrandLogo, ThemeBoot, ThemeScript } from "./brand-boot";
 import { Gate, useAccount } from "./gate";
 import { Icon } from "./icon";
 import { useOutlets } from "./outlets";
@@ -52,8 +53,8 @@ const isOn = (path: string, href: string) => href === "/outlet" ? path === "/out
 /** The page frame of the outlet site: outlet sign-in, a sidebar of the outlet's own pages, and a header with search, notices and a quick "Take orders". */
 export function OutletLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="outlet-site"><Gate audience="outlet"><OutletShell>{children}</OutletShell></Gate></body>
+    <html lang="en" suppressHydrationWarning>
+      <body className="outlet-site"><ThemeScript /><ThemeBoot /><Gate audience="outlet"><OutletShell>{children}</OutletShell></Gate></body>
     </html>
   );
 }
@@ -108,8 +109,7 @@ function OutletShell({ children }: { children: ReactNode }) {
     <div className={`o-app${menuOpen ? " menu-open" : ""}`}>
       <aside className="o-side" aria-label="Outlet menu">
         <NextLink href="/outlet" className="o-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/emblem.png" alt="" />
+          <BrandLogo />
           <span>Nepali Grains<small>Outlet</small></span>
         </NextLink>
         <div className="o-store">

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AREAS, areaFor } from "./areas";
 import { useAccount } from "./gate";
 import { Icon } from "./icon";
+import { BrandLogo } from "./brand-boot";
 
 const ROLE: Record<string, string> = { Owner: "Owner", HeadOffice: "Head office" };
 
@@ -20,8 +21,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="app">
       <header className="topbar">
         <Link href="/" className="brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/emblem.png" alt="" />
+          <BrandLogo />
           <span>Nepali Grains<small>Head office</small></span>
         </Link>
         <nav className="area-pills" aria-label="Areas">

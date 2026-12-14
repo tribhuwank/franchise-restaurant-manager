@@ -25,6 +25,7 @@ public static class PlatformModule
         Audit.Map(app);
         AlertEndpoints.Map(app);
         SettingsEndpoints.Map(app);
+        Branding.Map(app);
         Notices.Map(app);
     }
 }
