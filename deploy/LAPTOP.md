@@ -25,10 +25,10 @@ wsl -d Ubuntu-24.04 -u root -- bash -c "cd /mnt/d/server/app/deploy && docker co
 Update to the latest code:
 
 ```powershell
-wsl -d Ubuntu-24.04 -u root -- bash -c "cd /mnt/d/server/app && git pull && cd deploy && docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build"
+wsl -d Ubuntu-24.04 -u root -- bash -c "cd /mnt/d/server/app && git pull --no-edit origin main && cd deploy && docker compose -f docker-compose.yml -f docker-compose.laptop.yml up -d --build"
 ```
 
-(`git pull` needs GitHub access; run `git pull` from Windows in `D:\server\app` if Ubuntu has none.)
+(`git pull` needs GitHub access; run `git pull --no-edit origin main` from Windows in `D:\server\app` if Ubuntu has none.)
 
 Make the owner account (you type the password):
 
