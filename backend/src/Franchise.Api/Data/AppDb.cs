@@ -28,6 +28,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
+    public DbSet<SupplierPriceChange> PriceChanges => Set<SupplierPriceChange>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<WaitEntry> WaitList => Set<WaitEntry>();
     public DbSet<OpsTemplate> OpsTemplates => Set<OpsTemplate>();

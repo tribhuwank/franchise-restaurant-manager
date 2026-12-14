@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Modules.MenuSupply;
 
 public record IngredientCost(int Id, string Name, string Unit, decimal? UnitCost, string? Supplier);
-public record CostLine(int IngredientId, string Ingredient, string Unit, decimal Quantity, decimal? UnitCost, decimal? Cost);
+/// <param name="SubRecipe">Made in house from a sub-recipe (sauce, dough): its cost comes from that recipe's own ingredients.</param>
+public record CostLine(int IngredientId, string Ingredient, string Unit, decimal Quantity, decimal? UnitCost, decimal? Cost, bool SubRecipe = false);
 public record DishCost(int Id, string Name, string Category, bool Active, decimal? Price, decimal? NetPrice, decimal Cost, decimal? Share, decimal? Margin,
     IReadOnlyList<string> Unpriced, IReadOnlyList<CostLine> Lines);
 public record CostingDto(string Country, string Currency, string TaxNote, decimal Target, IReadOnlyList<DishCost> Dishes, IReadOnlyList<IngredientCost> Ingredients,
@@ -44,10 +45,34 @@ public static class Costing
             .ToDictionary(g => g.Key, g => g.OrderBy(x => x.p.UnitPrice).ThenBy(x => x.s.LeadDays).Select(x => (x.p.UnitPrice, x.s)).First());
     }
 
+    /// <summary>
+    /// What a unit of each in-house item (sauce, dough, stock) costs, from its sub-recipe at the cheapest supplier prices.
+    /// Only items whose every ingredient has a price get a cost.
+    /// </summary>
+    public static async Task<Dictionary<int, decimal>> SubRecipeCostsAsync(AppDb db, Dictionary<int, (decimal Price, Supplier Supplier)> prices)
+    {
+        var preps = await db.PrepRecipes.Include(p => p.Lines).Where(p => p.BatchYield > 0).ToListAsync();
+        var result = new Dictionary<int, decimal>();
+        foreach (var p in preps)
+            if (p.Lines.Count > 0 && p.Lines.All(l => prices.ContainsKey(l.IngredientId)))
+                result[p.IngredientId] = Math.Round(p.Lines.Sum(l => prices[l.IngredientId].Price * l.Quantity) / p.BatchYield, 4);
+        return result;
+    }
+
+    /// <summary>Each ingredient's cost per unit: the cheapest supplier price, or for in-house items their sub-recipe cost.</summary>
+    public static async Task<Dictionary<int, (decimal Cost, bool SubRecipe)>> UnitCostsAsync(AppDb db, string country)
+    {
+        var prices = await CheapestAsync(db, country);
+        var result = prices.ToDictionary(p => p.Key, p => (p.Value.Price, false));
+        foreach (var (id, cost) in await SubRecipeCostsAsync(db, prices)) result.TryAdd(id, (cost, true));
+        return result;
+    }
+
     public static async Task<CostingDto> BuildAsync(AppDb db, string country, decimal target)
     {
         var c = Countries.Get(country);
         var prices = await CheapestAsync(db, country);
+        var sub = await SubRecipeCostsAsync(db, prices);
         var items = await db.MenuItems.Include(m => m.Prices).Include(m => m.Recipe).ThenInclude(r => r.Ingredient)
             .OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
         var dishes = items.Select(m =>
@@ -57,8 +82,9 @@ public static class Costing
             decimal? net = price is null ? null : c.TaxMode == TaxMode.Inclusive ? R2(price.Value / (1 + c.TaxRate)) : price;
             var lines = m.Recipe.OrderBy(r => r.Ingredient!.Name).Select(r =>
             {
-                decimal? unit = prices.TryGetValue(r.IngredientId, out var p) ? p.Price : null;
-                return new CostLine(r.IngredientId, r.Ingredient!.Name, r.Ingredient.Unit, r.Quantity, unit, unit is decimal u ? R2(u * r.Quantity) : null);
+                var made = !prices.ContainsKey(r.IngredientId) && sub.ContainsKey(r.IngredientId);
+                decimal? unit = prices.TryGetValue(r.IngredientId, out var p) ? p.Price : made ? sub[r.IngredientId] : null;
+                return new CostLine(r.IngredientId, r.Ingredient!.Name, r.Ingredient.Unit, r.Quantity, unit, unit is decimal u ? R2(u * r.Quantity) : null, made);
             }).ToList();
             var cost = lines.Sum(l => l.Cost ?? 0);
             // A share from a partly priced recipe would look better than it is, so it is left out until every ingredient has a price.
