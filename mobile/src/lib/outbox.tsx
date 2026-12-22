@@ -41,7 +41,7 @@ const RETRY_MS = 15_000;
 type Ctx = {
   pending: Pending[];
   online: boolean;
-  /** Saves the order and tries to send it now. Resolves with the server's order if it went through. */
+  /** Saves the order and tries to send it now. Resolves with the server's order if it went through, null if it waits for a connection. Throws if the server refuses it. */
   submit: (outletId: number, o: Omit<NewOrder, 'clientOrderId' | 'placedAt'>, extra: Pick<Pending, 'summary' | 'total' | 'currency' | 'label'>) => Promise<Order | null>;
   retryNow: () => void;
   discard: (clientOrderId: string) => void;
@@ -91,12 +91,9 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
         // Never send one restaurant's orders to another.
         if (restaurantCode() !== home) break;
         try {
-          const order = await api.placeOrder(p.outletId, {
-            type: p.type, paymentMethod: p.paymentMethod, lines: p.lines, clientOrderId: p.clientOrderId, placedAt: p.placedAt, tabId: p.tabId,
-            channel: p.channel, channelOrderId: p.channelOrderId,
-            deliveryZoneId: p.deliveryZoneId, deliveryAddress: p.deliveryAddress, deliveryNote: p.deliveryNote,
-            discountId: p.discountId, customerPhone: p.customerPhone, customerName: p.customerName, redeemPoints: p.redeemPoints,
-          });
+          // Everything but this phone's own notes goes to the server, so a new kind of payment can't be dropped on the way.
+          const { outletId, summary: _summary, total: _total, currency: _currency, state: _state, error: _error, label: _label, kitchen: _kitchen, ...body } = p;
+          const order = await api.placeOrder(outletId, body);
           done.set(p.clientOrderId, order);
           save(ref.current.filter(x => x.clientOrderId !== p.clientOrderId));
           setOnline(true);
@@ -129,6 +126,12 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     const p: Pending = { ...o, ...extra, outletId, clientOrderId: Crypto.randomUUID(), placedAt: new Date().toISOString(), state: 'waiting' };
     save([...ref.current, p]);
     const sent = await flush();
+    // Refused while the cashier is still at the order: say why and let them fix it, instead of parking it as a problem for later.
+    const refused = ref.current.find(x => x.clientOrderId === p.clientOrderId && x.state === 'failed');
+    if (refused) {
+      save(ref.current.filter(x => x !== refused));
+      throw new Error(refused.error);
+    }
     return sent.get(p.clientOrderId) ?? null;
   }, [flush, save]);
 

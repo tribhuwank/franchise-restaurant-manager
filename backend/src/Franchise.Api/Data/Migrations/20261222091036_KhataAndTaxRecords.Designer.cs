@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Franchise.Api.Data.Migrations
 {
     [DbContext(typeof(AppDb))]
-    [Migration("20261222090032_AssistantUse")]
-    partial class AssistantUse
+    [Migration("20261222091036_KhataAndTaxRecords")]
+    partial class KhataAndTaxRecords
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,42 +24,6 @@ namespace Franchise.Api.Data.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
-
-            modelBuilder.Entity("Franchise.Api.Domain.AiUse", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateOnly>("Day")
-                        .HasColumnType("date");
-
-                    b.Property<int>("Failed")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Feature")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int>("Requests")
-                        .HasColumnType("integer");
-
-                    b.Property<long>("TokensIn")
-                        .HasColumnType("bigint");
-
-                    b.Property<long>("TokensOut")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Day", "Feature")
-                        .IsUnique();
-
-                    b.ToTable("AiUses", "assistant");
-                });
 
             modelBuilder.Entity("Franchise.Api.Domain.AlertLog", b =>
                 {
@@ -144,6 +108,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<string>("Phone")
                         .HasColumnType("text");
 
+                    b.Property<string>("RecoveryHashes")
+                        .HasColumnType("text");
+
                     b.Property<int>("ResetAttempts")
                         .HasColumnType("integer");
 
@@ -160,6 +127,15 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<Guid>("SecurityStamp")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("TwoStepAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TwoStepKey")
+                        .HasColumnType("text");
+
+                    b.Property<long>("TwoStepLast")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -683,6 +659,129 @@ namespace Franchise.Api.Data.Migrations
                     b.HasIndex("ComplaintId");
 
                     b.ToTable("ComplaintNotes", "growth");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.CreditAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Limit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTimeOffset?>("RemindedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OutletId", "Phone")
+                        .IsUnique();
+
+                    b.ToTable("CreditAccounts", "finance");
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.CreditEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("RefundId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("AccountId", "Id");
+
+                    b.HasIndex("OutletId", "At");
+
+                    b.ToTable("CreditEntries", "finance");
                 });
 
             modelBuilder.Entity("Franchise.Api.Domain.Customer", b =>
@@ -1778,6 +1877,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("IssuedByName")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<int>("IssuedByUserId")
                         .HasColumnType("integer");
 
@@ -1785,6 +1888,13 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset?>("LastPrintedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastPrintedBy")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("Number")
                         .IsRequired()
@@ -1796,6 +1906,10 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<int>("OutletId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("PlaceOfSupply")
                         .HasColumnType("text");
@@ -2851,6 +2965,15 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("Bookings")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("CbmsFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CbmsPassword")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CbmsUser")
+                        .HasColumnType("text");
+
                     b.Property<string>("City")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2891,6 +3014,12 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<bool>("OnlineOrdering")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("PayQrFile")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PayQrName")
+                        .HasColumnType("text");
 
                     b.Property<string>("PayrollTerms")
                         .HasColumnType("text");
@@ -4192,6 +4321,62 @@ namespace Franchise.Api.Data.Migrations
                     b.ToTable("Tabs", "selling");
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.TaxSync", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InvoiceId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("NextAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OutletId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RealTime")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("RefundId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NextAt")
+                        .HasFilter("\"SentAt\" IS NULL");
+
+                    b.HasIndex("RefundId")
+                        .IsUnique();
+
+                    b.HasIndex("InvoiceId", "Kind")
+                        .IsUnique()
+                        .HasFilter("\"RefundId\" IS NULL");
+
+                    b.ToTable("TaxSyncs", "selling");
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.TempReading", b =>
                 {
                     b.Property<long>("Id")
@@ -4728,6 +4913,24 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Franchise.Api.Domain.CreditAccount", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.Outlet", null)
+                        .WithMany()
+                        .HasForeignKey("OutletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.CreditEntry", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.CreditAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Franchise.Api.Domain.DeliveryJob", b =>
                 {
                     b.HasOne("Franchise.Api.Domain.Order", "Order")
@@ -5171,6 +5374,15 @@ namespace Franchise.Api.Data.Migrations
                     b.HasOne("Franchise.Api.Domain.DiningTable", null)
                         .WithMany()
                         .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Franchise.Api.Domain.TaxSync", b =>
+                {
+                    b.HasOne("Franchise.Api.Domain.Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

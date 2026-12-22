@@ -45,6 +45,7 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
             if (toWallet && paid.Method != Wallets.Method)
             {
                 if (order.CustomerId is not int member) throw new RefundException("Only a loyalty member's bill can be refunded into a wallet.", 400);
+                if (paid.Method == CreditAccounts.Method) throw new RefundException("A bill on a khata is taken off the khata.", 400);
                 if (paid.Method == GiftCards.Method) throw new RefundException("A gift card bill is refunded back onto the gift card.", 400);
                 var c = await db.Customers.FindAsync([member], ct);
                 if (c is not null && c.WalletBalance + want > Wallets.MaxBalance(settings, c.CountryCode))
@@ -84,6 +85,7 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
             refund.Status = RefundStatus.Processed;
             refund.ProcessedAt = clock.GetUtcNow();
             if (paid.Method == GiftCards.Method) await GiftCards.RefundAsync(db, refund, refund.ProcessedAt.Value, ct);
+            else if (refund.Method == CreditAccounts.Method) await CreditAccounts.RefundAsync(db, refund, refund.ProcessedAt.Value, ct);
             else if (refund.Method == Wallets.Method && order.CustomerId is int cid) await Wallets.RefundAsync(db, refund, cid, refund.ProcessedAt.Value, ct);
         }
         await db.SaveChangesAsync(ct);

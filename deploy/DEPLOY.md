@@ -78,6 +78,7 @@ The first start loads a starter menu and four sample outlets (Thamel, Lakeside, 
   2. **Profile → User settings → Customer secret keys → Generate**. Copy the access key and secret.
   3. Fill in the `BACKUP_REMOTE` and `BACKUP_S3_*` lines in `.env`. The endpoint is `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`; the namespace is shown on the bucket page.
   4. Run `docker compose up -d backup`, then run a backup by hand and check that the files appear in the bucket.
+- **Lock the backups (recommended, and before copying them anywhere):** put a long passphrase in `BACKUP_PASSPHRASE` in `.env` (make one with `openssl rand -base64 24`), then `docker compose up -d backup`. New files end in `.gpg`. **Write the passphrase down away from the server: without it nobody can open them.** `restore.sh` unlocks them with the passphrase in `.env`, and stops without changing anything if it's wrong. Backups made earlier stay unlocked until they are rotated out.
 - **Restore** (replaces the live data, and asks you to type RESTORE first):
   `./scripts/restore.sh backups/daily/franchise-YYYY-MM-DD.dump backups/daily/uploads-YYYY-MM-DD.tar.gz`
 - Try a restore once before going live, so you know it works.

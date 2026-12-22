@@ -27,16 +27,8 @@ public static partial class Invoicing
     /// <summary>India: above this an unregistered buyer's name, address and state must be on the invoice.</summary>
     public const decimal IndiaUnregisteredDetailsLimit = 50_000m;
 
-    /// <summary>
-    /// Nepal fiscal years start on Shrawan 1 (Bikram Sambat), which moves each year in the Gregorian calendar.
-    /// Add the next year's date here once the government calendar is published.
-    /// </summary>
-    public static readonly IReadOnlyList<(int BsYear, DateOnly Starts)> NepalFiscalYearStarts =
-    [
-        (2081, new DateOnly(2024, 7, 16)),
-        (2082, new DateOnly(2025, 7, 17)),
-        (2083, new DateOnly(2026, 7, 17)),
-    ];
+    /// <summary>Nepal fiscal years start on Shrawan 1 (Bikram Sambat), which moves each year in the Gregorian calendar.</summary>
+    public static IReadOnlyList<(int BsYear, DateOnly Starts)> NepalFiscalYearStarts => BikramSambat.FiscalYearStarts;
 
     /// <summary>The fiscal year a sale on this local date belongs to. India runs April to March; Nepal Shrawan to Ashadh.</summary>
     public static FiscalYear FiscalYearOf(CountryRules country, DateOnly localDate)
@@ -48,10 +40,9 @@ public static partial class Invoicing
         }
         if (country.Code == "NP")
         {
-            var match = NepalFiscalYearStarts.LastOrDefault(y => y.Starts <= localDate);
-            if (match == default || localDate > match.Starts.AddDays(366))
-                throw new InvalidOperationException($"Nepal fiscal year start for {localDate:yyyy-MM-dd} is not set up. Add it to Invoicing.NepalFiscalYearStarts.");
-            var bs = match.BsYear;
+            if (BikramSambat.TryFrom(localDate) is not { } day)
+                throw new InvalidOperationException($"The Nepali calendar for {localDate:yyyy-MM-dd} is not set up. Add the year to BikramSambat.");
+            var bs = day.Month >= 4 ? day.Year : day.Year - 1;
             return new FiscalYear($"{bs}/{(bs + 1) % 100:D2}", $"{bs}-{(bs + 1) % 100:D2}");
         }
         throw new ArgumentException($"No invoice rules for {country.Code}.");

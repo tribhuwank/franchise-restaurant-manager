@@ -110,8 +110,18 @@ A cashier or manager issues a tax invoice for a paid order with `POST /api/outle
 - **Nepal** (VAT): an abbreviated tax invoice for bills under NPR 10,000 with no buyer PAN. A full tax invoice, showing values before VAT and 13% VAT, when the buyer gives a PAN, asks for one, or the bill is NPR 10,000 or more (buyer PAN required).
 - Seller details are copied onto the invoice when it is issued. Reprints (`.../invoice/print`) are marked "COPY OF ORIGINAL - n". A manager cancels with a reason (`.../invoice/cancel`); the order can then get a new invoice with the next number. `GET /api/outlets/{id}/invoices` lists every number for the accountant.
 - Head office must set the outlet's GSTIN or PAN (and, in India, its state as `region`) with `PUT /api/outlets/{id}/details` first.
-- Nepal fiscal year start dates move each year. Add each new Shrawan 1 date to `Invoicing.NepalFiscalYearStarts`; until then, invoices after the last known year are refused rather than numbered wrongly.
-- Nepal's real-time sync to IRD's CBMS is required only above NPR 20 crore annual turnover, and billing software may need IRD approval. Confirm both with your accountant before launch. Nepali (BS) dates on the invoice are not printed yet.
+- Nepali dates (Bikram Sambat) and fiscal years come from `Domain/BikramSambat.cs`, which knows up to the end of 2086 (April 2030). Later dates are refused rather than numbered wrongly.
+- Issued invoices, their items and credit notes are locked in the database itself, not only in the API.
+- Nepal: the tax-office rules, what the app does about each, and what is still missing (it is **not on the IRD's approved list**) are in [docs/NEPAL.md](docs/NEPAL.md).
+
+## Khata, your own QR and tax books
+
+- **Khata** (outlet site): regulars and offices who pay later, with a limit, statements, reminders and write-offs. Choose Khata at the till, on a table's bill or in the phone app.
+- **Your payment QR** (Bills & cash, Settings): the QR you already have. The cashier types the transaction number; a number can't be used twice.
+- **Tax books** (outlet site): sales, returns and cancellations by Nepali month, as CSV, and sending bills to Nepal's CBMS (off by default).
+- **Your data** (Admin): the owner downloads everything as a ZIP; head office answers a customer who asks for their data or its removal.
+
+Details: [docs/NEPAL.md](docs/NEPAL.md).
 
 ## Payments
 
@@ -270,7 +280,7 @@ OpenAPI is served at `/openapi/v1.json` in Development.
 - Editing franchise terms on the web page (they are set through the API for now), and withholding tax on royalty payments.
 - Splitting a table's bill equally by amount (bills split by items only), and a floor-plan editor in the app (tables are edited through the API).
 - Classic-Bluetooth-only printers, Fonepay dynamic QR, and eSewa IPN (its format isn't published; the server checks eSewa itself).
-- Nepal CBMS sync and IRD software approval (only needed above NPR 20 crore turnover), India e-invoicing (IRN), and BS dates on Nepal invoices.
+- Nepal: IRD software approval and the purchase book (docs/NEPAL.md). India: e-invoicing (IRN).
 
 ## Online ordering (customer website)
 

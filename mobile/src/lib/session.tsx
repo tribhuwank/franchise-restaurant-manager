@@ -16,7 +16,8 @@ const store = {
 
 type Ctx = {
   user: User | null; ready: boolean;
-  signIn: (username: string, password: string) => Promise<void>;
+  /** `code` is the second step, for people who switched it on. */
+  signIn: (username: string, password: string, code?: string) => Promise<void>;
   /** Takes over a fresh session, for example after a password change or a reset with a code. */
   adopt: (res: LoginResponse) => Promise<void>;
   signOut: () => void;
@@ -53,7 +54,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!res.user.mustChangePassword) registerPush();
   }, [signOut]);
 
-  const signIn = useCallback(async (username: string, password: string) => adopt(await api.login(username, password)), [adopt]);
+  const signIn = useCallback(async (username: string, password: string, code?: string) => adopt(await api.login(username, password, code)), [adopt]);
 
   // Head office can do everything an outlet role can.
   const can = useCallback((...roles: Role[]) => !!user && (user.role === 'Owner' || user.role === 'HeadOffice' || roles.includes(user.role)), [user]);

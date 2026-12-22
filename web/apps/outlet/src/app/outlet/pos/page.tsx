@@ -1,17 +1,18 @@
 "use client";
 import { BrandName } from "@ng/ui/brand-boot";
-import { useState } from "react";
-import { call } from "@ng/ui/api";
+import { useRef, useState } from "react";
+import { API_URL, call, upload } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money, money2, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
+import { InvoicePart } from "./invoice";
 
 type Bill = { id: number; number: number; at: string; kind: string; type: string; status: string; method: string; table: string | null; channel: string | null;
   subtotal: number; discount: number; discountLabel: string | null; tax: number; total: number; refunded: number; items: number; online: boolean };
 type Day = { date: string; currency: string; bills: number; sales: number; discounts: number; tax: number; refunds: number; voids: number; voidAmount: number;
   waiting: number; methods: { method: string; count: number; amount: number }[]; list: Bill[] };
 type Move = { id: number; in: boolean; amount: number; reason: string; by: string; at: string };
-type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number;
+type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; cashKhata: number;
   expectedCash: number; closedAt: string | null; closedBy: string | null; countedCash: number | null; difference: number | null; note: string | null; movements: Move[] };
 type TillState = { open: Till | null; recent: Till[] };
 type Settings = { onlineOrdering: boolean; qrOrdering: boolean; bookings: boolean; autoAssign: boolean; hasKitchenScreen: boolean };
@@ -155,6 +156,7 @@ function BillSheet({ outletId, bill, cur, onClose, onChanged, toast }: { outletI
           <h3>Receipt</h3>
           {receipt.data ? <pre style={{ margin: 0, fontSize: 12, lineHeight: 1.35, whiteSpace: "pre-wrap" }}>{receipt.data.text}</pre> : <Loading />}
           <button type="button" className="o-btn" onClick={print} disabled={!receipt.data}><Icon name="Printer" size={16} />Print again</button>
+          {bill.method !== "Tab" && bill.status !== "AwaitingPayment" && <InvoicePart outletId={outletId} orderId={bill.id} toast={toast} />}
         </div>
         <div className="o-recipe-sec" style={{ alignContent: "start" }}>
           <h3>Refund or void</h3>
@@ -236,7 +238,7 @@ function Drawer({ outletId, toast }: { outletId: number; toast: T }) {
             </div>
             <div className="o-kpis" style={{ marginBottom: 14 }}>
               <div><span>Float</span><b>{money(t.openingFloat, t.currency)}</b></div>
-              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b></div>
+              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b>{t.cashKhata > 0 && <small>and khata paid {money(t.cashKhata, t.currency)}</small>}</div>
               <div><span>Refunds and paid out</span><b>{money(t.cashRefunds + t.paidOut, t.currency)}</b><small>put in {money(t.paidIn, t.currency)}</small></div>
               <div><span>Should be in the drawer</span><b>{money2(t.expectedCash, t.currency)}</b></div>
             </div>
@@ -315,6 +317,7 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
         <Toggle on={d.autoAssign} label="Give deliveries to riders automatically" help="The nearest free rider on duty gets each new delivery."
           onChange={on => set("dispatch", { on }, on ? "Automatic assignment on" : "Automatic assignment off")} />
       </section>
+      <PayQrCard outletId={outletId} toast={toast} />
       <section className="o-card">
         <div className="o-card-head"><h2>Devices</h2></div>
         <div className="o-list">
@@ -325,5 +328,40 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
         <p className="sub" style={{ fontSize: 12.5, marginTop: 12 }}>Bookings are switched on and off under Tables &amp; bookings. Offers and prices are set by head office.</p>
       </section>
     </div>
+  );
+}
+
+/** The picture of the outlet's own bank or wallet QR, shown at the till for customers to scan. */
+function PayQrCard({ outletId, toast }: { outletId: number; toast: T }) {
+  const url = `/api/outlets/${outletId}/pay-qr`;
+  const qr = useLoad<{ url: string | null; name: string | null }>(url);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const d = qr.data;
+  const add = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    try { qr.setData(await upload(url, f, f.name, name.trim() ? { name } : {})); toast.show("Payment QR saved"); setName(""); }
+    catch (e) { toast.fail(e); } finally { setBusy(false); if (file.current) file.current.value = ""; }
+  };
+  const remove = () => call<{ url: null; name: null }>(url, { method: "DELETE" }).then(r => { qr.setData(r); toast.show("Payment QR removed"); }).catch(toast.fail);
+  return (
+    <section className="o-card">
+      <div className="o-card-head"><div><h2>Your payment QR</h2><p>The Fonepay, NepalPay, eSewa, Khalti or bank QR you already use. The till shows it, and the cashier types the transaction number.</p></div></div>
+      {!d ? <Loading /> : (
+        <div className="o-form">
+          {d.url && <div className="pay-qr">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={API_URL + d.url} alt="Your payment QR" />
+            <div><b>{d.name ?? "No name given"}</b><p className="sub" style={{ marginTop: 4 }}>Scan it with your own phone once, to be sure the money goes to you.</p>
+              <button type="button" className="o-btn small danger" onClick={remove}>Remove it</button></div>
+          </div>}
+          <label>Name the customer sees when paying (optional)<input value={name} maxLength={60} onChange={e => setName(e.target.value)} placeholder="Himalayan Kitchen Pvt Ltd" /></label>
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => add(e.target.files?.[0])} />
+          <div><button type="button" className="o-btn" disabled={busy} onClick={() => file.current?.click()}><Icon name="QrCode" size={16} />{d.url ? "Replace the picture" : "Add the picture"}</button></div>
+        </div>
+      )}
+    </section>
   );
 }

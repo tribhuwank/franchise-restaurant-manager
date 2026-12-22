@@ -16,5 +16,6 @@ public static class FinanceModule
         Accounting.Map(app);
         GiftCards.Map(app);
         Wallets.Map(app);
+        CreditAccounts.Map(app);
     }
 }

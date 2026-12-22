@@ -1,0 +1,52 @@
+# Selling in Nepal: what the rules ask and what the app does
+
+Read this before a restaurant in Nepal uses the app for tax bills. It is a working list from the Electronic Billing Procedure 2082 and public guidance, not legal advice. **Have a Nepali accountant confirm it.**
+
+## Not allowed to claim yet
+
+The app is **not on the Inland Revenue Department's (IRD) list of approved billing software**. Until it is, don't offer it as approved tax billing. A restaurant that the law makes use listed software has to keep using that software for its tax bills. The rest of the app (orders, kitchen, stock, staff, khata, reports) doesn't depend on this.
+
+## Electronic billing, point by point
+
+| The rule | In the app |
+|---|---|
+| Issued bills can't be edited or deleted, by users or in the database | Yes. The API has no way to, and the database itself refuses changes to issued invoices, their items and amounts, and credit notes |
+| Cancelling leaves the bill and adds the reverse entry | Yes: a reason is required, the number is never used again, and it shows in the Cancelled book |
+| Reprints say they are copies | Yes: "COPY OF ORIGINAL - n" |
+| QR code with seller PAN, bill number, date, buyer PAN, total and VAT | Yes, on the phone app's and the outlet site's printouts |
+| Who issued it, and when | Yes, with the Nepali date (miti) |
+| Registers of sales, sales returns and cancellations, and an export | Yes: outlet site, **Tax books**, as CSV; "All bills, tax-office columns" has one row per bill |
+| Registers of purchases and purchase returns | **No.** Supplier bills don't record the supplier's PAN or VAT yet |
+| Send bills to the department (CBMS) | Built and **off by default**. Tested against a stand-in only: the department's real service has never been tried |
+| Log of who did what | Yes: Admin, Audit log, including failed sign-ins |
+| Backups to another device | Yes, if the off-server copy is set up (`deploy/DEPLOY.md`) |
+| Server and hosting company in Nepal | **Your choice of server decides this.** A laptop or cloud server outside Nepal doesn't meet it |
+| Security test report, and a listing with the IRD | **No.** Needs an outside tester and an application |
+
+Who must connect to CBMS depends on yearly turnover. Different advisers quote different limits (Rs 5 crore for restaurants, Rs 20 crore in general), so ask the accountant for the current one.
+
+### Before switching CBMS on
+
+Two things in `Modules/Selling/Cbms.cs` are our reading of the department's guide. Check them with the department on its test account:
+
+1. `total_sales` is sent including VAT.
+2. A cancelled bill is sent as a sales return for the full amount, with the credit note number `<bill number>-R`.
+
+### Nepali dates
+
+`Domain/BikramSambat.cs` knows 1 Baisakh 2080 to the end of 2086 (13 April 2030). Two independent calendars agree on those years and disagree on 2087, so the app refuses to number tax invoices after that instead of guessing. Add later years from the official calendar.
+
+## Other rules already followed
+
+- Menu prices include 13% VAT and no service charge is added.
+- Wallet money can only be spent at the restaurant: no cash out and no transfers. Confirm the licence position with Nepal Rastra Bank's rules or a lawyer before promoting it.
+- Marketing texts go only to customers who agreed, and each has a stop link.
+- Customers can ask what is kept about them, or to have it removed: Admin, **Your data**. Tax invoices keep the buyer's name because the law requires the record.
+
+## Khata (credit)
+
+Outlet site, **Khata**. A manager opens an account with a limit; the till refuses a bill that would go over it. Payments, refunds and write-offs are separate lines that can't be changed afterwards. In Accounts, khata is 1050 (customers owe) and write-offs are 6140 (bad debts). A sale on khata counts as a sale, with its VAT, on the day of the bill.
+
+## The restaurant's own payment QR
+
+Outlet site, **Bills & cash**, Settings: a manager adds a picture of the Fonepay, NepalPay, wallet or bank QR they already have. The cashier checks that the money arrived and types its transaction number. The app refuses a number already used at that outlet, but it **can't see the bank account**, so the check by eye matters. Khalti, eSewa and Fonepay merchant accounts still confirm by themselves.

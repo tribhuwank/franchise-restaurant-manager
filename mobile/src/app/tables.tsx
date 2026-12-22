@@ -7,6 +7,7 @@ import { Btn, Choice, Screen, Sheet, Tabs } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { BookingsPanel } from '@/components/bookings-panel';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
+import { EXTRA_METHODS, extraFields, extraReady, noExtra, PayExtra, type Extra } from '@/components/pay-extra';
 import { api, billPreview, IMMEDIATE, money, type Order, type Tab, type TableInfo } from '@/lib/api';
 import { printReceipt } from '@/lib/print';
 import { useT } from '@/lib/i18n';
@@ -275,6 +276,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
   const key = (l: { menuItemId: number; unitPrice: number }) => `${l.menuItemId}-${l.unitPrice}`;
   const [take, setTake] = useState<Record<string, number>>(() => Object.fromEntries(tab.remaining.map(l => [key(l), l.quantity])));
   const [pay, setPay] = useState('Cash');
+  const [more, setMore] = useState<Extra>(noExtra);
   const [busy, setBusy] = useState(false);
   const discounts = useDiscounts(outlet?.id);
   const [offer, setOffer] = useState<OfferState>(emptyOffer);
@@ -297,6 +299,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
       for (const l of chosen) byItem.set(l.menuItemId, (byItem.get(l.menuItemId) ?? 0) + l.quantity);
       const next = await api.billTab(outlet.id, tab.id, [{
         paymentMethod: pay,
+        ...extraFields(pay, more),
         lines: everything ? undefined : [...byItem].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
         ...priced.fields,
       }]);
@@ -331,9 +334,12 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
         {outlet.paymentMethods.map(p => (
           <Choice key={p} on={pay === p} label={t(p)} onPress={() => setPay(p)} />
         ))}
+        <Choice on={pay === 'QR'} label={t('Our QR')} onPress={() => setPay('QR')} />
+        <Choice on={pay === 'Credit'} label={t('Khata')} onPress={() => setPay('Credit')} />
       </View>
-      <Btn primary disabled={busy || chosen.length === 0} onPress={bill}
-        label={busy ? t('Billing…') : IMMEDIATE.includes(pay) ? t('Paid by {method}', { method: t(pay) }) : t('Take payment by {method}', { method: t(pay) })} />
+      <PayExtra outletId={outlet.id} pay={pay} total={preview.total} currency={outlet.currency} value={more} onChange={setMore} />
+      <Btn primary disabled={busy || chosen.length === 0 || !extraReady(pay, more, preview.total)} onPress={bill}
+        label={busy ? t('Billing…') : pay === 'Credit' ? t('Put it on the khata') : pay === 'QR' ? t('Paid by {method}', { method: t('Our QR') }) : IMMEDIATE.includes(pay) ? t('Paid by {method}', { method: t(pay) }) : t('Take payment by {method}', { method: t(pay) })} />
     </Sheet>
   );
 }

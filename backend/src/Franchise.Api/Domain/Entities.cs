@@ -51,6 +51,14 @@ public class Outlet
     public int? BookingMaxParty { get; set; }
     /// <summary>Overtime and contribution rules for payroll as JSON (<see cref="PayrollTerms"/>). Null means the country's starting values.</summary>
     public string? PayrollTerms { get; set; }
+    /// <summary>A picture of the outlet's own bank or wallet QR (Fonepay, NepalPay, UPI), shown to customers at the till, and the name printed on it.</summary>
+    public string? PayQrFile { get; set; }
+    public string? PayQrName { get; set; }
+    /// <summary>Nepal: sends tax invoices to the tax department's billing system (CBMS). Bills issued from <see cref="CbmsFrom"/> on are sent; null means off.</summary>
+    public DateTimeOffset? CbmsFrom { get; set; }
+    public string? CbmsUser { get; set; }
+    /// <summary>Encrypted (<see cref="Secrets"/>).</summary>
+    public string? CbmsPassword { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -627,6 +635,13 @@ public class AppUser
     /// <summary>Wrong passwords in a row; too many locks the account for a while.</summary>
     public int FailedLogins { get; set; }
     public DateTimeOffset? LockedUntil { get; set; }
+    /// <summary>Two-step sign-in: the authenticator app's key, encrypted (<see cref="Secrets"/>). It counts once <see cref="TwoStepAt"/> is set.</summary>
+    public string? TwoStepKey { get; set; }
+    public DateTimeOffset? TwoStepAt { get; set; }
+    /// <summary>The last code used, so it can't be used twice.</summary>
+    public long TwoStepLast { get; set; }
+    /// <summary>Hashes of the unused recovery codes, separated by commas.</summary>
+    public string? RecoveryHashes { get; set; }
 }
 
 public enum PaymentStatus { Pending, Paid, Failed, Cancelled }
@@ -691,6 +706,31 @@ public class Invoice
     public string? CancelReason { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }
     public int? CancelledByUserId { get; set; }
+    /// <summary>As they were when the bill was issued. The database refuses changes to an issued bill's figures and names.</summary>
+    public string? IssuedByName { get; set; }
+    public string? PaymentMethod { get; set; }
+    public DateTimeOffset? LastPrintedAt { get; set; }
+    public string? LastPrintedBy { get; set; }
+}
+
+public enum TaxSyncKind { Bill, Return, Cancel }
+
+/// <summary>One bill, sales return or cancelled bill sent (or waiting to be sent) to Nepal's central billing system.</summary>
+public class TaxSync
+{
+    public long Id { get; set; }
+    public int OutletId { get; set; }
+    public TaxSyncKind Kind { get; set; }
+    public int InvoiceId { get; set; }
+    /// <summary>Set for a sales return.</summary>
+    public int? RefundId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SentAt { get; set; }
+    /// <summary>Sent within minutes of being issued, not caught up later.</summary>
+    public bool RealTime { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset NextAt { get; set; }
+    public string? LastError { get; set; }
 }
 
 /// <summary>The next invoice sequence number for an outlet in a fiscal year.</summary>
@@ -1714,4 +1754,48 @@ public class TempReading
     /// <summary>What was done about it, required when a manual reading is out of range.</summary>
     public string? Note { get; set; }
     public bool OutOfRange { get; set; }
+}
+
+/// <summary>
+/// A khata: what a regular customer, office or hotel owes the outlet for food taken on credit and paid for later.
+/// Separate from loyalty membership, because the person on the khata has agreed with this outlet to pay.
+/// </summary>
+public class CreditAccount
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public required string Name { get; set; }
+    /// <summary>Normalised mobile number, unique in the outlet.</summary>
+    public required string Phone { get; set; }
+    public string? Note { get; set; }
+    /// <summary>The most they may owe.</summary>
+    public decimal Limit { get; set; }
+    public decimal Balance { get; set; }
+    public bool Active { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? RemindedAt { get; set; }
+    /// <summary>Postgres row version, so two tills can't go over the limit together.</summary>
+    public uint Version { get; set; }
+}
+
+public enum CreditEntryKind { Opening, Bill, Payment, Refund, WrittenOff }
+
+/// <summary>One line in a khata. Amounts add to (positive) or take from (negative) what's owed. Lines are never changed or deleted.</summary>
+public class CreditEntry
+{
+    public long Id { get; set; }
+    public int AccountId { get; set; }
+    public int OutletId { get; set; }
+    public CreditEntryKind Kind { get; set; }
+    public decimal Amount { get; set; }
+    public decimal BalanceAfter { get; set; }
+    public required string Currency { get; set; }
+    public int? OrderId { get; set; }
+    public int? RefundId { get; set; }
+    /// <summary>How a payment came in: Cash, Card, QR, Bank...</summary>
+    public string? Method { get; set; }
+    public string? Reference { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset At { get; set; }
+    public int? UserId { get; set; }
 }

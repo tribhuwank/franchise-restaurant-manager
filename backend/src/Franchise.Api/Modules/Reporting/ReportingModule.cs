@@ -19,5 +19,6 @@ public static class ReportingModule
         OutletCustomersReport.Map(app);
         OutletMoney.Map(app);
         LabourPlan.Map(app);
+        DataExport.Map(app);
     }
 }

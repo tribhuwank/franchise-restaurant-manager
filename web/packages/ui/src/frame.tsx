@@ -112,6 +112,7 @@ export function Frame({ site, home, place, role, groups, bar, isOn, path, link: 
             <summary><span className="avatar">{initials}</span><span>{user.displayName}<small>{role}</small></span><Icon name="ChevronDown" size={16} /></summary>
             <div className="f-me-menu">
               <button type="button" onClick={account.changePassword}><Icon name="KeyRound" size={16} />Change password</button>
+              <button type="button" onClick={account.twoStep}><Icon name="ShieldCheck" size={16} />Two-step sign-in</button>
               <button type="button" onClick={account.signOut}><Icon name="LogOut" size={16} />Sign out</button>
             </div>
           </details>

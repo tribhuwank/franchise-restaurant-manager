@@ -54,6 +54,7 @@ export const AREAS: Area[] = [
     { href: "/notices", label: "Notices to outlets", icon: "Megaphone" },
     { href: "/settings", label: "Settings", icon: "Settings" },
     { href: "/theme", label: "Theme & logo", icon: "Flag" },
+    { href: "/data", label: "Your data", icon: "Download" },
     { href: "/audit", label: "Audit log", icon: "ScrollText" },
   ] },
 ];

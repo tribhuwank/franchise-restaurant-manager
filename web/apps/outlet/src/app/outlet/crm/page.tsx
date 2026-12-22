@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useRef } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, initials, Loading, money, money2, PageHead, Sheet, time, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { CASH, PayMethod, payBody, payReady, payWords, type Pay } from "@ng/ui/pay-method";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Brief = { id: number | null; name: string; tier: string; vip: boolean; allergies: string[] };
@@ -544,17 +545,17 @@ function EditGuest({ guest, outletId, onClose, onSaved }: { guest: Guest; outlet
   );
 }
 
-/** Takes the whole table's bill by cash or card, crediting the guest's points and using them if they want. */
+/** Takes the whole table's bill by cash, card, QR or khata, crediting the guest's points and using them if they want. */
 function BillSheet({ table, guest, outletId, cur, onClose, onDone }: { table: Table; guest: Guest | null; outletId: number; cur: string; onClose: () => void; onDone: () => void }) {
   const tab = useLoad<{ remainingTotal: number }>(`/api/outlets/${outletId}/tabs/${table.tabId}`);
-  const [method, setMethod] = useState<"Cash" | "Card">("Cash");
+  const [how, setHow] = useState<Pay>(CASH);
   const [redeem, setRedeem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const pay = async () => {
     setBusy(true); setErr(null);
     try {
-      await call(`/api/outlets/${outletId}/tabs/${table.tabId}/bills`, { method: "POST", body: JSON.stringify({ bills: [{ paymentMethod: method,
+      await call(`/api/outlets/${outletId}/tabs/${table.tabId}/bills`, { method: "POST", body: JSON.stringify({ bills: [{ ...payBody(how),
         customerPhone: guest?.phone ?? null, customerName: guest?.name ?? null, redeemPoints: redeem && guest ? guest.points : 0 }] }) });
       await call(`/api/outlets/${outletId}/tabs/${table.tabId}/close`, { method: "POST", body: JSON.stringify({ force: false }) }).catch(() => {});
       onDone();
@@ -563,16 +564,14 @@ function BillSheet({ table, guest, outletId, cur, onClose, onDone }: { table: Ta
   return (
     <Sheet title={`Bill for ${table.name}`} onClose={onClose}>
       <div className="crm-bill-total"><span>To pay</span><b>{tab.data ? money2(tab.data.remainingTotal, cur) : "…"}</b></div>
-      <div className="o-seg" role="radiogroup" aria-label="Paid by">
-        {(["Cash", "Card"] as const).map(m => <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}>{m}</button>)}
-      </div>
+      <PayMethod outletId={outletId} total={tab.data?.remainingTotal ?? 0} cur={cur} value={how} onChange={setHow} />
       {guest ? <>
         <p className="crm-hint">{guest.name} earns points on this bill.</p>
         {guest.canRedeem && <label className="o-check"><input type="checkbox" checked={redeem} onChange={e => setRedeem(e.target.checked)} />
           Use {guest.points.toLocaleString("en-IN")} points (worth {money2(guest.pointsValue, cur)})</label>}
       </> : <p className="crm-hint">No member on this table, so no points are earned.</p>}
       {err && <p className="o-error" role="alert">{err}</p>}
-      <button type="button" className="o-btn primary big" disabled={busy || !tab.data} onClick={pay}><Icon name="Banknote" size={18} />{busy ? "Taking payment…" : `Paid by ${method.toLowerCase()}`}</button>
+      <button type="button" className="o-btn primary big" disabled={busy || !tab.data || !payReady(how)} onClick={pay}><Icon name="Banknote" size={18} />{busy ? "Taking payment…" : payWords(how)}</button>
     </Sheet>
   );
 }

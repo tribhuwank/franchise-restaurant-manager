@@ -4,7 +4,9 @@
  * smaller font B (384 dots / 9 dots a character).
  */
 export type Paper = 58 | 80;
-export type PrintJob = { text: string; paper: Paper; cut?: boolean; openDrawer?: boolean };
+export type PrintJob = { text: string; paper: Paper; cut?: boolean; openDrawer?: boolean;
+  /** Printed as a QR code, centred under the text. */
+  qr?: string };
 
 const ESC = 0x1b, GS = 0x1d, LF = 0x0a;
 
@@ -20,6 +22,13 @@ export function toPrintable(text: string): string {
   return out;
 }
 
+/** The printer's own QR command (GS ( k): model 2, dot size, error correction M, store the data, print it. */
+function qrCode(value: string, dots: number): number[] {
+  const data = [...new TextEncoder().encode(value)];
+  const fn = (n: number, ...rest: number[]) => [GS, 0x28, 0x6b, (rest.length + 2) & 255, (rest.length + 2) >> 8, 49, n, ...rest];
+  return [...fn(65, 50, 0), ...fn(67, dots), ...fn(69, 49), ...fn(80, 48, ...data), ...fn(81, 48)];
+}
+
 export function encode(job: PrintJob): Uint8Array {
   const bytes: number[] = [
     ESC, 0x40,                          // initialise
@@ -30,6 +39,7 @@ export function encode(job: PrintJob): Uint8Array {
   const text = toPrintable(job.text).replace(/\n+$/, '');
   for (let i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i));
   bytes.push(LF);
+  if (job.qr) bytes.push(ESC, 0x61, 1, ...qrCode(job.qr, job.paper === 58 ? 4 : 5), LF, ESC, 0x61, 0);
   bytes.push(ESC, 0x64, 4);             // feed 4 lines so the cut clears the text
   if (job.cut !== false) bytes.push(GS, 0x56, 66, 0); // partial cut
   if (job.openDrawer) bytes.push(ESC, 0x70, 0, 25, 250); // pulse drawer pin 2

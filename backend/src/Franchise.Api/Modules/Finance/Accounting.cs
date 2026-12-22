@@ -49,6 +49,7 @@ public static class Accounting
         ("1020", "Card payments to settle", AccountType.Asset),
         ("1030", "Wallet and UPI payments to settle", AccountType.Asset),
         ("1040", "Delivery apps to pay us", AccountType.Asset),
+        (CreditAccounts.Ledger, "Customers' khata (credit) to collect", AccountType.Asset),
         ("1100", "Input tax (VAT/GST paid)", AccountType.Asset),
         ("1200", "Staff advances", AccountType.Asset),
         ("1300", "Outlets to pay head office", AccountType.Asset),
@@ -78,6 +79,7 @@ public static class Accounting
         ("6110", "Marketing and franchise fees", AccountType.Expense),
         ("6120", "Wallet cashback", AccountType.Expense),
         ("6130", "Complaint goodwill (wallet credit and gift cards)", AccountType.Expense),
+        (CreditAccounts.BadDebts, "Khata written off", AccountType.Expense),
         ("6200", "Rent", AccountType.Expense),
         ("6210", "Electricity, water and gas", AccountType.Expense),
         ("6300", "Repairs and maintenance", AccountType.Expense),
@@ -89,7 +91,8 @@ public static class Accounting
     {
         "Cash" => "1000",
         "Card" => "1020",
-        "eSewa" or "Khalti" or "Fonepay" or "UPI" => "1030",
+        "eSewa" or "Khalti" or "Fonepay" or "UPI" or OwnQr.Method => "1030",
+        CreditAccounts.Method => CreditAccounts.Ledger,
         GiftCards.Method => "2500",
         Wallets.Method => "2510",
         Complaints.GoodwillMethod => "6130",
@@ -282,6 +285,23 @@ public static class Accounting
             if (Make(ids, e.OutletId.Value, Local(e.At, c), top ? "wallet-top-up" : goodwill ? "wallet-goodwill" : "wallet-cashback", $"wallet:{e.Id}",
                 top ? $"Wallet top-up, {e.Method}" : $"Wallet {(goodwill ? "goodwill credit" : "cashback")}{(e.Note is null ? "" : $", {e.Note}")}", e.Currency, now,
                 (top ? MoneyAccount(e.Method ?? "Cash") : goodwill ? "6130" : "6120", e.Amount, 0), ("2510", 0, e.Amount)) is { } j) made.Add(j);
+        }
+
+        // Khata: a bill on credit is a sale paid from 1050. Payments bring it into the till or bank; what an account opened with was earned before these books.
+        var khata = await db.CreditEntries.Where(e => (e.Kind == CreditEntryKind.Payment || e.Kind == CreditEntryKind.WrittenOff || e.Kind == CreditEntryKind.Opening)
+            && !db.Journals.Any(j => j.SourceKey == "khata:" + e.Id.ToString())).ToListAsync(ct);
+        foreach (var e in khata)
+        {
+            var name = (await db.CreditAccounts.FindAsync([e.AccountId], ct))!.Name;
+            var amount = Math.Abs(e.Amount);
+            var (source, memo, debit, credit) = e.Kind switch
+            {
+                CreditEntryKind.Payment => ("khata-paid", $"Khata payment from {name}, {e.Method}", MoneyAccount(e.Method ?? "Cash"), CreditAccounts.Ledger),
+                CreditEntryKind.WrittenOff => ("khata-written-off", $"Khata written off for {name}: {e.Note}", CreditAccounts.BadDebts, CreditAccounts.Ledger),
+                _ => ("khata-opening", $"Khata of {name} brought in", CreditAccounts.Ledger, "3100"),
+            };
+            if (Make(ids, e.OutletId, Local(e.At, Countries.Get(outlets[e.OutletId].CountryCode)), source, $"khata:{e.Id}", memo, e.Currency, now,
+                (debit, amount, 0), (credit, 0, amount)) is { } j) made.Add(j);
         }
 
         // Central kitchens (head office): raw ingredients bought in are food purchases; a delivery received by an outlet is the

@@ -4,6 +4,7 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { artFor, Empty, initials, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
+import { CASH, PayMethod, payBody, payReady, payWords, type Pay } from "@ng/ui/pay-method";
 
 type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
 type Dash = { topDishes: { name: string; quantity: number }[] };
@@ -175,7 +176,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
   outletId: number; lines: Line[]; type: string; table: Table | null; total: number; cur: string; offers: Discount[];
   onClose: () => void; onDone: (p: Placed) => void; fail: (e: unknown) => void;
 }) {
-  const [method, setMethod] = useState<"Cash" | "Card">("Cash");
+  const [pay, setPay] = useState<Pay>(CASH);
   const [given, setGiven] = useState("");
   const [discountId, setDiscountId] = useState<number | null>(null);
   const [phone, setPhone] = useState("");
@@ -199,7 +200,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
       if (table) tabId = table.tab?.id ?? (await call<{ id: number }>(`/api/outlets/${outletId}/tables/${table.id}/tabs`, { method: "POST", body: JSON.stringify({ covers: 2 }) })).id;
       const c = typeof customer === "object" && customer ? customer : null;
       const placed = await call<Placed>(`/api/outlets/${outletId}/orders`, { method: "POST", body: JSON.stringify({
-        type: table ? "DineIn" : type, paymentMethod: table ? "Tab" : method, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })),
+        type: table ? "DineIn" : type, ...(table ? { paymentMethod: "Tab" } : payBody(pay)), lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })),
         clientOrderId: crypto.randomUUID(), tabId, discountId: table ? null : discountId,
         customerPhone: !table && phone.trim() ? phone.trim() : null, redeemPoints: !table && c && redeem ? c.points : 0, note: note.trim() || null,
       }) });
@@ -217,13 +218,9 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
         <input value={note} maxLength={180} onChange={e => setNote(e.target.value)} placeholder="Allergy, no onion, extra spicy…" /></span></label>
       {toTable ? <p className="sub">The dishes go to the kitchen now and onto the table&apos;s bill. Take payment when the guests ask for the bill.</p> : (
         <div className="o-form">
-          <div className="o-field">Paid by
-            <div className="o-choice">
-              {(["Cash", "Card"] as const).map(m => <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}><Icon name={m === "Cash" ? "Banknote" : "CreditCard"} size={16} /> {m}</button>)}
-            </div>
-            <span className="hint">eSewa, Khalti, Fonepay, UPI and wallet payments are taken on the till app, which shows the customer a QR code.</span>
-          </div>
-          {method === "Cash" && (
+          <PayMethod outletId={outletId} total={total} cur={cur} value={pay} onChange={setPay} />
+          <span className="hint">Payments that confirm themselves (eSewa, Khalti, Fonepay, UPI) and the loyalty wallet are taken on the till app.</span>
+          {pay.method === "Cash" && (
             <label>Cash given (optional)
               <input inputMode="decimal" value={given} onChange={e => setGiven(e.target.value)} placeholder={String(Math.ceil(total))} />
               {given && <span className="hint" style={{ color: change < 0 ? "var(--bad)" : "var(--ok)", fontWeight: 700 }}>{change < 0 ? `Short by ${money(-change, cur)}` : `Change to give: ${money(change, cur)}`}</span>}
@@ -251,7 +248,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
           )}
         </div>
       )}
-      <button type="button" className="o-btn primary big" disabled={busy} onClick={place}>{busy ? "Sending…" : toTable ? "Send to kitchen" : `Paid by ${method.toLowerCase()}, send to kitchen`}</button>
+      <button type="button" className="o-btn primary big" disabled={busy || (!toTable && !payReady(pay))} onClick={place}>{busy ? "Sending…" : toTable ? "Send to kitchen" : `${payWords(pay)}, send to kitchen`}</button>
     </Sheet>
   );
 }
@@ -266,7 +263,8 @@ function Done({ outletId, placed, onClose, fail }: { outletId: number; placed: P
   return (
     <Sheet title="Order sent to the kitchen" onClose={onClose}>
       <div className="o-empty"><i><Icon name="Check" size={28} /></i><b>Order #{placed.number}</b>
-        <p>{placed.paymentMethod === "Tab" ? `On table ${placed.tableName}'s bill.` : `${money(placed.total, placed.currency)} paid by ${placed.paymentMethod.toLowerCase()}.`}
+        <p>{placed.paymentMethod === "Tab" ? `On table ${placed.tableName}'s bill.` : placed.paymentMethod === "Credit" ? `${money(placed.total, placed.currency)} added to the khata.`
+          : `${money(placed.total, placed.currency)} paid by ${placed.paymentMethod === "QR" ? "QR" : placed.paymentMethod.toLowerCase()}.`}
           {placed.discount > 0 && ` ${placed.discountLabel ?? "Offer"}: ${money(placed.discount, placed.currency)} off.`}</p>
       </div>
       <div className="o-head-actions" style={{ justifyContent: "center" }}>

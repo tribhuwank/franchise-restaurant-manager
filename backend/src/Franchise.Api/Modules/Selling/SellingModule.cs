@@ -24,6 +24,9 @@ public static class SellingModule
         if (hosted) s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
         if (hosted) s.AddHostedService<DispatchSweeper>();
         if (hosted) s.AddHostedService<BookingSweeper>();
+        // Nepal's tax department. Off for every outlet until a manager enters its CBMS sign-in.
+        s.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(config["Cbms:BaseUrl"] ?? "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
+        if (hosted) s.AddHostedService<CbmsSender>();
     }
 
     public static void Map(IEndpointRouteBuilder app)
@@ -31,7 +34,11 @@ public static class SellingModule
         Orders.Map(app);
         Receipts.Map(app);
         PaymentEndpoints.Map(app);
+        OwnQr.Map(app);
         Invoices.Map(app);
+        TaxBooks.Map(app);
+        Cbms.Map(app);
+        CustomerData.Map(app);
         Refunds.Map(app);
         Tables.Map(app);
         Delivery.Map(app);
