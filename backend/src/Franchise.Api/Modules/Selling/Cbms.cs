@@ -61,7 +61,7 @@ public static class Cbms
     public static Payload Build(Invoice i, TaxSync s, Refund? r, string user, string password, DateTimeOffset now)
     {
         var bill = s.Kind == TaxSyncKind.Bill;
-        var total = r is null ? i.Total : Math.Min(r.Amount, i.Total);
+        var total = r is null ? i.Total : r.CreditNoteTotal ?? Math.Min(r.Amount, i.Total);
         var vat = r is null ? i.Tax : r.CreditNoteTax ?? 0;
         var returnedAt = r?.CreatedAt ?? i.CancelledAt ?? now;
         return new Payload(user, password, i.SellerTaxId, i.BuyerTaxId ?? "", FiscalYear(i.FiscalYear), i.BuyerName ?? "",

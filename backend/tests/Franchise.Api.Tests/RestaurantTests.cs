@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -7,6 +8,7 @@ using Franchise.Api.Domain;
 using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -112,6 +114,60 @@ public class RestaurantTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsync
             Assert.Equal(HttpStatusCode.Unauthorized, await Try("https://dosa.test", momo));
         }
         finally { await In("momo", (db, _) => db.Users.Where(u => u.Username == "owner").ExecuteUpdateAsync(s => s.SetProperty(u => u.SecurityStamp, before))); }
+    }
+
+    /// <summary>
+    /// Three restaurants whose records have the same numbers, asked for everything the API can show and sent random changes, all mixed together and several at once.
+    /// </summary>
+    [Fact]
+    public async Task Thousands_of_random_requests_never_cross_between_restaurants()
+    {
+        var places = new List<(string Slug, string Word, string Country, int Outlet, HttpClient Http)>();
+        foreach (var (slug, site, user, password) in new[] { ("main", "https://shop.test", "owner", Seed.DemoPassword), ("momo", "https://momo.test", "owner", Password), ("dosa", "https://dosa.test", "ravi", Password) })
+        {
+            var http = await SignIn(site, user, password);
+            var (word, country, outlet) = await In(slug, async (db, _) =>
+            {
+                var o = await db.Outlets.OrderBy(o => o.Id).FirstAsync();
+                var w = $"zq{slug}";
+                await Isolation.MarkOutletAsync(db, o.Id, w);
+                await Isolation.MarkHeadOfficeAsync(db, o.CountryCode, o.Id, w);
+                await Accounting.PostAsync(db, TimeProvider.System);
+                return (w, o.CountryCode, o.Id);
+            });
+            places.Add((slug, word, country, outlet, http));
+        }
+
+        var random = new Random(Isolation.Seed);
+        var endpoints = many.Services.GetRequiredService<EndpointDataSource>();
+        var problems = new ConcurrentBag<string>();
+        var sawOwn = new ConcurrentDictionary<string, int>();
+        async Task RunAsync(IEnumerable<(string Method, string Pattern)> routes, int rounds, params string[] slugs)
+        {
+            var plan = (from r in routes from _ in Enumerable.Range(0, rounds) from p in places where slugs.Contains(p.Slug)
+                select (p, Request: Isolation.Request(r.Method, Isolation.Fill(r.Pattern, random, p.Outlet, p.Country), random, p.Outlet))).ToArray();
+            random.Shuffle(plan);
+            await Parallel.ForEachAsync(plan, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (x, ct) =>
+            {
+                var res = await x.p.Http.SendAsync(x.Request, ct);
+                var text = await res.Content.ReadAsStringAsync(ct);
+                foreach (var other in places.Where(o => o.Slug != x.p.Slug && text.Contains(o.Word))) problems.Add($"{x.p.Slug} saw {other.Slug}: {x.Request.Method} {x.Request.RequestUri}");
+                if (text.Contains(x.p.Word)) sawOwn.AddOrUpdate(x.p.Slug, 1, (_, n) => n + 1);
+            });
+        }
+
+        await RunAsync(Isolation.Routes(endpoints, "GET"), 6, "main", "momo", "dosa");
+        Assert.True(problems.IsEmpty, $"seed {Isolation.Seed}\n" + string.Join("\n", problems.Distinct().Order().Take(40)));
+        Assert.All(places, p => Assert.True(sawOwn.GetValueOrDefault(p.Slug) > 100, $"{p.Slug} saw its own records only {sawOwn.GetValueOrDefault(p.Slug)} times, so this proves little"));
+
+        // Owners of two restaurants change whatever they can while the third is left alone: not one row of the third may differ.
+        var dosa = await In("dosa", (db, _) => Isolation.FingerprintAsync(db));
+        var momo = await In("momo", (db, _) => Isolation.FingerprintAsync(db));
+        await RunAsync(Isolation.Routes(endpoints, "POST", "PUT", "PATCH", "DELETE"), 3, "main", "momo");
+        Assert.True(problems.IsEmpty, $"seed {Isolation.Seed}\n" + string.Join("\n", problems.Distinct().Order().Take(40)));
+        var after = await In("dosa", (db, _) => Isolation.FingerprintAsync(db));
+        Assert.Equal([], after.Where(t => dosa[t.Key] != t.Value).Select(t => t.Key));
+        Assert.True((await In("momo", (db, _) => Isolation.FingerprintAsync(db))).Count(t => momo[t.Key] != t.Value) > 10, "the random changes changed almost nothing, so this proves little");
     }
 
     [Fact]

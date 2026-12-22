@@ -450,6 +450,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.CreditNoteNumber).HasMaxLength(24);
             e.Property(x => x.CreditNoteFor).HasMaxLength(24);
             e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.CreditNoteTotal).HasPrecision(12, 2);
             e.Property(x => x.CreditNoteTax).HasPrecision(12, 2);
         });
         b.Entity<RotaShift>(e =>

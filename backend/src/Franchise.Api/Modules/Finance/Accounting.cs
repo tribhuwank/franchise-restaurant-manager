@@ -99,13 +99,23 @@ public static class Accounting
         _ => "1010",
     };
 
+    /// <summary>One request at a time writes to the books by itself. Lasts until the transaction ends.</summary>
+    static Task LockAsync(AppDb db, CancellationToken ct = default) => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(8, 0)", ct);
+
     public static async Task EnsureChartAsync(AppDb db)
     {
-        var have = await db.Accounts.Select(a => a.Code).ToListAsync();
-        var missing = Chart.Where(c => !have.Contains(c.Code)).ToList();
-        if (missing.Count == 0) return;
-        db.Accounts.AddRange(missing.Select(c => new LedgerAccount { Code = c.Code, Name = c.Name, Type = c.Type, System = true }));
+        async Task<List<(string Code, string Name, AccountType Type)>> MissingAsync()
+        {
+            var have = await db.Accounts.Select(a => a.Code).ToListAsync();
+            return [.. Chart.Where(c => !have.Contains(c.Code))];
+        }
+        if ((await MissingAsync()).Count == 0) return;
+        // Two devices opening the books for the first time: the second waits for the first, then finds nothing missing.
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
+        await LockAsync(db);
+        db.Accounts.AddRange((await MissingAsync()).Select(c => new LedgerAccount { Code = c.Code, Name = c.Name, Type = c.Type, System = true }));
         await db.SaveChangesAsync();
+        if (tx is not null) await tx.CommitAsync();
     }
 
     static DateOnly Local(DateTimeOffset at, CountryRules c) =>
@@ -135,10 +145,24 @@ public static class Accounting
 
     static readonly OrderStatus[] NotSales = [OrderStatus.Cancelled, OrderStatus.AwaitingPayment];
 
-    /// <summary>Posts everything not yet in the books. Safe to run any time: each source is posted once (unique SourceKey).</summary>
+    /// <summary>
+    /// Posts everything not yet in the books. Safe to run any time: each source is posted once (unique SourceKey), and one request posts at a time,
+    /// so the others wait and then find the work done instead of clashing.
+    /// </summary>
     public static async Task<int> PostAsync(AppDb db, TimeProvider clock, CancellationToken ct = default)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(db, ct);
         await EnsureChartAsync(db);
+        // Some postings follow others (a salary after its payroll run, a void after its sale), so go round again until nothing is left.
+        var (posted, round) = (0, 0);
+        while ((round = await PostRoundAsync(db, clock, ct)) > 0) posted += round;
+        await tx.CommitAsync(ct);
+        return posted;
+    }
+
+    static async Task<int> PostRoundAsync(AppDb db, TimeProvider clock, CancellationToken ct)
+    {
         var ids = await db.Accounts.ToDictionaryAsync(a => a.Code, a => a.Id, ct);
         var outlets = await db.Outlets.ToDictionaryAsync(o => o.Id, ct);
         var channels = await db.Channels.ToListAsync(ct);
@@ -191,9 +215,18 @@ public static class Accounting
         {
             var o = await db.Orders.FindAsync([r.OrderId], ct);
             var c = Countries.Get(outlets[r.OutletId].CountryCode);
-            var tax = r.CreditNoteTax ?? (o is null || o.Total == 0 || o.TaxPaidByPlatform ? 0 : R(r.Amount * o.Tax / o.Total));
+            var tax = r.CreditNoteTax;
+            if (tax is null && o is { TaxPaidByPlatform: false })
+            {
+                // No credit note: the tax the earlier refunds of this sale haven't already taken back.
+                var before = await db.Refunds.Where(x => x.OrderId == r.OrderId && x.Id < r.Id && x.Status == RefundStatus.Processed).OrderBy(x => x.Id).ToListAsync(ct);
+                var soFar = new CreditAmounts(0, 0);
+                CreditAmounts Next(Refund x) => x.CreditNoteTax is decimal t ? new(x.CreditNoteTotal ?? Math.Min(x.Amount, o.Total), t) : Billing.CreditNote(o.Total, o.Tax, soFar.Total, soFar.Tax, x.Amount);
+                foreach (var x in before) { var n = Next(x); soFar = new(soFar.Total + n.Total, soFar.Tax + n.Tax); }
+                tax = Next(r).Tax;
+            }
             if (Make(ids, r.OutletId, Local(r.ProcessedAt ?? r.CreatedAt, c), "refund", $"refund:{r.Id}", $"Refund on sale #{o?.Number}: {r.Reason}", r.Currency, now,
-                ("4100", r.Amount - tax, 0), ("2100", tax, 0), (MoneyAccount(r.Method), 0, r.Amount)) is { } j) made.Add(j);
+                ("4100", r.Amount - (tax ?? 0), 0), ("2100", tax ?? 0, 0), (MoneyAccount(r.Method), 0, r.Amount)) is { } j) made.Add(j);
         }
 
         // Stock received from suppliers, at the price on the order.
@@ -390,10 +423,8 @@ public static class Accounting
 
         if (made.Count == 0) return 0;
         db.Journals.AddRange(made);
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException) { db.ChangeTracker.Clear(); return 0; } // another request posted the same sources first
-        // Some postings follow others (a salary after its payroll run, a void after its sale), so go round again until nothing is left.
-        return made.Count + await PostAsync(db, clock, ct);
+        await db.SaveChangesAsync(ct);
+        return made.Count;
     }
 
     // ---- Books and access ----

@@ -1,0 +1,13 @@
+{
+  "stryker-config": {
+    "project": "Franchise.Api.csproj",
+    "mutate": [
+      "**/Domain/Countries.cs",
+      "**/Domain/Invoicing.cs",
+      "**/Domain/BillSplit.cs",
+      "**/Modules/Growth/LoyaltyRules.cs"
+    ],
+    "reporters": ["progress", "cleartext", "html"],
+    "thresholds": { "high": 95, "low": 90, "break": 85 }
+  }
+}
