@@ -49,6 +49,12 @@ services:
       Alerts__WebPush__Subject: ${VAPID_SUBJECT:-}
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
       TZ: UTC
+      # AI assistant. Off until both are set: docs/ASSISTANT.md
+      Ai__Url: ${AI_URL:-}
+      Ai__Model: ${AI_MODEL:-}
+      Ai__Key: ${AI_KEY:-}
+      # The most answers a day for each restaurant, whatever its own setting says.
+      Ai__DailyLimit: ${AI_DAILY_LIMIT:-100000}
     # Other restaurants' own payment keys. Not needed with one restaurant.
     env_file:
       - { path: restaurants.env, required: false }

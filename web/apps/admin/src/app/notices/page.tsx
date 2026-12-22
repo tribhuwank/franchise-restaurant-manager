@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { DraftButton } from "@ng/ui/assistant";
 
 type Notice = { id: number; title: string; body: string; for: string; urgent: boolean; showUntil: string | null; from: string; at: string; readBy: number; managers: number };
 type Outlet = { id: number; name: string; countryCode: string };
@@ -36,6 +37,7 @@ export default function NoticesPage() {
       <form className="card" onSubmit={send} style={{ display: "grid", gap: 10, maxWidth: 720 }}>
         <label>Title <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={120} required /></label>
         <label>Message <textarea rows={4} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} maxLength={2000} required /></label>
+        <DraftButton kind="Notice" notes={[form.title, form.body].filter(Boolean).join(": ")} onText={body => setForm(f => ({ ...f, body }))} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
           <label>Send to <select value={form.to} onChange={e => setForm({ ...form, to: e.target.value })}>
             <option value="">All outlets</option><option value="NP">Nepal outlets</option><option value="IN">India outlets</option>

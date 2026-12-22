@@ -5,7 +5,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy</h1>
-      <p className="muted"><BrandName /> · draft, last updated 13 December 2026</p>
+      <p className="muted"><BrandName /> · draft, last updated 22 December 2026</p>
       <div className="card">
         <h2>What we keep</h2>
         <ul>
@@ -18,6 +18,8 @@ export default function PrivacyPage() {
         <p>To take and deliver orders, take payments, keep the accounts and tax records the law requires, pay staff, and put things right when something goes wrong. Offers by SMS are sent only if you said yes, and every message has a link to stop them.</p>
         <h2>Who sees it</h2>
         <p>Our outlets and head office. Payment providers (eSewa, Khalti, Fonepay, Razorpay) get what they need to take a payment. We don&apos;t sell your data.</p>
+        <h2>AI help</h2>
+        <p>Some outlets use an AI model to help staff draft replies to complaints, choose dishes to suggest and read sales reports. It may be given your first name, what you wrote to us, and what you like and usually order, but not your phone number. It is never asked about allergies. A person reads every reply before it is sent, and the app doesn&apos;t keep the questions or the AI&apos;s answers.</p>
         <h2>How long</h2>
         <p>Bills and accounts are kept as long as tax law requires. Other details are deleted when no longer needed, or when you ask.</p>
         <h2>Your choices</h2>

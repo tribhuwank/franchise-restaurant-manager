@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { DraftButton } from "@ng/ui/assistant";
 
 type Campaign = { id: number; name: string; text: string; countryCode: string | null; outletId: number | null; outlet: string | null; minPoints: number; awayDays: number | null;
   bonusPoints: number; status: string; createdAt: string; sentAt: string | null; recipients: number; delivered: number; failed: number; pending: number };
@@ -51,6 +52,7 @@ export default function CampaignsPage() {
         <label style={{ display: "grid", gap: 4, fontSize: 14, color: "var(--mute)" }}>Text ({form.text.length}/300)
           <textarea value={form.text} onChange={set("text")} maxLength={300} rows={3} style={{ font: "inherit", padding: 10, border: "1px solid var(--line)", borderRadius: 10, background: "var(--bg)", color: "var(--ink)" }} />
         </label>
+        <DraftButton kind="Campaign" notes={[form.name, form.text].filter(Boolean).join(": ")} onText={text => setForm(f => ({ ...f, text }))} />
         <p><button className="primary" disabled={!form.name.trim() || !form.text.trim()} onClick={create}>Save as draft</button></p>
       </section>
       {msg && <p className="err">{msg}</p>}

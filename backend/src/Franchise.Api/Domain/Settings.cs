@@ -29,6 +29,7 @@ public static class SettingKeys
     public const string WaitBase = "waitlist.baseMinutes", WaitPerParty = "waitlist.perPartyMinutes";
     public const string KitchenMarkup = "kitchen.markupPercent";
     public const string LoyaltyEarnPer = "loyalty.earnPer", LoyaltyPointValue = "loyalty.pointValue", LoyaltyMinRedeem = "loyalty.minRedeem";
+    public const string AssistantLimit = "assistant.dailyLimit";
     public const string FoodLicence = "business.packagedFoodLicence", CompanyName = "business.companyName", CompanyTaxId = "business.companyTaxId";
 
     public static readonly IReadOnlyList<SettingDef> All =
@@ -72,6 +73,8 @@ public static class SettingKeys
         new(WaitPerParty, "Bookings and waiting list", "Extra per party ahead", "Minutes added for each party waiting ahead.", SettingKind.Number, false, null, null, "10", 0, 120),
 
         new(KitchenMarkup, "Central kitchen", "Markup on kitchen deliveries", "Added to cost when outlets are charged for central kitchen goods.", SettingKind.Percent, false, null, null, "0", 0, 100, "Kitchen:MarkupPercent"),
+
+        new(AssistantLimit, "Assistant", "AI answers a day", "Most questions and drafts a day, for everyone together. 0 switches the assistant off.", SettingKind.Number, false, null, null, "200", 0, 100000),
     ];
 
     public static SettingDef? Find(string key) => All.FirstOrDefault(d => d.Key == key);

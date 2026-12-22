@@ -2,6 +2,7 @@
 import { BrandName } from "@ng/ui/brand-boot";
 import { useEffect, useState } from "react";
 import { call } from "@ng/ui/api";
+import { complaintNotes, DraftButton } from "@ng/ui/assistant";
 import { Icon } from "@ng/ui/icon";
 import { dayLabel, Empty, Loading, money, money2, PageHead, Pill, Sheet, Tabs, useLoad, useToast, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
@@ -198,6 +199,7 @@ function ComplaintsView({ outletId, data, toast }: { outletId: number; data: Ret
           ))}</div>
           <div className="o-form">
             <label>Reply <textarea rows={3} value={reply} onChange={e => setReply(e.target.value)} placeholder="Sorry about that. We've…" /></label>
+            <DraftButton key={current.id} kind="ComplaintReply" notes={complaintNotes(current, reply)} onText={setReply} />
             <div className="o-choice">
               <button type="button" aria-pressed={isPublic} onClick={() => setPublic(true)}>Send to customer</button>
               <button type="button" aria-pressed={!isPublic} onClick={() => setPublic(false)}>Staff note only</button>

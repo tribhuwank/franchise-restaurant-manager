@@ -19,6 +19,7 @@ export const OUTLET_GROUPS: FrameGroup[] = [
     { href: "/outlet", label: "Home", icon: "LayoutDashboard", keywords: "dashboard sales overview" },
     { href: "/outlet/daily", label: "Daily routine", icon: "ListChecks", keywords: "opening closing checklist day close" },
     { href: "/outlet/notices", label: "Notices", icon: "Megaphone", keywords: "head office messages" },
+    { href: "/outlet/assistant", label: "Assistant", icon: "Sparkles", keywords: "ai ask question write draft reply" },
   ] },
   { key: "selling", title: "Selling", icon: "ShoppingBag", pages: [
     { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "pos till new order sell" },

@@ -3,6 +3,7 @@ import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { complaintNotes, DraftButton } from "@ng/ui/assistant";
 
 type Note = { id: number; public: boolean; fromCustomer: boolean; author: string | null; text: string; at: string };
 type Complaint = { id: number; code: string; outletId: number; outlet: string; orderId: number | null; orderNumber: number | null; name: string; phone: string | null;
@@ -120,6 +121,7 @@ export default function ComplaintsPage() {
 
           {c.status !== "Closed" && <>
             <label className="sub" style={{ margin: "10px 0 0", display: "grid" }}>Reply<textarea rows={2} value={reply.text} onChange={e => setReply({ ...reply, text: e.target.value })} /></label>
+            <DraftButton key={c.id} kind="ComplaintReply" notes={complaintNotes(c, reply.text)} onText={text => setReply(r => ({ ...r, text }))} />
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 6 }}>
               <div className="chips" style={{ margin: 0 }}>
                 <button className={`chip ${reply.public ? "on" : ""}`} onClick={() => setReply({ ...reply, public: true })}>To customer (texted)</button>

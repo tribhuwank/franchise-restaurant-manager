@@ -5,6 +5,7 @@ import { gatewayCaddyfile } from "./gateway.mjs";
 
 test("requests go to the right app", () => {
   assert.equal(zoneFor("/")?.key, "home");
+  assert.equal(zoneFor("/assistant")?.key, "home");
   assert.equal(zoneFor("/costing")?.key, "menu");
   assert.equal(zoneFor("/operations/run?x=1")?.key, "people");
   assert.equal(zoneFor("/_z/sell/_next/static/a.js")?.key, "sell");

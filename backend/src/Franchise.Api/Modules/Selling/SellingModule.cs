@@ -24,8 +24,6 @@ public static class SellingModule
         if (hosted) s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
         if (hosted) s.AddHostedService<DispatchSweeper>();
         if (hosted) s.AddHostedService<BookingSweeper>();
-        // Optional local AI for the front-of-house concierge (Ollama, free and open source). Off unless Ai:OllamaUrl is set.
-        s.AddHttpClient("ollama");
     }
 
     public static void Map(IEndpointRouteBuilder app)
