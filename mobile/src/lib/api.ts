@@ -110,14 +110,18 @@ export type Tab = {
   id: number; outletId: number; tableId: number; tableName: string; covers: number; status: 'Open' | 'Closed' | 'Cancelled';
   openedAt: string; closedAt: string | null; currency: string; rounds: Order[]; remaining: TabLine[]; remainingTotal: number; bills: Order[];
 };
-export type BillRequest = OfferFields & { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
+/** A regular customer who pays later, up to a limit. */
+export type Khata = { id: number; name: string; phone: string; balance: number; limit: number; available: number; active: boolean };
+/** Paid to the outlet's own QR (with the transaction number), or put on a khata. */
+export type ExtraPay = { paymentReference?: string; creditAccountId?: number };
+export type BillRequest = OfferFields & ExtraPay & { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
 export type Payment = {
   id: number; method: string; amount: number; currency: string; status: 'Pending' | 'Paid' | 'Failed' | 'Cancelled';
   checkoutUrl: string | null; qrImageUrl: string | null; transactionId: string | null; error: string | null;
 };
 /** Paid at the counter. Everything else (UPI, eSewa, Khalti, Fonepay) needs a connection to confirm. */
 export const IMMEDIATE = ['Cash', 'Card'];
-export type NewOrder = OfferFields & {
+export type NewOrder = OfferFields & ExtraPay & {
   channel?: string; channelOrderId?: string;
   /** Our own delivery: the area, the address and directions for the rider. The phone goes in customerPhone. */
   deliveryZoneId?: number; deliveryAddress?: string; deliveryNote?: string;
@@ -133,6 +137,8 @@ export type Invoice = {
   id: number; orderId: number; orderNumber: number; kind: 'TaxInvoice' | 'AbbreviatedTaxInvoice'; status: 'Issued' | 'Cancelled';
   title: string; number: string; fiscalYear: string; localDate: string; buyerName: string | null; buyerTaxId: string | null;
   total: number; currency: string; printCount: number; text: string;
+  /** What the QR code printed under a Nepal invoice says. */
+  qr: string | null;
 };
 export type Refund = {
   id: number; orderId: number; method: string; amount: number; currency: string; status: 'Pending' | 'Processed' | 'Failed';
@@ -239,7 +245,8 @@ export const getToken = () => token;
 
 /** The server answered with an error. Anything else thrown by fetch means the server couldn't be reached. */
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  /** `need` says what's missing, such as 'two-step-code' at sign-in. */
+  constructor(message: string, public status: number, public need?: string) { super(message); }
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -250,12 +257,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && token) onUnauthorized?.();
   if (res.status === 403) throw new ApiError("Your role can't do that.", 403);
   if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
+    let msg = `${res.status} ${res.statusText}`, need: string | undefined;
     try {
       const body = await res.json();
+      need = body?.need;
       msg = body?.errors ? Object.values(body.errors).flat().join(' ') : body?.detail ?? body?.title ?? body ?? msg;
     } catch { /* not JSON */ }
-    throw new ApiError(String(msg), res.status);
+    throw new ApiError(String(msg), res.status, need);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -280,7 +288,7 @@ async function upload<T>(path: string, photo: Photo): Promise<T> {
 const post = <T,>(path: string, body?: unknown) => call<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
-  login: (username: string, password: string) => post<LoginResponse>('/api/auth/login', { username, password }),
+  login: (username: string, password: string, code?: string) => post<LoginResponse>('/api/auth/login', { username, password, code }),
   changePassword: (currentPassword: string, newPassword: string) => post<LoginResponse>('/api/auth/password', { currentPassword, newPassword }),
   resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
   users: () => call<User[]>('/api/users'),
@@ -396,6 +404,8 @@ export const api = {
   topUpWallet: (outletId: number, customerId: number, amount: number, paymentMethod: string) =>
     post<Wallet>(`/api/outlets/${outletId}/wallet/${customerId}/top-up`, { amount, paymentMethod }),
   walletCode: (outletId: number, customerId: number) => post<{ sent: boolean; phone: string; validMinutes: number }>(`/api/outlets/${outletId}/wallet/${customerId}/code`),
+  payQr: (outletId: number) => call<{ url: string | null; name: string | null }>(`/api/outlets/${outletId}/pay-qr`),
+  khata: (outletId: number) => call<{ accounts: Khata[] }>(`/api/outlets/${outletId}/khata`),
   giftCard: (outletId: number, code: string) => call<GiftCard>(`/api/outlets/${outletId}/gift-cards/${encodeURIComponent(code.trim())}`),
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
   stock: (outletId: number) => call<Stock[]>(`/api/outlets/${outletId}/stock`),

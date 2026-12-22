@@ -8,6 +8,7 @@ import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { GiftCardSheet } from '@/components/gift-card-sheet';
 import { WalletSheet } from '@/components/wallet-sheet';
+import { EXTRA_METHODS, extraFields, extraReady, noExtra, PayExtra, type Extra } from '@/components/pay-extra';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
 import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
 import { refreshKitchenLink, shortCode, useOutbox } from '@/lib/outbox';
@@ -46,6 +47,7 @@ function PosScreen() {
   const [type, setType] = useState<OrderType>('DineIn');
   const [pay, setPay] = useState('Cash');
   const [giftCode, setGiftCode] = useState('');
+  const [more, setMore] = useState<Extra>(noExtra);
   const [giftInfo, setGiftInfo] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   // The member's Nepali Grains wallet: its balance, and the code texted to them to pay from it.
@@ -90,6 +92,7 @@ function PosScreen() {
   useEffect(() => { if (offline && !IMMEDIATE.includes(pay)) setPay('Cash'); }, [offline, pay]);
   const gift = pay === 'GiftCard';
   const wallet = pay === 'Wallet';
+  const extra = EXTRA_METHODS.includes(pay);
   const memberId = offer.member?.id;
   useEffect(() => {
     setWalletBalance(null); setWalletCode(''); setWalletInfo(null);
@@ -163,12 +166,14 @@ function PosScreen() {
           ? { type: 'Delivery', paymentMethod: fromApp.code, channel: fromApp.code, channelOrderId: channelOrderId.trim(), lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })) }
           : { type: tabId ? 'DineIn' : type, paymentMethod: tabId ? 'Tab' : pay, tabId, lines: lines.map(l => ({ menuItemId: l.item.id, quantity: l.qty })), ...priced.fields,
               ...(gift ? { giftCardCode: giftCode.trim() } : {}),
+              ...(tabId ? {} : extraFields(pay, more)),
               ...(wallet ? { walletCode: walletCode.trim() } : {}),
               ...(own && zone ? { deliveryZoneId: zone.id, deliveryAddress: address.trim(), deliveryNote: directions.trim() || undefined } : {}) },
         { summary: lines.map(l => ({ name: l.item.name, quantity: l.qty })), total: bill.total, currency: outlet.currency,
           label: tabId ? params.table ?? null : null });
       setCart({});
       setOffer(emptyOffer);
+      if (extra) { setMore(noExtra); setPay('Cash'); }
       if (gift) { setGiftCode(''); setGiftInfo(null); setPay('Cash'); }
       if (wallet) { setWalletCode(''); setWalletInfo(null); setPay('Cash'); }
       setChannelOrderId('');
@@ -323,9 +328,12 @@ function PosScreen() {
           <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>{t('Payment')}</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {outlet.paymentMethods.map(p => <Choice key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
+            <Choice label={t('Our QR')} on={pay === 'QR'} disabled={offline} onPress={() => setPay('QR')} />
+            <Choice label={t('Khata')} on={pay === 'Credit'} disabled={offline} onPress={() => setPay('Credit')} />
             <Choice label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
             {offer.member && !offline && <Choice label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
           </View>
+          <PayExtra outletId={outlet.id} pay={pay} total={bill.total} currency={outlet.currency} value={more} onChange={setMore} />
           {offer.member && !offline && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <Text style={{ color: c.mute, flex: 1 }}>{walletBalance === null ? t('Nepali Grains wallet') : t('Wallet: {amount}', { amount: money(walletBalance, outlet.currency) })}</Text>
             <Btn small label={t('Wallet & top-up')} onPress={() => setWalletOpen(true)} />
@@ -352,8 +360,8 @@ function PosScreen() {
         </>}
         <View style={[s.row, { marginTop: 12 }]}>
           <Btn label={t('Clear')} onPress={() => setCart({})} disabled={!lines.length || busy} />
-          <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) || gift || wallet ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
-            disabled={!lines.length || busy || !deliveryReady || (gift && giftCode.trim().length < 16) || (wallet && walletCode.trim().length !== 6) || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
+          <View style={{ flex: 1 }}><Btn primary label={busy ? t('Sending…') : tabId ? t('Send round to kitchen') : fromApp ? t('Send {app} order to kitchen', { app: fromApp.name }) : IMMEDIATE.includes(pay) || gift || wallet || extra ? t('Send to kitchen') : t('Take payment by {method}', { method: t(pay) })} onPress={send}
+            disabled={!lines.length || busy || !deliveryReady || (!tabId && !fromApp && !extraReady(pay, more, bill.total)) || (gift && giftCode.trim().length < 16) || (wallet && walletCode.trim().length !== 6) || (fromApp ? !channelOrderId.trim() : !tabId && offline && !IMMEDIATE.includes(pay))} /></View>
         </View>
       </View>
       </View>

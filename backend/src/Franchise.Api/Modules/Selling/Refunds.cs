@@ -34,6 +34,8 @@ public static class Refunds
                 "Cash" => $"Give {amount} back from the cash drawer.",
                 "Card" => $"Refund {amount} on the card terminal.",
                 GiftCards.Method => $"{amount} has gone back on the customer's gift card.",
+                CreditAccounts.Method => $"{amount} has been taken off the customer's khata.",
+                OwnQr.Method => $"Send {amount} back to the customer from the outlet's own bank or wallet app.",
                 Wallets.Method => $"{amount} has gone into the customer's {Brand.Name} wallet.",
                 _ => $"Send {amount} back to the customer from the {r.Method} merchant portal.",
             },
@@ -60,6 +62,7 @@ public static class Refunds
         if (r.CreditNoteNumber is not null) { Pair("Credit note no.", r.CreditNoteNumber); Pair("Against invoice", r.CreditNoteFor!); }
         Pair("Order", $"#{order.Number}");
         Pair("Date", local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
+        if (BikramSambat.Miti(c, r.ProcessedAt ?? r.CreatedAt) is { } miti) Pair("Miti", miti);
         if (invoice?.BuyerName is not null) sb.AppendLine($"Buyer: {invoice.BuyerName}"[..Math.Min(W, 7 + invoice.BuyerName.Length)]);
         if (invoice?.BuyerTaxId is not null) Pair($"Buyer {c.TaxRegistrationLabel}", invoice.BuyerTaxId);
         sb.AppendLine(rule);

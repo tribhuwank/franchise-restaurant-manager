@@ -31,3 +31,13 @@ test('base64 matches the standard encoder, and chunks cover every byte', () => {
   const parts = chunks(data, 180);
   assert.deepEqual(parts.map(p => p.length), [180, 180, 90]);
 });
+
+test('a QR code is stored with its length, printed centred, and left out when there is none', () => {
+  const value = 'x'.repeat(300);
+  const d = [...encode({ text: 'a', paper: 80, qr: value })];
+  const at = d.findIndex((_, i) => d.slice(i, i + 8).join() === [0x1d, 0x28, 0x6b, 303 & 255, 303 >> 8, 49, 80, 48].join());
+  assert.ok(at > 0);
+  assert.equal(String.fromCharCode(...d.slice(at + 8, at + 308)), value);
+  assert.deepEqual(d.slice(at + 308, at + 316), [0x1d, 0x28, 0x6b, 3, 0, 49, 81, 48]);
+  assert.equal([...encode({ text: 'a', paper: 80 })].includes(0x28), false);
+});

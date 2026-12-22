@@ -28,7 +28,7 @@ public class InvoicingRuleTests
 
     [Fact]
     public void Nepal_fiscal_year_not_yet_set_up_is_an_error_not_a_guess() =>
-        Assert.Throws<InvalidOperationException>(() => Invoicing.FiscalYearOf(Countries.Nepal, new DateOnly(2027, 8, 1)));
+        Assert.Throws<InvalidOperationException>(() => Invoicing.FiscalYearOf(Countries.Nepal, new DateOnly(2030, 8, 1)));
 
     [Fact]
     public void India_invoice_numbers_fit_16_characters()

@@ -6,8 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Platform;
 
-public record LoginRequest(string Username, string Password);
-public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active, bool MustChangePassword, string? Phone = null);
+/// <param name="Code">With two-step sign-in: the 6-digit code from the authenticator app, or a recovery code.</param>
+public record LoginRequest(string Username, string Password, string? Code = null);
+public record UserDto(int Id, string Username, string DisplayName, string Role, int? OutletId, bool Active, bool MustChangePassword, string? Phone = null, bool TwoStep = false);
 public record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User);
 public record CreateUser(string Username, string DisplayName, string Password, string Role, int? OutletId, string? Phone = null);
 public record SetPhone(string? Phone);
@@ -31,13 +32,13 @@ public static class AuthEndpoints
         return digits.Length is >= 10 and <= 15 ? (t.StartsWith('+') ? "+" : "") + digits : null;
     }
 
-    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active, u.MustChangePassword, u.Phone);
+    public static UserDto ToDto(AppUser u) => new(u.Id, u.Username, u.DisplayName, u.Role, u.OutletId, u.Active, u.MustChangePassword, u.Phone, u.TwoStepAt is not null);
 
     public static void Map(IEndpointRouteBuilder app)
     {
         var auth = app.MapGroup("/api/auth").WithTags("Auth");
 
-        auth.MapPost("/login", async (LoginRequest req, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens, TimeProvider clock) =>
+        auth.MapPost("/login", async (LoginRequest req, AppDb db, IPasswordHasher<AppUser> hasher, TokenIssuer tokens, TimeProvider clock, Secrets secrets, HttpContext http) =>
         {
             var name = (req.Username ?? "").Trim().ToLowerInvariant();
             var user = await db.Users.SingleOrDefaultAsync(u => u.Username == name);
@@ -47,17 +48,34 @@ public static class AuthEndpoints
             {
                 // Same answer, and about the same time, for an unknown name.
                 hasher.VerifyHashedPassword(new AppUser { Username = "", DisplayName = "", Role = "", PasswordHash = "" }, Passwords.DummyHash, req.Password ?? "");
+                await Audit.SignInFailedAsync(http, null, "no user with that name");
                 return wrong;
             }
-            if (user.LockedUntil > now)
-                return Results.Problem("Too many wrong passwords. Try again in 15 minutes, or ask your manager for a reset code.", statusCode: StatusCodes.Status429TooManyRequests);
-            if (!user.Active || string.IsNullOrEmpty(req.Password) || hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
+            async Task FailAsync(string why)
             {
                 int failed = user.FailedLogins; DateTimeOffset? until = user.LockedUntil;
                 Passwords.Failed(ref failed, ref until, now);
                 (user.FailedLogins, user.LockedUntil) = (failed, until);
                 await db.SaveChangesAsync();
+                await Audit.SignInFailedAsync(http, user, until > now ? $"{why}, locked for 15 minutes" : why);
+            }
+            if (user.LockedUntil > now)
+                return Results.Problem("Too many wrong passwords. Try again in 15 minutes, or ask your manager for a reset code.", statusCode: StatusCodes.Status429TooManyRequests);
+            if (!user.Active || string.IsNullOrEmpty(req.Password) || hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
+            {
+                await FailAsync(user.Active ? "wrong password" : "account is disabled");
                 return wrong;
+            }
+            // The password is right. With two-step sign-in on, that alone isn't enough; wrong codes count towards the same lock.
+            if (user.TwoStepAt is not null)
+            {
+                if (string.IsNullOrWhiteSpace(req.Code)) return TwoStep.AskForCode("Enter the 6-digit code from your authenticator app.");
+                if (!TwoStep.Use(user, secrets, req.Code, now))
+                {
+                    await FailAsync("wrong two-step code");
+                    return TwoStep.AskForCode("That code is wrong or was used already. Wait for the next one, or use a recovery code.");
+                }
+                await db.SaveChangesAsync();
             }
             if (user.FailedLogins > 0 || user.LockedUntil is not null) { user.FailedLogins = 0; user.LockedUntil = null; await db.SaveChangesAsync(); }
             var (token, expires) = tokens.Issue(user);
@@ -97,6 +115,8 @@ public static class AuthEndpoints
             if (Passwords.Problem(req.NewPassword, user.Username) is { } problem) return Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest);
             SetNewPassword(user, req.NewPassword, hasher, mustChange: false);
             await db.SaveChangesAsync();
+            // A reset code replaces the password, not the second step.
+            if (user.TwoStepAt is not null) return TwoStep.AskForCode("Your new password is saved. Now sign in with it and the code from your authenticator app.");
             var (token, expires) = tokens.Issue(user);
             return Results.Ok(new LoginResponse(token, expires, ToDto(user)));
         }).AllowAnonymous().RequireRateLimiting(LoginRateLimit);
@@ -172,6 +192,19 @@ public static class AuthEndpoints
             SetNewPassword(user, req.Password, hasher, mustChange: user.Id != http.User.UserId());
             await db.SaveChangesAsync();
             return Results.NoContent();
+        });
+
+        // For someone who lost their phone and recovery codes. Check it's really them first: this and a reset code together let anyone in.
+        users.MapPost("/{id:int}/two-step-off", async (int id, HttpContext http, AppDb db) =>
+        {
+            var user = await db.Users.FindAsync(id);
+            if (user is null) return Results.NotFound();
+            if (user.Id == http.User.UserId()) return Results.BadRequest("Turn it off from your own account, with a code.");
+            if (!CanManage(http, user.Role, user.OutletId)) return Results.Forbid();
+            TwoStep.Clear(user);
+            await db.SaveChangesAsync();
+            http.AuditNote($"for {user.Username}");
+            return Results.Ok(ToDto(user));
         });
 
         users.MapPost("/{id:int}/reset-code", async (int id, HttpContext http, AppDb db, IPasswordHasher<AppUser> hasher, TimeProvider clock) =>
