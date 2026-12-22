@@ -19,7 +19,12 @@ public class OfferTests
             var menu = p.Rupees();
             var (off, error) = Loyalty.Apply(d, menu);
             Assert.Equal(menu < d.MinSpend, error is not null);
-            if (error is not null) { Assert.Equal(0, off); return; }
+            if (error is not null)
+            {
+                Assert.Equal(0, off);
+                Assert.Equal($"Test offer needs a bill of at least {Invoicing.Money(d.MinSpend)}.", error);
+                return;
+            }
             Assert.True(off >= 0 && off <= menu && off.Whole());
             var full = d.Kind == DiscountKind.Amount ? d.Value : Nearest(p * (long)(d.Value * 100), 10_000).Rupees();
             var capped = d.Kind == DiscountKind.Percent && d.MaxAmount > 0 && d.MaxAmount < full ? d.MaxAmount : full;

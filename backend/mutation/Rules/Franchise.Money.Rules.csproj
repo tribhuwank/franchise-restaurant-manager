@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Only the server's money files, so Stryker can put mistakes into them and rebuild in seconds instead of rebuilding the whole server. Never shipped. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\Franchise.Api\Domain\Countries.cs" />
+    <Compile Include="..\..\src\Franchise.Api\Domain\Invoicing.cs" />
+    <Compile Include="..\..\src\Franchise.Api\Domain\BillSplit.cs" />
+    <Compile Include="..\..\src\Franchise.Api\Modules\Growth\LoyaltyRules.cs" />
+    <!-- Needed by the files above, not mutated. -->
+    <Compile Include="..\..\src\Franchise.Api\Domain\BikramSambat.cs" />
+    <Compile Include="..\..\src\Franchise.Api\Domain\Entities.cs" />
+  </ItemGroup>
+</Project>
