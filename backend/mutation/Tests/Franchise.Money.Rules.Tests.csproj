@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The same tests as Franchise.Money.Tests, run against the small project next door. For Stryker only: see docs/MONEY-CHECKS.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" Version="4.9.1" />
+    <!-- Runs the C# that Dafny makes from proofs/Money.dfy (Money.g.cs). -->
+    <PackageReference Include="DafnyRuntime" Version="4.11.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="CsCheck" />
+    <Using Include="Franchise.Api.Domain" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rules\Franchise.Money.Rules.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tests\Franchise.Money.Tests\*.cs" Exclude="..\..\tests\Franchise.Money.Tests\KhataProofTests.cs" />
+  </ItemGroup>
+</Project>

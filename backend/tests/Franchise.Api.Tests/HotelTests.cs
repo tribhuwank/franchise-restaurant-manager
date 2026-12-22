@@ -163,6 +163,7 @@ public class HotelTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.NotNull((await Read<VisitorDto>(await d.Post($"/visitors/{gita.Id}/left", new { }))).LeftAt);
 
         await Refused(HttpStatusCode.Forbidden, "", d.Post("/register/export", new { from = d.Today, to = d.Today }));
+        await Refused(HttpStatusCode.BadRequest, "first and last date", d.Boss("/register/export", new { }));
         var csv = await (await d.Boss("/register/export", new { from = d.Today, to = d.Today })).Content.ReadAsStringAsync();
         Assert.Contains("C01X00T47", csv);
         await Refused(HttpStatusCode.Conflict, "haven't left", d.Boss($"/guests/{anna.Id}/erase", new { }));

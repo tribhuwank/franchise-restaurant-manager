@@ -136,7 +136,10 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         return refund;
     }
 
-    /// <summary>An invoiced order gets a numbered credit note for the refund, with the tax share worked out from the invoice.</summary>
+    /// <summary>
+    /// An invoiced order gets a numbered credit note for the refund, with the tax share worked out from the invoice and the credit notes already given.
+    /// A refund of only the tip takes nothing off the invoice, so it gets none.
+    /// </summary>
     async Task CreditNoteAsync(Refund refund, CountryRules country, CancellationToken ct)
     {
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == refund.OrderId && i.Status == InvoiceStatus.Issued, ct);
@@ -145,13 +148,16 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         var fy = Invoicing.FiscalYearOf(country, local);
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {refund.OutletId})", ct);
+        var earlier = await db.Refunds.Where(r => r.OutletId == refund.OutletId && r.CreditNoteFor == invoice.Number && r.Id != refund.Id && r.Status != RefundStatus.Failed)
+            .Select(r => new { Total = r.CreditNoteTotal ?? (r.Amount < invoice.Total ? r.Amount : invoice.Total), Tax = r.CreditNoteTax ?? 0 }).ToListAsync(ct);
+        var credit = Billing.CreditNote(invoice.Total, invoice.Tax, earlier.Sum(r => r.Total), earlier.Sum(r => r.Tax), refund.Amount);
+        if (credit.Total == 0) return;
         var key = "CN" + fy.Label;
         var series = await db.InvoiceSeries.FindAsync([refund.OutletId, key], ct);
         if (series is null) { series = new InvoiceSeries { OutletId = refund.OutletId, FiscalYear = key }; db.InvoiceSeries.Add(series); }
         refund.CreditNoteNumber = $"{refund.OutletId}/C{fy.Code}/{series.Next++:D5}";
         refund.CreditNoteFor = invoice.Number;
-        // A tip is not on the invoice, so only the part of a refund up to the invoice total carries tax back.
-        refund.CreditNoteTax = invoice.Total == 0 ? 0 : Math.Round(Math.Min(refund.Amount, invoice.Total) * invoice.Tax / invoice.Total, 2, MidpointRounding.AwayFromZero);
+        (refund.CreditNoteTotal, refund.CreditNoteTax) = (credit.Total, credit.Tax);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
     }

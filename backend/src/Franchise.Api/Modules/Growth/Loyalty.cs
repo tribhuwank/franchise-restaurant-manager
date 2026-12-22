@@ -15,11 +15,6 @@ public record CustomerDto(int Id, string CountryCode, string Phone, string? Name
     /// <summary>What the points are worth off a bill, in the country's currency.</summary>
     decimal PointsValue, bool CanRedeem, bool MarketingOptIn = false, decimal EarnPer = 100, decimal PointValue = 1, int MinRedeem = 100);
 
-/// <summary>A country's loyalty scheme, from the Settings page.</summary>
-public sealed record LoyaltyRules(decimal EarnPer, decimal PointValue, int MinRedeem)
-{
-    public int PointsFor(decimal paid) => paid <= 0 ? 0 : (int)Math.Floor(paid / EarnPer);
-}
 public record LoyaltyEntryDto(int Points, string Reason, int? OrderId, DateTimeOffset CreatedAt);
 
 /// <summary>What to take off an order: a head office offer, a loyalty member to credit, and points to spend.</summary>
@@ -29,7 +24,7 @@ public record OfferRequest(int? DiscountId, string? CustomerPhone, string? Custo
 public sealed record Priced(decimal Discount, string? Label, Discount? Rule, Customer? Customer, int Redeemed, BillTotals Totals);
 
 /// <summary>Head office offers and the loyalty scheme: 1 point for every EarnPer paid, each point worth PointValue off a later bill (Settings page).</summary>
-public static class Loyalty
+public static partial class Loyalty
 {
     public static LoyaltyRules Rules(Settings s, string countryCode) =>
         new(s.Num(SettingKeys.LoyaltyEarnPer, countryCode), s.Num(SettingKeys.LoyaltyPointValue, countryCode), s.Int(SettingKeys.LoyaltyMinRedeem, countryCode));
@@ -56,7 +51,7 @@ public static class Loyalty
     {
         var r = Rules(s, c.CountryCode);
         return new(c.Id, c.CountryCode, c.Phone, c.Name, c.Points, c.Visits, c.LastVisitAt,
-            c.Points * r.PointValue, c.Points >= r.MinRedeem, c.MarketingOptIn, r.EarnPer, r.PointValue, r.MinRedeem);
+            r.Worth(c.Points), c.Points >= r.MinRedeem, c.MarketingOptIn, r.EarnPer, r.PointValue, r.MinRedeem);
     }
 
     static bool UsableOn(Discount d, string countryCode, DateOnly today) =>
@@ -65,15 +60,6 @@ public static class Loyalty
 
     public static DateOnly Today(CountryRules c, DateTimeOffset now) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
-
-    /// <summary>The amount an offer takes off a menu total, or why it can't be used.</summary>
-    public static (decimal Amount, string? Error) Apply(Discount d, decimal menuSum)
-    {
-        if (menuSum < d.MinSpend) return (0, $"{d.Name} needs a bill of at least {Invoicing.Money(d.MinSpend)}.");
-        var off = d.Kind == DiscountKind.Percent ? Math.Round(menuSum * d.Value / 100, 2, MidpointRounding.AwayFromZero) : d.Value;
-        if (d.Kind == DiscountKind.Percent && d.MaxAmount > 0) off = Math.Min(off, d.MaxAmount);
-        return (Math.Min(off, menuSum), null);
-    }
 
     /// <summary>
     /// Works out an order's discount and totals. A new member is added to the context (not saved). Nothing is spent until
@@ -119,9 +105,9 @@ public static class Loyalty
             var rules = Rules(settings, outlet.CountryCode);
             if (redeem < rules.MinRedeem) return (null, $"Use at least {rules.MinRedeem} points at a time.");
             if (redeem > customer.Points) return (null, $"This member has only {customer.Points} points.");
-            var most = (int)Math.Floor((menuSum - off) / rules.PointValue);
+            var most = rules.MostFor(menuSum - off);
             if (redeem > most) return (null, $"Only {most} points can be used on this bill.");
-            off += redeem * rules.PointValue;
+            off += rules.Worth(redeem);
             labels.Add($"{redeem} points");
         }
         return (new Priced(off, labels.Count == 0 ? null : string.Join(" + ", labels), rule, customer, redeem,

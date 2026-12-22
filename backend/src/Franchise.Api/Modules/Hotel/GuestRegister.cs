@@ -192,7 +192,7 @@ public static class GuestRegister
             return Results.Ok(ToDto(v));
         });
 
-        static string? Range(DateOnly from, DateOnly to) => to < from ? "The end date is before the start date." : to.DayNumber - from.DayNumber > 400 ? "Pick up to 13 months." : null;
+        static string? Range(DateOnly from, DateOnly to) => from.Year < 2000 || to.Year > 2100 ? "Pick the first and last date." : to < from ? "The end date is before the start date." : to.DayNumber - from.DayNumber > 400 ? "Pick up to 13 months." : null;
 
         g.MapGet("/register", async (int outletId, DateOnly? from, DateOnly? to, bool? foreign, bool? waiting, AppDb db, TimeProvider clock) =>
         {

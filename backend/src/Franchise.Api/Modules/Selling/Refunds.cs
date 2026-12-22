@@ -16,7 +16,9 @@ public record RefundDto(int Id, int OrderId, string Method, decimal Amount, stri
     string Instruction, string? ProviderRefundId, string? Error, DateTimeOffset CreatedAt, DateTimeOffset? ProcessedAt,
     string? CreditNoteNumber, string? CreditNoteFor, decimal? CreditNoteTax,
     /// <summary>Refund slip or credit note, 42 characters wide.</summary>
-    string Text);
+    string Text,
+    /// <summary>How much of the invoice the credit note takes back. The rest of the refund was a tip.</summary>
+    decimal? CreditNoteTotal = null);
 public record RefundSummaryDto(decimal Paid, decimal Refunded, decimal Left, string Currency, IReadOnlyList<RefundDto> Refunds);
 
 public static class Refunds
@@ -42,7 +44,8 @@ public static class Refunds
             },
         };
         var dto = new RefundDto(r.Id, r.OrderId, r.Method, r.Amount, r.Currency, r.Status, r.Reason, r.ByProvider, instruction,
-            r.ProviderRefundId, r.LastError, r.CreatedAt, r.ProcessedAt, r.CreditNoteNumber, r.CreditNoteFor, r.CreditNoteTax, "");
+            r.ProviderRefundId, r.LastError, r.CreatedAt, r.ProcessedAt, r.CreditNoteNumber, r.CreditNoteFor, r.CreditNoteTax, "",
+            r.CreditNoteTax is null ? null : r.CreditNoteTotal ?? r.Amount);
         return dto with { Text = ToText(dto, outlet, order, invoice) };
     }
 
@@ -69,7 +72,8 @@ public static class Refunds
         sb.AppendLine(rule);
         if (r.CreditNoteTax is decimal tax)
         {
-            Pair("Taxable value", Invoicing.Money(r.Amount - tax));
+            var total = r.CreditNoteTotal ?? r.Amount;
+            Pair("Taxable value", Invoicing.Money(total - tax));
             if (c.Code == "IN")
             {
                 var half = Math.Round(tax / 2, 2, MidpointRounding.AwayFromZero);
@@ -77,6 +81,7 @@ public static class Refunds
                 Pair("SGST 2.5%", Invoicing.Money(tax - half));
             }
             else Pair($"{c.TaxName} {c.TaxRate * 100:0.##}%", Invoicing.Money(tax));
+            if (r.Amount > total) Pair("Tip, not on invoice", Invoicing.Money(r.Amount - total));
         }
         Pair($"Refund {r.Currency}", Invoicing.Money(r.Amount));
         Pair("Paid back by", r.Method);

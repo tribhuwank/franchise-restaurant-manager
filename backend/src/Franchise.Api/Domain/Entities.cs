@@ -782,6 +782,8 @@ public class Refund
     public DateTimeOffset? ProcessedAt { get; set; }
     public string? CreditNoteNumber { get; set; }
     public string? CreditNoteFor { get; set; }
+    /// <summary>How much of the invoice this credit note takes back, tax included. Less than <see cref="Amount"/> when a tip was given back too. Null on credit notes from before this was kept.</summary>
+    public decimal? CreditNoteTotal { get; set; }
     public decimal? CreditNoteTax { get; set; }
 }
 

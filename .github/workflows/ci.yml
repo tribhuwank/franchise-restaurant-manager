@@ -24,6 +24,22 @@ jobs:
         env:
           FRANCHISE_TEST_DB: Host=localhost;Port=5432;Database=franchise_test;Username=postgres;Password=postgres
 
+  # The money rules are proved for every amount, and the tests that guard them are strong enough (docs/MONEY-CHECKS.md).
+  money:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - run: backend/proofs/check.sh
+      - run: dotnet tool restore
+        working-directory: backend
+      - run: dotnet stryker
+        working-directory: backend/mutation/Tests
+
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
