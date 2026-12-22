@@ -36,7 +36,7 @@ export function InvoiceSheet({ outletId, orderId, orderNumber, countryCode, onCl
     try {
       const i = await action();
       setInv(i);
-      await printText(i.text);
+      await printText(i.text, { qr: i.qr });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
 

@@ -383,3 +383,5 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 .tp-pill { padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--soft); } .tp-pill.on { background: var(--ink); color: var(--bg); }
 .tp-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .tp-ok { color: var(--teal); font-weight: 700; }
 .tp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .tp-tiles i { height: 36px; border-radius: 10px; }
+
+.two-step-codes { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 17px; line-height: 1.7; text-align: center; letter-spacing: .06em; user-select: all; }

@@ -4,7 +4,7 @@ import { Text, TextInput } from '@/components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn } from '@/components/screen';
 import { PasswordForm } from '@/components/password-form';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useOutbox } from '@/lib/outbox';
@@ -30,10 +30,24 @@ export function Login() {
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
-  const submit = () => run(() => signIn(username.trim(), password));
+  // Set once the password is right and the server wants the code from their authenticator app.
+  const [asked, setAsked] = useState(false);
+  const [second, setSecond] = useState('');
+  const needsCode = (e: unknown) => e instanceof ApiError && e.need === 'two-step-code';
+  const submit = () => run(() => signIn(username.trim(), password, asked ? second.trim() : undefined).catch(e => {
+    if (!needsCode(e)) throw e;
+    setSecond('');
+    if (asked) throw e;
+    setAsked(true);
+  }));
   const reset = () => run(async () => {
     if (password !== again) throw new Error(t("The new passwords don't match."));
-    await adopt(await api.resetWithCode(username.trim(), code, password));
+    try { await adopt(await api.resetWithCode(username.trim(), code, password)); }
+    catch (e) {
+      if (!needsCode(e)) throw e;
+      // The new password is saved; what's left is signing in with it and their code.
+      setMode('signin'); setAsked(true); setCode(''); setAgain('');
+    }
   });
   const switchTo = (m: 'signin' | 'reset') => { setMode(m); setError(null); setPassword(''); setAgain(''); };
 
@@ -49,7 +63,17 @@ export function Login() {
           <Mark />
           <View style={{ alignSelf: 'center' }}><LangSwitch /></View>
           <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>
-            {mode === 'signin' ? (
+            {mode === 'signin' && asked ? (
+              <>
+                <Text style={[s.h, { color: c.ink }]}>{t('One more step')}</Text>
+                <Text style={{ color: c.mute }}>{t('Type the 6 digits from your authenticator app, or one of your recovery codes.')}</Text>
+                <TextInput style={input} placeholder={t('Code')} placeholderTextColor={c.mute} value={second} onChangeText={setSecond} autoFocus autoCapitalize="characters" autoCorrect={false}
+                  textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={20} onSubmitEditing={submit} accessibilityLabel={t('Code')} />
+                {error && <Text style={{ color: c.bad }}>{error}</Text>}
+                <Btn primary label={busy ? t('Signing in…') : t('Sign in')} onPress={submit} disabled={busy || !second.trim()} />
+                <Btn label={t('Back to sign in')} onPress={() => { setAsked(false); setSecond(''); switchTo('signin'); }} />
+              </>
+            ) : mode === 'signin' ? (
               <>
                 <Text style={[s.h, { color: c.ink }]}>{t('Sign in')}</Text>
                 {user}

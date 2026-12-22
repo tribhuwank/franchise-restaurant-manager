@@ -41,6 +41,12 @@ export default function UsersPage() {
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   }
 
+  async function twoStepOff(u: User) {
+    setMsg(null);
+    try { await call(`/api/users/${u.id}/two-step-off`, { method: "POST" }); setMsg(`Two-step sign-in is off for ${u.displayName}. They can switch it on again with their new phone.`); load(); }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
+  }
+
   const canReset = (u: User) => u.id !== me?.id && u.active !== false && (me?.role === "Owner" || u.role !== "Owner");
   return (
     <>
@@ -63,11 +69,12 @@ export default function UsersPage() {
             {users.map(u => (
               <tr key={u.id}>
                 <td>{u.displayName}</td><td>{u.username}</td><td>{u.role}</td><td>{outletName(u.outletId)}</td>
-                <td>{u.active === false ? "Disabled" : u.mustChangePassword ? "Must change password" : "Active"}</td>
+                <td>{u.active === false ? "Disabled" : u.mustChangePassword ? "Must change password" : "Active"}{u.twoStep && ", two-step"}</td>
                 <td>
                   {code?.userId === u.id
                     ? <span><span className="code">{code.code.slice(0, 4)} {code.code.slice(4)}</span> until {new Date(code.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     : canReset(u) && <button onClick={() => reset(u)}>Reset code</button>}
+                  {u.twoStep && canReset(u) && <button onClick={() => twoStepOff(u)} title="For someone who lost their phone and recovery codes. Make sure it is really them.">Two-step off</button>}
                 </td>
               </tr>
             ))}

@@ -82,7 +82,7 @@ async function connect(m: BleManagerType, id: string): Promise<{ device: Device;
 }
 
 /** Sends text the API laid out to the saved Bluetooth printer. */
-export async function printToBluetooth(p: PrinterSettings, text: string, openDrawer = false) {
+export async function printToBluetooth(p: PrinterSettings, text: string, openDrawer = false, qr?: string | null) {
   const m = ble();
   if (!m) throw new Error('Bluetooth printing needs the installed app.');
   await permissions();
@@ -90,7 +90,7 @@ export async function printToBluetooth(p: PrinterSettings, text: string, openDra
   let link;
   try { link = await connect(m, p.id); }
   catch (e) { throw new Error(`${p.name} didn't answer. Check it's on, has paper and is near this phone. (${e instanceof Error ? e.message : e})`); }
-  const data = encode({ text, paper: p.paper, openDrawer: openDrawer && p.openDrawer });
+  const data = encode({ text, qr: qr ?? undefined, paper: p.paper, openDrawer: openDrawer && p.openDrawer });
   for (const part of chunks(data, link.size)) {
     const b64 = toBase64(part);
     if (link.withResponse) await link.device.writeCharacteristicWithResponseForService(link.service, link.characteristic, b64);

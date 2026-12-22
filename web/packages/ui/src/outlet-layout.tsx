@@ -24,6 +24,7 @@ export const OUTLET_GROUPS: FrameGroup[] = [
     { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "pos till new order sell" },
     { href: "/outlet/crm", label: "Guests & floor", icon: "Sparkles", keywords: "front of house crm guests floor allergies waitlist concierge vip" },
     { href: "/outlet/pos", label: "Bills & cash", icon: "Receipt", keywords: "pos bills refunds voids till drawer cash up" },
+    { href: "/outlet/khata", label: "Khata (credit)", icon: "NotebookPen", keywords: "khata udhaar credit owed regulars office limit repayment" },
     { href: "/outlet/tables", label: "Tables & bookings", icon: "Armchair", keywords: "floor reservations waitlist qr" },
     { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders delivery" },
   ] },
@@ -43,6 +44,7 @@ export const OUTLET_GROUPS: FrameGroup[] = [
   ] },
   { key: "money", title: "Money", icon: "Wallet", pages: [
     { href: "/outlet/day-close", label: "Day close (Z-report)", icon: "Receipt", keywords: "z report end of day tax vat gst commission petty cash" },
+    { href: "/outlet/tax-books", label: "Tax books", icon: "FileText", keywords: "vat sales book return register ird cbms invoice accountant miti" },
     { href: "/outlet/prime-cost", label: "Prime cost", icon: "BarChart3", keywords: "food labour cost percentage benchmark" },
     { href: "/outlet/accounts", label: "Accounts", icon: "Landmark", keywords: "profit loss expenses tax books" },
   ] },

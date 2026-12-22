@@ -27,6 +27,8 @@
     "./outlets": "./src/outlets.ts",
     "./outlet-scope": "./src/outlet-scope.tsx",
     "./outlet-layout": "./src/outlet-layout.tsx",
-    "./outlet-kit": "./src/outlet-kit.tsx"
+    "./outlet-kit": "./src/outlet-kit.tsx",
+    "./pay-method": "./src/pay-method.tsx",
+    "./two-step": "./src/two-step.tsx"
   }
 }

@@ -21,7 +21,7 @@ export type SalesReport = {
   outlets: SalesOutlet[]; paymentMix: { method: string; amountInr: number; orders: number; share: number }[];
   topItems: { name: string; quantity: number; amountInr: number }[]; hours: { hour: number; orders: number; netInr: number }[];
 };
-export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean };
+export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean; twoStep?: boolean };
 export type Session = { token: string; expiresAt: string; user: User };
 // Head office and the outlet site keep separate sessions, so signing in to one never signs you in to the other.
 const KEY = process.env.NEXT_PUBLIC_ZONE === "outlet" ? "outlet.session" : "franchise.session";
@@ -39,12 +39,29 @@ export const session = {
 };
 
 export class SignedOut extends Error {}
+/** An answer the server refused. `need` says what's missing, such as "two-step-code" at sign-in. */
+export class Refused extends Error {
+  constructor(message: string, readonly status: number, readonly need?: string) { super(message); }
+}
+async function refused(res: Response) {
+  let msg = `${res.status}`, need: string | undefined;
+  try {
+    const b = typeof res.json === "function" ? await res.json() : null;
+    msg = typeof b === "string" ? b : (b?.errors ? Object.values(b.errors as Record<string, string[]>).flat()[0] : null) ?? b?.detail ?? b?.title ?? msg;
+    need = b?.need;
+  } catch { /* not JSON */ }
+  return new Refused(msg, res.status, need);
+}
 
 /** Downloads a file from the API with the signed-in user's token. */
-export async function download(path: string, filename: string) {
+export async function download(path: string, filename: string, body?: unknown) {
   const token = session.get()?.token;
-  const res = await fetch(API_URL + path, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
+  const res = await fetch(API_URL + path, { cache: "no-store", ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  if (!res.ok) {
+    const e = await refused(res);
+    throw e.message === `${res.status}` ? new Error(`Download failed (${res.status})`) : e;
+  }
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement("a"), { href: url, download: filename });
   a.click();
@@ -52,16 +69,13 @@ export async function download(path: string, filename: string) {
 }
 
 /** Sends one file as multipart form data with the signed-in user's token. */
-export async function upload<T>(path: string, file: Blob, name = "photo.jpg"): Promise<T> {
+export async function upload<T>(path: string, file: Blob, name = "photo.jpg", fields: Record<string, string> = {}): Promise<T> {
   const token = session.get()?.token;
   const form = new FormData();
   form.append("file", file, name);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
   const res = await fetch(API_URL + path, { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  if (!res.ok) {
-    let msg = `${res.status}`;
-    try { const b = await res.json(); msg = (b.errors ? Object.values(b.errors as Record<string, string[]>).flat()[0] : null) ?? b.detail ?? b.title ?? msg; } catch { /* not JSON */ }
-    throw new Error(msg);
-  }
+  if (!res.ok) throw await refused(res);
   return res.json();
 }
 
@@ -73,11 +87,7 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (res.status === 401 && token) { session.clear(); throw new SignedOut("Signed out"); }
-  if (!res.ok) {
-    let msg = `${res.status}`;
-    try { const b = typeof res.json === "function" ? await res.json() : null; const first = b?.errors ? (Object.values(b.errors as Record<string, string[]>).flat()[0]) : null; msg = first ?? b?.detail ?? b?.title ?? msg; } catch { /* not JSON */ }
-    throw new Error(msg);
-  }
+  if (!res.ok) throw await refused(res);
   return res.status === 204 ? (undefined as T) : res.json();
 }
 

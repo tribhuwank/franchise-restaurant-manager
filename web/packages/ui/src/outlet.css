@@ -397,3 +397,10 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 .qr-tag { border: 2px solid #3b1a08; border-radius: 12px; padding: 10px; text-align: center; display: grid; gap: 4px; break-inside: avoid; background: #fff; }
 .qr-tag svg { width: 100%; height: auto; } .qr-tag small { color: var(--deep); font-weight: 700; }
 @media print { .no-print { display: none !important; } .qr-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* Paying to the outlet's own QR, or on a khata */
+.pay-qr { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 14px; align-items: start; font-weight: 400; }
+.pay-qr img { width: 160px; height: 160px; object-fit: contain; border: 1px solid var(--o-line); border-radius: 12px; background: #fff; }
+@media (max-width: 520px) { .pay-qr { grid-template-columns: 1fr; } .pay-qr img { width: 100%; height: auto; max-height: 300px; } }
+.pay-khata { display: grid; } .pay-khata button { display: grid; gap: 2px; text-align: left; padding: 10px 14px; }
+.pay-khata button:disabled { opacity: .55; cursor: not-allowed; } .pay-khata small { font-weight: 400; color: var(--mute); }

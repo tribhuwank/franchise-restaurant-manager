@@ -5,6 +5,7 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, minsAgo, money, money2, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
+import { CASH, PayMethod, payBody, payReady, payWords, type Pay } from "@ng/ui/pay-method";
 
 type Table = { id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null; call: string | null; callAt: string | null };
@@ -96,14 +97,14 @@ function Floor({ outletId, tables, cur, toast }: { outletId: number; tables: Ret
 
 function TabSheet({ outletId, table, onClose, onDone, onCall, toast }: { outletId: number; table: Table; onClose: () => void; onDone: () => void; onCall: (t: Table) => void; toast: T }) {
   const tab = useLoad<TabDto>(`/api/outlets/${outletId}/tabs/${table.tab!.id}`);
-  const [method, setMethod] = useState("Cash");
+  const [pay, setPay] = useState<Pay>(CASH);
   const [busy, setBusy] = useState(false);
   const t = tab.data;
   const bill = async () => {
     setBusy(true);
     try {
-      await call(`/api/outlets/${outletId}/tabs/${t!.id}/bills`, { method: "POST", body: JSON.stringify({ bills: [{ paymentMethod: method }] }) });
-      toast.show(`Table ${table.name} paid by ${method.toLowerCase()}`);
+      await call(`/api/outlets/${outletId}/tabs/${t!.id}/bills`, { method: "POST", body: JSON.stringify({ bills: [payBody(pay)] }) });
+      toast.show(`Table ${table.name}: ${payWords(pay).toLowerCase()}`);
       await call(`/api/outlets/${outletId}/tabs/${t!.id}/close`, { method: "POST", body: JSON.stringify({ force: false }) }).catch(() => {});
       onDone();
     } catch (e) { toast.fail(e); } finally { setBusy(false); }
@@ -124,9 +125,9 @@ function TabSheet({ outletId, table, onClose, onDone, onCall, toast }: { outletI
           {t.bills.length > 0 && <p className="sub">Paid already: {t.bills.map(b => `#${b.number} ${money(b.total, t.currency)} (${b.paymentMethod})`).join(", ")}</p>}
           {t.remaining.length > 0 ? (
             <>
-              <div className="o-choice">{["Cash", "Card"].map(m => <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>)}</div>
-              <button type="button" className="o-btn primary big" disabled={busy} onClick={bill}>{busy ? "Billing…" : `Take ${money2(t.remainingTotal, t.currency)} by ${method.toLowerCase()}`}</button>
-              <p className="sub" style={{ fontSize: 12.5 }}>Splitting a bill, offers and QR payments are done on the till app.</p>
+              <PayMethod outletId={outletId} total={t.remainingTotal} cur={t.currency} value={pay} onChange={setPay} />
+              <button type="button" className="o-btn primary big" disabled={busy || !payReady(pay)} onClick={bill}>{busy ? "Billing…" : `${payWords(pay)}: ${money2(t.remainingTotal, t.currency)}`}</button>
+              <p className="sub" style={{ fontSize: 12.5 }}>Splitting a bill and offers are done on the till app.</p>
             </>
           ) : <button type="button" className="o-btn primary big" onClick={close}>Guests have left, free the table</button>}
         </>

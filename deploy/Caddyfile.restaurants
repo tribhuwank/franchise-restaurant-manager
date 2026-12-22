@@ -22,6 +22,7 @@
 	handle {
 		header {
 			X-Frame-Options SAMEORIGIN
+			Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 			Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
 		}
 		reverse_proxy web:3000

@@ -9,6 +9,19 @@ A review of the API, the HQ and shop website, the phone app and the server setup
 - **Development signing key in production.** The API now refuses to start outside Development if `Jwt:Key` is still the development key.
 - **Browser safety headers.** The API sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. The server's Caddy adds HSTS (HTTPS only, one year), nosniff and a referrer policy to both addresses. The website can only be framed by itself and may only ask for the camera (AR menu) and location (checkout pin). The `Server` and `X-Powered-By` headers are removed.
 
+## Added later in December 2026
+
+- **Two-step sign-in.** Managers and head office can switch on a code from a free authenticator app (menu under their name, Two-step sign-in). A code works once. Eight recovery codes cover a lost phone; the owner or head office can switch it off for someone on the Users page, and `docker compose run --rm api two-step-off <username>` does it for the owner. Nobody is forced to use it yet.
+- **Failed sign-ins are in the audit log**, with the reason. A name that doesn't exist is logged without what was typed, in case it was a password.
+- **Tax records are locked in the database** (triggers): issued invoices, the items and amounts behind them, credit notes and khata lines.
+- **Backups can be locked** with a passphrase (AES-256) before they are copied anywhere. Set `BACKUP_PASSPHRASE`.
+- **Stored secrets.** Authenticator keys and the CBMS password are encrypted with a key made from `JWT_KEY`. Changing `JWT_KEY` means setting those up again.
+- **Content-Security-Policy** on the website: no plug-ins, no foreign base address, framed only by itself. Scripts aren't restricted yet, because the pages carry inline scripts.
+- **Fridge sensor calls** (`/api/iot/temps`) are limited per address, so keys can't be guessed at speed.
+- **Spreadsheet formulas** in customer names can't run when a tax book is opened in Excel.
+
+This round read the code that changed and the lists of routes. It was not a second full review of every endpoint.
+
 ## Checked and fine
 
 - **Access to outlets.** Every outlet endpoint checks the user's role and outlet. Records looked up by id are also checked against that outlet or country. Head office pages need a head office role. Live kitchen updates check the outlet too.
@@ -27,6 +40,7 @@ A review of the API, the HQ and shop website, the phone app and the server setup
 
 ## Left for you
 
+- Switch on two-step sign-in for the owner and head office accounts first: they can see everything.
 - Use long random values for `JWT_KEY`, `POSTGRES_PASSWORD` and the payment secrets in `deploy/.env` (DEPLOY.md shows how), and keep that file off shared drives.
 - Give head office and owner accounts strong passwords. Turn off accounts of staff who leave (Staff page).
 - Keep the server patched. `server-setup.sh` turns on automatic security updates; run `update.sh` after each release.
