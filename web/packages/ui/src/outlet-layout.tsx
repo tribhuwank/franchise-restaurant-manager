@@ -29,6 +29,11 @@ export const OUTLET_GROUPS: FrameGroup[] = [
     { href: "/outlet/tables", label: "Tables & bookings", icon: "Armchair", keywords: "floor reservations waitlist qr" },
     { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders delivery" },
   ] },
+  { key: "hotel", title: "Hotel", icon: "BedDouble", pages: [
+    { href: "/outlet/hotel", label: "Front desk", icon: "BedDouble", keywords: "hotel rooms booking reservation check in check out guest calendar housekeeping" },
+    { href: "/outlet/guest-register", label: "Guest register", icon: "ScrollText", keywords: "hotel police fnmis passport citizenship foreign immigration identity" },
+    { href: "/outlet/rooms", label: "Rooms & prices", icon: "Tag", keywords: "hotel room types rate occupancy setup" },
+  ] },
   { key: "kitchen", title: "Kitchen", icon: "ChefHat", pages: [
     { href: "/outlet/kitchen", label: "Kitchen & stock", icon: "ChefHat", keywords: "tickets stock waste equipment purchase" },
     { href: "/outlet/menu", label: "Menu & recipes", icon: "BookOpen", keywords: "dishes recipe ingredients cost" },
@@ -78,7 +83,10 @@ function OutletShell({ children }: { children: ReactNode }) {
   const outlet = outlets?.find(o => o.id === user?.outletId);
   const [unread, setUnread] = useState(0);
   const [routine, setRoutine] = useState<{ done: number; total: number } | null>(null);
+  const [hotel, setHotel] = useState(false);
   const id = user?.outletId;
+  // A restaurant without rooms never sees the hotel pages. Bills & cash, Settings leads to the switch.
+  const groups = OUTLET_GROUPS.filter(g => g.key !== "hotel" || hotel || path.startsWith("/outlet/rooms"));
 
   useEffect(() => {
     if (!id) return;
@@ -87,18 +95,19 @@ function OutletShell({ children }: { children: ReactNode }) {
       call<Ops>(`/api/outlets/${id}/ops`).then(o => setRoutine({ done: o.daily.filter(d => d.run?.completedAt).length, total: o.daily.length })).catch(() => {});
     };
     load();
+    call<{ on: boolean }>(`/api/outlets/${id}/hotel/settings`).then(h => setHotel(h.on)).catch(() => {});
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
   }, [id, path]);
 
   // Search finds a page by name, or a customer by phone or name.
   const search = (text: string) => {
-    const page = /^\d{4,}$/.test(text) ? undefined : findPage(OUTLET_GROUPS, text);
+    const page = /^\d{4,}$/.test(text) ? undefined : findPage(groups, text);
     router.push(page ? page.href : `/outlet/customers?q=${encodeURIComponent(text)}`);
   };
 
   return (
-    <Frame site="Outlet" home="/outlet" place={outlet?.name ?? "Your outlet"} role="Outlet manager" groups={OUTLET_GROUPS} bar={BAR} allOpen
+    <Frame site="Outlet" home="/outlet" place={outlet?.name ?? "Your outlet"} role="Outlet manager" groups={groups} bar={BAR} allOpen
       isOn={href => href === "/outlet" ? path === "/outlet" || path === "/outlet/" : path === href || path.startsWith(href + "/")}
       path={path} link={NextLink} onSearch={search} searchHint="Find a page or a customer's phone" counts={{ "/outlet/notices": unread }}
       actions={<>
