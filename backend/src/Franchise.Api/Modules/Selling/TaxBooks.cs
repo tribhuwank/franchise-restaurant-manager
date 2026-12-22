@@ -65,7 +65,8 @@ public static class TaxBooks
                     SyncText(sync.FirstOrDefault(s => s.InvoiceId == i.Id)));
             }).ToList();
         }
-        var missing = await db.Orders.Where(x => x.OutletId == o.Id && x.Kind != OrderKind.TabRound && x.CreatedAt >= start && x.CreatedAt < end && !x.TaxPaidByPlatform
+        // Food charged to a hotel room is invoiced with the room, so the stay's bill stands for it.
+        var missing = await db.Orders.IgnoreQueryFilters().Where(x => x.OutletId == o.Id && x.Kind != OrderKind.TabRound && x.Kind != OrderKind.GiftCardSale && (x.StayId == null || x.Kind == OrderKind.StayBill) && x.CreatedAt >= start && x.CreatedAt < end && !x.TaxPaidByPlatform
                 && x.Total > 0 && x.Status != OrderStatus.Cancelled && x.Status != OrderStatus.AwaitingPayment && !db.Invoices.Any(i => i.OrderId == x.Id && i.Status == InvoiceStatus.Issued))
             .GroupBy(x => 1).Select(g => new { Count = g.Count(), Sum = g.Sum(x => x.Total) }).FirstOrDefaultAsync();
         return new TaxBook(book, o.LegalName ?? o.Name, o.TaxRegistration, c.Currency, c.TaxName, from, to,
@@ -114,7 +115,7 @@ public static class TaxBooks
         var tz = TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone);
         var start = Pos.DayBounds(c, from).Start;
         var end = Pos.DayBounds(c, to).End;
-        var list = await (from i in db.Invoices join x in db.Orders on i.OrderId equals x.Id
+        var list = await (from i in db.Invoices join x in db.Orders.IgnoreQueryFilters() on i.OrderId equals x.Id
             where i.OutletId == o.Id && i.IssuedAt >= start && i.IssuedAt < end orderby i.IssuedAt, i.Sequence
             select new { i, x.Discount, Transaction = db.Payments.Where(p => p.OrderId == x.Id && p.Status == PaymentStatus.Paid).Select(p => p.TransactionId).FirstOrDefault() }).ToListAsync();
         var sync = await SyncsAsync(db, list.Select(x => x.i.Id), TaxSyncKind.Bill);

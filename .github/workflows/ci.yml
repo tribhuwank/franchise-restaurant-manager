@@ -61,5 +61,5 @@ jobs:
         env: { SHOP_DOMAIN: shop.example.com, API_DOMAIN: api.example.com, POSTGRES_PASSWORD: x, JWT_KEY: x }
       - run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.services.yml config -q
         env: { SHOP_DOMAIN: shop.example.com, API_DOMAIN: api.example.com, POSTGRES_PASSWORD: x, JWT_KEY: x }
-      - run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.services.yml -f deploy/docker-compose.restaurants.yml config -q
+      - run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.services.yml -f deploy/docker-compose.restaurants.yml -f deploy/docker-compose.ai.yml config -q
         env: { SHOP_DOMAIN: shop.example.com, API_DOMAIN: api.example.com, POSTGRES_PASSWORD: x, JWT_KEY: x, RESTAURANTS_ENABLED: "true" }

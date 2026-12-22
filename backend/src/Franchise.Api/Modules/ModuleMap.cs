@@ -20,6 +20,7 @@ public static class ModuleMap
         ["Workforce"] = "workforce",
         ["Growth"] = "growth",
         ["Hotel"] = "hotel",
+        ["Assistant"] = "assistant",
     };
 
     /// <summary>Which module owns each table, by entity type name.</summary>
@@ -43,6 +44,7 @@ public static class ModuleMap
         ["Discount"] = "Growth", ["Campaign"] = "Growth", ["CampaignMessage"] = "Growth", ["LoyaltyEntry"] = "Growth", ["Complaint"] = "Growth", ["ComplaintNote"] = "Growth",
         ["FranchiseLead"] = "Growth", ["FranchiseLeadEvent"] = "Growth",
         ["RoomType"] = "Hotel", ["Room"] = "Hotel", ["Stay"] = "Hotel", ["StayGuest"] = "Hotel", ["StayVisitor"] = "Hotel", ["StayEntry"] = "Hotel",
+        ["AiUse"] = "Assistant",
     };
 
     /// <summary>Other modules' tables (AppDb set names) each module still uses directly. Shrink this over time.</summary>
@@ -54,5 +56,7 @@ public static class ModuleMap
         ["Finance"] = ["CateringOrders", "CateringPayments", "Channels", "CustomerAccounts", "Customers", "EquipmentJobs", "FranchiseLeads", "Ingredients", "KitchenDeliveries", "KitchenGoodsIn", "Kitchens", "Orders", "Outlets", "PayLines", "PayRuns", "Payments", "PurchaseOrders", "Refunds", "RiderPayouts", "TillMovements", "TillSessions", "Users"],
         ["Workforce"] = ["Orders", "Outlets", "Users"],
         ["Growth"] = ["Agreements", "Customers", "DeliveryZones", "GiftCards", "OpsRuns", "OpsTemplates", "Orders", "Outlets", "StockLevels", "Tables", "Users"],
+        ["Hotel"] = ["Invoices", "Journals", "Orders", "Outlets", "Refunds", "Users"],
+        ["Assistant"] = ["Outlets"],
     };
 }

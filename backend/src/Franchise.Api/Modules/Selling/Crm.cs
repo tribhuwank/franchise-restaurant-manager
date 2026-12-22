@@ -30,12 +30,13 @@ public record SaveGuest(string? Name, string[]? Allergies, string? Preferences, 
 public record SetTabGuest(int? CustomerId, string? GuestName);
 public record ConciergeAsk(int? CustomerId = null, int? TabId = null, string? Question = null);
 public record ConciergeTip(string Kind, string Title, string Text, int[] DishIds, string? WhatsApp = null);
+public record ConciergeFacts(Outlet Outlet, GuestCard? Guest, List<Crm.Dish> Menu, List<ConciergeTip> Tips);
 public record ConciergeReply(string Source, IReadOnlyList<ConciergeTip> Tips, string? Answer);
 
 /// <summary>
 /// Front of house for the outlet: the live floor with who is at each table, the waitlist and today's bookings, guest profiles with
 /// allergies and likes, the order pipeline (ordered, firing, plated, served) and a concierge that suggests what to do next.
-/// The concierge works from rules; when Ai:OllamaUrl and Ai:Model point at a local Ollama it adds a free-text answer too.
+/// The concierge works from rules, so allergy advice never depends on AI. The Assistant module can add a free-text answer.
 /// </summary>
 public static class Crm
 {
@@ -205,46 +206,42 @@ public static class Crm
             return Results.NoContent();
         });
 
-        g.MapPost("/concierge", async (int outletId, ConciergeAsk req, AppDb db, Settings settings, TimeProvider clock, IConfiguration config, IHttpClientFactory http,
-            ILoggerFactory logs) =>
+        g.MapPost("/concierge", async (int outletId, ConciergeAsk req, AppDb db, Settings settings, TimeProvider clock) =>
+            await ConciergeAsync(db, settings, outletId, req, clock.GetUtcNow()) is { } a
+                ? Results.Ok(new ConciergeReply("rules", a.Tips, AnswerByRules(req.Question, a.Menu, a.Guest))) : Results.NotFound());
+    }
+
+    /// <summary>What the concierge knows about a table or guest right now, and its tips. Null when the outlet, table or guest isn't there.</summary>
+    public static async Task<ConciergeFacts?> ConciergeAsync(AppDb db, Settings settings, int outletId, ConciergeAsk req, DateTimeOffset now)
+    {
+        var o = await db.Outlets.FindAsync(outletId);
+        if (o is null) return null;
+        Customer? guest = null;
+        TableTab? tab = null;
+        if (req.TabId is int tid)
         {
-            var o = await db.Outlets.FindAsync(outletId);
-            if (o is null) return Results.NotFound();
-            var now = clock.GetUtcNow();
-            Customer? guest = null;
-            TableTab? tab = null;
-            if (req.TabId is int tid)
-            {
-                tab = await db.Tabs.SingleOrDefaultAsync(x => x.Id == tid && x.OutletId == outletId);
-                if (tab is null) return Results.NotFound();
-            }
-            var gid = req.CustomerId ?? tab?.CustomerId;
-            if (gid is int g2 && (guest = await GuestAsync(db, outletId, g2)) is null) return Results.NotFound();
+            tab = await db.Tabs.SingleOrDefaultAsync(x => x.Id == tid && x.OutletId == outletId);
+            if (tab is null) return null;
+        }
+        var gid = req.CustomerId ?? tab?.CustomerId;
+        if (gid is int g2 && (guest = await GuestAsync(db, outletId, g2)) is null) return null;
 
-            var menu = await OutletMenuAsync(db, o);
-            var since = now.AddDays(-28);
-            var sold = await (from l in db.OrderLines join x in db.Orders on l.OrderId equals x.Id
-                    where x.OutletId == outletId && x.CreatedAt >= since && x.Kind != OrderKind.TabBill && x.Status != OrderStatus.Cancelled && x.Status != OrderStatus.AwaitingPayment
-                    select l)
-                .GroupBy(l => l.MenuItemId).Select(x => new { Id = x.Key, Qty = x.Sum(l => l.Quantity) }).ToDictionaryAsync(x => x.Id, x => x.Qty);
-            var tabLines = tab is null ? [] : await (from l in db.OrderLines join x in db.Orders on l.OrderId equals x.Id
-                where x.TabId == tab.Id && x.Kind == OrderKind.TabRound && x.Status != OrderStatus.Cancelled select l.MenuItemId).ToListAsync();
-            var card = guest is null ? null : await CardAsync(db, settings, outletId, guest);
-            var waits = await db.WaitList.Where(w => w.OutletId == outletId && w.Status == WaitStatus.Waiting).ToListAsync();
-            var slow = await db.Orders.Where(x => x.OutletId == outletId && x.Kind != OrderKind.TabBill && x.CreatedAt >= now.AddHours(-6)
-                    && (x.Status == OrderStatus.New || x.Status == OrderStatus.Preparing) && x.CreatedAt <= now.AddMinutes(-20))
-                .OrderBy(x => x.CreatedAt).Take(3).Select(x => new { x.Number, x.TableName, x.CreatedAt }).ToListAsync();
+        var menu = await OutletMenuAsync(db, o);
+        var since = now.AddDays(-28);
+        var sold = await (from l in db.OrderLines join x in db.Orders on l.OrderId equals x.Id
+                where x.OutletId == outletId && x.CreatedAt >= since && x.Kind != OrderKind.TabBill && x.Status != OrderStatus.Cancelled && x.Status != OrderStatus.AwaitingPayment
+                select l)
+            .GroupBy(l => l.MenuItemId).Select(x => new { Id = x.Key, Qty = x.Sum(l => l.Quantity) }).ToDictionaryAsync(x => x.Id, x => x.Qty);
+        var tabLines = tab is null ? [] : await (from l in db.OrderLines join x in db.Orders on l.OrderId equals x.Id
+            where x.TabId == tab.Id && x.Kind == OrderKind.TabRound && x.Status != OrderStatus.Cancelled select l.MenuItemId).ToListAsync();
+        var card = guest is null ? null : await CardAsync(db, settings, outletId, guest);
+        var waits = await db.WaitList.Where(w => w.OutletId == outletId && w.Status == WaitStatus.Waiting).ToListAsync();
+        var slow = await db.Orders.Where(x => x.OutletId == outletId && x.Kind != OrderKind.TabBill && x.CreatedAt >= now.AddHours(-6)
+                && (x.Status == OrderStatus.New || x.Status == OrderStatus.Preparing) && x.CreatedAt <= now.AddMinutes(-20))
+            .OrderBy(x => x.CreatedAt).Take(3).Select(x => new { x.Number, x.TableName, x.CreatedAt }).ToListAsync();
 
-            var tips = Advise(o, card, menu, sold, tabLines, waits, now, slow.Select(s => (s.Number, s.TableName, Mins(s.CreatedAt, now))).ToList());
-            var answer = AnswerByRules(req.Question, menu, card);
-            var source = "rules";
-            if (!string.IsNullOrWhiteSpace(req.Question) || card is not null)
-            {
-                var ai = await AskOllamaAsync(config, http, logs, o, card, menu, tips, req.Question);
-                if (ai is not null) (answer, source) = (ai, "ai");
-            }
-            return Results.Ok(new ConciergeReply(source, tips, answer));
-        });
+        var tips = Advise(o, card, menu, sold, tabLines, waits, now, slow.Select(s => (s.Number, s.TableName, Mins(s.CreatedAt, now))).ToList());
+        return new ConciergeFacts(o, card, menu, tips);
     }
 
     static async Task<Customer?> GuestAsync(AppDb db, int outletId, int customerId)
@@ -312,7 +309,7 @@ public static class Crm
                 var risky = menu.Where(d => d.Allergens.Intersect(allergies).Any()).ToList();
                 var favRisk = risky.Where(d => g.Favourites.Any(f => f.MenuItemId == d.Id)).Select(d => d.Name).ToList();
                 tips.Add(new("allergy", $"Allergy guard: {string.Join(", ", allergies)}",
-                    $"{safe.Count} dishes are safe and {risky.Count} contain {string.Join(" or ", allergies).ToLowerInvariant()}. " +
+                    $"{risky.Count} dishes are tagged as containing {string.Join(" or ", allergies).ToLowerInvariant()}. Check any other dish with the kitchen, because a dish without the tag may still contain it. " +
                     (favRisk.Count > 0 ? $"Careful: {string.Join(", ", favRisk)} is one of their usuals and isn't safe. " : "") +
                     "Write the allergy in the kitchen note.", risky.Select(d => d.Id).ToArray()));
             }
@@ -320,7 +317,7 @@ public static class Crm
                 .Concat(safe.OrderByDescending(d => sold.GetValueOrDefault(d.Id)))
                 .Where(d => !onTab.Contains(d.Id)).DistinctBy(d => d.Id).Take(3).ToList();
             if (picks.Count > 0)
-                tips.Add(new("pick", g.Favourites.Count > 0 ? "Their usual, made safe" : "Safe picks to suggest",
+                tips.Add(new("pick", g.Favourites.Count > 0 ? (allergies.Length > 0 ? "Their usuals without a tag for it" : "Their usual") : allergies.Length > 0 ? "Picks without a tag for it" : "Picks to suggest",
                     $"Suggest {string.Join(", ", picks.Select(d => d.Name))}" + (diet is not null ? $" ({diet.ToLowerInvariant()})." : "."), picks.Select(d => d.Id).ToArray()));
             var next = g.Visits + 1;
             if (Milestones.Contains(next))
@@ -358,55 +355,30 @@ public static class Crm
     public static string? WhatsAppLink(string countryCode, string? phone, string text) =>
         string.IsNullOrWhiteSpace(phone) ? null : $"https://wa.me/{(countryCode == "NP" ? "977" : "91")}{phone}?text={Uri.EscapeDataString(text)}";
 
+    /// <summary>The allergens a question is about.</summary>
+    public static List<string> AllergensIn(string question)
+    {
+        var q = question.ToLowerInvariant();
+        return Allergens.All.Where(a => q.Contains(a.ToLowerInvariant()) || (a == "Dairy" && (q.Contains("milk") || q.Contains("lactose")))
+            || (a == "Nuts" && q.Contains("nut")) || (a == "Gluten" && (q.Contains("wheat") || q.Contains("celiac") || q.Contains("coeliac")))).ToList();
+    }
+
     /// <summary>Answers simple questions without AI: which dishes are safe for an allergen or a diet.</summary>
     public static string? AnswerByRules(string? question, List<Dish> menu, GuestCard? g)
     {
         if (string.IsNullOrWhiteSpace(question)) return null;
         var q = question.ToLowerInvariant();
-        var named = Allergens.All.Where(a => q.Contains(a.ToLowerInvariant()) || (a == "Dairy" && (q.Contains("milk") || q.Contains("lactose")))
-            || (a == "Nuts" && q.Contains("nut")) || (a == "Gluten" && (q.Contains("wheat") || q.Contains("celiac") || q.Contains("coeliac")))).ToList();
+        var named = AllergensIn(q);
         var diet = q.Contains("vegan") ? "Vegan" : q.Contains("veg") ? "Vegetarian" : null;
         var avoid = named.Concat(g?.Allergies ?? []).Distinct().ToList();
         if (avoid.Count == 0 && diet is null)
-            return "I can answer which dishes are safe for an allergy or a diet (for example \"what is gluten free?\"). Longer answers need the free local AI (Ollama) set up on the server.";
+            return "I can answer which dishes are safe for an allergy or a diet (for example \"what is gluten free?\").";
         var ok = menu.Where(d => !d.Allergens.Intersect(avoid).Any() && Suits(d, diet)).OrderBy(d => d.Category).ThenBy(d => d.Name).ToList();
         var label = string.Join(" and ", avoid.Select(a => $"{a.ToLowerInvariant()}-free").Concat(diet is null ? [] : [diet.ToLowerInvariant()]));
         if (ok.Count == 0) return $"No dish on today's menu is {label}.";
-        return $"{ok.Count} dishes are {label}: {string.Join(", ", ok.Take(12).Select(d => d.Name))}{(ok.Count > 12 ? " and more" : "")}. " +
-            "Dishes without allergen tags count as safe, so check new dishes with the kitchen.";
-    }
-
-    sealed record OllamaReply([property: JsonPropertyName("response")] string? Response);
-
-    /// <summary>Asks a local Ollama model (free and open source) when one is set up. Any failure falls back to the rules quietly.</summary>
-    static async Task<string?> AskOllamaAsync(IConfiguration config, IHttpClientFactory http, ILoggerFactory logs, Outlet o, GuestCard? g, List<Dish> menu,
-        List<ConciergeTip> tips, string? question)
-    {
-        var url = config["Ai:OllamaUrl"];
-        var model = config["Ai:Model"];
-        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(model)) return null;
-        var p = new StringBuilder();
-        p.AppendLine($"You help front-of-house staff at {Brand.Name} {o.Name}, a restaurant. Answer in at most 4 short sentences. Never call a dish safe if its allergens clash.");
-        if (g is not null)
-            p.AppendLine($"Guest: {g.Name}, {g.Tier}, {g.Visits} visits{(g.Vip ? ", VIP" : "")}. Allergies: {(g.Allergies.Length == 0 ? "none" : string.Join(", ", g.Allergies))}. " +
-                $"Likes: {g.Preferences ?? "unknown"}. Usuals: {string.Join(", ", g.Favourites.Select(f => f.Name))}.");
-        p.AppendLine("Menu (name | category | allergens | diet | spice 0-3):");
-        foreach (var d in menu.Take(80)) p.AppendLine($"{d.Name} | {d.Category} | {string.Join("/", d.Allergens)} | {d.Diet ?? "-"} | {d.Spice?.ToString() ?? "-"}");
-        p.AppendLine("Notes so far: " + string.Join(" ", tips.Select(t => t.Title + ": " + t.Text)));
-        p.AppendLine(string.IsNullOrWhiteSpace(question) ? "Give the staff member your best advice for this guest." : "Question: " + question.Trim());
-        try
-        {
-            var client = http.CreateClient("ollama");
-            client.Timeout = TimeSpan.FromSeconds(20);
-            var res = await client.PostAsJsonAsync(url.TrimEnd('/') + "/api/generate", new { model, prompt = p.ToString(), stream = false });
-            if (!res.IsSuccessStatusCode) return null;
-            var body = await res.Content.ReadFromJsonAsync<OllamaReply>();
-            return string.IsNullOrWhiteSpace(body?.Response) ? null : body.Response.Trim();
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-        {
-            logs.CreateLogger("Concierge").LogWarning("Ollama didn't answer: {Message}", e.Message);
-            return null;
-        }
+        var list = $"{string.Join(", ", ok.Take(12).Select(d => d.Name))}{(ok.Count > 12 ? " and more" : "")}.";
+        // An untagged dish may only be one nobody has tagged yet, so never call it free of anything.
+        return avoid.Count == 0 ? $"{ok.Count} dishes are {label}: {list}"
+            : $"{ok.Count} {(diet is null ? "" : diet.ToLowerInvariant() + " ")}dishes have no {string.Join(" or ", avoid).ToLowerInvariant()} tag: {list} A missing tag doesn't prove a dish is safe: check with the kitchen before you serve it.";
     }
 }

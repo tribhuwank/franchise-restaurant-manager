@@ -16,7 +16,9 @@ public record UpdateTab(int? TableId, int? Covers);
 public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = null,
     int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0, string? WalletCode = null,
     /// <summary>With "Credit": the khata it goes on. With "QR": the transaction number the cashier checked.</summary>
-    int? CreditAccountId = null, string? PaymentReference = null);
+    int? CreditAccountId = null, string? PaymentReference = null,
+    /// <summary>With "Room": the hotel guest's stay it goes on.</summary>
+    int? StayId = null);
 public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
 
@@ -37,7 +39,7 @@ public static class Tables
         if (outlet is null) return Results.NotFound();
         var country = Countries.Get(outlet.CountryCode);
         if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
-        if (req.Bills.FirstOrDefault(b => b.PaymentMethod is not (Wallets.Method or CreditAccounts.Method or OwnQr.Method) && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
+        if (req.Bills.FirstOrDefault(b => b.PaymentMethod is not (Wallets.Method or CreditAccounts.Method or OwnQr.Method or Stays.Method) && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
             return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
         if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
         // Bills paid from a member's wallet: check it's them (the code texted to their phone) before anything is saved.
@@ -62,6 +64,13 @@ public static class Tables
 
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {tabId})");
+        var rooms = new Dictionary<BillRequest, (Stay Stay, string Room)>();
+        foreach (var b in req.Bills.Where(b => b.PaymentMethod == Stays.Method).OrderBy(b => b.StayId))
+        {
+            var (stay, room, roomError) = await Stays.ForBillAsync(db, outletId, b.StayId);
+            if (roomError is not null) return Problem(roomError);
+            rooms[b] = (stay!, room!);
+        }
         var tab = await db.Tabs.SingleOrDefaultAsync(x => x.Id == tabId && x.OutletId == outletId);
         if (tab is null) return Results.NotFound();
         if (tab.Status != TabStatus.Open) return Results.Conflict("This bill is closed.");
@@ -118,12 +127,13 @@ public static class Tables
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletProblem] });
             var khata = khatas.GetValueOrDefault(b);
             if (khata is not null && CreditAccounts.Problem(khata, totals.Total) is { } khataProblem) return Problem(khataProblem);
-            var immediate = payer is not null || khata is not null || b.PaymentMethod == OwnQr.Method || PaymentService.IsImmediate(b.PaymentMethod);
+            var immediate = payer is not null || khata is not null || rooms.ContainsKey(b) || b.PaymentMethod == OwnQr.Method || PaymentService.IsImmediate(b.PaymentMethod);
             if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
             var bill = new Order
             {
                 OutletId = outletId, Number = await Orders.NextNumberAsync(db, outletId), Type = OrderType.DineIn, Kind = OrderKind.TabBill,
                 TabId = tab.Id, TableName = table.Name, PaymentMethod = b.PaymentMethod,
+                StayId = rooms.TryGetValue(b, out var onRoom) ? onRoom.Stay.Id : null, RoomName = onRoom.Room,
                 Status = immediate ? OrderStatus.Served : OrderStatus.AwaitingPayment,
                 Currency = country.Currency, Subtotal = totals.Subtotal, Tax = totals.Tax, Total = totals.Total,
                 CreatedAt = now, ReceivedAt = now, UpdatedAt = now, Lines = lines,
@@ -144,6 +154,11 @@ public static class Tables
                 if (khata is not null)
                 {
                     CreditAccounts.Charge(db, khata, bill, bill.Total, user.UserId(), now);
+                    await db.SaveChangesAsync();
+                }
+                if (onRoom.Stay is not null)
+                {
+                    Stays.Charge(db, onRoom.Stay, bill, user.UserId(), now);
                     await db.SaveChangesAsync();
                 }
             }

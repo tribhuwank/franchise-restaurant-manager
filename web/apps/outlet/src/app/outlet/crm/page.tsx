@@ -1,6 +1,7 @@
 "use client";
+import { useAssistant } from "@ng/ui/assistant";
 import { useBrandName } from "@ng/ui/brand-boot";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, initials, Loading, money, money2, PageHead, Sheet, time, useLoad, useToast } from "@ng/ui/outlet-kit";
@@ -20,7 +21,7 @@ type Guest = { id: number; name: string; phone: string; tier: string; vip: boole
   points: number; pointsValue: number; canRedeem: boolean; spent: number; orders: number; lastVisitAt: string | null; favourites: { menuItemId: number; name: string; times: number }[] };
 type Dish = { id: number; name: string; category: string; price: number; currency: string; available: boolean; allergens: string[] | null; diet: string | null; spice: number | null };
 type Tip = { kind: string; title: string; text: string; dishIds: number[]; whatsApp: string | null };
-type Concierge = { source: "rules" | "ai"; tips: Tip[]; answer: string | null };
+type Concierge = { source: "rules"; tips: Tip[]; answer: string | null };
 type Quote = { subtotal: number; tax: number; total: number };
 type Line = { dish: Dish; qty: number; override: boolean };
 
@@ -181,7 +182,8 @@ export default function CrmPage() {
         </div>
 
         <div className="crm-col">
-          <ConciergePanel outletId={id} customerId={wantGuest} tabId={table?.tabId ?? null} dishes={menu.data ?? []}
+          {/* The key starts it afresh for each guest, so an answer about one never shows beside another. */}
+          <ConciergePanel key={`${wantGuest}-${table?.tabId ?? 0}`} outletId={id} customerId={wantGuest} tabId={table?.tabId ?? null} dishes={menu.data ?? []}
             onAdd={d => add(d)} onNote={t => setNote(n => `${n} ${t}`.trim())} />
           <Pipeline orders={b.orders} cur={cur} onAdvance={advance} />
         </div>
@@ -341,6 +343,10 @@ function ConciergePanel({ outletId, customerId, tabId, dishes, onAdd, onNote }: 
   const [ask, setAsk] = useState("");
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const ai = useAssistant();
+  const [more, setMore] = useState<{ text: string } | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const turn = useRef(0);
   useEffect(() => {
     let live = true;
     call<Concierge>(`/api/outlets/${outletId}/concierge`, { method: "POST", body: JSON.stringify({ customerId, tabId }) })
@@ -349,15 +355,23 @@ function ConciergePanel({ outletId, customerId, tabId, dishes, onAdd, onNote }: 
   }, [outletId, customerId, tabId, tick]);
   const send = async () => {
     if (!ask.trim()) return;
-    setBusy(true);
-    try { setReply(await call<Concierge>(`/api/outlets/${outletId}/concierge`, { method: "POST", body: JSON.stringify({ customerId, tabId, question: ask }) })); }
+    const body = JSON.stringify({ customerId, tabId, question: ask });
+    const mine = ++turn.current;
+    setBusy(true); setMore(null); setWaiting(false);
+    // The house rules answer at once. The AI adds to them when it's ready, and is left out if it can't.
+    if (ai?.on) {
+      setWaiting(true);
+      call<{ text: string }>(`/api/outlets/${outletId}/assistant/guest`, { method: "POST", body })
+        .then(a => { if (turn.current === mine) setMore(a); }).catch(() => {}).finally(() => { if (turn.current === mine) setWaiting(false); });
+    }
+    try { setReply(await call<Concierge>(`/api/outlets/${outletId}/concierge`, { method: "POST", body })); }
     catch { /* keep the last tips */ } finally { setBusy(false); }
   };
   const byId = (i: number) => dishes.find(d => d.id === i);
   return (
     <section className="crm-ai" aria-labelledby="ai-h">
       <div className="crm-ai-head"><h2 id="ai-h">Concierge</h2>
-        <span>{reply?.source === "ai" ? "Local AI" : "House rules"}</span>
+        <span>{ai?.on ? "House rules and AI" : "House rules"}</span>
         <button type="button" className="crm-ai-refresh" onClick={() => setTick(t => t + 1)} aria-label="Refresh tips"><Icon name="RefreshCw" size={15} /></button></div>
       {!reply ? <Loading what="Thinking" /> : reply.tips.length === 0 ? <p className="crm-hint">All calm. Pick a table to get tips for that guest.</p> :
         <div className="crm-tips">
@@ -374,6 +388,8 @@ function ConciergePanel({ outletId, customerId, tabId, dishes, onAdd, onNote }: 
           ))}
         </div>}
       {reply?.answer && <div className="crm-answer"><Icon name="MessageCircle" size={15} /><p>{reply.answer}</p></div>}
+      {waiting && <p className="crm-hint">The AI is thinking…</p>}
+      {more && <div className="crm-answer"><Icon name="Sparkles" size={15} /><p>{more.text}</p></div>}
       <form className="crm-ask" onSubmit={e => { e.preventDefault(); send(); }}>
         <input value={ask} onChange={e => setAsk(e.target.value)} placeholder="Ask: what is gluten free? any vegan mains?" aria-label="Ask the concierge" />
         <button type="submit" disabled={busy || !ask.trim()} aria-label="Ask"><Icon name="Send" size={16} /></button>

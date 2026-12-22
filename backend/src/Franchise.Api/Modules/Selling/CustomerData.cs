@@ -52,6 +52,7 @@ public static class CustomerData
             catering = await db.CateringOrders.Where(c => ids.Contains(c.OutletId) && EF.Functions.Like(c.Phone, like)).Select(c => new { c.EventDate, c.CustomerName, c.Email, c.Company, c.Address, c.Notes, c.Total }).ToListAsync(),
             complaints = await db.Complaints.Where(c => ids.Contains(c.OutletId) && (c.CustomerId == memberId || c.Phone != null && EF.Functions.Like(c.Phone, like))).Select(c => new { c.CreatedAt, c.Name, c.Category, c.Details, c.Resolution }).ToListAsync(),
             giftCardsBought = await db.GiftCardPurchases.Where(p => ids.Contains(p.OutletId) && EF.Functions.Like(p.BuyerPhone, like)).Select(p => new { p.CreatedAt, p.Amount, p.BuyerName, p.RecipientName, p.Message }).ToListAsync(),
+            hotel = await GuestRegister.CollectAsync(db, ids, phone),
             messages = await db.AlertLogs.Where(a => ids.Contains(a.OutletId) && EF.Functions.Like(a.To, like)).Select(a => new { a.At, a.Channel, a.Sent }).ToListAsync(),
         };
     }
@@ -69,6 +70,7 @@ public static class CustomerData
             && j.Order!.Status != OrderStatus.Cancelled)) return "A delivery to them is still going. Try again when it's done.";
         if (await db.CateringOrders.AnyAsync(c => ids.Contains(c.OutletId) && EF.Functions.Like(c.Phone, like) && c.Status != CateringStatus.Closed && c.Status != CateringStatus.Cancelled))
             return "They have a catering order that isn't closed. Close or cancel it first.";
+        if (await GuestRegister.StayingAsync(db, ids, phone)) return "They have a hotel booking or are staying now. Try again after they check out.";
         return null;
     }
 
@@ -100,6 +102,7 @@ public static class CustomerData
             foreach (var n in c.Notes) (n.Text, n.Author) = (Gone, n.FromCustomer ? null : n.Author);
         }
         other += complaints.Count;
+        bookings += await GuestRegister.ForgetAsync(db, ids, phone, Gone);
         other += await db.GiftCardPurchases.Where(p => ids.Contains(p.OutletId) && EF.Functions.Like(p.BuyerPhone, like))
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.BuyerName, Gone).SetProperty(p => p.BuyerPhone, "").SetProperty(p => p.Message, (string?)null));
         other += await db.GiftCardPurchases.Where(p => ids.Contains(p.OutletId) && p.RecipientPhone != null && EF.Functions.Like(p.RecipientPhone, like))
@@ -127,7 +130,7 @@ public static class CustomerData
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return new ErasedDto(orders, deliveries, bookings, other,
-            "Sales figures stay without the person's details. Tax invoices already issued to them are kept, because tax law requires it. Backups made before today still hold the old details until they are replaced.");
+            "Sales figures stay without the person's details. Tax invoices already issued to them are kept, because tax law requires it, and so is the hotel guest register, which hotels must keep. Backups made before today still hold the old details until they are replaced.");
     }
 
     public static void Map(IEndpointRouteBuilder app)

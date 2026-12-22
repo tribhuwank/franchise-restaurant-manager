@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Tests;
 
-/// <summary>Keeps the server's seven modules apart: who owns which table, and which other tables each module may still touch.</summary>
+/// <summary>Keeps the server's eight modules apart: who owns which table, and which other tables each module may still touch.</summary>
 public class ModuleRulesTests
 {
     static readonly string Api = FindApi();

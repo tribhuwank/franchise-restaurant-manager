@@ -364,6 +364,18 @@ public class WebPushSubscription
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>How much the AI assistant was used on one day, by feature. No questions or answers are kept.</summary>
+public class AiUse
+{
+    public int Id { get; set; }
+    public DateOnly Day { get; set; }
+    public required string Feature { get; set; }
+    public int Requests { get; set; }
+    public int Failed { get; set; }
+    public long TokensIn { get; set; }
+    public long TokensOut { get; set; }
+}
+
 /// <summary>Every alert sent or tried, so a manager can see why a customer or rider didn't get one.</summary>
 public class AlertLog
 {

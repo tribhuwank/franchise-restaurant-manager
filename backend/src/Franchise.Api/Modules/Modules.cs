@@ -20,6 +20,7 @@ public static class ModuleRegistry
         new("Growth", Growth.GrowthModule.AddServices, Growth.GrowthModule.Map),
         new("Hotel", Hotel.HotelModule.AddServices, Hotel.HotelModule.Map),
         new("Reporting", Reporting.ReportingModule.AddServices, Reporting.ReportingModule.Map),
+        new("Assistant", Assistant.AssistantModule.AddServices, Assistant.AssistantModule.Map),
     ];
 
     public static IEnumerable<string> Names => All.Select(m => m.Name);

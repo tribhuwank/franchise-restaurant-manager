@@ -98,6 +98,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RiderPayout> RiderPayouts => Set<RiderPayout>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
+    public DbSet<AiUse> AiUses => Set<AiUse>();
     public DbSet<AlertLog> AlertLogs => Set<AlertLog>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -188,6 +189,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<PushDevice>(e => { e.HasIndex(x => x.Token).IsUnique(); e.HasIndex(x => x.UserId); e.Property(x => x.Token).HasMaxLength(200); e.Property(x => x.Platform).HasMaxLength(20); });
         b.Entity<WebPushSubscription>(e => { e.HasIndex(x => new { x.OrderId, x.Endpoint }).IsUnique(); e.Property(x => x.Endpoint).HasMaxLength(1000);
             e.Property(x => x.P256dh).HasMaxLength(200); e.Property(x => x.Auth).HasMaxLength(100); });
+        b.Entity<AiUse>(e => { e.HasIndex(x => new { x.Day, x.Feature }).IsUnique(); e.Property(x => x.Feature).HasMaxLength(20); });
         b.Entity<AlertLog>(e => { e.HasIndex(x => new { x.OutletId, x.At }); e.Property(x => x.Channel).HasMaxLength(10); e.Property(x => x.To).HasMaxLength(200);
             e.Property(x => x.Text).HasMaxLength(500); e.Property(x => x.Error).HasMaxLength(300); });
         b.Entity<Outlet>(e => { e.Property(x => x.SmsGatewayUrl).HasMaxLength(300); e.Property(x => x.SmsGatewayUser).HasMaxLength(100); e.Property(x => x.SmsGatewayPassword).HasMaxLength(200); });
