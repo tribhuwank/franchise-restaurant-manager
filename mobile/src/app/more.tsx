@@ -5,6 +5,7 @@ import { Screen } from '@/components/screen';
 import { Icon } from '@/components/icon';
 import { useT } from '@/lib/i18n';
 import { moreFor, SCREENS } from '@/lib/nav';
+import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
 
@@ -14,7 +15,9 @@ export default function More() {
   const router = useRouter();
   const { user } = useSession();
   const { t } = useT();
-  const keys = moreFor(user?.role);
+  const { outlet } = useOutlet();
+  // Only for an outlet with rooms. A manager switches that on on the outlet website.
+  const keys = moreFor(user?.role).filter(k => k !== 'hotel' || outlet?.hotel);
   return (
     <Screen title={t('More')}>
       <View style={s.grid}>

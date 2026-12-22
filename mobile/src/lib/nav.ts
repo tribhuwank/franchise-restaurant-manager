@@ -1,7 +1,7 @@
 // Which screens each role sees, and which four go on the bottom bar. The rest are on the "More" screen.
 // Keep in step with the API's roles: a screen a role can't use is never shown.
 export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
-export type ScreenKey = 'index' | 'tables' | 'orders' | 'deliveries' | 'kitchen' | 'stock' | 'rota' | 'sales' | 'staff' | 'printer';
+export type ScreenKey = 'index' | 'tables' | 'orders' | 'deliveries' | 'kitchen' | 'stock' | 'rota' | 'sales' | 'staff' | 'printer' | 'hotel';
 
 export const SCREENS: Record<ScreenKey, { title: string; icon: string; hint: string }> = {
   index: { title: 'POS', icon: 'ShoppingBag', hint: 'Take counter, takeaway and delivery orders' },
@@ -13,6 +13,7 @@ export const SCREENS: Record<ScreenKey, { title: string; icon: string; hint: str
   rota: { title: 'Rota', icon: 'CalendarClock', hint: 'Shifts, clock in and pay' },
   sales: { title: 'Sales', icon: 'BarChart3', hint: "How today is going against target" },
   staff: { title: 'Staff', icon: 'Users', hint: 'People, accounts and reset codes' },
+  hotel: { title: 'Hotel', icon: 'BedDouble', hint: 'Rooms, bookings, check-in and guest bills' },
   printer: { title: 'Printer', icon: 'Printer', hint: 'Receipt printer and cash drawer' },
 };
 
@@ -26,6 +27,7 @@ const ACCESS: Record<ScreenKey, Role[]> = {
   rota: ['Owner', 'HeadOffice', 'Manager', 'Cashier', 'Cook', 'Rider'],
   sales: ['Manager'],
   staff: ['Manager'],
+  hotel: ['Manager', 'Cashier'],
   printer: ['Manager', 'Cashier'],
 };
 

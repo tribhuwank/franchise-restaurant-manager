@@ -2,27 +2,29 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/text';
 import { Btn } from '@/components/screen';
-import { api, API_URL, money, type Khata } from '@/lib/api';
+import { api, API_URL, money, type InHouseRoom, type Khata } from '@/lib/api';
+import { MEALS } from '@/lib/hotel';
 import { useT } from '@/lib/i18n';
 import { restaurantHeader } from '@/lib/restaurant';
 import { radius, useColors } from '@/lib/theme';
 
-export type Extra = { reference: string; khata: Khata | null };
-export const noExtra: Extra = { reference: '', khata: null };
-/** Paid to the outlet's own QR, or put on a regular's khata. The server checks both at once, so there's no payment to wait for. */
-export const EXTRA_METHODS = ['QR', 'Credit'];
+export type Extra = { reference: string; khata: Khata | null; room: InHouseRoom | null };
+export const noExtra: Extra = { reference: '', khata: null, room: null };
+/** Paid to the outlet's own QR, put on a regular's khata, or on a hotel guest's room. The server checks both at once, so there's no payment to wait for. */
+export const EXTRA_METHODS = ['QR', 'Credit', 'Room'];
 export const extraFields = (pay: string, x: Extra) =>
-  pay === 'QR' ? { paymentReference: x.reference.trim() } : pay === 'Credit' ? { creditAccountId: x.khata?.id } : {};
+  pay === 'QR' ? { paymentReference: x.reference.trim() } : pay === 'Credit' ? { creditAccountId: x.khata?.id } : pay === 'Room' ? { stayId: x.room?.stayId } : {};
 export const extraReady = (pay: string, x: Extra, total: number) =>
-  pay === 'QR' ? x.reference.trim().length >= 4 : pay === 'Credit' ? !!x.khata && x.khata.available >= total : true;
+  pay === 'QR' ? x.reference.trim().length >= 4 : pay === 'Credit' ? !!x.khata && x.khata.available >= total : pay === 'Room' ? !!x.room : true;
 
-/** What the cashier fills in for those two: the transaction number, or whose khata it is. */
+/** What the cashier fills in for those: the transaction number, whose khata, or which room it is. */
 export function PayExtra({ outletId, pay, total, currency, value, onChange }:
   { outletId: number; pay: string; total: number; currency: string; value: Extra; onChange: (x: Extra) => void }) {
   const c = useColors();
   const { t } = useT();
   const [qr, setQr] = useState<{ url: string | null; name: string | null } | null>(null);
   const [list, setList] = useState<Khata[] | null>(null);
+  const [rooms, setRooms] = useState<InHouseRoom[] | null>(null);
   const [find, setFind] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -30,6 +32,7 @@ export function PayExtra({ outletId, pay, total, currency, value, onChange }:
     const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
     if (pay === 'QR') api.payQr(outletId).then(setQr).catch(fail);
     if (pay === 'Credit') api.khata(outletId).then(b => setList(b.accounts.filter(a => a.active))).catch(fail);
+    if (pay === 'Room') api.hotelInHouse(outletId).then(setRooms).catch(fail);
   }, [outletId, pay]);
   if (!EXTRA_METHODS.includes(pay)) return null;
   const input = [s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }];
@@ -63,6 +66,23 @@ export function PayExtra({ outletId, pay, total, currency, value, onChange }:
               </View>
             );
           })}
+        </>)}
+      {pay === 'Room' && rooms && (rooms.length === 0
+        ? <Text style={{ color: c.mute }}>{t('No guests are checked in.')}</Text>
+        : <>
+          {rooms.map(r => {
+            const on = value.room?.stayId === r.stayId;
+            return (
+              <View key={r.stayId} style={[s.row, { borderColor: on ? c.red : c.line, backgroundColor: c.card }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.ink, fontWeight: '700' }}>{t('Room {name}', { name: r.room })} · {r.guestName}</Text>
+                  {r.meals !== 'None' && <Text style={{ color: c.deep }}>{t('In their price: {meals}', { meals: t(MEALS[r.meals]) })}</Text>}
+                </View>
+                <Btn small primary={on} label={on ? t('Chosen') : t('Choose')} onPress={() => onChange({ ...value, room: r })} />
+              </View>
+            );
+          })}
+          <Text style={{ color: c.mute }}>{t('The guest signs the receipt and pays at check-out.')}</Text>
         </>)}
     </View>
   );

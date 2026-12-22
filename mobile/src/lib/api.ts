@@ -7,6 +7,8 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080
 export type Outlet = {
   id: number; name: string; city: string; countryCode: 'NP' | 'IN'; currency: 'NPR' | 'INR';
   dailyTarget: number; paymentMethods: string[];
+  /** It has rooms for guests: show the hotel screen and "Room" as a way to pay. */
+  hotel?: boolean;
 };
 export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
 /** Where tills find the kitchen tablet on the outlet's Wi-Fi, and the key they sign local tickets with. */
@@ -111,9 +113,24 @@ export type Tab = {
   openedAt: string; closedAt: string | null; currency: string; rounds: Order[]; remaining: TabLine[]; remainingTotal: number; bills: Order[];
 };
 /** A regular customer who pays later, up to a limit. */
+/** Hotel: a stay in lists, in full, and the front desk's day. */
+export type StayRow = { id: number; status: 'Booked' | 'InHouse' | 'CheckedOut' | 'Cancelled' | 'NoShow'; guestName: string; phone: string | null; roomId: number | null; roomName: string | null; typeId: number; typeName: string;
+  arrive: string; depart: string; nights: number; adults: number; children: number; source: string; meals: string; rate: number; currency: string; note: string | null; total: number; paid: number; due: number };
+export type HotelRoom = { id: number; name: string; typeId: number; typeName: string; state: 'Clean' | 'Dirty' | 'OutOfOrder'; stateNote: string | null; active: boolean; stay: StayRow | null; nextArrive: string | null };
+export type HotelBoard = { settings: { on: boolean; checkIn: string; checkOut: string; consent: boolean }; today: string; currency: string; types: { id: number; name: string; sleeps: number; rate: number; active: boolean }[];
+  rooms: HotelRoom[]; arrivals: StayRow[]; leaving: StayRow[]; inHouse: number; guests: number; free: number; toClean: number; fnmisWaiting: number; paymentMethods: string[] };
+export type Vacancy = { typeId: number; name: string; sleeps: number; rate: number; free: number; roomIds: number[] };
+export type StayGuest = { id: number; name: string; nationality: string; birthDate: string | null; minor: boolean; idType: string; idNumber: string; phone: string | null; address: string | null; guardianName: string | null;
+  fnmisAt: string | null; erased: boolean };
+export type StayVisitor = { id: number; name: string; phone: string; arrivedAt: string; leftAt: string | null };
+export type StayLine = { id: number | null; kind: string; text: string; quantity: number; amount: number; voided: boolean };
+export type Stay = { stay: StayRow; guests: StayGuest[]; visitors: StayVisitor[]; missing: string[]; lines: StayLine[]; nightsToday: number; totalToday: number; billOrderId: number | null; billNumber: number | null;
+  invoiceNumber: string | null; taxReady: boolean; text: string };
+export type StayMoney = { amount: number; method: string; reference?: string | null };
+export type InHouseRoom = { stayId: number; room: string; guestName: string; meals: string };
 export type Khata = { id: number; name: string; phone: string; balance: number; limit: number; available: number; active: boolean };
 /** Paid to the outlet's own QR (with the transaction number), or put on a khata. */
-export type ExtraPay = { paymentReference?: string; creditAccountId?: number };
+export type ExtraPay = { paymentReference?: string; creditAccountId?: number; stayId?: number };
 export type BillRequest = OfferFields & ExtraPay & { paymentMethod: string; lines?: { menuItemId: number; quantity: number }[] };
 export type Payment = {
   id: number; method: string; amount: number; currency: string; status: 'Pending' | 'Paid' | 'Failed' | 'Cancelled';
@@ -405,6 +422,20 @@ export const api = {
     post<Wallet>(`/api/outlets/${outletId}/wallet/${customerId}/top-up`, { amount, paymentMethod }),
   walletCode: (outletId: number, customerId: number) => post<{ sent: boolean; phone: string; validMinutes: number }>(`/api/outlets/${outletId}/wallet/${customerId}/code`),
   payQr: (outletId: number) => call<{ url: string | null; name: string | null }>(`/api/outlets/${outletId}/pay-qr`),
+  hotel: (outletId: number) => call<HotelBoard>(`/api/outlets/${outletId}/hotel`),
+  hotelFree: (outletId: number, from: string, to: string, stayId?: number) => call<Vacancy[]>(`/api/outlets/${outletId}/hotel/free?from=${from}&to=${to}${stayId ? `&stayId=${stayId}` : ''}`),
+  hotelInHouse: (outletId: number) => call<InHouseRoom[]>(`/api/outlets/${outletId}/hotel/in-house`),
+  hotelBookings: (outletId: number) => call<StayRow[]>(`/api/outlets/${outletId}/hotel/stays?status=Booked`),
+  stay: (outletId: number, id: number) => call<Stay>(`/api/outlets/${outletId}/hotel/stays/${id}`),
+  bookStay: (outletId: number, body: object) => post<Stay>(`/api/outlets/${outletId}/hotel/stays`, body),
+  /** One step on a stay: check-in, extras, payments, move, check-out, cancel. */
+  stayDo: (outletId: number, id: number, step: string, body: object) => post<Stay>(`/api/outlets/${outletId}/hotel/stays/${id}/${step}`, body),
+  addStayGuest: (outletId: number, id: number, body: object) => post<StayGuest>(`/api/outlets/${outletId}/hotel/stays/${id}/guests`, body),
+  removeStayGuest: (outletId: number, guestId: number) => call<void>(`/api/outlets/${outletId}/hotel/guests/${guestId}`, { method: 'DELETE' }),
+  guestInFnmis: (outletId: number, guestId: number) => call<StayGuest>(`/api/outlets/${outletId}/hotel/guests/${guestId}/fnmis`, { method: 'PUT', body: JSON.stringify({ done: true }) }),
+  addVisitor: (outletId: number, id: number, body: object) => post<StayVisitor>(`/api/outlets/${outletId}/hotel/stays/${id}/visitors`, body),
+  visitorLeft: (outletId: number, visitorId: number) => post<StayVisitor>(`/api/outlets/${outletId}/hotel/visitors/${visitorId}/left`),
+  roomClean: (outletId: number, roomId: number) => call<void>(`/api/outlets/${outletId}/hotel/rooms/${roomId}/state`, { method: 'PUT', body: JSON.stringify({ state: 'Clean' }) }),
   khata: (outletId: number) => call<{ accounts: Khata[] }>(`/api/outlets/${outletId}/khata`),
   giftCard: (outletId: number, code: string) => call<GiftCard>(`/api/outlets/${outletId}/gift-cards/${encodeURIComponent(code.trim())}`),
   member: (outletId: number, phone: string) => call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone)}`),
