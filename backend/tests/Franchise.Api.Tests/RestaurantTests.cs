@@ -14,6 +14,7 @@ using Npgsql;
 namespace Franchise.Api.Tests;
 
 /// <summary>Several restaurants on one server: each has its own database, and nothing crosses over.</summary>
+[Collection("db")]
 public class RestaurantTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsyncLifetime
 {
     const string Password = "Steamed dumplings 9";

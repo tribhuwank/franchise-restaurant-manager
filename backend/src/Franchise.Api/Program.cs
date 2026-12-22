@@ -19,6 +19,8 @@ if (args is ["vapid-keys", ..])
 }
 
 var builder = WebApplication.CreateBuilder(args);
+// Commands talk to the person at the keyboard: no database log lines in between. Errors are still shown.
+if (args.Length > 0 && RestaurantSetup.Commands.Contains(args[0])) builder.Logging.ClearProviders();
 
 // Each module adds its own services (alerts, payments, background jobs). See Modules/Modules.cs.
 builder.AddModules();
