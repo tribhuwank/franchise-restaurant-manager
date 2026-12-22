@@ -69,41 +69,13 @@ public static class Tables
         var (remaining, _) = await RemainingAsync(db, tabId);
         if (remaining.Count == 0) return Results.Conflict("Everything on this table has been billed.");
 
-        // Hand out what's left to each bill: the named items first, then everything else to the bill with no items.
-        var left = remaining.Select(r => r with { }).ToList();
-        var planned = new List<(BillRequest Req, List<OrderLine> Lines)>();
-        foreach (var b in req.Bills.OrderBy(b => b.Lines is null))
-        {
-            var lines = new List<OrderLine>();
-            if (b.Lines is null)
-            {
-                lines.AddRange(left.Where(r => r.Quantity > 0).Select(r => new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = r.Quantity, UnitPrice = r.UnitPrice }));
-                foreach (var r in left) r.Quantity = 0;
-            }
-            else
-            {
-                if (b.Lines.Count == 0 || b.Lines.Any(l => l.Quantity < 1)) return Problem("Each bill needs items with quantities of at least 1.");
-                foreach (var want in b.Lines.GroupBy(l => l.MenuItemId).Select(x => (Id: x.Key, Qty: x.Sum(l => l.Quantity))))
-                {
-                    var need = want.Qty;
-                    foreach (var r in left.Where(r => r.MenuItemId == want.Id && r.Quantity > 0))
-                    {
-                        var take = Math.Min(need, r.Quantity);
-                        r.Quantity -= take;
-                        need -= take;
-                        lines.Add(new OrderLine { MenuItemId = r.MenuItemId, Name = r.Name, Quantity = take, UnitPrice = r.UnitPrice });
-                        if (need == 0) break;
-                    }
-                    if (need > 0)
-                    {
-                        var name = remaining.FirstOrDefault(r => r.MenuItemId == want.Id)?.Name ?? $"item {want.Id}";
-                        return Problem($"There aren't {want.Qty} of {name} left to bill.");
-                    }
-                }
-            }
-            if (lines.Count == 0) return Problem("A bill would have nothing on it.");
-            planned.Add((b, lines));
-        }
+        // The bill that takes the rest comes after the ones that name their items.
+        var asked = req.Bills.OrderBy(b => b.Lines is null).ToList();
+        var (divided, splitError) = BillSplit.Divide([.. remaining.Select(r => new SplitItem(r.MenuItemId, r.Name, r.UnitPrice, r.Quantity))],
+            [.. asked.Select(b => b.Lines?.Select(l => new SplitWant(l.MenuItemId, l.Quantity)).ToList())]);
+        if (divided is null) return Problem(splitError!);
+        var planned = asked.Zip(divided, (b, items) => (Req: b,
+            Lines: items.Select(i => new OrderLine { MenuItemId = i.MenuItemId, Name = i.Name, Quantity = i.Quantity, UnitPrice = i.UnitPrice }).ToList())).ToList();
 
         var now = clock.GetUtcNow();
         var bills = new List<Order>();

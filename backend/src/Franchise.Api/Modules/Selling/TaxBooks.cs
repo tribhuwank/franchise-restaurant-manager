@@ -45,7 +45,7 @@ public static class TaxBooks
             rows = list.Select(x =>
             {
                 // Tips aren't on the invoice, so neither is the part of a refund that gives one back.
-                var total = Math.Min(x.r.Amount, x.i.Total);
+                var total = x.r.CreditNoteTotal ?? Math.Min(x.r.Amount, x.i.Total);
                 var tax = x.r.CreditNoteTax ?? 0;
                 return new TaxBookRow(Day(x.r.CreatedAt), Miti(x.r.CreatedAt), x.r.CreditNoteNumber!, x.i.Number, x.i.BuyerName, x.i.BuyerTaxId, total, total - tax, tax, x.r.Reason, false,
                     SyncText(sync.FirstOrDefault(s => s.RefundId == x.r.Id)));

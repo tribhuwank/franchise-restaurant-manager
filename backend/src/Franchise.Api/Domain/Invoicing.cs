@@ -94,7 +94,14 @@ public static partial class Invoicing
     public static IReadOnlyList<decimal> TaxableLines(IReadOnlyList<decimal> inclusiveAmounts, decimal rate, decimal billTaxable)
     {
         var result = inclusiveAmounts.Select(a => Math.Round(a / (1 + rate), 2, MidpointRounding.AwayFromZero)).ToList();
-        if (result.Count > 0) result[^1] += billTaxable - result.Sum();
+        // The rounding difference goes on the last line, or further up when that line is too small to take it off.
+        var difference = billTaxable - result.Sum();
+        for (var i = result.Count - 1; i >= 0 && difference != 0; i--)
+        {
+            var change = Math.Max(difference, -result[i]);
+            result[i] += change;
+            difference -= change;
+        }
         return result;
     }
 

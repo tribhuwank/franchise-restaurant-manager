@@ -40,6 +40,9 @@ public static class Countries
 
 public sealed record BillTotals(decimal Subtotal, decimal Tax, decimal Total);
 
+/// <summary>What one refund takes back off an invoice: how much of the invoice, and how much of that is tax.</summary>
+public sealed record CreditAmounts(decimal Total, decimal Tax);
+
 public static class Billing
 {
     /// <summary>Works out subtotal, tax and total from the sum of menu prices on a bill.</summary>
@@ -53,6 +56,19 @@ public static class Billing
         }
         var net = Math.Round(menuPriceSum / (1 + country.TaxRate), 2, MidpointRounding.AwayFromZero);
         return new BillTotals(net, menuPriceSum - net, menuPriceSum);
+    }
+
+    /// <summary>
+    /// What a refund takes back off an invoice, after the credit notes already given for it. Works from the running total, so refunding a bill in pieces
+    /// takes back exactly the tax that was charged: rounding each piece by itself would leave a paisa too much or too little.
+    /// A tip isn't on the invoice, so money given back past the invoice total takes nothing more off it.
+    /// </summary>
+    public static CreditAmounts CreditNote(decimal invoiceTotal, decimal invoiceTax, decimal creditedBefore, decimal taxBefore, decimal refund)
+    {
+        var total = Math.Clamp(invoiceTotal - creditedBefore, 0, refund);
+        if (total == 0) return new CreditAmounts(0, 0);
+        var taxSoFar = Math.Round((creditedBefore + total) * invoiceTax / invoiceTotal, 2, MidpointRounding.AwayFromZero);
+        return new CreditAmounts(total, Math.Clamp(taxSoFar - taxBefore, 0, total));
     }
 
     /// <summary>Converts an amount in a country's currency to the head office reporting currency (INR).</summary>

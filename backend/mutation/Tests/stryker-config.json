@@ -1,0 +1,21 @@
+{
+  "stryker-config": {
+    "project": "Franchise.Money.Rules.csproj",
+    "mutate": [
+      "**/Countries.cs",
+      "**/Invoicing.cs",
+      "**/BillSplit.cs",
+      "**/LoyaltyRules.cs"
+    ],
+    "reporters": [
+      "progress",
+      "cleartext",
+      "html"
+    ],
+    "thresholds": {
+      "high": 95,
+      "low": 90,
+      "break": 85
+    }
+  }
+}
