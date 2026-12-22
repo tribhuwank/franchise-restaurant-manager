@@ -1,11 +1,11 @@
 # Hosting each module as its own service
 
-The server has seven modules: `Platform`, `Selling`, `MenuSupply`, `Finance`, `Workforce`, `Growth` and `Reporting`. There are two ways to run them, from the same code and the same Docker image.
+The server has eight modules: `Platform`, `Selling`, `MenuSupply`, `Finance`, `Workforce`, `Growth`, `Reporting` and `Assistant`. There are two ways to run them, from the same code and the same Docker image.
 
 | | One program (default) | Separate services |
 |---|---|---|
 | Start with | `docker compose up -d --build` | `docker compose -f docker-compose.yml -f docker-compose.services.yml up -d --build` |
-| API memory after light use (measured 2026-12-22) | about 250 MB | about 1.2 GB (seven services and a gateway) |
+| API memory after light use (measured 2026-12-22) | about 250 MB | about 1.2 GB (seven services and a gateway, before the Assistant was added) |
 | Typical menu request on one machine | about 4 ms | about 8 ms |
 | If one area crashes | the whole API restarts | only that area answers "not available right now" |
 | Scale or host one area on its own | no | yes |
@@ -18,7 +18,7 @@ Settings (environment variables) decide what a running copy does:
 
 | Setting | Meaning |
 |---|---|
-| `Modules__Host` | Which modules run here: one name, several separated by commas, empty for all seven, or `none` for a gateway that only passes requests on |
+| `Modules__Host` | Which modules run here: one name, several separated by commas, empty for all eight, or `none` for a gateway that only passes requests on |
 | `Modules__Remotes__<Name>` | Where to find a module that doesn't run here, e.g. `Modules__Remotes__Selling=http://selling:8080` |
 | `Database__MigrateAndSeedOnStartup` | `true` on `Platform` only. Start it first: it applies database changes for everyone |
 
@@ -49,6 +49,7 @@ They run apart, but they share **one database**, and a module still contains the
 | Growth | 11 |
 | Finance | 21 |
 | Reporting | reads everything, by design |
+| Assistant | 1, and asks Reporting and Selling for the rest |
 
 Selling is also joined to Finance and Growth inside a single save: a bill can spend a gift card, a wallet balance and loyalty points at once, and either all of it happens or none. Giving those modules separate databases would need a design for undoing half-finished bills. Do that only if one database becomes the bottleneck. Workforce is the easiest to give its own database first.
 
@@ -56,4 +57,4 @@ Selling is also joined to Finance and Growth inside a single save: a bill can sp
 
 1. **Modules as services**: this document.
 2. **Other restaurants (SaaS)**: one database per restaurant, chosen by web address, with the same program or services for all of them. See [RESTAURANTS.md](RESTAURANTS.md).
-3. **AI as a service**: proposed as an eighth module, `Assistant`, that other modules call and that can be hosted on its own machine. It would take over the guest helper's optional Ollama call (`Selling/Crm.cs`) and stay on free, open models. Local models need far more memory than the rest of the app, so this is the module most likely to need its own server.
+3. **AI as a service**: the `Assistant` module, with a free, open model that can be on its own computer. See [ASSISTANT.md](ASSISTANT.md).

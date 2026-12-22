@@ -9,7 +9,7 @@ public sealed record ModuleTag(string Module);
 
 /// <summary>
 /// Which modules this program runs, and where the others are.
-/// <c>Modules:Host</c> is a comma-separated list of module names; empty means all seven (one program), "none" means only pass requests on (a gateway).
+/// <c>Modules:Host</c> is a comma-separated list of module names; empty means all eight (one program), "none" means only pass requests on (a gateway).
 /// <c>Modules:Remotes:&lt;name&gt;</c> is the address of the service that runs a module this one doesn't.
 /// </summary>
 public sealed class ModuleHosting
@@ -65,6 +65,9 @@ public sealed class ModuleForwarder(ModuleHosting hosting, IHttpForwarder forwar
         PooledConnectionLifetime = TimeSpan.FromMinutes(2),
     });
 
+    // A free model on an ordinary computer can take minutes over an answer.
+    static readonly ForwarderRequestConfig Slow = new() { ActivityTimeout = TimeSpan.FromMinutes(6) };
+
     public async Task InvokeAsync(HttpContext http, RequestDelegate next)
     {
         if (http.GetEndpoint()?.Metadata.GetMetadata<ModuleTag>()?.Module is not { } module || hosting.IsHosted(module))
@@ -80,7 +83,7 @@ public sealed class ModuleForwarder(ModuleHosting hosting, IHttpForwarder forwar
         }
         // The service that runs the module checks uploads against its own limit.
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size) size.MaxRequestBodySize = null;
-        var error = await forwarder.SendAsync(http, address, Client, ForwarderRequestConfig.Empty, Transformer.Instance);
+        var error = await forwarder.SendAsync(http, address, Client, module == "Assistant" ? Slow : ForwarderRequestConfig.Empty, Transformer.Instance);
         if (error == ForwarderError.None || http.RequestAborted.IsCancellationRequested) return;
         log.LogWarning(http.GetForwarderErrorFeature()?.Exception, "Couldn't reach {Module} at {Address}: {Error}", module, address, error);
         if (!http.Response.HasStarted) await Unavailable(http);
