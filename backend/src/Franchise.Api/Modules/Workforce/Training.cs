@@ -189,7 +189,7 @@ public static class Training
         }).ToList();
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var hq = app.MapGroup("/api/training").WithTags("Training").RequireAuthorization(Access.HeadOfficePolicy);
 

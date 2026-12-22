@@ -110,7 +110,7 @@ public static class FoodSafety
             dtos.Sum(d => d.ChecksToday), LogEveryHours, Kinds.Keys.ToList());
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}/temps").WithTags("Food safety").ForOutlet(Roles.Manager, Roles.Cook, Roles.Cashier);
 

@@ -97,7 +97,7 @@ public static class ReadyToCook
         }).ToList();
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/ready-to-cook").WithTags("Ready to Cook").RequireAuthorization(Access.HeadOfficePolicy);
 

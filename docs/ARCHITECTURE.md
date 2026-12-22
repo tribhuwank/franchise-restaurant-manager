@@ -17,12 +17,12 @@ One idea runs through the whole system: the business has seven areas, and each a
 
 Each area is its own Next.js app, built into plain files and served by a small Caddy gateway (about 12 MB of memory for all seven). The customer website is the only web app with a Node server. Shared look, sign-in, navigation and the API client are in `web/packages/ui`. Details: [web/README.md](../web/README.md).
 
-## Server: one program, seven modules
+## Server: seven modules, one program or seven services
 
-The API is still one .NET program (one process, one database), which keeps it light enough for the laptop server. Inside it:
+By default the API is one .NET program (one process, one database), which keeps it light enough for the laptop server. The same code can also run each module as its own service behind a gateway: see [HOSTING-MODULES.md](HOSTING-MODULES.md). Inside it:
 
 - Each module has a folder and namespace (`Franchise.Api.Modules.Selling`, ...) and a `<Name>Module.cs` that adds its services, background jobs and endpoints.
 - Each module's tables live in its own PostgreSQL schema (`selling."Orders"`, `menu."MenuItems"`, ...). `Modules/ModuleMap.cs` says who owns which table.
 - `ModuleMap.Doors` lists the other modules' tables each module still reads or writes directly. `ModuleRulesTests` fails when code reaches into a table that isn't listed, and when a listed door is no longer used, so the list can only shrink. The next step for any door is to replace it with a call to the owning module.
 
-Because the boundaries are already drawn, any module can later move into its own service with its own database (its schema moves with it) if one area needs to scale on its own. Until then, a single program costs far less memory and has no network hops between areas.
+Separate services still share one database. Moving a module's schema to its own database means closing its doors first.

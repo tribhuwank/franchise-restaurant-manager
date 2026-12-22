@@ -1,0 +1,65 @@
+# Every server module as its own service, instead of one program. Optional: use it when one area has to scale, restart or be hosted on its own.
+#   docker compose -f docker-compose.yml -f docker-compose.services.yml up -d --build
+# "api" becomes a gateway that runs no module and passes each request on, so the web and phone apps keep the same address.
+# All services use one image and one database (each module has its own schema). Costs more memory than one program: see docs/HOSTING-MODULES.md.
+x-db: &db Host=db;Database=franchise;Username=franchise;Password=${POSTGRES_PASSWORD};Maximum Pool Size=10
+
+services:
+  api:
+    image: nepaligrains-api
+    depends_on:
+      platform: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Default: *db
+      Database__MigrateAndSeedOnStartup: "false"
+      Modules__Host: none
+      Modules__Remotes__Platform: http://platform:8080
+      Modules__Remotes__Selling: http://selling:8080
+      Modules__Remotes__MenuSupply: http://menusupply:8080
+      Modules__Remotes__Finance: http://finance:8080
+      Modules__Remotes__Workforce: http://workforce:8080
+      Modules__Remotes__Growth: http://growth:8080
+      Modules__Remotes__Reporting: http://reporting:8080
+
+  # Starts first: it applies database changes for everyone, and only listens once they're done.
+  platform:
+    extends: { file: docker-compose.yml, service: api }
+    image: nepaligrains-api
+    environment:
+      ConnectionStrings__Default: *db
+      Modules__Host: Platform
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  selling: &module
+    extends: { file: docker-compose.yml, service: api }
+    image: nepaligrains-api
+    depends_on:
+      platform: { condition: service_healthy }
+    environment: &env
+      ConnectionStrings__Default: *db
+      Database__MigrateAndSeedOnStartup: "false"
+      Modules__Host: Selling
+
+  menusupply:
+    <<: *module
+    environment: { <<: *env, Modules__Host: MenuSupply }
+
+  finance:
+    <<: *module
+    environment: { <<: *env, Modules__Host: Finance }
+
+  workforce:
+    <<: *module
+    environment: { <<: *env, Modules__Host: Workforce }
+
+  growth:
+    <<: *module
+    environment: { <<: *env, Modules__Host: Growth }
+
+  reporting:
+    <<: *module
+    environment: { <<: *env, Modules__Host: Reporting }

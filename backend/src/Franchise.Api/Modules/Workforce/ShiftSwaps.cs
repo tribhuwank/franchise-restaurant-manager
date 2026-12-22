@@ -50,7 +50,7 @@ public static class ShiftSwaps
         }).OrderBy(s => s.Date).ThenBy(s => s.Start).ToList();
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var me = app.MapGroup("/api/me/swaps").WithTags("Shift swaps").RequireAuthorization();
 

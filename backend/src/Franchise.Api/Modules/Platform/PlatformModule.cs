@@ -5,7 +5,7 @@ namespace Franchise.Api.Modules.Platform;
 /// <summary>Sign-in, outlets, settings, audit log and alerts (push, web push, SMS). Everyone else builds on it.</summary>
 public static class PlatformModule
 {
-    public static void AddServices(IServiceCollection s, IConfiguration config)
+    public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
         s.AddSingleton<Settings>();
         s.AddSingleton<AlertQueue>();
@@ -15,10 +15,11 @@ public static class PlatformModule
         s.AddHttpClient<IWebPushSender, VapidWebPushSender>(c => c.Timeout = TimeSpan.FromSeconds(15));
         s.AddHttpClient<ISmsSender, SmsGatewaySender>(c => c.Timeout = TimeSpan.FromSeconds(20));
         s.AddScoped<AlertSender>();
+        // In every service, hosted here or not: alerts wait in memory in the service that saved the order, so that service sends them.
         s.AddHostedService<AlertWorker>();
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         AuthEndpoints.Map(app);
         Outlets.Map(app);

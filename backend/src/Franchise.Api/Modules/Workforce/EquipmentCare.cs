@@ -110,7 +110,7 @@ public static class EquipmentCare
         else if (e.Status == EquipmentStatus.Retired) e.Status = EquipmentStatus.Working;
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}/equipment").WithTags("Equipment").ForOutlet(Roles.Manager, Roles.Cook, Roles.Cashier);
 

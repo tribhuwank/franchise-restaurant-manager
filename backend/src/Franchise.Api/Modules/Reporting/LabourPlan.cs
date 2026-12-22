@@ -25,7 +25,7 @@ public static class LabourPlan
 
     static decimal R2(decimal v) => Math.Round(v, 2);
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/outlets/{outletId:int}/labour-plan", async (int outletId, DateOnly? week, AppDb db, TimeProvider clock) =>
         {

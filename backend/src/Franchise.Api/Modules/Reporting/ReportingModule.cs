@@ -5,11 +5,11 @@ namespace Franchise.Api.Modules.Reporting;
 /// <summary>Read-only reports across every module: today, sales, owner insights, franchise operations. Owns no tables.</summary>
 public static class ReportingModule
 {
-    public static void AddServices(IServiceCollection s, IConfiguration config)
+    public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         Reports.Map(app);
         SalesReport.Map(app);

@@ -5,7 +5,7 @@ namespace Franchise.Api.Modules.Selling;
 /// <summary>Orders, payments, refunds, invoices, tables, bookings, delivery and riders, the customer website and catering.</summary>
 public static class SellingModule
 {
-    public static void AddServices(IServiceCollection s, IConfiguration config)
+    public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
         // Payments: wallets and UPI. Each gateway stays switched off until its keys are set.
         s.AddSingleton(config.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions());
@@ -20,14 +20,14 @@ public static class SellingModule
         s.AddScoped<PaymentService>();
         s.AddScoped<RefundService>();
         s.AddSingleton<PaymentWatcher>();
-        s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
-        s.AddHostedService<DispatchSweeper>();
-        s.AddHostedService<BookingSweeper>();
+        if (hosted) s.AddHostedService(sp => sp.GetRequiredService<PaymentWatcher>());
+        if (hosted) s.AddHostedService<DispatchSweeper>();
+        if (hosted) s.AddHostedService<BookingSweeper>();
         // Optional local AI for the front-of-house concierge (Ollama, free and open source). Off unless Ai:OllamaUrl is set.
         s.AddHttpClient("ollama");
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         Orders.Map(app);
         Receipts.Map(app);
