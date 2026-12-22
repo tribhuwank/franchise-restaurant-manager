@@ -61,6 +61,8 @@ public class Outlet
     public string? CbmsPassword { get; set; }
     /// <summary>This outlet is a hotel too: rooms, stays and the guest register are switched on.</summary>
     public bool Hotel { get; set; }
+    /// <summary>It has no restaurant, so the apps hide the restaurant pages. Nothing is deleted, and the server still answers them.</summary>
+    public bool HotelOnly { get; set; }
     /// <summary>When guests can come in and must be out, local time, as "14:00" and "12:00".</summary>
     public string? HotelCheckIn { get; set; }
     public string? HotelCheckOut { get; set; }

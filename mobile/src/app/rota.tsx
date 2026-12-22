@@ -58,9 +58,7 @@ export default function RotaScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         <ClockCard />
         <SwapCard />
-        <TempCard />
-        <ComplaintsCard />
-        <OpsCard />
+        {!outlet?.hotelOnly && <><TempCard /><ComplaintsCard /><OpsCard /></>}
         <TrainingCard />
         <EquipmentCard />
         {r && (

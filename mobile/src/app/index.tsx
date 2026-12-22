@@ -17,6 +17,7 @@ import { printReceipt } from '@/lib/print';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
+import { barFor, SCREENS } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
@@ -24,11 +25,15 @@ import { fonts, radius, useColors } from '@/lib/theme';
 const TYPES: [OrderType, string][] = [['DineIn', 'Dine in'], ['Takeaway', 'Takeaway'], ['Delivery', 'Delivery']];
 
 export default function Pos() {
-  const { can } = useSession();
-  // Cooks open on the kitchen display and riders on their deliveries; the POS tab is hidden for them.
-  if (can('Rider')) return <Redirect href="/deliveries" />;
-  if (!can('Manager', 'Cashier')) return <Redirect href="/kitchen" />;
-  return <PosScreen />;
+  const { user } = useSession();
+  const { outlet } = useOutlet();
+  const { t } = useT();
+  // Cooks open on the kitchen display, riders on their deliveries and the front desk on the hotel; the POS tab is hidden for them.
+  // Which one it is depends on the outlet too, so wait until that is known.
+  const first = barFor(user?.role, outlet)[0];
+  if (first === 'index') return <PosScreen />;
+  if (!outlet) return <Screen title={t(SCREENS[first].title)}>{null}</Screen>;
+  return <Redirect href={`/${first}` as never} />;
 }
 
 function PosScreen() {

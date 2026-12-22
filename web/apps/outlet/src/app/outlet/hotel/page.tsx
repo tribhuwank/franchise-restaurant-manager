@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money, PageHead, Pill, Tabs, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import NextLink from "next/link";
+import { useSearchParams } from "next/navigation";
 import { BookingSheet } from "./booking";
 import { addDays, count, day, people, StatusPill, type Board, type Room, type RoomState, type StayRow, type T } from "./kit";
 import { StaySheet } from "./stay";
@@ -13,10 +14,20 @@ const TABS = ["Today", "Calendar", "Bookings"] as const;
 
 /** The front desk: who arrives and leaves today, every room at a glance, the coming days, and all bookings. */
 export default function HotelPage() {
-  const { outletId: id, unlinked } = useOutletScope();
+  return <Suspense><FromSearch /></Suspense>;
+}
+
+/** The search box at the top sends people here with ?q=, also when they are here already. */
+function FromSearch() {
+  const q = useSearchParams().get("q") ?? "";
+  return <Desk key={q} find={q} />;
+}
+
+function Desk({ find }: { find: string }) {
+  const { outletId: id, unlinked, manager } = useOutletScope();
   const url = `/api/outlets/${id}/hotel`;
   const board = useLoad<Board>(id ? url : null, 30_000);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Today");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(find ? "Bookings" : "Today");
   const [open, setOpen] = useState<number | null>(null);
   const [booking, setBooking] = useState<{ roomId?: number; typeId?: number; arrive?: string } | null>(null);
   const [changes, setChanges] = useState(0);
@@ -26,8 +37,8 @@ export default function HotelPage() {
   if (!id || !b) return board.error ? <p className="err">{board.error}</p> : <Loading what="Loading the front desk" />;
   if (!b.settings.on || b.rooms.length === 0) return (
     <>
-      <PageHead title="Front desk" sub="Rooms, bookings and check-in for a hotel with a restaurant." />
-      <Empty icon="BedDouble" title={b.settings.on ? "Add your rooms first" : "The hotel is switched off"}><NextLink href="/outlet/rooms">{b.settings.on ? "Add room types and rooms" : "Switch it on"}</NextLink></Empty>
+      <PageHead title="Front desk" sub="Rooms, bookings and check-in for a hotel." />
+      <Empty icon="BedDouble" title={b.settings.on ? "Add your rooms first" : "The hotel is switched off"}>{manager ? <NextLink href="/outlet/rooms">{b.settings.on ? "Add room types and rooms" : "Switch it on"}</NextLink> : "Your manager does this under Rooms & prices."}</Empty>
     </>);
   const changed = () => { board.reload(); setChanges(n => n + 1); };
 
@@ -39,7 +50,7 @@ export default function HotelPage() {
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Front desk" />
       {tab === "Today" && <Today url={url} b={b} onOpen={setOpen} onBook={r => setBooking({ roomId: r.id, typeId: r.typeId })} onChanged={changed} toast={toast} />}
       {tab === "Calendar" && <Calendar key={changes} url={url} today={b.today} onOpen={setOpen} onBook={(r, arrive) => setBooking({ roomId: r.id, typeId: r.typeId, arrive })} />}
-      {tab === "Bookings" && <Bookings key={changes} url={url} onOpen={setOpen} />}
+      {tab === "Bookings" && <Bookings key={changes} url={url} find={find} onOpen={setOpen} />}
       {booking && <BookingSheet url={url} board={b} start={booking} onClose={() => setBooking(null)} onDone={s => { setBooking(null); toast.show("Booked"); changed(); if (s.stay.arrive <= b.today) setOpen(s.stay.id); }} toast={toast} />}
       {open !== null && <StaySheet key={open} url={url} id={open} board={b} onClose={() => setOpen(null)} onChanged={changed} toast={toast} />}
       {toast.node}
@@ -119,9 +130,9 @@ function Calendar({ url, today, onOpen, onBook }: { url: string; today: string; 
 
 const SHOW = [["Booked", "Coming"], ["InHouse", "Staying"], ["CheckedOut", "Left"], ["Cancelled", "Cancelled"], ["NoShow", "Didn't come"]] as const;
 
-function Bookings({ url, onOpen }: { url: string; onOpen: (id: number) => void }) {
+function Bookings({ url, find, onOpen }: { url: string; find: string; onOpen: (id: number) => void }) {
   const [status, setStatus] = useState<string>("Booked");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(find);
   const list = useLoad<StayRow[]>(`${url}/stays?${q.trim() ? `q=${encodeURIComponent(q.trim())}` : `status=${status}`}`);
   return (
     <section className="o-card">

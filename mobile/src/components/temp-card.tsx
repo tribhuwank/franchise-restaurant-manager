@@ -19,9 +19,10 @@ export function TempCard() {
   const { outlet } = useOutlet();
   const [v, setV] = useState<OutletTemps | null>(null);
   const [unit, setUnit] = useState<TempUnit | null>(null);
-  const load = useCallback(() => { if (outlet) api.temps(outlet.id).then(setV).catch(() => setV(null)); }, [outlet]);
+  const away = user?.role === 'Rider' || user?.role === 'FrontDesk'; // not their work, and the server says no
+  const load = useCallback(() => { if (outlet && !away) api.temps(outlet.id).then(setV).catch(() => setV(null)); }, [outlet, away]);
   useFocusEffect(load);
-  if (!outlet || !v || v.sensors.length === 0 || user?.role === 'Rider') return null;
+  if (!outlet || !v || v.sensors.length === 0 || away) return null;
   const label: Record<string, string> = { ok: t('Safe'), alarm: t('Out of range'), due: t('Check due'), stale: t('Check due'), none: t('Check due') };
 
   return (

@@ -365,7 +365,7 @@ public static partial class Stays
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager, Roles.Cashier);
+        var g = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.HotelRoles);
         var manager = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager);
 
         g.MapGet("/stays", async (int outletId, StayStatus? status, string? q, AppDb db, TimeProvider clock) =>
@@ -592,6 +592,7 @@ public static partial class Stays
             if (due < 0 && pays.Count > 0) return Bad($"They have paid {Invoicing.Money(-due)} too much already.");
             if (pays.Count(p => p.Method == CreditAccounts.Method) > 1) return Bad("Put the khata part in one line.");
             CreditAccount? khata = null;
+            if (user.Role() == Roles.FrontDesk && pays.Any(p => p.Method == CreditAccounts.Method)) return Bad("Ask a manager to put a bill on a khata.");
             var credit = pays.FirstOrDefault(p => p.Method == CreditAccounts.Method);
             if (credit is not null)
             {

@@ -10,7 +10,7 @@ type Register = { from: string; to: string; guests: number; foreign: number; fnm
 
 /** Everyone who stayed, for the authorities when they ask, and the foreign guests still to be entered in FNMIS. */
 export default function GuestRegisterPage() {
-  const { outletId: id, unlinked } = useOutletScope();
+  const { outletId: id, unlinked, manager } = useOutletScope();
   const [show, setShow] = useState("all");
   const [range, setRange] = useState({ from: "", to: "" });
   const url = `/api/outlets/${id}/hotel`;
@@ -27,7 +27,7 @@ export default function GuestRegisterPage() {
     <>
       <PageHead title="Guest register" sub="Every guest with their identity document, as the law asks of hotels."
         help="Foreign guests must also be entered in the immigration department's own website, FNMIS. It has no connection other programs can use, so enter them there and mark them here. Document numbers are shortened; each time somebody looks at a whole number or downloads the register, it goes in the audit log.">
-        <button type="button" className="o-btn" disabled={busy} onClick={() => run(() => download(`${url}/register/export`, `guest-register-${r.from}-to-${r.to}.csv`, { from: r.from, to: r.to, foreignOnly: show !== "all" }))}><Icon name="Download" size={16} />Download</button>
+        {manager && <button type="button" className="o-btn" disabled={busy} onClick={() => run(() => download(`${url}/register/export`, `guest-register-${r.from}-to-${r.to}.csv`, { from: r.from, to: r.to, foreignOnly: show !== "all" }))}><Icon name="Download" size={16} />Download</button>}
       </PageHead>
       <section className="o-card">
         <div className="o-card-head">
@@ -41,7 +41,7 @@ export default function GuestRegisterPage() {
               <tr key={g.id}><td><b>{g.name}</b><small>{country(g.nationality)}{g.minor ? ", under 18" : ""}{g.phone ? ` · ${g.phone}` : ""}</small></td><td>{s.room ?? "–"}</td>
                 <td>{when(s.checkedInAt)}<small>{s.checkedOutAt ? `left ${when(s.checkedOutAt)}` : "staying"}</small></td><td>{g.erased ? "Removed" : <>{g.idType}<small>{g.idNumber}</small></>}</td>
                 <td>{g.nationality === "NP" ? "Not needed" : g.erased ? "–" : g.fnmisAt ? <Pill tone="ok">Done</Pill> : <button type="button" className="o-btn small" disabled={busy} onClick={() => act(() => call(`${url}/guests/${g.id}/fnmis`, { method: "PUT", body: JSON.stringify({ done: true }) }), "Marked as done")}>Mark done</button>}</td>
-                <td className="num">{s.checkedOutAt && !g.erased && (g.nationality === "NP" || g.fnmisAt) && <button type="button" className="o-btn small danger" disabled={busy} onClick={() => erase(g)}>Remove</button>}</td></tr>))}</tbody>
+                <td className="num">{manager && s.checkedOutAt && !g.erased && (g.nationality === "NP" || g.fnmisAt) && <button type="button" className="o-btn small danger" disabled={busy} onClick={() => erase(g)}>Remove</button>}</td></tr>))}</tbody>
           </table></div>)}
       </section>
       {toast.node}

@@ -13,7 +13,8 @@ export function InvoicePart({ outletId, orderId, toast }: { outletId: number; or
   const url = `/api/outlets/${outletId}/orders/${orderId}/invoice`;
   const [inv, setInv] = useState<Invoice | null | undefined>(undefined);
   const [mode, setMode] = useState<"make" | "cancel" | null>(null);
-  const india = useOutletScope().outlet?.countryCode === "IN";
+  const { outlet, manager } = useOutletScope();
+  const india = outlet?.countryCode === "IN";
   const [buyer, setBuyer] = useState({ buyerName: "", buyerAddress: "", buyerTaxId: "", buyerState: "" });
   const [full, setFull] = useState(false);
   const [reason, setReason] = useState("");
@@ -63,7 +64,7 @@ export function InvoicePart({ outletId, orderId, toast }: { outletId: number; or
           : <>
             {!live && <button type="button" className="o-btn" onClick={() => setMode("make")}><Icon name="FileText" size={16} />Make a tax invoice</button>}
             {inv && <button type="button" className="o-btn" disabled={busy} onClick={print}><Icon name="Printer" size={16} />Print a copy</button>}
-            {live && <button type="button" className="o-btn small danger" onClick={() => setMode("cancel")}>Cancel it</button>}
+            {live && manager && <button type="button" className="o-btn small danger" onClick={() => setMode("cancel")}>Cancel it</button>}
           </>}
         {mode && <button type="button" className="o-btn" onClick={() => setMode(null)}>Back</button>}
       </div>

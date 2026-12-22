@@ -23,7 +23,7 @@ public class OutletIsolationTests(ApiFactory factory) : IClassFixture<ApiFactory
         await Isolation.MarkOutletAsync(db, lakeside, Theirs);
         await Isolation.MarkOutletAsync(db, thamel, Ours);
         var staff = new List<HttpClient>();
-        foreach (var role in new[] { "manager", "cashier", "cook", "rider" }) staff.Add(await factory.As($"thamel.{role}"));
+        foreach (var role in new[] { "manager", "cashier", "cook", "rider", "frontdesk" }) staff.Add(await factory.As($"thamel.{role}"));
         await Accounting.PostAsync(db, TimeProvider.System); // any request can make the books catch up on every outlet's own sales, so get that done first
         var before = await Isolation.FingerprintAsync(db, lakeside);
 

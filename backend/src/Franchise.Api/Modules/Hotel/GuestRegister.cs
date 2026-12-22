@@ -87,7 +87,7 @@ public static class GuestRegister
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Guest register").ForOutlet(Roles.Manager, Roles.Cashier);
+        var g = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Guest register").ForOutlet(Roles.HotelRoles);
         var manager = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Guest register").ForOutlet(Roles.Manager);
 
         g.MapPost("/stays/{id:int}/guests", async (int outletId, int id, SaveGuest req, AppDb db, HttpContext http, TimeProvider clock) =>

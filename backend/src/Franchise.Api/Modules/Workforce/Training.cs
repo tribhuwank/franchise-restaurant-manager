@@ -136,7 +136,7 @@ public static class Training
     {
         if (string.IsNullOrWhiteSpace(r.Title)) return "Give the course a title.";
         if (r.CountryCode is not null && !Countries.All.ContainsKey(r.CountryCode)) return "Unknown country.";
-        if ((r.Roles ?? []).Any(x => !Roles.OutletStaff.Contains(x))) return "Roles must be outlet roles (Manager, Cashier, Cook, Rider).";
+        if ((r.Roles ?? []).Any(x => !Roles.OutletStaff.Contains(x))) return "Roles must be outlet roles (Manager, Cashier, Cook, Rider, FrontDesk).";
         if (r.PassPercent is < 50 or > 100) return "The pass mark must be between 50% and 100%.";
         if (r.RefreshMonths is < 1 or > 60) return "Refresh between 1 and 60 months, or leave it empty.";
         if (r.Lessons is null || r.Lessons.Count == 0 || r.Lessons.Any(l => string.IsNullOrWhiteSpace(l.Title) || string.IsNullOrWhiteSpace(l.Text))) return "Every lesson needs a title and text.";
