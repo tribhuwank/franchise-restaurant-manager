@@ -10,5 +10,8 @@ public static class HotelModule
         Rooms.Map(app);
         Stays.Map(app);
         GuestRegister.Map(app);
+        HotelServices.Map(app);
+        HotelBookings.Map(app);
+        HotelShop.Map(app);
     }
 }

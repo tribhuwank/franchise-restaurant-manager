@@ -15,13 +15,17 @@ public record RoomTypeDto(int Id, string Name, int Sleeps, decimal Rate, string?
 /// <param name="NextArrive">When the next party this room is kept for arrives.</param>
 public record RoomDto(int Id, string Name, int TypeId, string TypeName, string? Floor, RoomState State, string? StateNote, bool Active, StayRow? Stay, DateOnly? NextArrive);
 public record HotelBoard(HotelSettings Settings, bool Supported, DateOnly Today, string Currency, IReadOnlyList<RoomTypeDto> Types, IReadOnlyList<RoomDto> Rooms,
-    IReadOnlyList<StayRow> Arrivals, IReadOnlyList<StayRow> Leaving, int InHouse, int Guests, int Free, int ToClean, int FnmisWaiting, IReadOnlyList<string> PaymentMethods);
+    IReadOnlyList<StayRow> Arrivals, IReadOnlyList<StayRow> Leaving, int InHouse, int Guests, int Free, int ToClean, int FnmisWaiting, IReadOnlyList<string> PaymentMethods,
+    /// <summary>Asked for on the website and not answered yet.</summary>
+    int Requests = 0);
 public record HotelCalendar(DateOnly From, int Days, IReadOnlyList<RoomDto> Rooms, IReadOnlyList<StayRow> Stays);
 public record Vacancy(int TypeId, string Name, int Sleeps, decimal Rate, int Free, IReadOnlyList<int> RoomIds);
 public record HotelNight(DateOnly Date, int Sold, int Rooms, decimal Revenue);
 /// <param name="AverageRate">Room income (before VAT) for each night sold.</param>
 /// <param name="PerRoom">Room income (before VAT) for each room the hotel has, sold or not.</param>
-public record HotelReport(string Currency, IReadOnlyList<HotelNight> Nights, decimal Occupancy, decimal AverageRate, decimal PerRoom, decimal Revenue, decimal FoodToRooms);
+public record HotelReport(string Currency, IReadOnlyList<HotelNight> Nights, decimal Occupancy, decimal AverageRate, decimal PerRoom, decimal Revenue, decimal FoodToRooms,
+    /// <summary>Trips, events, services and other extras, VAT included.</summary>
+    decimal Services = 0);
 
 /// <summary>Rooms, their types and prices, housekeeping, and what is free when.</summary>
 public static partial class Rooms
@@ -44,7 +48,7 @@ public static partial class Rooms
 
     /// <summary>Stays that hold a room on at least one night of [from, to).</summary>
     public static async Task<List<Stay>> HoldingAsync(AppDb db, int outletId, DateOnly from, DateOnly to, DateOnly today, int? except = null) =>
-        (await db.Stays.Where(s => s.OutletId == outletId && s.Id != except && (s.Status == StayStatus.Booked && s.Depart > from || s.Status == StayStatus.InHouse) && s.Arrive < to).ToListAsync())
+        (await db.Stays.Where(s => s.OutletId == outletId && !s.Visit && s.Id != except && (s.Status == StayStatus.Booked && s.Depart > from || s.Status == StayStatus.InHouse) && s.Arrive < to).ToListAsync())
             .Where(s => Until(s, today) > from).ToList();
 
     /// <summary>How many rooms of each type are free on every night of [from, to), and which ones.</summary>
@@ -54,7 +58,7 @@ public static partial class Rooms
         var rooms = await db.Rooms.Where(r => r.OutletId == outletId && r.Active).OrderBy(r => r.Name).ToListAsync();
         var held = await HoldingAsync(db, outletId, from, to, today, except);
         // A guest moved to a better room takes that room, not one of the type they booked.
-        int Takes(Stay s) => rooms.FirstOrDefault(r => r.Id == s.RoomId)?.TypeId ?? s.TypeId;
+        int? Takes(Stay s) => rooms.FirstOrDefault(r => r.Id == s.RoomId)?.TypeId ?? s.TypeId;
         return types.Select(t =>
         {
             var mine = rooms.Where(r => r.TypeId == t.Id && r.State != RoomState.OutOfOrder).ToList();
@@ -92,6 +96,9 @@ public static partial class Rooms
             if (!Clock().IsMatch(req.CheckIn ?? "") || !Clock().IsMatch(req.CheckOut ?? "")) return Bad("Enter the times like 14:00.");
             if (!req.On && await db.Stays.AnyAsync(s => s.OutletId == outletId && (s.Status == StayStatus.InHouse || s.Status == StayStatus.Booked)))
                 return Results.Conflict("There are guests or bookings. Check them out or cancel them before switching the hotel off.");
+            if (!req.On && await db.HotelBookings.AnyAsync(b => b.OutletId == outletId && (b.Status == HotelBookingStatus.Requested || b.Status == HotelBookingStatus.Confirmed && b.EndAt > clock.GetUtcNow())))
+                return Results.Conflict("There are trips, events or services booked, or requests waiting. Finish or cancel them before switching the hotel off.");
+            if (!req.On) o.HotelOnline = false;
             var only = req.On && req.Only;
             if (only && !o.HotelOnly)
             {
@@ -114,7 +121,7 @@ public static partial class Rooms
             var today = Pos.Today(c, clock.GetUtcNow());
             var rooms = await ListAsync(db, outletId, today, all: true);
             var types = await db.RoomTypes.Where(t => t.OutletId == outletId).OrderBy(t => t.Rate).ThenBy(t => t.Name).ToListAsync();
-            var arrivals = await db.Stays.Include(s => s.Entries).Where(s => s.OutletId == outletId && s.Status == StayStatus.Booked && s.Arrive <= today).OrderBy(s => s.Arrive).ThenBy(s => s.Id).ToListAsync();
+            var arrivals = await db.Stays.Include(s => s.Entries).Where(s => s.OutletId == outletId && !s.Visit && s.Status == StayStatus.Booked && s.Arrive <= today).OrderBy(s => s.Arrive).ThenBy(s => s.Id).ToListAsync();
             var staying = rooms.Where(r => r.Stay is not null).Select(r => r.Stay!).ToList();
             var free = await FreeAsync(db, outletId, today, today.AddDays(1), today);
             var waiting = await db.StayGuests.CountAsync(g => g.OutletId == outletId && g.Nationality != "NP" && g.FnmisAt == null && g.ErasedAt == null
@@ -122,7 +129,8 @@ public static partial class Rooms
             return Results.Ok(new HotelBoard(SettingsOf(o), Supported(o), today, c.Currency,
                 types.Select(t => new RoomTypeDto(t.Id, t.Name, t.Sleeps, t.Rate, t.Note, t.Active, rooms.Count(r => r.TypeId == t.Id && r.Active))).ToList(), rooms,
                 await Stays.RowsAsync(db, arrivals, today), staying.Where(s => s.Depart <= today).OrderBy(s => s.Depart).ToList(), staying.Count, staying.Sum(s => s.Adults + s.Children),
-                free.Sum(f => f.Free), rooms.Count(r => r.Active && r.State == RoomState.Dirty), waiting, Stays.PaymentMethods(c)));
+                free.Sum(f => f.Free), rooms.Count(r => r.Active && r.State == RoomState.Dirty), waiting, Stays.PaymentMethods(c),
+                await db.HotelBookings.CountAsync(b => b.OutletId == outletId && b.Status == HotelBookingStatus.Requested)));
         });
 
         desk.MapGet("/free", async (int outletId, DateOnly from, DateOnly to, int? stayId, AppDb db, TimeProvider clock) =>
@@ -140,7 +148,7 @@ public static partial class Rooms
             var today = Pos.Today(Countries.Get(o.CountryCode), clock.GetUtcNow());
             var (f, n) = (from ?? today, Math.Clamp(days ?? 14, 1, 60));
             var end = f.AddDays(n);
-            var stays = await db.Stays.Include(s => s.Entries).Where(s => s.OutletId == outletId && s.Arrive < end && s.Status != StayStatus.Cancelled && s.Status != StayStatus.NoShow
+            var stays = await db.Stays.Include(s => s.Entries).Where(s => s.OutletId == outletId && !s.Visit && s.Arrive < end && s.Status != StayStatus.Cancelled && s.Status != StayStatus.NoShow
                 && (s.Depart > f || s.Status == StayStatus.InHouse)).OrderBy(s => s.Arrive).ToListAsync();
             return Results.Ok(new HotelCalendar(f, n, await ListAsync(db, outletId, today, all: false), await Stays.RowsAsync(db, stays, today)));
         });
@@ -222,7 +230,7 @@ public static partial class Rooms
             var from = today.AddDays(-Math.Clamp(days ?? 30, 1, 366));
             var rooms = await db.Rooms.CountAsync(r => r.OutletId == outletId && r.Active);
             // Nights slept, up to last night. A guest who came and left the same day paid for one night.
-            var stays = await db.Stays.Where(s => s.OutletId == outletId && (s.Status == StayStatus.InHouse || s.Status == StayStatus.CheckedOut) && s.Arrive < today).ToListAsync();
+            var stays = await db.Stays.Where(s => s.OutletId == outletId && !s.Visit && (s.Status == StayStatus.InHouse || s.Status == StayStatus.CheckedOut) && s.Arrive < today).ToListAsync();
             var nights = Enumerable.Range(0, today.DayNumber - from.DayNumber).Select(i => from.AddDays(i)).Select(d =>
             {
                 var sold = stays.Where(s => s.Arrive <= d && (s.Status == StayStatus.InHouse || s.Depart > d || s.Arrive == s.Depart && s.Arrive == d)).ToList();
@@ -231,9 +239,10 @@ public static partial class Rooms
             var (sold, revenue) = (nights.Sum(n => n.Sold), nights.Sum(n => n.Revenue));
             var start = Pos.DayBounds(c, from).Start;
             var food = await db.StayEntries.Where(e => e.OutletId == outletId && e.At >= start && (e.Kind == StayEntryKind.Food || e.Kind == StayEntryKind.FoodRefund)).SumAsync(e => (decimal?)e.Amount) ?? 0;
+            var services = await db.StayEntries.Where(e => e.OutletId == outletId && e.At >= start && e.Kind == StayEntryKind.Extra).SumAsync(e => (decimal?)e.Amount) ?? 0;
             var available = rooms * nights.Count;
             return Results.Ok(new HotelReport(c.Currency, nights, available == 0 ? 0 : Math.Round((decimal)sold / available, 3), sold == 0 ? 0 : Math.Round(revenue / sold, 2),
-                available == 0 ? 0 : Math.Round(revenue / available, 2), revenue, food));
+                available == 0 ? 0 : Math.Round(revenue / available, 2), revenue, food, services));
         });
     }
 }

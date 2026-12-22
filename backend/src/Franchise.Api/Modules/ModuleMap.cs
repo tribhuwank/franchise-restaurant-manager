@@ -44,6 +44,7 @@ public static class ModuleMap
         ["Discount"] = "Growth", ["Campaign"] = "Growth", ["CampaignMessage"] = "Growth", ["LoyaltyEntry"] = "Growth", ["Complaint"] = "Growth", ["ComplaintNote"] = "Growth",
         ["FranchiseLead"] = "Growth", ["FranchiseLeadEvent"] = "Growth",
         ["RoomType"] = "Hotel", ["Room"] = "Hotel", ["Stay"] = "Hotel", ["StayGuest"] = "Hotel", ["StayVisitor"] = "Hotel", ["StayEntry"] = "Hotel",
+        ["HotelService"] = "Hotel", ["HotelBooking"] = "Hotel",
         ["AiUse"] = "Assistant",
     };
 

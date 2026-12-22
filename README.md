@@ -127,7 +127,7 @@ Details: [docs/NEPAL.md](docs/NEPAL.md).
 
 ## Hotel rooms
 
-For hotels in Nepal, with a restaurant or without one (**Hotel only** hides the restaurant pages). A manager switches it on for an outlet (outlet site, **Rooms & prices**). It adds bookings, a room calendar, check-in with the guest register, housekeeping, food charged to a room, and one bill at check-out. Details and limits: [docs/HOTEL.md](docs/HOTEL.md).
+For hotels in Nepal, with a restaurant or without one (**Hotel only** hides the restaurant pages). A manager switches it on for an outlet (outlet site, **Rooms & prices**). It adds room bookings, trips, event halls and other services, requests from the website, a room calendar, check-in with the guest register, housekeeping, food charged to a room, and one bill at check-out. Details and limits: [docs/HOTEL.md](docs/HOTEL.md).
 
 ## Payments
 

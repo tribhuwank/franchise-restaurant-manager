@@ -34,6 +34,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<StayGuest> StayGuests => Set<StayGuest>();
     public DbSet<StayVisitor> StayVisitors => Set<StayVisitor>();
     public DbSet<StayEntry> StayEntries => Set<StayEntry>();
+    public DbSet<HotelService> HotelServices => Set<HotelService>();
+    public DbSet<HotelBooking> HotelBookings => Set<HotelBooking>();
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
@@ -447,7 +449,24 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Amount).HasPrecision(12, 2);
             e.Property(x => x.BalanceAfter).HasPrecision(12, 2);
         });
-        b.Entity<Outlet>(e => { e.Property(x => x.HotelCheckIn).HasMaxLength(5); e.Property(x => x.HotelCheckOut).HasMaxLength(5); e.Property(x => x.HotelConsent).HasDefaultValue(true); });
+        b.Entity<Outlet>(e => { e.Property(x => x.HotelCheckIn).HasMaxLength(5); e.Property(x => x.HotelCheckOut).HasMaxLength(5); e.Property(x => x.HotelConsent).HasDefaultValue(true); e.Property(x => x.HotelTerms).HasMaxLength(1000); });
+        b.Entity<HotelService>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(60); e.Property(x => x.Description).HasMaxLength(600);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Per).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Price).HasPrecision(12, 2);
+            e.Property(x => x.Times).HasMaxLength(100); e.Property(x => x.Partner).HasMaxLength(80); e.Property(x => x.LicenceNo).HasMaxLength(40);
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<HotelBooking>(e =>
+        {
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => new { x.OutletId, x.Status, x.StartAt });
+            e.HasOne<HotelService>().WithMany().HasForeignKey(x => x.ServiceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<RoomType>().WithMany().HasForeignKey(x => x.TypeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Stay>().WithMany().HasForeignKey(x => x.StayId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<StayEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Code).HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(20); e.Property(x => x.Email).HasMaxLength(120);
+            e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Note).HasMaxLength(300); e.Property(x => x.Reason).HasMaxLength(200);
+            e.Property(x => x.UnitPrice).HasPrecision(12, 2); e.Property(x => x.Amount).HasPrecision(12, 2);
+        });
         b.Entity<RoomType>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(40); e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.Rate).HasPrecision(12, 2); e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
         b.Entity<Room>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(12); e.Property(x => x.Floor).HasMaxLength(20);

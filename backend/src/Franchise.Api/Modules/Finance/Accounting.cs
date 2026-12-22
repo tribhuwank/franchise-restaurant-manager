@@ -66,7 +66,7 @@ public static class Accounting
         ("3000", "Owner's capital", AccountType.Equity),
         ("3100", "Retained earnings", AccountType.Equity),
         ("4000", "Food sales", AccountType.Income),
-        (Stays.Income, "Room income", AccountType.Income),
+        (Stays.Income, "Rooms and hotel services", AccountType.Income),
         ("4100", "Sales returns", AccountType.Income),
         ("4500", "Royalty income", AccountType.Income),
         ("4510", "Marketing and franchise fee income", AccountType.Income),

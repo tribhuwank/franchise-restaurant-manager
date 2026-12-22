@@ -83,6 +83,12 @@ static class Isolation
         db.AddRange(stay, Party(StayStatus.Booked, null, today.AddDays(5)));
         await db.SaveChangesAsync();
         db.Add(new StayVisitor { StayId = stay.Id, OutletId = o.Id, Name = $"Visitor {word}", Phone = "9841111117", IdType = "Citizenship", IdNumber = word, ArrivedAt = now });
+        var service = new HotelService { OutletId = o.Id, Name = $"Massage {word}", Kind = ServiceKind.Wellness, Price = 1130, Minutes = 60, Description = word, LicenceNo = word };
+        db.Add(service);
+        await db.SaveChangesAsync();
+        HotelBooking Asked(HotelBookingStatus status) => new() { OutletId = o.Id, Code = $"{status.ToString()[..4]}{o.Id}{word}"[..Math.Min(16, 4 + $"{o.Id}{word}".Length)], ServiceId = service.Id, StartAt = now.AddHours(1),
+            EndAt = now.AddHours(2), Status = status, Name = $"Walker {word}", Phone = "9841111118", People = 1, UnitPrice = 1130, Amount = 1130, Currency = "NPR", Note = word, CreatedAt = now };
+        db.AddRange(Asked(HotelBookingStatus.Requested), Asked(HotelBookingStatus.Confirmed));
         await db.SaveChangesAsync();
     }
 

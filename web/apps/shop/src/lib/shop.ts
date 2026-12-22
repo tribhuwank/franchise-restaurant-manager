@@ -27,6 +27,13 @@ export type Track = {
     riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
   rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
 };
+/** A hotel that takes requests on the website, its rooms and its trips, halls and services. */
+export type ShopHotel = { id: number; name: string; city: string };
+export type ShopHotelRoom = { id: number; name: string; sleeps: number; rate: number; note: string | null; free: boolean | null };
+export type ShopHotelService = { id: number; kind: string; name: string; description: string | null; price: number; per: "Person" | "Booking" | "Hour"; capacity: number | null; minutes: number; times: string[]; noticeHours: number;
+  partner: string | null; licenceNo: string | null };
+export type ShopHotelPage = ShopHotel & { legalName: string; address: string; phone: string; taxLabel: string; taxNumber: string; terms: string; checkIn: string; checkOut: string; currency: string; today: string;
+  rooms: ShopHotelRoom[]; services: ShopHotelService[] };
 /** Rules head office sets on the Settings page. */
 export type ShopRules = { cateringMinGuests: number; cateringLeadDays: number; cateringDepositPercent: number; complaintUrgentHours: number; complaintNormalHours: number };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };

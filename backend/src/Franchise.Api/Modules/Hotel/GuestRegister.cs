@@ -236,21 +236,26 @@ public static class GuestRegister
                 .Select(s => new { s.Arrive, s.Depart, s.Status, s.GuestName, s.Phone, s.Email, s.Source, s.Note }).ToListAsync(),
             register = await db.StayGuests.Where(g => outletIds.Contains(g.OutletId) && g.Phone != null && EF.Functions.Like(g.Phone, like))
                 .Select(g => new { g.AddedAt, g.Name, g.Nationality, g.Gender, g.BirthDate, g.IdType, g.IdNumber, g.VisaNumber, g.VisaExpires, g.Address, g.TemporaryAddress, g.Phone, g.ComingFrom, g.GoingTo, g.Purpose }).ToListAsync(),
+            services = await db.HotelBookings.Where(b => outletIds.Contains(b.OutletId) && b.Phone != null && EF.Functions.Like(b.Phone, like))
+                .Select(b => new { b.StartAt, b.Status, b.Name, b.Phone, b.Email, b.People, b.Amount, b.Note }).ToListAsync(),
             visits = await db.StayVisitors.Where(v => outletIds.Contains(v.OutletId) && EF.Functions.Like(v.Phone, like)).Select(v => new { v.ArrivedAt, v.LeftAt, v.Name, v.IdType, v.IdNumber }).ToListAsync(),
         };
     }
 
-    public static Task<bool> StayingAsync(AppDb db, IReadOnlyList<int> outletIds, string phone)
+    public static async Task<bool> StayingAsync(AppDb db, IReadOnlyList<int> outletIds, string phone)
     {
         var like = "%" + phone;
-        return db.Stays.AnyAsync(s => outletIds.Contains(s.OutletId) && s.Phone != null && EF.Functions.Like(s.Phone, like) && (s.Status == StayStatus.Booked || s.Status == StayStatus.InHouse));
+        return await db.HotelBookings.AnyAsync(b => outletIds.Contains(b.OutletId) && b.Phone != null && EF.Functions.Like(b.Phone, like) && (b.Status == HotelBookingStatus.Requested || b.Status == HotelBookingStatus.Confirmed))
+            || await db.Stays.AnyAsync(s => outletIds.Contains(s.OutletId) && s.Phone != null && EF.Functions.Like(s.Phone, like) && (s.Status == StayStatus.Booked || s.Status == StayStatus.InHouse));
     }
 
     /// <summary>Clears the person from old bookings. The register itself stays, because hotels must keep it; a manager removes a guest from it one at a time.</summary>
-    public static Task<int> ForgetAsync(AppDb db, IReadOnlyList<int> outletIds, string phone, string gone)
+    public static async Task<int> ForgetAsync(AppDb db, IReadOnlyList<int> outletIds, string phone, string gone)
     {
         var like = "%" + phone;
-        return db.Stays.Where(s => outletIds.Contains(s.OutletId) && s.Phone != null && EF.Functions.Like(s.Phone, like))
+        var services = await db.HotelBookings.Where(b => outletIds.Contains(b.OutletId) && b.Phone != null && EF.Functions.Like(b.Phone, like))
+            .ExecuteUpdateAsync(u => u.SetProperty(b => b.Name, gone).SetProperty(b => b.Phone, (string?)null).SetProperty(b => b.Email, (string?)null).SetProperty(b => b.Note, (string?)null));
+        return services + await db.Stays.Where(s => outletIds.Contains(s.OutletId) && s.Phone != null && EF.Functions.Like(s.Phone, like))
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.GuestName, gone).SetProperty(s => s.Phone, (string?)null).SetProperty(s => s.Email, (string?)null).SetProperty(s => s.Note, (string?)null));
     }
 }
