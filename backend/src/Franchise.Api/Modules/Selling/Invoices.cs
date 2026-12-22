@@ -224,7 +224,7 @@ public static class Invoices
         catch (InvalidOperationException e) { return (null, new(e.Message)); }
 
         // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {outlet.Id})");
+        await CreditNotes.LockAsync(db, outlet.Id);
         if (await Live(db, outlet.Id, order.Id) is { } raced) return (raced, null);
         var series = await db.InvoiceSeries.FindAsync(outlet.Id, fy.Label);
         if (series is null) { series = new InvoiceSeries { OutletId = outlet.Id, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
@@ -242,6 +242,8 @@ public static class Invoices
         };
         db.Invoices.Add(inv);
         await db.SaveChangesAsync();
+        // The invoice is for the whole sale, so money already given back is taken off it now.
+        await CreditNotes.GiveAsync(db, inv, c, now);
         return (inv, null);
     }
 

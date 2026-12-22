@@ -3561,6 +3561,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("CreatedByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("CreditNoteAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CreditNoteFor")
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");

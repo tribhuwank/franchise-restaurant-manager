@@ -18,7 +18,9 @@ public record RefundDto(int Id, int OrderId, string Method, decimal Amount, stri
     /// <summary>Refund slip or credit note, 42 characters wide.</summary>
     string Text,
     /// <summary>How much of the invoice the credit note takes back. The rest of the refund was a tip.</summary>
-    decimal? CreditNoteTotal = null);
+    decimal? CreditNoteTotal = null,
+    /// <summary>When the credit note was made: later than the refund when the tax invoice was.</summary>
+    DateTimeOffset? CreditNoteAt = null);
 public record RefundSummaryDto(decimal Paid, decimal Refunded, decimal Left, string Currency, IReadOnlyList<RefundDto> Refunds);
 
 public static class Refunds
@@ -45,7 +47,7 @@ public static class Refunds
         };
         var dto = new RefundDto(r.Id, r.OrderId, r.Method, r.Amount, r.Currency, r.Status, r.Reason, r.ByProvider, instruction,
             r.ProviderRefundId, r.LastError, r.CreatedAt, r.ProcessedAt, r.CreditNoteNumber, r.CreditNoteFor, r.CreditNoteTax, "",
-            r.CreditNoteTax is null ? null : r.CreditNoteTotal ?? r.Amount);
+            r.CreditNoteTax is null ? null : r.CreditNoteTotal ?? r.Amount, r.CreditNoteAt);
         return dto with { Text = ToText(dto, outlet, order, invoice) };
     }
 
@@ -57,7 +59,8 @@ public static class Refunds
         void Center(string? s) { if (!string.IsNullOrWhiteSpace(s)) sb.AppendLine(s.Length >= W ? s[..W] : s.PadLeft((W + s.Length) / 2)); }
         void Pair(string l, string v) => sb.AppendLine(l.PadRight(Math.Max(W - v.Length, l.Length + 1)) + v);
         var rule = new string('-', W);
-        var local = TimeZoneInfo.ConvertTime(r.ProcessedAt ?? r.CreatedAt, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone));
+        var at = r.CreditNoteAt ?? r.ProcessedAt ?? r.CreatedAt;
+        var local = TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone));
 
         Center(r.CreditNoteNumber is null ? "REFUND" : "CREDIT NOTE");
         Center(invoice?.SellerName ?? outlet.LegalName ?? outlet.Name);
@@ -66,7 +69,7 @@ public static class Refunds
         if (r.CreditNoteNumber is not null) { Pair("Credit note no.", r.CreditNoteNumber); Pair("Against invoice", r.CreditNoteFor!); }
         Pair("Order", $"#{order.Number}");
         Pair("Date", local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
-        if (BikramSambat.Miti(c, r.ProcessedAt ?? r.CreatedAt) is { } miti) Pair("Miti", miti);
+        if (BikramSambat.Miti(c, at) is { } miti) Pair("Miti", miti);
         if (invoice?.BuyerName is not null) sb.AppendLine($"Buyer: {invoice.BuyerName}"[..Math.Min(W, 7 + invoice.BuyerName.Length)]);
         if (invoice?.BuyerTaxId is not null) Pair($"Buyer {c.TaxRegistrationLabel}", invoice.BuyerTaxId);
         sb.AppendLine(rule);

@@ -136,29 +136,16 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         return refund;
     }
 
-    /// <summary>
-    /// An invoiced order gets a numbered credit note for the refund, with the tax share worked out from the invoice and the credit notes already given.
-    /// A refund of only the tip takes nothing off the invoice, so it gets none.
-    /// </summary>
+    /// <summary>An invoiced order gets a numbered credit note for the refund. Without an invoice it waits, in case one is made later.</summary>
     async Task CreditNoteAsync(Refund refund, CountryRules country, CancellationToken ct)
     {
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        // The invoice is looked up after the lock: one being made at this moment is then seen here, or sees this refund.
+        await CreditNotes.LockAsync(db, refund.OutletId, ct);
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == refund.OrderId && i.Status == InvoiceStatus.Issued, ct);
         if (invoice is null) return;
-        var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(country.TimeZone)).DateTime);
-        var fy = Invoicing.FiscalYearOf(country, local);
-        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {refund.OutletId})", ct);
-        var earlier = await db.Refunds.Where(r => r.OutletId == refund.OutletId && r.CreditNoteFor == invoice.Number && r.Id != refund.Id && r.Status != RefundStatus.Failed)
-            .Select(r => new { Total = r.CreditNoteTotal ?? (r.Amount < invoice.Total ? r.Amount : invoice.Total), Tax = r.CreditNoteTax ?? 0 }).ToListAsync(ct);
-        var credit = Billing.CreditNote(invoice.Total, invoice.Tax, earlier.Sum(r => r.Total), earlier.Sum(r => r.Tax), refund.Amount);
-        if (credit.Total == 0) return;
-        var key = "CN" + fy.Label;
-        var series = await db.InvoiceSeries.FindAsync([refund.OutletId, key], ct);
-        if (series is null) { series = new InvoiceSeries { OutletId = refund.OutletId, FiscalYear = key }; db.InvoiceSeries.Add(series); }
-        refund.CreditNoteNumber = $"{refund.OutletId}/C{fy.Code}/{series.Next++:D5}";
-        refund.CreditNoteFor = invoice.Number;
-        (refund.CreditNoteTotal, refund.CreditNoteTax) = (credit.Total, credit.Tax);
-        await db.SaveChangesAsync(ct);
+        await db.Entry(refund).ReloadAsync(ct); // the invoice may have given it its credit note already
+        await CreditNotes.GiveAsync(db, invoice, country, clock.GetUtcNow(), refund.Id, ct);
         if (tx is not null) await tx.CommitAsync(ct);
     }
 

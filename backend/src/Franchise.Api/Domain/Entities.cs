@@ -785,6 +785,8 @@ public class Refund
     /// <summary>How much of the invoice this credit note takes back, tax included. Less than <see cref="Amount"/> when a tip was given back too. Null on credit notes from before this was kept.</summary>
     public decimal? CreditNoteTotal { get; set; }
     public decimal? CreditNoteTax { get; set; }
+    /// <summary>When the credit note was made. A refund given before the tax invoice gets its credit note with the invoice. Null on credit notes from before this was kept.</summary>
+    public DateTimeOffset? CreditNoteAt { get; set; }
 }
 
 /// <summary>

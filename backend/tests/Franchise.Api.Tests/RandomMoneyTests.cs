@@ -80,10 +80,14 @@ public class RandomMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
             var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
             Assert.Equal(order.Total, order.Subtotal + order.Tax);
             await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null); // cooking, so a full refund doesn't cancel it
-            var invoiced = random.Next(4) > 0;
-            if (invoiced) invoices[(await Read<InvoiceDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/invoice", new { buyerName = "A", buyerAddress = "B" }, Json))).Number] = order;
-            foreach (var amount in Pieces(order.Total))
-                await Read<RefundDto>(await t.Manager.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/refunds", new { amount, reason = "Random" }, Json));
+            // Most bills get a tax invoice, some of them only after part or all of the money has been given back.
+            var pieces = Pieces(order.Total);
+            var invoiceAfter = random.Next(4) > 0 ? random.Next(pieces.Count + 1) : -1;
+            for (var n = 0; n <= pieces.Count; n++)
+            {
+                if (n == invoiceAfter) invoices[(await Read<InvoiceDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/invoice", new { buyerName = "A", buyerAddress = "B" }, Json))).Number] = order;
+                if (n < pieces.Count) await Read<RefundDto>(await t.Manager.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/refunds", new { amount = pieces[n], reason = "Random" }, Json));
+            }
         }
         var book = (await t.Manager.GetFromJsonAsync<TaxBook>($"/api/outlets/{t.Outlet}/tax-books/returns", Json))!;
         foreach (var (number, order) in invoices)
@@ -93,6 +97,65 @@ public class RandomMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 $"seed {Isolation.Seed}: invoice {number} was {order.Total} with {order.Tax} tax, its credit notes add up to {notes.Sum(n => n.Total)} with {notes.Sum(n => n.Tax)}");
         }
         Assert.Equal(taxBefore, await OutputTax(t.Outlet));
+    }
+
+    [Fact]
+    public async Task A_refund_made_before_the_tax_invoice_gets_its_credit_note_with_the_invoice()
+    {
+        var t = await At("thamel");
+        (await (await factory.As("hq")).PutAsJsonAsync($"/api/outlets/{t.Outlet}/details", new { legalName = "Sample Foods Pvt Ltd", taxRegistration = "123456789" })).EnsureSuccessStatusCode();
+        var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
+        await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
+        var url = $"/api/outlets/{t.Outlet}/orders/{order.Id}";
+        Task<InvoiceDto> Invoice() => Do<InvoiceDto>(t.Cashier.PostAsJsonAsync($"{url}/invoice", new { buyerName = "A", buyerAddress = "B" }, Json));
+        async Task<List<RefundDto>> Refunds() => [.. (await t.Manager.GetFromJsonAsync<RefundSummaryDto>($"{url}/refunds", Json))!.Refunds];
+        async Task<List<TaxBookRow>> Notes(params string[] numbers) =>
+            [.. (await t.Manager.GetFromJsonAsync<TaxBook>($"/api/outlets/{t.Outlet}/tax-books/returns", Json))!.Rows.Where(r => numbers.Contains(r.AgainstNumber))];
+
+        var first = await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { amount = 33.33m, reason = "Cold" }, Json));
+        Assert.Null(first.CreditNoteNumber);
+        // The money went back 70 days ago, in an earlier tax month than the invoice.
+        await InDb(db => db.Refunds.Where(r => r.Id == first.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.CreatedAt, r => r.CreatedAt.AddDays(-70)).SetProperty(r => r.ProcessedAt, r => r.CreatedAt.AddDays(-70))));
+
+        var invoice = await Invoice();
+        Assert.Equal(order.Total, invoice.Total);
+        var note = Assert.Single(await Refunds());
+        Assert.Equal((invoice.Number, 33.33m), (note.CreditNoteFor, note.CreditNoteTotal!.Value));
+        Assert.Contains("CREDIT NOTE", note.Text);
+        Assert.Contains(DateTime.UtcNow.AddHours(5.75).ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), note.Text);
+        Assert.Equal((note.CreditNoteNumber, 33.33m), (Assert.Single(await Notes(invoice.Number)) is var row ? row.Number : null, row.Total)); // in this month's book
+
+        await Invoice(); // asking again changes nothing
+        Assert.Single(await Notes(invoice.Number));
+
+        // A new invoice for the same bill doesn't credit the same money twice, and the rest still comes out to the paisa.
+        await Do<InvoiceDto>(t.Manager.PostAsJsonAsync($"{url}/invoice/cancel", new { reason = "Wrong buyer" }));
+        var second = await Invoice();
+        Assert.Empty(await Notes(second.Number));
+        await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { reason = "All of it" }, Json));
+        var all = await Notes(invoice.Number, second.Number);
+        Assert.Equal((2, order.Total, order.Tax), (all.Count, all.Sum(n => n.Total), all.Sum(n => n.Tax)));
+    }
+
+    static async Task<T> Do<T>(Task<HttpResponseMessage> sent) => await Read<T>(await sent);
+
+    [Fact]
+    public async Task Refunds_and_invoices_at_the_same_moment_give_every_refund_one_credit_note()
+    {
+        var t = await At("thamel");
+        (await (await factory.As("hq")).PutAsJsonAsync($"/api/outlets/{t.Outlet}/details", new { legalName = "Sample Foods Pvt Ltd", taxRegistration = "123456789" })).EnsureSuccessStatusCode();
+        for (var i = 0; i < 15; i++)
+        {
+            var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
+            await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
+            var refunds = Pieces(order.Total).Select(amount => t.Manager.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/refunds", new { amount, reason = "Random" }, Json)).ToList();
+            var invoice = await Do<InvoiceDto>(t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/invoice", new { buyerName = "A", buyerAddress = "B" }, Json));
+            foreach (var r in refunds) await Do<RefundDto>(r);
+            var notes = await InDb(db => db.Refunds.Where(r => r.OrderId == order.Id).ToListAsync());
+            Assert.All(notes, r => Assert.True(r.CreditNoteFor == invoice.Number, $"seed {Isolation.Seed}: refund of {r.Amount} has no credit note"));
+            Assert.Equal((order.Total, order.Tax), (notes.Sum(r => r.CreditNoteTotal), notes.Sum(r => r.CreditNoteTax)));
+            Assert.Equal(notes.Count, notes.Select(r => r.CreditNoteNumber).Distinct().Count());
+        }
     }
 
     [Fact]
