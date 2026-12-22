@@ -63,7 +63,7 @@ public static class Cbms
         var bill = s.Kind == TaxSyncKind.Bill;
         var total = r is null ? i.Total : r.CreditNoteTotal ?? Math.Min(r.Amount, i.Total);
         var vat = r is null ? i.Tax : r.CreditNoteTax ?? 0;
-        var returnedAt = r?.CreatedAt ?? i.CancelledAt ?? now;
+        var returnedAt = r?.CreditNoteAt ?? r?.CreatedAt ?? i.CancelledAt ?? now;
         return new Payload(user, password, i.SellerTaxId, i.BuyerTaxId ?? "", FiscalYear(i.FiscalYear), i.BuyerName ?? "",
             bill ? i.Number : null, bill ? Miti(i.IssuedAt) : null,
             bill ? null : i.Number, bill ? null : r?.CreditNoteNumber ?? $"{i.Number}-R", bill ? null : Miti(returnedAt), bill ? null : r?.Reason ?? i.CancelReason ?? "Cancelled",

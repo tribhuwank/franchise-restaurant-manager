@@ -39,15 +39,16 @@ public static class TaxBooks
         if (book == "returns")
         {
             var list = await (from r in db.Refunds join i in db.Invoices on new { r.OutletId, Number = r.CreditNoteFor! } equals new { i.OutletId, i.Number }
-                where r.OutletId == o.Id && r.CreditNoteNumber != null && r.Status != RefundStatus.Failed && r.CreatedAt >= start && r.CreatedAt < end
-                orderby r.CreatedAt, r.Id select new { r, i }).ToListAsync();
+                where r.OutletId == o.Id && r.CreditNoteNumber != null && r.Status != RefundStatus.Failed && (r.CreditNoteAt ?? r.CreatedAt) >= start && (r.CreditNoteAt ?? r.CreatedAt) < end
+                orderby r.CreditNoteAt ?? r.CreatedAt, r.Id select new { r, i }).ToListAsync();
             var sync = await SyncsAsync(db, list.Select(x => x.i.Id), TaxSyncKind.Return);
             rows = list.Select(x =>
             {
                 // Tips aren't on the invoice, so neither is the part of a refund that gives one back.
                 var total = x.r.CreditNoteTotal ?? Math.Min(x.r.Amount, x.i.Total);
                 var tax = x.r.CreditNoteTax ?? 0;
-                return new TaxBookRow(Day(x.r.CreatedAt), Miti(x.r.CreatedAt), x.r.CreditNoteNumber!, x.i.Number, x.i.BuyerName, x.i.BuyerTaxId, total, total - tax, tax, x.r.Reason, false,
+                var at = x.r.CreditNoteAt ?? x.r.CreatedAt;
+                return new TaxBookRow(Day(at), Miti(at), x.r.CreditNoteNumber!, x.i.Number, x.i.BuyerName, x.i.BuyerTaxId, total, total - tax, tax, x.r.Reason, false,
                     SyncText(sync.FirstOrDefault(s => s.RefundId == x.r.Id)));
             }).ToList();
         }

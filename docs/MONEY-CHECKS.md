@@ -25,7 +25,7 @@ VAT and GST, bill totals, split bills, offers, points, refunds and khata are che
 - **The proof is about the rules, not the server's own C#.** Dafny also turns the rules into C#, and the tests compare the two on 10,000 random cases each. That is strong evidence, not proof, that the server follows them.
 - **It doesn't show that a rule is the right one in law.** The rates and invoice rules come from [NEPAL.md](NEPAL.md) and the tax guides. An accountant should confirm them.
 - **Not covered:** screens, printing, live payment services, payroll and stock.
-- **A known gap.** If part of a bill is refunded before its tax invoice is made, the invoice is still for the full amount and that refund has no credit note, so the tax book shows too much VAT. Found by reading the code; not fixed yet.
+- **A known gap.** If an invoice that already has a credit note is cancelled and no new invoice is made for the bill, the cancelled book takes off the whole invoice and the returns book takes off the refund as well. Making the new invoice puts it right.
 
 ## Running them
 

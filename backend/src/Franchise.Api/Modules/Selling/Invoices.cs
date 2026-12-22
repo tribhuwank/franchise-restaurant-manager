@@ -235,7 +235,7 @@ public static class Invoices
 
             await using var tx = await db.Database.BeginTransactionAsync();
             // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {outletId})");
+            await CreditNotes.LockAsync(db, outletId);
             if (await Live(db, outletId, orderId) is { } raced) { await tx.RollbackAsync(); return Results.Ok(Build(raced, order)); }
             var series = await db.InvoiceSeries.FindAsync(outletId, fy.Label);
             if (series is null) { series = new InvoiceSeries { OutletId = outletId, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
@@ -253,6 +253,8 @@ public static class Invoices
             };
             db.Invoices.Add(inv);
             await db.SaveChangesAsync();
+            // The invoice is for the whole sale, so money already given back is taken off it now.
+            await CreditNotes.GiveAsync(db, inv, c, now);
             await tx.CommitAsync();
             return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv, order));
         }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
