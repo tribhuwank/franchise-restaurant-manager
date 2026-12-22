@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
@@ -317,7 +318,7 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
       <section className="o-card">
         <div className="o-card-head"><h2>Devices</h2></div>
         <div className="o-list">
-          <div className="o-item"><span className="o-avatar"><Icon name="ShoppingCart" size={18} /></span><div><b>Till phones and tablets</b><small>Cashiers sign in on the Nepali Grains staff app. It keeps taking orders without internet and sends them when it&apos;s back.</small></div></div>
+          <div className="o-item"><span className="o-avatar"><Icon name="ShoppingCart" size={18} /></span><div><b>Till phones and tablets</b><small>Cashiers sign in on the <BrandName /> staff app. It keeps taking orders without internet and sends them when it&apos;s back.</small></div></div>
           <div className="o-item"><span className="o-avatar"><Icon name="ChefHat" size={18} /></span><div><b>Kitchen screen</b><small>{d.hasKitchenScreen ? "A kitchen tablet is linked and gets tickets over the outlet's own Wi-Fi when the internet is down." : "No kitchen tablet linked for offline tickets yet. Link one from the Kitchen tab of the staff app."}</small></div></div>
           <div className="o-item"><span className="o-avatar"><Icon name="Printer" size={18} /></span><div><b>Receipt printer</b><small>80 mm Bluetooth LE thermal printers pair from the staff app. From this site, receipts print through the browser.</small></div></div>
         </div>

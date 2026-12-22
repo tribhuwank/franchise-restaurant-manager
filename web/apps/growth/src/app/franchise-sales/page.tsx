@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
@@ -36,7 +37,7 @@ const toForm = (l: Lead): Form => ({
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 const rate = (s: string) => (s.trim() === "" ? null : Number(s) / 100);
 
-/** Franchise sales: everyone who wants to open a Nepali Grains, from the first enquiry to a new outlet in the system. */
+/** Franchise sales: everyone who wants to open a <BrandName />, from the first enquiry to a new outlet in the system. */
 export default function FranchiseSalesPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [filter, setFilter] = useState("open");
@@ -88,7 +89,7 @@ export default function FranchiseSalesPage() {
   return (
     <>
       <h1>Franchise sales</h1>
-      <p className="sub">People who want to open a Nepali Grains: website enquiries arrive here as new leads. Move each one along, record the franchise fee (booked to 4510 with tax in head office&apos;s books), and when fit-out is done, &ldquo;Open the outlet&rdquo; sets it up with its franchise terms, tables, delivery areas, stock list and onboarding checklist.</p>
+      <p className="sub">People who want to open a <BrandName />: website enquiries arrive here as new leads. Move each one along, record the franchise fee (booked to 4510 with tax in head office&apos;s books), and when fit-out is done, &ldquo;Open the outlet&rdquo; sets it up with its franchise terms, tables, delivery areas, stock list and onboarding checklist.</p>
       {page && <div className="kpis">
         <div><b>{page.open}</b><span>Open leads</span></div>
         <div><b>{page.newThisMonth}</b><span>New this month</span></div>

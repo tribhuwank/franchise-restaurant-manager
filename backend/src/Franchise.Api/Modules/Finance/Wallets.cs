@@ -58,7 +58,7 @@ public static class Wallets
         var p = Loyalty.NormalizePhone(countryCode, phone);
         if (p is null) return (null, "Enter the member's mobile number to pay from their wallet.");
         var c = await db.Customers.SingleOrDefaultAsync(x => x.CountryCode == countryCode && x.Phone == p);
-        if (c is null) return (null, "There's no Nepali Grains wallet on that number.");
+        if (c is null) return (null, $"There's no {Brand.Name} wallet on that number.");
         if (accountId is int a && await db.CustomerAccounts.AnyAsync(x => x.Id == a && x.CountryCode == countryCode && x.Phone == p)) return (c, null);
         if (string.IsNullOrWhiteSpace(code)) return (null, "Enter the wallet code texted to the member's phone.");
         if (UseCode(c, code, now)) return (c, null);
@@ -79,7 +79,7 @@ public static class Wallets
 
     public static string? Problem(Customer? c, decimal amount)
     {
-        if (c is null) return "No Nepali Grains member with that number.";
+        if (c is null) return $"No {Brand.Name} member with that number.";
         if (c.WalletBalance <= 0) return "This wallet is empty. Top it up first.";
         if (amount > c.WalletBalance) return $"The wallet has {Invoicing.Money(c.WalletBalance)} left, less than the bill. Top it up or pay another way.";
         return null;

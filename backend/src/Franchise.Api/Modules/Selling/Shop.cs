@@ -201,7 +201,7 @@ public static class Shop
             // The Nepali Grains wallet is for members signed in to their own account, with the same number on the order.
             if (req.PaymentMethod == Wallets.Method)
             {
-                if (account is null || account.CountryCode != o.CountryCode) return Problem("payment", "Sign in to your account to pay from your Nepali Grains wallet.");
+                if (account is null || account.CountryCode != o.CountryCode) return Problem("payment", $"Sign in to your account to pay from your {Brand.Name} wallet.");
                 if (account.Phone != phone) return Problem("payment", "Use your account's own mobile number to pay from your wallet.");
             }
             else if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");

@@ -45,7 +45,7 @@ public static class Complaints
     static IResult Problem(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["complaint"] = [message] });
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(max, s.Trim().Length)];
     static bool CanManage(ClaimsPrincipal user) => user.Role() is Roles.Manager || Roles.IsHeadOffice(user.Role());
-    static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";
+    static string Link(IConfiguration cfg, string path) => $"{Hosting.CurrentRestaurant.SiteUrl(cfg)}{path}";
 
     /// <summary>Hours to put it right. Placeholders: 4 hours for food safety and hygiene, 24 for the rest.</summary>
     static int TargetHours(Settings s, bool urgent) => s.Int(urgent ? SettingKeys.ComplaintUrgentHours : SettingKeys.ComplaintNormalHours);

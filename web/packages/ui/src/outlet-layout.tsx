@@ -6,7 +6,7 @@ import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { call } from "./api";
-import { BrandLogo, ThemeBoot, ThemeScript } from "./brand-boot";
+import { BrandLogo, BrandName, ThemeBoot, ThemeScript } from "./brand-boot";
 import { Gate, useAccount } from "./gate";
 import { Icon } from "./icon";
 import { useOutlets } from "./outlets";
@@ -110,7 +110,7 @@ function OutletShell({ children }: { children: ReactNode }) {
       <aside className="o-side" aria-label="Outlet menu">
         <NextLink href="/outlet" className="o-brand">
           <BrandLogo />
-          <span>Nepali Grains<small>Outlet</small></span>
+          <span><BrandName /><small>Outlet</small></span>
         </NextLink>
         <div className="o-store">
           <i><Icon name="Store" size={18} /></i>

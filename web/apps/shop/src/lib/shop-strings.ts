@@ -295,6 +295,7 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "Placing your order…": ["अर्डर गर्दै…", "ऑर्डर हो रहा है…"],
   "Place order": ["अर्डर गर्नुहोस्", "ऑर्डर करें"],
   "Order for delivery or pickup": ["डेलिभरी वा पिकअपका लागि अर्डर गर्नुहोस्", "डिलीवरी या पिकअप के लिए ऑर्डर करें"],
+  "Cooked fresh. Pick your nearest restaurant.": ["ताजा पकाइएको। नजिकको रेस्टुरेन्ट छान्नुहोस्।", "ताज़ा पका हुआ। अपना नज़दीकी रेस्टोरेंट चुनें।"],
   "Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.": ["ढिँडो, मार्सी, कोदो, फापर र दाल भात, ताजा पकाइएको। आफ्नो नजिकको नेपाली ग्रेन्स छान्नुहोस्।", "ढिंडो, मार्सी, कोदो, फापर और दाल भात, ताज़ा पका हुआ। अपना सबसे पास का नेपाली ग्रेन्स चुनें।"],
   "📅 Book a table instead": ["📅 बरु टेबल बुक गर्नुहोस्", "📅 इसके बजाय टेबल बुक करें"],
   "🎁 Buy a gift card": ["🎁 गिफ्ट कार्ड किन्नुहोस्", "🎁 गिफ़्ट कार्ड खरीदें"],

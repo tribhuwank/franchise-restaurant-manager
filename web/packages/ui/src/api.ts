@@ -1,4 +1,7 @@
+/** The API's address. An empty one means "the address this page came from", for a server with several restaurants (docs/RESTAURANTS.md). */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5080";
+/** One build of the web apps serves several restaurants, each at its own address. */
+export const MANY_RESTAURANTS = API_URL === "";
 
 export type OutletDay = {
   outletId: number; outlet: string; countryCode: "NP" | "IN"; currency: string; sales: number; salesInr: number;

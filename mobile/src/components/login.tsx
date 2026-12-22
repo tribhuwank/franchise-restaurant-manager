@@ -6,7 +6,9 @@ import { PasswordForm } from '@/components/password-form';
 import { api } from '@/lib/api';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { fonts, shadow, useColors } from '@/lib/theme';
+import { useOutbox } from '@/lib/outbox';
+import { cleanCode, setRestaurant, useRestaurant } from '@/lib/restaurant';
+import { fonts, MAIN_NAME, shadow, useBrand, useBrandName, useColors } from '@/lib/theme';
 
 // Brand cream sampled from the Nepali Grains logo, so the logo sits on its own background.
 
@@ -45,7 +47,7 @@ export function Login() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-          <Image source={require('../../assets/images/logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel="Nepali Grains" />
+          <Mark />
           <View style={{ alignSelf: 'center' }}><LangSwitch light /></View>
           <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
             {mode === 'signin' ? (
@@ -57,6 +59,7 @@ export function Login() {
                 {error && <Text style={{ color: c.bad }}>{error}</Text>}
                 <Btn primary label={busy ? t('Signing in…') : t('Sign in')} onPress={submit} disabled={busy || !username || !password} />
                 <Btn label={t('Forgot password?')} onPress={() => switchTo('reset')} />
+                <RestaurantPicker />
               </>
             ) : (
               <>
@@ -78,6 +81,41 @@ export function Login() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** The restaurant's logo or name, so staff see where they are signing in. */
+function Mark() {
+  const c = useColors();
+  const logo = useBrand()?.logoUrl;
+  const name = useBrandName();
+  if (name === MAIN_NAME) return <Image source={require('../../assets/images/logo.png')} style={s.logo} resizeMode="contain" accessibilityLabel={name} />;
+  return (
+    <View style={{ alignItems: 'center', gap: 12 }}>
+      {logo && <Image source={{ uri: logo }} style={{ width: 120, height: 120 }} resizeMode="contain" accessibilityLabel={name} />}
+      <Text style={[s.h, { color: c.ink, textAlign: 'center' }]}>{name}</Text>
+    </View>
+  );
+}
+
+/** For staff of another restaurant on the same server: type its code once. */
+function RestaurantPicker() {
+  const c = useColors();
+  const { t } = useT();
+  const { pending } = useOutbox();
+  const now = useRestaurant() ?? '';
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState(now);
+  // Orders waiting to be sent belong to the restaurant this phone is on now, so they go out first.
+  if (pending.length > 0) return null;
+  if (!open) return <Btn small label={now ? t('Restaurant code: {code}', { code: now }) : t('Working at another restaurant?')} onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: c.mute }}>{t('Type the restaurant code your manager gave you. Leave it empty for {main}.', { main: '…' }).replace('…', MAIN_NAME)}</Text>
+      <TextInput style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} placeholder={t('Restaurant code')} placeholderTextColor={c.mute}
+        autoCapitalize="none" autoCorrect={false} value={code} onChangeText={setCode} accessibilityLabel={t('Restaurant code')} />
+      <Btn small label={t('Use this restaurant')} onPress={() => { setOpen(false); setRestaurant(cleanCode(code)); }} />
+    </View>
   );
 }
 

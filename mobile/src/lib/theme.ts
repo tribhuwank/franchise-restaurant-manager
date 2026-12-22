@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
-import { API_URL } from './api';
+import { API_URL, setSite } from './api';
+import { restaurantCode, restaurantHeader, useRestaurant, withRestaurant } from './restaurant';
 import { store } from './store';
 
 // Warm orange on light grey with white cards, matching the owner's reference designs (2026-12-13).
@@ -13,7 +14,9 @@ const palette = {
 };
 export type Palette = typeof palette.light;
 
-export type BrandTheme = { primary: string; accent: string; mode: 'system' | 'light' | 'dark'; logoUrl: string | null; version: string };
+export type BrandTheme = { primary: string; accent: string; mode: 'system' | 'light' | 'dark'; logoUrl: string | null; version: string; name?: string; siteUrl?: string | null };
+
+export const MAIN_NAME = 'Nepali Grains';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -34,23 +37,29 @@ export function branded(t: BrandTheme | null, dark: boolean): Palette {
 
 let current: BrandTheme | null = null;
 const listeners = new Set<() => void>();
-const set = (t: BrandTheme | null) => { current = t; listeners.forEach(l => l()); };
+const set = (t: BrandTheme | null) => { current = t; setSite(t?.siteUrl ?? null); listeners.forEach(l => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useBrand = () => useSyncExternalStore(subscribe, () => current);
+/** The restaurant's name; its code until the server has given the name. */
+export const useBrandName = () => useBrand()?.name ?? (restaurantCode() || MAIN_NAME);
 
 /** Loads the remembered theme straight away, then the live one from the server. Call once in the root layout. */
 export function useBrandLoader() {
+  const code = useRestaurant();
   useEffect(() => {
-    let live = false;
-    store.get<BrandTheme>('brand.theme').then(t => { if (t && !live) set(t); });
-    fetch(`${API_URL}/api/theme`).then(r => (r.ok ? r.json() : null)).then((t: BrandTheme | null) => {
-      if (!t || !HEX.test(t.primary)) return;
+    if (code === null) return;
+    let live = false, gone = false;
+    set(null);
+    store.get<BrandTheme>('brand.theme').then(t => { if (t && !live && !gone) set(t); });
+    fetch(`${API_URL}/api/theme`, { headers: restaurantHeader() }).then(r => (r.ok ? r.json() : null)).then((t: BrandTheme | null) => {
+      if (gone || !t || !HEX.test(t.primary)) return;
       live = true;
-      const full = { ...t, logoUrl: t.logoUrl?.startsWith('/') ? API_URL + t.logoUrl : t.logoUrl };
+      const full = { ...t, logoUrl: t.logoUrl?.startsWith('/') ? withRestaurant(API_URL + t.logoUrl) : t.logoUrl };
       set(full);
       store.set('brand.theme', full);
     }).catch(() => { /* offline: keep the remembered theme */ });
-  }, []);
+    return () => { gone = true; };
+  }, [code]);
 }
 
 export const useColors = (): Palette => {

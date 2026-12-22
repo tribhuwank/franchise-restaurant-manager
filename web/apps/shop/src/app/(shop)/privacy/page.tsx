@@ -1,9 +1,11 @@
+import { BrandName } from "@ng/ui/brand-boot";
+
 /** Privacy notice for the website and the staff app (Google Play asks for a link). A draft: have it checked before going live. */
 export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy</h1>
-      <p className="muted">Nepali Grains · draft, last updated 13 December 2026</p>
+      <p className="muted"><BrandName /> · draft, last updated 13 December 2026</p>
       <div className="card">
         <h2>What we keep</h2>
         <ul>

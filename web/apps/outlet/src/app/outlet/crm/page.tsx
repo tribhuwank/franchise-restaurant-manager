@@ -1,4 +1,5 @@
 "use client";
+import { BrandName, useBrandName } from "@ng/ui/brand-boot";
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
@@ -109,7 +110,7 @@ export default function CrmPage() {
       <section className="crm-band" aria-label="Service right now">
         <div className="crm-brand">
           <i><Icon name="Sparkles" size={22} /></i>
-          <div><b>Guests <em>&amp; floor</em></b><small>Nepali Grains · {outlet?.name}</small>
+          <div><b>Guests <em>&amp; floor</em></b><small><BrandName /> · {outlet?.name}</small>
             <span className="crm-live"><span />{b.kpis.tablesBusy} of {b.kpis.tablesBusy + b.kpis.tablesFree} tables in use</span></div>
         </div>
         <div className="crm-kpis">
@@ -205,6 +206,7 @@ export default function CrmPage() {
 
 function Queue({ board, onPickTable, onPickGuest, outletId, reload, toast }: { board: Board; onPickTable: (t: Table) => void; onPickGuest: (id: number) => void;
   outletId: number; reload: () => Promise<void>; toast: ReturnType<typeof useToast> }) {
+  const brand = useBrandName();
   const [filter, setFilter] = useState<(typeof QUEUE_FILTERS)[number]>("All");
   const [q, setQ] = useState("");
   type Row = { key: string; name: string; brief: Brief | null; party: number; sub: string; table?: Table; item?: QueueItem };
@@ -242,7 +244,7 @@ function Queue({ board, onPickTable, onPickGuest, outletId, reload, toast }: { b
               </button>
               {r.table ? <span className="crm-q-table">{r.table.name}</span> :
                 <span className="crm-q-acts">
-                  {r.item?.phone && <a className="o-btn small" href={wa(board.countryCode, r.item.phone, `Hi ${r.name}, your table at Nepali Grains is nearly ready.`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.name}`}><Icon name="MessageCircle" size={15} /></a>}
+                  {r.item?.phone && <a className="o-btn small" href={wa(board.countryCode, r.item.phone, `Hi ${r.name}, your table at ${brand} is nearly ready.`)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.name}`}><Icon name="MessageCircle" size={15} /></a>}
                   <button type="button" className="o-btn small primary" onClick={() => seatAt(r.item!)}>Seat</button>
                 </span>}
             </li>
@@ -254,6 +256,7 @@ function Queue({ board, onPickTable, onPickGuest, outletId, reload, toast }: { b
 
 function GuestCard({ guest, brief, table, cur, cc, outletName, onEdit, onBill }: { guest: Guest | null; brief: Brief | null; table: Table | null; cur: string; cc: string; outletName: string;
   onEdit: () => void; onBill: () => void }) {
+  const brand = useBrandName();
   if (!guest && !brief) return (
     <section className="o-card crm-guest-empty"><Empty icon="Users" title="No guest picked">Tap a seated table or a name in the queue to see their allergies, likes and points.</Empty></section>
   );
@@ -282,7 +285,7 @@ function GuestCard({ guest, brief, table, cur, cc, outletName, onEdit, onBill }:
         </>}
         <div className="crm-guest-acts">
           {guest && <button type="button" className="o-btn small" onClick={onEdit}><Icon name="Pencil" size={15} />Edit profile</button>}
-          {guest && <a className="o-btn small" href={wa(cc, guest.phone, `Namaste ${guest.name}! Thank you for dining with us at Nepali Grains ${outletName}.`)} target="_blank" rel="noreferrer"><Icon name="MessageCircle" size={15} />WhatsApp</a>}
+          {guest && <a className="o-btn small" href={wa(cc, guest.phone, `Namaste ${guest.name}! Thank you for dining with us at ${brand} ${outletName}.`)} target="_blank" rel="noreferrer"><Icon name="MessageCircle" size={15} />WhatsApp</a>}
           {table?.tabId && <button type="button" className="o-btn small primary" onClick={onBill}><Icon name="Banknote" size={15} />Take bill</button>}
         </div>
       </div>

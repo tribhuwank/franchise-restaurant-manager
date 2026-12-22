@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useEffect, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
@@ -132,7 +133,7 @@ function ProfileSheet({ outletId, customerId, onClose, toast, onChanged }: { out
                     <select className="o-input" value={method} onChange={e => setMethod(e.target.value)} aria-label="Paid by"><option>Cash</option><option>Card</option></select>
                   </div>
                   <button type="button" className="o-btn primary" disabled={!(Number(topUp) > 0)} onClick={doTopUp}>Add {topUp ? money(Number(topUp), d.currency) : "money"} to the wallet</button>
-                  <span className="hint">The customer spends it at any Nepali Grains outlet in the country. It can&apos;t be cashed out.</span>
+                  <span className="hint">The customer spends it at any <BrandName /> outlet in the country. It can&apos;t be cashed out.</span>
                 </div>
               </div>
               <div className="o-recipe-sec">

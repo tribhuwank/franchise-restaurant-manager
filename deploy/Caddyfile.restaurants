@@ -1,0 +1,47 @@
+# Used with docker-compose.restaurants.yml: any restaurant's own address, with an HTTPS certificate made on its first visit.
+{
+	on_demand_tls {
+		# Only addresses of restaurants on this server get a certificate.
+		ask http://api:8080/hosting/domain
+	}
+}
+
+(site) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# The API, the kitchen's live connection and the payment pages, at the restaurant's own address.
+	@api path /api/* /hubs/* /pay/* /webhooks/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		header {
+			X-Frame-Options SAMEORIGIN
+			Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
+		}
+		reverse_proxy web:3000
+	}
+}
+
+{$SHOP_DOMAIN} {
+	import site
+}
+
+# The phone app of every restaurant uses this address and says which restaurant it's for.
+{$API_DOMAIN} {
+	encode zstd gzip
+	header -Server
+	reverse_proxy api:8080
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	import site
+}

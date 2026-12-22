@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { restaurantHeader } from './restaurant';
 // Thin client for the Franchise API. Set EXPO_PUBLIC_API_URL to the API's address
 // (for a phone on the same Wi-Fi, use your computer's LAN IP, not localhost).
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
@@ -224,7 +225,10 @@ export type Rider = { userId: number; name: string; active: number; deliveredTod
 export type User = { id: number; username: string; displayName: string; role: Role; outletId: number | null; active: boolean; mustChangePassword: boolean; phone: string | null };
 /** The customer ordering website, for tracking links. Set EXPO_PUBLIC_SHOP_URL in production. */
 export const SHOP_URL = (process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-export const trackingLink = (code: string) => `${SHOP_URL}/track/${code}`;
+let site: string | null = null;
+/** Another restaurant's own website address, from its theme. Null for the business the app was built for. */
+export const setSite = (url: string | null) => { site = url; };
+export const trackingLink = (code: string) => `${site ?? SHOP_URL}/track/${code}`;
 export type LoginResponse = { token: string; expiresAt: string; user: User };
 
 let token: string | null = null;
@@ -241,7 +245,7 @@ export class ApiError extends Error {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(API_URL + path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...restaurantHeader(), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers ?? {}) },
   });
   if (res.status === 401 && token) onUnauthorized?.();
   if (res.status === 403) throw new ApiError("Your role can't do that.", 403);
@@ -263,7 +267,7 @@ async function upload<T>(path: string, photo: Photo): Promise<T> {
   const name = photo.fileName ?? `photo.${type.split('/')[1] ?? 'jpg'}`;
   if (Platform.OS === 'web') form.append('file', await (await fetch(photo.uri)).blob(), name);
   else form.append('file', { uri: photo.uri, name, type } as unknown as Blob);
-  const res = await fetch(API_URL + path, { method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const res = await fetch(API_URL + path, { method: 'POST', body: form, headers: { ...restaurantHeader(), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   if (res.status === 401 && token) onUnauthorized?.();
   if (!res.ok) {
     let msg = `${res.status}`;

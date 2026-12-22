@@ -6,12 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { fonts, shadow, useBrand, useColors } from '@/lib/theme';
+import { fonts, shadow, MAIN_NAME, useBrand, useBrandName, useColors } from '@/lib/theme';
 
 /** Common screen frame: title, outlet switcher, and loading or error states. */
 export function Screen({ title, children, scroll = true }: { title: string; children: ReactNode; scroll?: boolean }) {
   const c = useColors();
-  const logo = useBrand()?.logoUrl;
   const { outlets, outlet, select, error, reload } = useOutlet();
   const { user, signOut } = useSession();
   const [changing, setChanging] = useState(false);
@@ -27,7 +26,7 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.page }}>
       <View style={[s.head, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
         <View style={s.titleRow}>
-          <Image source={logo ? { uri: logo } : require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel="Nepali Grains" />
+          <Emblem />
           <Text style={[s.title, { color: c.ink }]} numberOfLines={1}>{title}</Text>
           <Text style={[s.who, { color: c.mute }]} numberOfLines={1}>{user?.displayName}</Text>
         </View>
@@ -63,6 +62,19 @@ export function Screen({ title, children, scroll = true }: { title: string; chil
       )}
     </SafeAreaView>
   );
+}
+
+/** The restaurant's logo; without one, our icon for Nepali Grains and the first letter for anyone else. */
+function Emblem() {
+  const c = useColors();
+  const logo = useBrand()?.logoUrl;
+  const name = useBrandName();
+  if (!logo && name !== MAIN_NAME) return (
+    <View style={[s.emblem, { backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }]} accessible accessibilityLabel={name}>
+      <Text style={{ color: '#fff', fontSize: 20, fontFamily: fonts.bold }}>{name.charAt(0).toUpperCase()}</Text>
+    </View>
+  );
+  return <Image source={logo ? { uri: logo } : require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel={name} />;
 }
 
 export function Btn({ label, onPress, primary, disabled, small }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean; small?: boolean }) {

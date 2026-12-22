@@ -267,7 +267,7 @@ public static class GiftCards
             if (req.Message?.Trim().Length > 200) errors.Add("Keep the message under 200 characters.");
             var wallet = req.PaymentMethod == Wallets.Method;
             if (wallet && (account is null || account.CountryCode != o.CountryCode || account.Phone != buyerPhone))
-                errors.Add("Sign in to your account, with your own number, to pay from your Nepali Grains wallet.");
+                errors.Add($"Sign in to your account, with your own number, to pay from your {Brand.Name} wallet.");
             else if (!wallet && (!Shop.OnlineMethods(c).Contains(req.PaymentMethod ?? "") || req.PaymentMethod == "Cash"))
                 errors.Add($"Pay with {string.Join(", ", Shop.OnlineMethods(c).Where(m => m != "Cash"))}.");
             if (errors.Count > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["giftCard"] = errors.ToArray() });
@@ -340,5 +340,5 @@ public static class GiftCards
             card?.Code, buy.RecipientName, Mask(buy.RecipientPhone), buy.Message, buy.Texted);
     }
 
-    static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";
+    static string Link(IConfiguration cfg, string path) => $"{Hosting.CurrentRestaurant.SiteUrl(cfg)}{path}";
 }

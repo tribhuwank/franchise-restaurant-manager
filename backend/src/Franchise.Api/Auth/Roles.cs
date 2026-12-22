@@ -30,6 +30,8 @@ public static class Claims
     public const string OutletId = "outlet_id";
     public const string DisplayName = "display_name";
     public const string SecurityStamp = "stamp";
+    /// <summary>The code of the restaurant that gave the token. Left out for the first business.</summary>
+    public const string Restaurant = "rest";
     /// <summary>Present while the user must change their password; the API then only allows the auth endpoints.</summary>
     public const string MustChangePassword = "pwd_change";
 }

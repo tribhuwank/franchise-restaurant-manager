@@ -8,11 +8,12 @@ public static class SellingModule
     public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
         // Payments: wallets and UPI. Each gateway stays switched off until its keys are set.
-        s.AddSingleton(config.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions());
+        // Each restaurant is paid into its own merchant accounts, so the keys are chosen per request.
+        s.AddScoped(sp => PaymentOptions.For(sp.GetRequiredService<Hosting.Restaurants>().Current, config));
         s.AddHttpClient<EsewaGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
         s.AddHttpClient<KhaltiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
         s.AddHttpClient<RazorpayUpiGateway>(c => c.Timeout = TimeSpan.FromSeconds(15));
-        s.AddSingleton<FonepayGateway>();
+        s.AddTransient<FonepayGateway>();
         s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
         s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<KhaltiGateway>());
         s.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayUpiGateway>());

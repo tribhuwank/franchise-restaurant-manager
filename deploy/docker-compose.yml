@@ -33,6 +33,8 @@ services:
       Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
       Cors__Origins__0: https://${SHOP_DOMAIN}
       Shop__PublicUrl: https://${SHOP_DOMAIN}
+      # Several restaurants on this server, each with its own database: docs/RESTAURANTS.md
+      Restaurants__Enabled: ${RESTAURANTS_ENABLED:-false}
       Payments__PublicBaseUrl: https://${API_DOMAIN}
       Payments__Esewa__ProductCode: ${ESEWA_PRODUCT_CODE:-}
       Payments__Esewa__SecretKey: ${ESEWA_SECRET_KEY:-}
@@ -47,6 +49,9 @@ services:
       Alerts__WebPush__Subject: ${VAPID_SUBJECT:-}
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
       TZ: UTC
+    # Other restaurants' own payment keys. Not needed with one restaurant.
+    env_file:
+      - { path: restaurants.env, required: false }
     volumes:
       - uploads:/data/uploads
 

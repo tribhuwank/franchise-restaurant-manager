@@ -48,7 +48,7 @@ public static class Bookings
     public static string When(Outlet o, DateTimeOffset at) =>
         TimeZoneInfo.ConvertTime(at, Zone(o)).ToString("ddd d MMM, h:mm tt", CultureInfo.InvariantCulture);
 
-    static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";
+    static string Link(IConfiguration cfg, string path) => $"{Hosting.CurrentRestaurant.SiteUrl(cfg)}{path}";
 
     static readonly BookingStatus[] Holding = [BookingStatus.Booked, BookingStatus.Seated];
 
@@ -97,7 +97,7 @@ public static class Bookings
     }
 
     static string Confirmation(Outlet o, Reservation b, IConfiguration cfg) =>
-        $"Nepali Grains {o.Name}: table for {b.PartySize} booked for {When(o, b.At)}. See or cancel: {Link(cfg, $"/booking/{b.Code}")}";
+        $"{Brand.Name} {o.Name}: table for {b.PartySize} booked for {When(o, b.At)}. See or cancel: {Link(cfg, $"/booking/{b.Code}")}";
 
     /// <summary>Texts a reminder to guests whose booking is within the next few hours. Bookings made that close to the time don't get one.</summary>
     public static async Task<int> RemindAsync(AppDb db, ISmsSender sms, IConfiguration cfg, DateTimeOffset now, CancellationToken ct = default)
@@ -111,7 +111,7 @@ public static class Bookings
             if (b.CreatedAt > b.At.AddHours(-hours - 1)) continue;
             var o = await db.Outlets.FindAsync([b.OutletId], ct);
             if (o is null) continue;
-            var text = $"Nepali Grains {o.Name}: see you at {TimeZoneInfo.ConvertTime(b.At, Zone(o)).ToString("h:mm tt", CultureInfo.InvariantCulture)} today, table for {b.PartySize}. Can't make it? Cancel: {Link(cfg, $"/booking/{b.Code}")}";
+            var text = $"{Brand.Name} {o.Name}: see you at {TimeZoneInfo.ConvertTime(b.At, Zone(o)).ToString("h:mm tt", CultureInfo.InvariantCulture)} today, table for {b.PartySize}. Can't make it? Cancel: {Link(cfg, $"/booking/{b.Code}")}";
             if (await TextAsync(db, sms, o, b.Phone, text, now, ct)) sent++;
         }
         await db.SaveChangesAsync(ct);
@@ -245,7 +245,7 @@ public static class Bookings
                 Status = WaitStatus.Waiting, AddedAt = now };
             db.WaitList.Add(w);
             await db.SaveChangesAsync();
-            await TextAsync(db, sms, o, phone, $"Nepali Grains {o.Name}: you're on the list for {w.PartySize}, about {quote} min. See your place: {Link(cfg, $"/wait/{w.Code}")}", now);
+            await TextAsync(db, sms, o, phone, $"{Brand.Name} {o.Name}: you're on the list for {w.PartySize}, about {quote} min. See your place: {Link(cfg, $"/wait/{w.Code}")}", now);
             var queue = await db.WaitList.Where(x => x.OutletId == outletId && (x.Status == WaitStatus.Waiting || x.Status == WaitStatus.Notified)).ToListAsync();
             return Results.Created($"/api/outlets/{outletId}/waitlist/{w.Id}", Dto(w, queue, cfg));
         });
@@ -260,7 +260,7 @@ public static class Bookings
             var now = clock.GetUtcNow();
             (w.Status, w.NotifiedAt) = (WaitStatus.Notified, now);
             await db.SaveChangesAsync();
-            var texted = await TextAsync(db, sms, o, w.Phone, $"Nepali Grains {o.Name}: your table is ready! Please come to the front desk.", now);
+            var texted = await TextAsync(db, sms, o, w.Phone, $"{Brand.Name} {o.Name}: your table is ready! Please come to the front desk.", now);
             var queue = await db.WaitList.Where(x => x.OutletId == outletId && (x.Status == WaitStatus.Waiting || x.Status == WaitStatus.Notified)).ToListAsync();
             return Results.Ok(new { entry = Dto(w, queue, cfg), texted });
         });
@@ -403,7 +403,7 @@ public static class Bookings
 }
 
 /// <summary>Every few minutes, texts reminders for bookings coming up soon.</summary>
-public class BookingSweeper(IServiceScopeFactory scopes, IConfiguration cfg, TimeProvider clock, ILogger<BookingSweeper> log) : BackgroundService
+public class BookingSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<BookingSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -414,8 +414,11 @@ public class BookingSweeper(IServiceScopeFactory scopes, IConfiguration cfg, Tim
         {
             try
             {
-                using var scope = scopes.CreateScope();
-                await Bookings.RemindAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(), cfg, clock.GetUtcNow(), ct);
+                await restaurants.ForEachAsync("Booking reminders", async () =>
+                {
+                    using var scope = scopes.CreateScope();
+                    await Bookings.RemindAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(), cfg, clock.GetUtcNow(), ct);
+                }, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Booking reminders failed"); }
         } while (await timer.WaitForNextTickAsync(ct));

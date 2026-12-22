@@ -1,0 +1,17 @@
+# Several restaurants on one server, each at its own web address. Needs RESTAURANTS_ENABLED=true in .env. Steps: docs/RESTAURANTS.md
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.restaurants.yml
+services:
+  # An empty API address makes the web apps use the address they were opened at, so one build serves every restaurant.
+  web:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ""
+  shop:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ""
+  caddy:
+    volumes: !override
+      - ./Caddyfile.restaurants:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config

@@ -7,6 +7,7 @@ import { LangProvider, useT } from '@/lib/i18n';
 import { OutboxProvider } from '@/lib/outbox';
 import { OutletProvider } from '@/lib/outlet';
 import { onPushTap } from '@/lib/push';
+import { useRestaurant } from '@/lib/restaurant';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useFonts, JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold } from '@expo-google-fonts/josefin-sans';
 import { fonts, shadow, useBrandLoader, useColors } from '@/lib/theme';
@@ -17,8 +18,11 @@ export default function Layout() {
   // Josefin Sans is bundled with the app; screens use the system font for the moment it takes to load.
   useFonts({ JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_600SemiBold, JosefinSans_700Bold });
   useBrandLoader();
+  const restaurant = useRestaurant();
+  // Each restaurant has its own session, outlets and waiting orders: start them afresh when the phone changes restaurant.
+  if (restaurant === null) return null;
   return (
-    <LangProvider>
+    <LangProvider key={restaurant}>
       <SessionProvider>
         <OutboxProvider>
           <Gate />

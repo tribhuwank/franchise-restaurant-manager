@@ -19,7 +19,7 @@ public record ShopAr(string ModelUrl, double? SizeCm, string? Aroma, string? Tas
 public static class ArMenu
 {
     public static string Folder(IConfiguration cfg, IWebHostEnvironment env) =>
-        Path.GetFullPath(cfg["Storage:LocalPath"] ?? Path.Combine(env.ContentRootPath, "data", "uploads"), env.ContentRootPath);
+        Hosting.CurrentRestaurant.UploadFolder(cfg, env);
 
     public static string Url(string file) => $"/api/shop/ar/{file}";
 

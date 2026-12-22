@@ -23,7 +23,7 @@ public static class Campaigns
     public const int MaxText = 300;
     static readonly CampaignStatus[] Done = [CampaignStatus.Sending, CampaignStatus.Sent];
 
-    static string Link(IConfiguration cfg, string path) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}{path}";
+    static string Link(IConfiguration cfg, string path) => $"{Hosting.CurrentRestaurant.SiteUrl(cfg)}{path}";
 
     public static string Fill(string text, Customer c, int bonus) =>
         text.Replace("{name}", string.IsNullOrWhiteSpace(c.Name) ? "there" : c.Name.Split(' ')[0]).Replace("{points}", (c.Points + bonus).ToString("N0"));
@@ -208,7 +208,7 @@ public static class Campaigns
 }
 
 /// <summary>Sends queued campaign texts slowly, so an outlet's gateway phone and SIM aren't flooded.</summary>
-public class CampaignSweeper(IServiceScopeFactory scopes, IConfiguration cfg, TimeProvider clock, ILogger<CampaignSweeper> log) : BackgroundService
+public class CampaignSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<CampaignSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -219,9 +219,12 @@ public class CampaignSweeper(IServiceScopeFactory scopes, IConfiguration cfg, Ti
         {
             try
             {
-                using var scope = scopes.CreateScope();
-                await Campaigns.SendPendingAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(),
-                    cfg.GetValue("Campaigns:PerMinute", 20), clock.GetUtcNow(), ct);
+                await restaurants.ForEachAsync("Campaign sweep", async () =>
+                {
+                    using var scope = scopes.CreateScope();
+                    await Campaigns.SendPendingAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(),
+                        cfg.GetValue("Campaigns:PerMinute", 20), clock.GetUtcNow(), ct);
+                }, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Campaign sweep failed"); }
         }

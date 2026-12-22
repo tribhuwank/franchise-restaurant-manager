@@ -22,7 +22,7 @@ public class AlertSender(AppDb db, IPushSender push, IWebPushSender web, ISmsSen
         var outlet = await db.Outlets.FindAsync([o.OutletId], ct);
         if (outlet is null) return;
         var job = await db.DeliveryJobs.SingleOrDefaultAsync(j => j.OrderId == o.Id, ct);
-        var link = o.TrackingCode is null ? null : $"{(cfg["Shop:PublicUrl"] ?? "").TrimEnd('/')}/track/{o.TrackingCode}";
+        var link = o.TrackingCode is null ? null : $"{Hosting.CurrentRestaurant.SiteUrl(cfg, "")}/track/{o.TrackingCode}";
         var items = o.Lines.Sum(l => l.Quantity);
         var pickup = job is null;
 
@@ -44,7 +44,7 @@ public class AlertSender(AppDb db, IPushSender push, IWebPushSender web, ISmsSen
         var (title, body) = ev.Kind switch
         {
             AlertKind.Confirmed => ($"Order #{o.Number} confirmed", $"{outlet.Name} is making your food."),
-            AlertKind.Ready when pickup => ($"Order #{o.Number} is ready", $"Collect it at Nepali Grains {outlet.Name}."),
+            AlertKind.Ready when pickup => ($"Order #{o.Number} is ready", $"Collect it at {Brand.Name} {outlet.Name}."),
             AlertKind.OnTheWay => ($"Order #{o.Number} is on the way", job?.RiderName is { } n ? $"{n.Split(' ')[0]} is bringing it now." : "Your rider is bringing it now."),
             AlertKind.Delivered => ($"Order #{o.Number} delivered", "Enjoy your meal! Tap to rate it."),
             AlertKind.Failed => ($"We couldn't deliver order #{o.Number}", "The restaurant will call you."),
@@ -61,7 +61,7 @@ public class AlertSender(AppDb db, IPushSender push, IWebPushSender web, ISmsSen
         if (SmsKinds.Contains(ev.Kind) && outlet.SmsAlerts && !string.IsNullOrEmpty(outlet.SmsGatewayUrl)
             && E164(outlet.CountryCode, o.ContactPhone ?? job?.Phone) is { } to)
         {
-            var text = $"Nepali Grains: {title}. {body}{(link is null ? "" : $" Track: {link}")}";
+            var text = $"{Brand.Name}: {title}. {body}{(link is null ? "" : $" Track: {link}")}";
             Log(outlet.Id, o.Id, "sms", to, text, await sms.SendAsync(outlet.SmsGatewayUrl!, outlet.SmsGatewayUser ?? "", outlet.SmsGatewayPassword ?? "", to, text, ct));
         }
         await db.SaveChangesAsync(ct);

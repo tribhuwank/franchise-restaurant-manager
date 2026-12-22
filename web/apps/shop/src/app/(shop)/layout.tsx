@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ShopLangPicker, ShopLangProvider, Tr } from "@/lib/shop-i18n";
-import { BrandLogo } from "@ng/ui/brand-boot";
+import { ShopLangPicker, ShopLangProvider, Tagline, Tr } from "@/lib/shop-i18n";
+import { BrandLogo, BrandName } from "@ng/ui/brand-boot";
 import "./shop.css";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +10,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         <header className="shop-head">
           <Link href="/order" className="shop-brand">
             <BrandLogo />
-            <span>Nepali Grains<small><Tr>Himalayan grain kitchen</Tr></small></span>
+            <span><BrandName /><Tagline /></span>
           </Link>
           <span className="shop-head-right">
             <ShopLangPicker />

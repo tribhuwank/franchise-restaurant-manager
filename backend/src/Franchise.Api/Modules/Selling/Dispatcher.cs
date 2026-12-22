@@ -118,7 +118,7 @@ public static class Dispatcher
 }
 
 /// <summary>Runs the dispatcher every few seconds at outlets with automatic assignment, so orders the kitchen finishes go out on their own.</summary>
-public sealed class DispatchSweeper(IServiceScopeFactory scopes, IConfiguration cfg, TimeProvider clock, ILogger<DispatchSweeper> log) : BackgroundService
+public sealed class DispatchSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<DispatchSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -129,10 +129,13 @@ public sealed class DispatchSweeper(IServiceScopeFactory scopes, IConfiguration 
         {
             try
             {
-                using var scope = scopes.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-                foreach (var id in await db.Outlets.Where(o => o.AutoAssign).Select(o => o.Id).ToListAsync(stop))
-                    await Dispatcher.AssignAsync(db, id, clock.GetUtcNow(), stop);
+                await restaurants.ForEachAsync("Dispatch round", async () =>
+                {
+                    using var scope = scopes.CreateScope();
+                    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+                    foreach (var id in await db.Outlets.Where(o => o.AutoAssign).Select(o => o.Id).ToListAsync(stop))
+                        await Dispatcher.AssignAsync(db, id, clock.GetUtcNow(), stop);
+                }, stop);
             }
             catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Dispatch round failed"); }
         }

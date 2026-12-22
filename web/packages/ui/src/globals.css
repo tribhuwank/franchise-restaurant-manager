@@ -155,6 +155,7 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--soft); } tr.pi
 .pill.bad { background: light-dark(#fee2e2, #3b1111); color: var(--bad); }
 .lead .sum { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 /* ---- Ready to Cook pack labels ---- */
+.pl-logo { width: 34px; height: 34px; object-fit: contain; }
 .label-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .pack-label { background: #fff; color: #111; border: 1px dashed #9ca3af; border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.35; break-inside: avoid; }
 .pack-label h3 { margin: 6px 0 4px; font-size: 15px; }

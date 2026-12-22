@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Franchise.Api.Data;
 using Franchise.Api.Modules;
@@ -81,23 +82,24 @@ public static class SettingKeys
 /// Values are cached and reloaded after each save. One instance per running app. When modules run as separate services the save may
 /// happen in another one, so the cache is also read again after <see cref="SplitMaxAge"/>.
 /// </summary>
-public sealed class Settings(IServiceScopeFactory scopes, IConfiguration cfg, ModuleHosting hosting)
+public sealed class Settings(IServiceScopeFactory scopes, IConfiguration cfg, ModuleHosting hosting, Hosting.Restaurants restaurants)
 {
     static readonly TimeSpan SplitMaxAge = TimeSpan.FromSeconds(10);
     sealed record Cache(IReadOnlyDictionary<(string Key, string Scope), string> Values, long ReadAt);
-    volatile Cache? saved;
+    readonly ConcurrentDictionary<string, Cache> saved = new(); // by restaurant
 
     IReadOnlyDictionary<(string, string), string> Saved()
     {
-        if (saved is { } s && (!hosting.Split || Environment.TickCount64 - s.ReadAt < SplitMaxAge.TotalMilliseconds)) return s.Values;
+        var restaurant = restaurants.Current.Slug;
+        if (saved.TryGetValue(restaurant, out var s) && (!hosting.Split || Environment.TickCount64 - s.ReadAt < SplitMaxAge.TotalMilliseconds)) return s.Values;
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         var values = db.Settings.AsNoTracking().ToList().ToDictionary(x => (x.Key, x.Scope), x => x.Value);
-        saved = new Cache(values, Environment.TickCount64);
+        saved[restaurant] = new Cache(values, Environment.TickCount64);
         return values;
     }
 
-    public void Reload() => saved = null;
+    public void Reload() => saved.TryRemove(restaurants.Current.Slug, out _);
 
     /// <summary>A saved row that isn't on the Settings page (for example the brand theme), or null.</summary>
     public string? Raw(string key) => Saved().TryGetValue((key, ""), out var v) ? v : null;

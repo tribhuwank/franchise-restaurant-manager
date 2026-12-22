@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n';
 import { listen, localLinkAvailable, wifiAddress } from '@/lib/kitchen-net';
 import { addAction, cards, keepTickets, nextStep, PORT, readTicket, type Card, type KitchenAction, type LocalTicket } from '@/lib/kitchen-tickets';
 import { useOutlet } from '@/lib/outlet';
+import { withRestaurant } from '@/lib/restaurant';
 import { store } from '@/lib/store';
 import { useColors } from '@/lib/theme';
 
@@ -90,7 +91,7 @@ export default function Kitchen() {
   useEffect(() => {
     if (!id) return;
     load().then(flush);
-    const hub = new HubConnectionBuilder().withUrl(`${API_URL}/hubs/kitchen`, { accessTokenFactory: () => getToken() ?? '' }).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
+    const hub = new HubConnectionBuilder().withUrl(withRestaurant(`${API_URL}/hubs/kitchen`), { accessTokenFactory: () => getToken() ?? '' }).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
     hub.on('orderChanged', (o: Order) => putOrders([o, ...refs.current.orders.filter(x => x.id !== o.id)]));
     hub.onreconnected(() => { setLive(true); hub.invoke('JoinOutlet', id); flush().then(load); });
     hub.onreconnecting(() => setLive(false));

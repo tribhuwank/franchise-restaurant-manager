@@ -41,6 +41,26 @@ public sealed class PaymentOptions
     /// <summary>How often the server checks open wallet payments itself. 0 turns it off.</summary>
     public int WatchSeconds { get; set; } = 15;
 
+    /// <summary>
+    /// A restaurant's payment settings. The first business uses "Payments"; another one uses only "Restaurants:Payments:&lt;code&gt;", so a restaurant
+    /// without keys has online payment switched off and its customers can never pay into someone else's account. Provider addresses are shared.
+    /// </summary>
+    public static PaymentOptions For(Hosting.Restaurant r, IConfiguration config)
+    {
+        var main = config.GetSection("Payments").Get<PaymentOptions>() ?? new PaymentOptions();
+        if (r.IsMain) return main;
+        var own = new PaymentOptions
+        {
+            Esewa = new() { FormUrl = main.Esewa.FormUrl, StatusUrl = main.Esewa.StatusUrl },
+            Khalti = new() { BaseUrl = main.Khalti.BaseUrl },
+            Fonepay = new() { RequestUrl = main.Fonepay.RequestUrl },
+            Razorpay = new() { QrMinutes = main.Razorpay.QrMinutes },
+        };
+        config.GetSection($"Restaurants:Payments:{r.Slug}").Bind(own);
+        own.PublicBaseUrl = r.Site;
+        return own;
+    }
+
     public string Link(string path) => PublicBaseUrl.TrimEnd('/') + path;
 }
 

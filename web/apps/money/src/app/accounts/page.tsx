@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useCallback, useEffect, useState } from "react";
 import { call, download, money, pct, SignedOut } from "@ng/ui/api";
 
@@ -111,7 +112,7 @@ export default function AccountsPage() {
   return (
     <>
       <h1>Accounts</h1>
-      <p className="sub">Nepali Grains&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
+      <p className="sub"><BrandName />&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
         Rent, bills, paying suppliers and money reaching the bank go in as manual journals.</p>
       <div className="filters">
         <label>Book

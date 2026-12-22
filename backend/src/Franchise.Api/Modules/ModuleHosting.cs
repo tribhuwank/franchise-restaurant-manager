@@ -105,6 +105,9 @@ public sealed class ModuleForwarder(ModuleHosting hosting, IHttpForwarder forwar
             req.Headers.Remove("X-Forwarded-Proto");
             if (http.Connection.RemoteIpAddress is { } ip) req.Headers.TryAddWithoutValidation("X-Forwarded-For", ip.ToString());
             req.Headers.TryAddWithoutValidation("X-Forwarded-Proto", http.Request.Scheme);
+            // The gateway already worked out the restaurant from the address, which the next service doesn't see.
+            req.Headers.Remove(Hosting.RestaurantMiddleware.Header);
+            if (Hosting.CurrentRestaurant.Value is { } r) req.Headers.TryAddWithoutValidation(Hosting.RestaurantMiddleware.Header, r.Slug);
             req.Headers.TryAddWithoutValidation(HopHeader, "1");
         }
     }

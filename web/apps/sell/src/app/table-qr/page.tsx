@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
@@ -60,7 +61,7 @@ export default function TableQrPage() {
         <div className="qr-grid">
           {d.tables.filter(t => t.active).map(t => (
             <figure key={t.tableId} className="qr-card">
-              <div className="qr-brand">Nepali Grains · {outlet?.name}</div>
+              <div className="qr-brand"><BrandName /> · {outlet?.name}</div>
               <div className="qr-img" dangerouslySetInnerHTML={{ __html: t.svg ?? "" }} role="img" aria-label={`QR code for ${t.table}`} />
               <figcaption><b>{t.table}</b>{t.area && <span className="muted"> · {t.area}</span>}<br />Scan to order and pay</figcaption>
               <div className="no-print qr-actions">
