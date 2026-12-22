@@ -66,7 +66,7 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
   if (user === undefined) return null;
   if (!user && mode === "reset") {
     return (
-      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => { same(); adopt(await post("/api/auth/reset", { username, code, newPassword: next })); })}>
+      <form className="login" onSubmit={e => run(e, async () => { same(); adopt(await post("/api/auth/reset", { username, code, newPassword: next })); })}>
         <h1>Reset password</h1>
         <p className="sub">{audience === "outlet" ? "Ask head office for a reset code." : "Ask the owner or another head office user for a reset code."} It works once, for 30 minutes.</p>
         <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
@@ -80,7 +80,7 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
   }
   if (!user) {
     return (
-      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => adopt(await post("/api/auth/login", { username, password })))}>
+      <form className="login" onSubmit={e => run(e, async () => adopt(await post("/api/auth/login", { username, password })))}>
         {audience === "outlet" ? <>
           <h1>Outlet sign in</h1>
           <p className="sub">For outlet managers: take orders, run the kitchen, staff, customers and money for your outlet.</p>
@@ -95,7 +95,7 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
   }
   if (user.mustChangePassword || mode === "change") {
     return (
-      <form className={`login${audience === "outlet" ? " outlet-login" : ""}`} onSubmit={e => run(e, async () => {
+      <form className="login" onSubmit={e => run(e, async () => {
         same();
         adopt(await post("/api/auth/password", { currentPassword: password, newPassword: next }));
         setNote("Password changed. Other devices signed in as you have been signed out.");

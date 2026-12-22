@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import * as Location from 'expo-location';
 import { Btn } from '@/components/screen';
 import { api, money, type MyClock, type Payslip } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const monthName = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -35,7 +36,7 @@ export function ClockCard() {
 
   if (!me) return null;
   if (!me.linked) return (
-    <View style={[s.card, { borderColor: c.line, backgroundColor: c.soft }]}>
+    <View style={[s.card, { borderColor: c.line, backgroundColor: c.card }]}>
       <Text style={{ color: c.mute }}>{t('Ask your manager to link your sign-in so you can clock in on this phone.')}</Text>
     </View>
   );
@@ -110,5 +111,5 @@ function Slip({ p }: { p: Payslip }) {
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 8 },
 });

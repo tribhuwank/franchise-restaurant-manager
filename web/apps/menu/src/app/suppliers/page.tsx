@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Ingredient = { id: number; name: string; unit: string };
 type Supplier = {
@@ -52,8 +53,8 @@ export default function SuppliersPage() {
 
   return (
     <>
-      <h1>Suppliers</h1>
-      <p className="sub">Each supplier serves one country and prices in its currency. Managers choose a supplier when they order stock to par, and thrown-away stock is costed at the lowest active price.</p>
+      <PageHead title="Suppliers" sub="Who you buy from, and at what price."
+        help={<>Each supplier serves one country and prices in its currency. Managers choose a supplier when they order stock to par, and thrown-away stock is costed at the lowest active price.</>} />
       {msg && <p>{msg}</p>}
       <div className="scroll">
         <table>

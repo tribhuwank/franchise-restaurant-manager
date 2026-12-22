@@ -66,12 +66,8 @@ export function Tagline() {
 export function ShopLangPicker() {
   const { lang, setLang } = useShopT();
   return (
-    <span className="shop-langs" role="radiogroup" aria-label="Language / भाषा">
-      {SHOP_LANGS.map(l => (
-        <button key={l.code} type="button" role="radio" aria-checked={lang === l.code} className={lang === l.code ? "on" : ""} onClick={() => setLang(l.code)}>
-          {l.label}
-        </button>
-      ))}
-    </span>
+    <select className="shop-lang" value={lang} onChange={e => setLang(e.target.value as ShopLang)} aria-label="Language">
+      {SHOP_LANGS.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+    </select>
   );
 }

@@ -70,16 +70,16 @@ function forDark(hex: string): string {
   return c;
 }
 
-/** Darkens a colour until it reads as text on white, for links and pill text. */
-function forLight(hex: string): string {
+/** Darkens a colour until it reads as text on white (or another light background), for links and pill text. */
+function forLight(hex: string, on = LIGHT_BG): string {
   let c = hex;
-  for (let i = 1; i <= 12 && contrast(c, LIGHT_BG) < 4.5; i++) c = mix(hex, "#000000", i * 0.05);
+  for (let i = 1; i <= 12 && contrast(c, on) < 4.5; i++) c = mix(hex, "#000000", i * 0.05);
   return c;
 }
 
 /** Contrast checks shown on the Theme page. Buttons carry white text on the main colour. */
 export function checks(t: Pick<BrandTheme, "primary" | "accent">) {
-  const deep = forLight(mix(t.primary, "#000000", 0.2));
+  const deep = forLight(mix(t.primary, "#000000", 0.2), mix(t.primary, "#ffffff", 0.9));
   return [
     { what: "White text on buttons", ratio: contrast("#ffffff", t.primary), need: 3 },
     { what: "Main colour on white (icons, outlines)", ratio: contrast(t.primary, LIGHT_BG), need: 3 },
@@ -91,7 +91,7 @@ export function checks(t: Pick<BrandTheme, "primary" | "accent">) {
 /** Every CSS variable the theme sets. The names are the ones globals.css has always used. */
 export function cssVars(t: Pick<BrandTheme, "primary" | "accent" | "mode">): Record<string, string> {
   const p = t.primary, a = t.accent;
-  const deep = forLight(mix(p, "#000000", 0.2)), darkP = forDark(p), darkA = forDark(a);
+  const deep = forLight(mix(p, "#000000", 0.2), mix(p, "#ffffff", 0.9)), darkP = forDark(p), darkA = forDark(a);
   const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
   return {
     "color-scheme": t.mode === "system" ? "light dark" : t.mode,

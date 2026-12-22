@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import { Btn } from '@/components/screen';
+import { Btn, Sheet } from '@/components/screen';
 import { api, type OutletTemps, type TempUnit } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -56,26 +57,20 @@ function LogSheet({ unit, outletId, onClose }: { unit: TempUnit; outletId: numbe
     catch (e) { Alert.alert(t('Not saved'), err(e)); setBusy(false); }
   }
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{unit.name}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
+    <Sheet title={unit.name} onClose={onClose}>
         <TextInput value={value} onChangeText={x => setValue(x.replace(/[^0-9.-]/g, ''))} keyboardType="numbers-and-punctuation" autoFocus
           placeholder={t('Probe reading in °C')} placeholderTextColor={c.mute} accessibilityLabel={t('Probe reading in °C')} style={input} />
         {out && <Text style={{ color: c.bad }}>{t('Out of range. Say what you did: moved food, threw it away, called for repair.')}</Text>}
         {out && <TextInput value={note} onChangeText={setNote} placeholder={t('What did you do about it?')} placeholderTextColor={c.mute}
           accessibilityLabel={t('What did you do about it?')} style={input} />}
         <Btn primary label={busy ? '…' : t('Save')} onPress={save} disabled={busy || value === '' || Number.isNaN(n) || (out && !note.trim())} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 12 },
-  h: { fontSize: 18, fontWeight: '800' },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8, marginBottom: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 44 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
 });

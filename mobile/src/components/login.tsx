@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn } from '@/components/screen';
 import { PasswordForm } from '@/components/password-form';
@@ -8,9 +9,7 @@ import { LangSwitch, useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useOutbox } from '@/lib/outbox';
 import { cleanCode, setRestaurant, useRestaurant } from '@/lib/restaurant';
-import { fonts, MAIN_NAME, shadow, useBrand, useBrandName, useColors } from '@/lib/theme';
-
-// Brand cream sampled from the Nepali Grains logo, so the logo sits on its own background.
+import { fonts, MAIN_NAME, radius, useBrand, useBrandName, useColors } from '@/lib/theme';
 
 export function Login() {
   const c = useColors();
@@ -48,8 +47,8 @@ export function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
           <Mark />
-          <View style={{ alignSelf: 'center' }}><LangSwitch light /></View>
-          <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
+          <View style={{ alignSelf: 'center' }}><LangSwitch /></View>
+          <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>
             {mode === 'signin' ? (
               <>
                 <Text style={[s.h, { color: c.ink }]}>{t('Sign in')}</Text>
@@ -128,7 +127,7 @@ export function MustChangePassword() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-          <View style={[s.card, shadow, { backgroundColor: c.card, borderColor: c.line }]}>
+          <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>
             <Text style={[s.h, { color: c.ink }]}>{t('Choose your own password')}</Text>
             <PasswordForm intro={t('Hi {name}. Your password was set by someone else, so pick a new one only you know.', { name: user?.displayName ?? '' })} />
             <Btn label={t('Sign out')} onPress={signOut} />
@@ -141,8 +140,8 @@ export function MustChangePassword() {
 
 const s = StyleSheet.create({
   wrap: { flexGrow: 1, justifyContent: 'center', padding: 20, gap: 20 },
-  logo: { width: 220, height: 243, alignSelf: 'center' },
-  card: { borderRadius: 20, borderWidth: 1, padding: 20, gap: 12, maxWidth: 420, width: '100%', alignSelf: 'center' },
-  h: { fontSize: 24, fontFamily: fonts.bold },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, fontFamily: fonts.regular, paddingHorizontal: 12, fontSize: 16 },
+  logo: { width: 150, height: 166, borderRadius: radius.card, alignSelf: 'center' },
+  card: { borderRadius: radius.card, borderWidth: 1, padding: 20, gap: 12, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  h: { fontSize: 22, fontFamily: fonts.bold },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, fontFamily: fonts.regular, paddingHorizontal: 12, fontSize: 16 },
 });

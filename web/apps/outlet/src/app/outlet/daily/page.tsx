@@ -41,9 +41,9 @@ export default function DailyPage() {
   return (
     <>
       <PageHead title="Daily routine" sub="Work through the checklists as the day goes. Head office sees what's done.">
-        <span className="o-pill info" style={{ fontSize: 14, padding: "8px 14px" }}>{done} of {d.daily.length} done today</span>
+        <span className="o-pill info">{done} of {d.daily.length} done today</span>
       </PageHead>
-      <div className="o-progress" style={{ marginBottom: 16 }}><em style={{ width: `${d.daily.length ? Math.round(100 * done / d.daily.length) : 0}%` }} /></div>
+      <div className="o-progress"><em style={{ width: `${d.daily.length ? Math.round(100 * done / d.daily.length) : 0}%` }} /></div>
       <div className="o-grid split">
         <div className="o-grid">
           <section className="o-card">

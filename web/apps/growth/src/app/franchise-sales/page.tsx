@@ -3,6 +3,7 @@ import { BrandName } from "@ng/ui/brand-boot";
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Row = { id: number; name: string; phone: string; countryCode: string; city: string; companyName: string | null; source: string; stage: string; owner: string | null;
   nextStep: string | null; nextStepDue: string | null; followUpDue: boolean; daysInStage: number; franchiseFee: number | null; currency: string; feePaid: boolean;
@@ -88,8 +89,8 @@ export default function FranchiseSalesPage() {
 
   return (
     <>
-      <h1>Franchise sales</h1>
-      <p className="sub">People who want to open a <BrandName />: website enquiries arrive here as new leads. Move each one along, record the franchise fee (booked to 4510 with tax in head office&apos;s books), and when fit-out is done, &ldquo;Open the outlet&rdquo; sets it up with its franchise terms, tables, delivery areas, stock list and onboarding checklist.</p>
+      <PageHead title="Franchise sales" sub={<>People who want to open a <BrandName />, from enquiry to opening.</>}
+        help={<>People who want to open a <BrandName />: website enquiries arrive here as new leads. Move each one along, record the franchise fee (booked to 4510 with tax in head office&apos;s books), and when fit-out is done, &ldquo;Open the outlet&rdquo; sets it up with its franchise terms, tables, delivery areas, stock list and onboarding checklist.</>} />
       {page && <div className="kpis">
         <div><b>{page.open}</b><span>Open leads</span></div>
         <div><b>{page.newThisMonth}</b><span>New this month</span></div>
@@ -122,7 +123,7 @@ export default function FranchiseSalesPage() {
         <label>Came from<select value={adding.source} onChange={e => setAdding({ ...adding, source: e.target.value })}>
           {["Phone", "WalkIn", "Referral", "Event", "Other"].map(s => <option key={s} value={s}>{s === "WalkIn" ? "Walk-in" : s}</option>)}</select></label>
         <label>Can invest<input value={adding.investment} onChange={e => setAdding({ ...adding, investment: e.target.value })} placeholder="e.g. 60 lakh" /></label>
-        <button>Add</button>
+        <button className="pri">Add</button>
       </form>}
       {msg && <p role="status">{msg}</p>}
 
@@ -157,7 +158,7 @@ export default function FranchiseSalesPage() {
             <button onClick={() => act(`/api/franchise-leads/${lead.id}/stage`, { stage: next }, `Moved to ${LABEL[next]}.`)} disabled={lead.missing.length > 0}>Move to {LABEL[next]} →</button>
             {lead.missing.length > 0 && <span className="sub" style={{ margin: 0 }}>First fill in: {lead.missing.join(", ")}</span>}
           </div>}
-          {lead.stage !== "Opened" && <div className="filters" style={{ marginBottom: 8 }}>
+          {lead.stage !== "Opened" && <div className="filters">
             <label>Or set stage<select value={lead.stage} onChange={e => {
               const s = e.target.value;
               if (s === "Lost") { const why = window.prompt("Why was this lead lost?"); if (why) act(`/api/franchise-leads/${lead.id}/stage`, { stage: s, note: why }, "Marked lost."); }
@@ -168,7 +169,7 @@ export default function FranchiseSalesPage() {
           {lead.stage === "FitOut" && <form className="card-lite" onSubmit={e => { e.preventDefault(); act(`/api/franchise-leads/${lead.id}/open`, { name: open.name, region: open.region || null,
             address: open.address || null, phone: open.phone || null, latitude: num(open.latitude), longitude: num(open.longitude), dailyTarget: Number(open.dailyTarget) || 0 }, "Outlet set up."); }}>
             <h3 style={{ marginTop: 0 }}>Open the outlet</h3>
-            <div className="filters" style={{ marginBottom: 8 }}>
+            <div className="filters">
               <label>Outlet name<input required value={open.name} onChange={e => setOpen({ ...open, name: e.target.value })} /></label>
               <label>{lead.countryCode === "NP" ? "Province" : "State"}<input value={open.region} onChange={e => setOpen({ ...open, region: e.target.value })} /></label>
               <label>Address<input value={open.address} onChange={e => setOpen({ ...open, address: e.target.value })} /></label>
@@ -178,12 +179,12 @@ export default function FranchiseSalesPage() {
               <label>Daily sales target ({lead.currency})<input inputMode="numeric" value={open.dailyTarget} onChange={e => setOpen({ ...open, dailyTarget: e.target.value })} /></label>
             </div>
             <p className="sub" style={{ marginBottom: 8 }}>Website orders, bookings and automatic reordering start switched off; the manager turns them on when ready.</p>
-            <button>Open the outlet</button>
+            <button className="pri">Open the outlet</button>
           </form>}
 
           <form onSubmit={save}>
             <h3>Details</h3>
-            <div className="filters" style={{ marginBottom: 8 }}>
+            <div className="filters">
               <label>Name<input value={form.name} onChange={set("name")} /></label>
               <label>Mobile<input value={form.phone} onChange={set("phone")} /></label>
               <label>Email<input value={form.email} onChange={set("email")} /></label>
@@ -197,7 +198,7 @@ export default function FranchiseSalesPage() {
               <label>By<input type="date" value={form.nextStepDue} onChange={set("nextStepDue")} /></label>
             </div>
             <h3>Agreement</h3>
-            <div className="filters" style={{ marginBottom: 8 }}>
+            <div className="filters">
               <label>Company signing<input value={form.companyName} onChange={set("companyName")} /></label>
               <label>Franchise fee ({lead.currency}, before tax)<input inputMode="numeric" value={form.franchiseFee} onChange={set("franchiseFee")} disabled={!!lead.feePaidAt} /></label>
               <label>Royalty %<input inputMode="decimal" value={form.royaltyRate} onChange={set("royaltyRate")} placeholder={pct(lead.defaults.royaltyRate)} style={{ width: 90 }} /></label>
@@ -207,23 +208,23 @@ export default function FranchiseSalesPage() {
               <label>Target opening<input type="date" value={form.targetOpenDate} onChange={set("targetOpenDate")} /></label>
             </div>
             <p className="sub" style={{ marginBottom: 8 }}>Empty terms use the starting values from <Link href="/settings">Settings</Link> (New franchisee terms).</p>
-            <button>Save</button>
+            <button className="pri">Save</button>
           </form>
 
-          {lead.franchiseFee !== null && <div className="card-lite" style={{ marginTop: 14 }}>
+          {lead.franchiseFee !== null && <div className="card-lite">
             <b>Franchise fee: {money(lead.franchiseFee + (lead.feeTax ?? 0), lead.currency)}</b> <span className="sub">({money(lead.franchiseFee, lead.currency)} + {Math.round(lead.defaults.feeTaxRate * 100)}% {lead.countryCode === "NP" ? "VAT" : "GST"})</span>
             {lead.feePaidAt ? <p style={{ margin: "6px 0 0" }}>✓ Paid {day(lead.feePaidAt)}{lead.feeReference ? `, ref ${lead.feeReference}` : ""}</p>
               : lead.stage !== "Lost" && <form className="filters" style={{ margin: "8px 0 0" }} onSubmit={e => { e.preventDefault(); act(`/api/franchise-leads/${lead.id}/fee-paid`, { reference: fee.reference || null, paidOn: fee.paidOn || null }, "Fee recorded."); }}>
                 <label>Bank reference<input value={fee.reference} onChange={e => setFee({ ...fee, reference: e.target.value })} /></label>
                 <label>Paid on<input type="date" value={fee.paidOn} onChange={e => setFee({ ...fee, paidOn: e.target.value })} /></label>
-                <button>Record payment</button>
+                <button className="pri">Record payment</button>
               </form>}
           </div>}
 
           <h3>History</h3>
           <form className="filters" onSubmit={e => { e.preventDefault(); act(`/api/franchise-leads/${lead.id}/notes`, { text: note }, "Note added.").then(ok => ok && setNote("")); }}>
             <label style={{ flex: 1 }}>Add a note<input value={note} onChange={e => setNote(e.target.value)} placeholder="Called, sent the brochure…" /></label>
-            <button disabled={!note.trim()}>Add</button>
+            <button className="pri" disabled={!note.trim()}>Add</button>
           </form>
           <ol className="timeline">
             {[...lead.events].reverse().map((ev, i) => <li key={i} className={ev.kind}><span className="sub">{when(ev.at)}{ev.by ? ` · ${ev.by}` : ""}</span><div>{ev.text}</div></li>)}

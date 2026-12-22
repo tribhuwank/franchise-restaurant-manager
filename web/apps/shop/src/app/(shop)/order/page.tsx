@@ -5,8 +5,17 @@ import { shop, type ShopOutletSummary } from "@/lib/shop";
 import { MAIN_NAME } from "@ng/ui/brand";
 import { useBrandName } from "@ng/ui/brand-boot";
 import { useShopT } from "@/lib/shop-i18n";
+import { Icon } from "@ng/ui/icon";
 
 const COUNTRY: Record<string, string> = { NP: "Nepal", IN: "India" };
+
+const LINKS = [
+  { href: "/book", label: "Book a table instead", icon: "CalendarDays" },
+  { href: "/gifts", label: "Buy a gift card", icon: "Gift" },
+  { href: "/catering", label: "Catering", icon: "Soup" },
+  { href: "/own-a-franchise", label: "Own a franchise", icon: "Handshake" },
+  { href: "/help", label: "Something not right?", icon: "LifeBuoy" },
+];
 
 /** Choose the restaurant to order from. */
 export default function ChooseOutlet() {
@@ -20,7 +29,9 @@ export default function ChooseOutlet() {
     <>
       <h1>{t("Order for delivery or pickup")}</h1>
       <p className="muted">{own ? t("Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.") : t("Cooked fresh. Pick your nearest restaurant.")}</p>
-      <p><Link href="/book" className="chip">{t("📅 Book a table instead")}</Link> <Link href="/gifts" className="chip">{t("🎁 Buy a gift card")}</Link> <Link href="/catering" className="chip">{t("🍱 Catering")}</Link> <Link href="/franchise" className="chip">{t("🤝 Own a franchise")}</Link> <Link href="/help" className="chip">{t("🙋 Something not right?")}</Link></p>
+      <nav className="shop-links" aria-label={t("More from Nepali Grains")}>
+        {LINKS.map(l => <Link key={l.href} href={l.href}><Icon name={l.icon} size={20} />{t(l.label)}</Link>)}
+      </nav>
       {error && <p className="err">{error}</p>}
       {!outlets && !error && <p className="muted">{t("Loading…")}</p>}
       {outlets && Object.keys(COUNTRY).filter(c => outlets.some(o => o.countryCode === c)).map(c => (

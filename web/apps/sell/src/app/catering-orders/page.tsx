@@ -2,6 +2,7 @@
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Line = { menuItemId: number; name: string; quantity: number; unitPrice: number; amount: number };
 type Order = { id: number; code: string; outletId: number; outlet: string; currency: string; customerName: string; phone: string; email: string | null; company: string | null;
@@ -56,8 +57,8 @@ export default function CateringOrdersPage() {
 
   return (
     <>
-      <h1>Catering</h1>
-      <p className="sub">Bulk and event orders from the website (/catering) or taken by phone. Price each request (bulk discount, delivery fee) and the customer accepts on their link; the deposit confirms it and puts it on the kitchen&apos;s prep list. Payments sit in 2600 until delivery, then become sales. Deposit, minimum guests and days&apos; notice are set on <Link href="/settings">Settings</Link>.</p>
+      <PageHead title="Catering" sub="Bulk and event orders, from request to delivery."
+        help={<>Bulk and event orders from the website (/catering) or taken by phone. Price each request (bulk discount, delivery fee) and the customer accepts on their link; the deposit confirms it and puts it on the kitchen&apos;s prep list. Payments sit in 2600 until delivery, then become sales. Deposit, minimum guests and days&apos; notice are set on <Link href="/settings">Settings</Link>.</>} />
       {ov && <div className="kpis">
         <div><b className={ov.toQuote ? "err" : ""}>{ov.toQuote}</b><span>Waiting for a price</span></div>
         <div><b>{ov.upcoming}</b><span>Confirmed and coming up</span></div>
@@ -115,7 +116,7 @@ export default function CateringOrdersPage() {
             {o.status === "Accepted" && <span className="sub"> Changing the price asks the customer to accept again.</span>}
           </> : <table><tbody>{o.lines.map(l => <tr key={l.menuItemId}><td>{l.quantity} × {l.name}</td><td className="num">{money(l.amount, o.currency)}</td></tr>)}</tbody></table>}
 
-          <div className="card-lite" style={{ marginTop: 12 }}>
+          <div className="card-lite">
             <div className="sum"><span>Before {o.taxName}{o.discountPercent ? ` (after ${o.discountPercent}% off)` : ""}</span><b>{money(o.subtotal, o.currency)}</b></div>
             <div className="sum"><span>{o.taxName}</span><b>{money(o.tax, o.currency)}</b></div>
             <div className="sum"><span>Total</span><b>{money(o.total, o.currency)}</b></div>
@@ -124,7 +125,7 @@ export default function CateringOrdersPage() {
             {o.payments.map((p, i) => <div key={i} className="sub" style={{ margin: 0, fontSize: 13 }}>{new Date(p.at).toLocaleDateString("en-IN")} · {p.method} {money(p.amount, o.currency)}{p.reference ? ` · ${p.reference}` : ""}</div>)}
           </div>
 
-          {["Quoted", "Accepted", "Confirmed", "Delivered"].includes(o.status) && o.balance > 0 && <div className="filters" style={{ marginTop: 12 }}>
+          {["Quoted", "Accepted", "Confirmed", "Delivered"].includes(o.status) && o.balance > 0 && <div className="filters">
             <label>Payment received<input inputMode="decimal" value={pay.amount} placeholder={String(o.paid < o.depositDue ? o.depositDue - o.paid : o.balance)} onChange={e => setPay({ ...pay, amount: e.target.value })} /></label>
             <label>How<select value={pay.method} onChange={e => setPay({ ...pay, method: e.target.value })}>{methods.map(m => <option key={m}>{m}</option>)}</select></label>
             <label>Reference<input value={pay.reference} onChange={e => setPay({ ...pay, reference: e.target.value })} /></label>

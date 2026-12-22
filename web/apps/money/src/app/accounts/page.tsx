@@ -2,6 +2,7 @@
 import { BrandName } from "@ng/ui/brand-boot";
 import { useCallback, useEffect, useState } from "react";
 import { call, download, money, pct, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Book = { book: string; name: string; currency: string; fiscalYearStart: string; today: string; taxName: string };
 type Line = { code: string; name: string; amount: number };
@@ -111,9 +112,9 @@ export default function AccountsPage() {
 
   return (
     <>
-      <h1>Accounts</h1>
-      <p className="sub"><BrandName />&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
-        Rent, bills, paying suppliers and money reaching the bank go in as manual journals.</p>
+      <PageHead title="Accounts" sub="The franchise's books: profit, balances, tax and journals."
+        help={<><BrandName />&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
+        Rent, bills, paying suppliers and money reaching the bank go in as manual journals.</>} />
       <div className="filters">
         <label>Book
           <select value={book} onChange={e => pickBook(e.target.value)}>
@@ -125,8 +126,8 @@ export default function AccountsPage() {
         <button onClick={() => info && download(`/api/accounting/${book}/export.csv?from=${from}&to=${to}`, `journals-${info.name}.csv`).catch(fail)}>ERPNext CSV</button>
         <button onClick={() => info && download(`/api/accounting/${book}/export-tally.xml?from=${from}&to=${to}`, `tally-${info.name}.xml`).catch(fail)}>Tally XML</button>
       </div>
-      {info && <p className="sub" style={{ marginTop: -8 }}>Financial year from {info.fiscalYearStart}. Tax: {book === "hq" ? "GST" : info.taxName}.</p>}
-      <div className="seg" style={{ flexWrap: "wrap", marginBottom: 20 }}>
+      {info && <p className="sub">Financial year from {info.fiscalYearStart}. Tax: {book === "hq" ? "GST" : info.taxName}.</p>}
+      <div className="seg" role="group" aria-label="Report">
         {VIEWS.map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v}</button>)}
       </div>
       {msg && <p className="err">{msg}</p>}
@@ -238,7 +239,7 @@ export default function AccountsPage() {
 
       {view === "Journals" && (
         <>
-          <section className="card-lite" style={{ marginBottom: 20 }}>
+          <section className="card-lite">
             <h2 style={{ marginTop: 0 }}>New journal</h2>
             <div className="filters">
               <label>Date<input type="date" value={jDate} onChange={e => setJDate(e.target.value)} /></label>

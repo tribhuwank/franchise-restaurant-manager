@@ -35,13 +35,13 @@ export default function MenuPage() {
   return (
     <>
       <PageHead title="Menu & recipes" sub={`${menu.data.length} dishes${off ? `, ${off} switched off` : ""}. Switch a dish off when something runs out; head office sets prices and recipes.`} />
-      <div className="o-grid split" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)" }}>
+      <div className="o-grid split even">
         <section className="o-card">
           <div className="o-till-bar" style={{ marginBottom: 10 }}>
             <label className="o-search"><Icon name="Search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search dishes" aria-label="Search dishes" /></label>
           </div>
-          <div className="o-choice" style={{ marginBottom: 12 }}>
-            {cats.map(c => <button key={c} type="button" className="o-btn small" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+          <div className="o-chips" style={{ marginBottom: 12 }}>
+            {cats.map(c => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
           </div>
           {list.length === 0 ? <Empty icon="Search" title="No dishes match" /> : (
             <div className="o-list">

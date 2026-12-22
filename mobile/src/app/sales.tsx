@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Btn, Screen } from '@/components/screen';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
+import { Btn, Screen, Tabs } from '@/components/screen';
 import { api, money, type AccountsPnl, type OutletInsight, type SalesSummary } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
-import { useColors } from '@/lib/theme';
+import { fonts, useColors } from '@/lib/theme';
 
 const isoDaysAgo = (n: number) => {
   const d = new Date();
@@ -45,8 +46,8 @@ export default function SalesScreen() {
 
   return (
     <Screen title={t('Sales')} scroll={false}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 12 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-        <View style={s.row}>{RANGES.map(([l, n]) => <Btn key={l} small primary={range === n} label={t(l)} onPress={() => setRange(n)} />)}</View>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        <Tabs value={range} onChange={setRange} options={RANGES.map(([l, n]) => [n, t(l)])} />
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
         {r && mine && (
           <>
@@ -65,7 +66,7 @@ export default function SalesScreen() {
               return (
                 <View key={d.start} style={s.dayRow} accessible accessibilityLabel={`${d.label}: ${money(net, cur)}, ${t('{n} orders', { n: d.orders })}`}>
                   <Text style={{ color: c.ink, width: 86 }}>{d.label}</Text>
-                  <View style={[s.track, { backgroundColor: c.soft }]}>
+                  <View style={[s.track, { backgroundColor: c.line }]}>
                     <View style={{ width: `${(net / max) * 100}%`, height: '100%', backgroundColor: c.red, borderRadius: 4 }} />
                   </View>
                   <Text style={{ color: c.ink, width: 92, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{money(net, cur)}</Text>
@@ -125,8 +126,7 @@ export default function SalesScreen() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8 },
-  h: { fontSize: 18, fontWeight: '700', marginTop: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginTop: 12 },
   dayRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   track: { flex: 1, height: 16, borderRadius: 4, overflow: 'hidden' },
   line: { flexDirection: 'row', paddingVertical: 8, borderBottomWidth: 1 },

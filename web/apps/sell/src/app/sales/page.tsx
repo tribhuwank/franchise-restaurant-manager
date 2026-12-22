@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Columns } from "@ng/ui/columns";
 import { call, download, money, pct, SignedOut, type SalesReport } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
@@ -39,6 +40,8 @@ export default function SalesPage() {
 
   return (
     <>
+      <PageHead title="Sales" sub="Net sales across outlets, in Indian rupees."
+        help="Each outlet is on its local calendar; Nepal is at 1.6 NPR to 1 INR. Cancelled and unpaid orders are left out, and refunds come off on the day they were made. Hours are each outlet's local time." />
       <div className="filters">
         <div className="seg" role="group" aria-label="Date range">
           {PRESETS.map(([label, n]) => (
@@ -64,13 +67,12 @@ export default function SalesPage() {
       {error && <p className="err">{error}</p>}
       {!r ? <p className="sub">Loading…</p> : (
         <>
-          <h1>{money(r.totals.netInr)} net sales</h1>
+          <h2>{money(r.totals.netInr)} net sales</h2>
           <p className="sub">
-            <Change value={r.netChange} label={prevLabel} />. {r.from} to {r.to}, each outlet on its local calendar. In Indian rupees; Nepal at 1.6 NPR to 1 INR.
-            Cancelled and unpaid orders are left out, and refunds come off on the day they were made. Hours are each outlet&apos;s local time.
+            <Change value={r.netChange} label={prevLabel} />. {r.from} to {r.to}.
           </p>
           <div className="kpis">
-            <div><b>{r.totals.orders.toLocaleString("en-IN")}</b><span><Change value={r.ordersChange} label={prevLabel} /></span></div>
+            <div><b>{r.totals.orders.toLocaleString("en-IN")}</b><span>Orders</span><small><Change value={r.ordersChange} label={prevLabel} /></small></div>
             <div><b>{money(r.totals.averageTicketInr)}</b><span>Average ticket</span></div>
             <div><b>{money(r.totals.refundsInr)}</b><span>Refunds ({r.totals.grossInr ? pct(r.totals.refundsInr / r.totals.grossInr) : "0%"} of gross)</span></div>
             <div><b>{money(r.totals.taxInr)}</b><span>GST and VAT collected</span></div>

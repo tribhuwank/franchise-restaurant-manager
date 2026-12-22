@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Item = { id: number; outletId: number; name: string; kind: string; make: string | null; model: string | null; serialNumber: string | null; installedOn: string | null;
   warrantyUntil: string | null; inWarranty: boolean; serviceEveryDays: number | null; lastServicedOn: string | null; nextServiceDue: string | null; daysToService: number | null;
@@ -62,8 +63,8 @@ export default function EquipmentPage() {
 
   return (
     <>
-      <h1>Equipment</h1>
-      <p className="sub">Each outlet&apos;s fridges, ovens, fryers and other machines, with warranty and service schedule. Staff report breakdowns from the phone (Rota tab); the manager or head office marks them fixed with the cost, which is booked to 6300 Repairs and maintenance in the outlet&apos;s books.</p>
+      <PageHead title="Equipment" sub="Machines, breakdowns and services due."
+        help={<>Each outlet&apos;s fridges, ovens, fryers and other machines, with warranty and service schedule. Staff report breakdowns from the phone (Rota tab); the manager or head office marks them fixed with the cost, which is booked to 6300 Repairs and maintenance in the outlet&apos;s books.</>} />
       {ov && <div className="kpis">
         <div><b className={ov.broken ? "err" : ""}>{ov.broken}</b><span>Broken now</span></div>
         <div><b>{ov.open.length}</b><span>Open problems</span></div>
@@ -108,9 +109,9 @@ export default function EquipmentPage() {
         </table></div>
         {!form && <p><button onClick={() => setForm(blank)}>Add equipment</button></p>}
 
-        {done && <div className="card" style={{ maxWidth: 820, marginTop: 12 }}>
+        {done && <div className="card" style={{ maxWidth: 820 }}>
           <h3 style={{ marginTop: 0 }}>{done.label}</h3>
-          <div className="filters" style={{ marginBottom: 8 }}>
+          <div className="filters">
             <label style={{ flex: "1 1 240px" }}>What was done<input value={work.note} onChange={e => setWork({ ...work, note: e.target.value })} /></label>
             <label>Who did it<input value={work.vendor} onChange={e => setWork({ ...work, vendor: e.target.value })} /></label>
             <label>Cost ({v.currency})<input inputMode="decimal" value={work.cost} onChange={e => setWork({ ...work, cost: e.target.value })} style={{ width: 110 }} /></label>
@@ -120,9 +121,9 @@ export default function EquipmentPage() {
           <button onClick={saveWork}>Save</button> <button className="linkish" onClick={() => setDone(null)}>Cancel</button>
         </div>}
 
-        {form && <div className="card" style={{ maxWidth: 820, marginTop: 12 }}>
+        {form && <div className="card" style={{ maxWidth: 820 }}>
           <h3 style={{ marginTop: 0 }}>{form.id ? `Edit ${form.name}` : "Add equipment"}</h3>
-          <div className="filters" style={{ marginBottom: 8 }}>
+          <div className="filters">
             <label>Name<input value={form.name} onChange={set("name")} /></label>
             <label>Kind<select value={form.kind} onChange={set("kind")}>{KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
             <label>Make<input value={form.make} onChange={set("make")} /></label>

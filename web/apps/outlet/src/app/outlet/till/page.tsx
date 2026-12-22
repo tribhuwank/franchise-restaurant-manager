@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { artFor, Empty, initials, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
@@ -34,6 +34,15 @@ export default function TillPage() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [paying, setPaying] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
+  // On a phone the "View order" bar steps aside once the order itself is on screen.
+  const [panelSeen, setPanelSeen] = useState(false);
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!panel) return;
+    const io = new IntersectionObserver(([e]) => setPanelSeen(e.isIntersecting), { rootMargin: "0px 0px -160px 0px" });
+    io.observe(panel);
+    return () => io.disconnect();
+  }, [panel]);
 
   const popular = useMemo(() => new Map((dash.data?.topDishes ?? []).map((d, i) => [d.name, i])), [dash.data]);
   const cats = useMemo(() => ["All", ...Array.from(new Set((menu.data ?? []).map(m => m.category)))], [menu.data]);
@@ -67,13 +76,13 @@ export default function TillPage() {
   return (
     <div className="o-till">
       <section>
-        <div className="o-crumb"><span>Selling</span><Icon name="ChevronRight" size={14} /><b>Take orders</b></div>
+        <h1 className="sr-only">Take orders</h1>
         <div className="o-till-bar">
           <div className="o-tabs" role="tablist" aria-label="Menu categories">
             {cats.map(c => <button key={c} type="button" role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c === "All" ? "All menu" : c}</button>)}
           </div>
           <label className="o-search"><Icon name="Search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search dishes" aria-label="Search dishes" /></label>
-          <select className="o-input" style={{ width: "auto" }} value={sort} onChange={e => setSort(e.target.value as typeof sort)} aria-label="Sort dishes">
+          <select className="o-input" value={sort} onChange={e => setSort(e.target.value as typeof sort)} aria-label="Sort dishes">
             {SORTS.map(s => <option key={s}>{s}</option>)}
           </select>
         </div>
@@ -98,7 +107,7 @@ export default function TillPage() {
         )}
       </section>
 
-      <aside className="o-order" aria-label="Order" id="order-panel">
+      <aside className="o-order" aria-label="Order" ref={setPanel}>
         <h2>Order</h2>
         <p className="cap">Order details</p>
         <div className="o-order-type">
@@ -146,8 +155,8 @@ export default function TillPage() {
         </div>
       </aside>
 
-      {lines.length > 0 && (
-        <button type="button" className="o-cart-bar" onClick={() => document.getElementById("order-panel")?.scrollIntoView({ behavior: "smooth" })}>
+      {lines.length > 0 && !panelSeen && (
+        <button type="button" className="o-cart-bar" onClick={() => panel?.scrollIntoView({ behavior: "smooth" })}>
           <span>View order · {items} item{items > 1 ? "s" : ""}</span><span>{money(quote?.total ?? 0, cur)}</span>
         </button>
       )}

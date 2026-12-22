@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, money, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Channel = { id: number; code: string; name: string; countryCode: string; commissionRate: number; commissionTaxRate: number; collectsTax: boolean; active: boolean };
 type Row = { outletId: number; outlet: string; channel: string; channelName: string; currency: string; orders: number; gross: number; tax: number;
@@ -44,8 +45,8 @@ export default function DeliveryPage() {
 
   return (
     <>
-      <h1>Delivery</h1>
-      <p className="sub">Expected payout = order totals, less GST the app pays itself (Zomato and Swiggy, under GST section 9(5)), less commission and the tax on it. Check it against each app&apos;s payout statement. Refunds the app gives customers are settled by the app and aren&apos;t taken off here.</p>
+      <PageHead title="Delivery" sub="Delivery apps and your own riders."
+        help={<>Expected payout = order totals, less GST the app pays itself (Zomato and Swiggy, under GST section 9(5)), less commission and the tax on it. Check it against each app&apos;s payout statement. Refunds the app gives customers are settled by the app and aren&apos;t taken off here.</>} />
       <div className="filters">
         <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label>To<input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>

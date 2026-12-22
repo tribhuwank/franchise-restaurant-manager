@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { Btn, Screen } from '@/components/screen';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { RefundSheet } from '@/components/refund-sheet';
@@ -7,7 +8,7 @@ import { api, money, type Order } from '@/lib/api';
 import { printReceipt } from '@/lib/print';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 import { useT } from '@/lib/i18n';
 
 /** Recent orders at this outlet: reprint a receipt, issue a tax invoice, or (managers) refund. */
@@ -30,10 +31,10 @@ export default function OrdersScreen() {
   const paid = (o: Order) => o.status !== 'AwaitingPayment' && o.status !== 'Cancelled';
   return (
     <Screen title={t('Orders')} scroll={false}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         {orders.length === 0 && !loading && <Text style={{ color: c.mute }}>{t('No orders yet.')}</Text>}
         {orders.map(o => (
-          <View key={o.id} style={[s.row, { borderColor: c.line }]}>
+          <View key={o.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>
               #{o.number} · {money(o.total, o.currency)} · {t(o.paymentMethod)}
             </Text>
@@ -60,6 +61,6 @@ export default function OrdersScreen() {
 }
 
 const s = StyleSheet.create({
-  row: { paddingVertical: 12, borderBottomWidth: 1, gap: 6 },
+  row: { padding: 14, borderWidth: 1, borderRadius: radius.card, marginBottom: 10, gap: 6 },
   actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
 });

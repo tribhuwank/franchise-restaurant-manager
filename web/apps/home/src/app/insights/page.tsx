@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Columns } from "@ng/ui/columns";
 import { call, money, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Forecast = { date: string; weekday: string; sales: number | null; salesInr: number | null; orders: number | null; low: number | null; high: number | null; weeks: number };
 type OutletRow = { outletId: number; outlet: string; countryCode: string; currency: string; sales: number; salesInr: number; orders: number; averageTicketInr: number;
@@ -38,8 +39,7 @@ export default function InsightsPage() {
 
   return (
     <>
-      <h1>Owner dashboard</h1>
-      <p className="sub">The last {days} days to yesterday, every outlet in rupees (NPR at 1.6 to the rupee), with a forecast for the next seven days.</p>
+      <PageHead title="Owner dashboard" sub={<>The last {days} days to yesterday, every outlet in rupees (NPR at 1.6 to the rupee), with a forecast for the next seven days.</>} />
       <div className="filters">
         <label>Period
           <select value={days} onChange={e => setDays(Number(e.target.value))}>
@@ -50,7 +50,7 @@ export default function InsightsPage() {
       {error && <p className="err" role="alert">{error}</p>}
       {d && <>
         <div className="kpis">
-          <div><b>{money(d.salesInr)}</b><span>{change(d.change)}</span></div>
+          <div><b>{money(d.salesInr)}</b><span>Sales</span><small>{change(d.change)}</small></div>
           <div><b>{d.orders.toLocaleString("en-IN")}</b><span>Orders</span></div>
           <div><b>{d.orders ? money(d.salesInr / d.orders) : "—"}</b><span>Average ticket</span></div>
           <div><b>{d.nextWeekInr === null ? "—" : money(d.nextWeekInr)}</b><span>Forecast, next 7 days</span></div>

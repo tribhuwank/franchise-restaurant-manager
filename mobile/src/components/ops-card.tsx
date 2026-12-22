@@ -1,14 +1,15 @@
 import { useCallback, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Btn } from '@/components/screen';
+import { Btn, Sheet } from '@/components/screen';
 import { withRestaurant } from '@/lib/restaurant';
 import { api, API_URL, type OpsAction, type OpsRun, type OutletOps, type Photo } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -134,24 +135,19 @@ function RunSheet({ run: initial, onClose }: { run: OpsRun; onClose: () => void 
     ? t('{n} critical items failed. They are on the list to put right.', { n: r.criticalFails }) : t('Thank you.')); }).catch(e => Alert.alert(t('Not finished'), err(e)));
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{t(run.name)}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
+    <Sheet title={t(run.name)} onClose={onClose}>
         <Text style={{ color: c.mute }}>{finished ? t('Finished · score {score}%', { score: Math.round((run.score ?? 0) * 100) }) : t('{a} of {n} answered', { a: run.answered, n: run.total })}</Text>
         {run.items.map(i => (
           <View key={i.index} style={[s.item, { borderColor: i.ok === false ? c.bad : c.line, backgroundColor: c.card }]}>
             <Text style={{ color: c.ink, fontWeight: '600' }}>{i.critical ? '⚠️ ' : ''}{i.text}</Text>
             <View style={s.row}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Yes')} accessibilityState={{ selected: i.ok === true }} disabled={finished}
-                onPress={() => answer(i.index, true)} style={[s.choice, { backgroundColor: i.ok === true ? c.ok : c.soft }]}>
-                <Text style={{ color: i.ok === true ? '#fff' : c.ink, fontWeight: '700' }}>✓ {t('Yes')}</Text>
+                onPress={() => answer(i.index, true)} style={[s.choice, { borderColor: i.ok === true ? c.ok : c.line, backgroundColor: i.ok === true ? c.ok : c.card }]}>
+                <Text style={{ color: i.ok === true ? c.on : c.ink, fontWeight: '700' }}>✓ {t('Yes')}</Text>
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel={t('No')} accessibilityState={{ selected: i.ok === false }} disabled={finished}
-                onPress={() => answer(i.index, false)} style={[s.choice, { backgroundColor: i.ok === false ? c.bad : c.soft }]}>
-                <Text style={{ color: i.ok === false ? '#fff' : c.ink, fontWeight: '700' }}>✗ {t('No')}</Text>
+                onPress={() => answer(i.index, false)} style={[s.choice, { borderColor: i.ok === false ? c.bad : c.line, backgroundColor: i.ok === false ? c.bad : c.card }]}>
+                <Text style={{ color: i.ok === false ? c.on : c.ink, fontWeight: '700' }}>✗ {t('No')}</Text>
               </Pressable>
               {i.photo && (i.photoUrl ? <Pressable onPress={() => !finished && snap(i.index)} accessibilityLabel={t('Photo')}><Image source={{ uri: withRestaurant(API_URL + i.photoUrl) }} style={s.thumb} /></Pressable>
                 : <Btn small label={busy === i.index ? '…' : `📷 ${t('Photo')}`} onPress={() => snap(i.index)} disabled={finished || busy !== null} />)}
@@ -165,19 +161,18 @@ function RunSheet({ run: initial, onClose }: { run: OpsRun; onClose: () => void 
           </View>
         ))}
         {!finished && <Btn primary label={t('Finish')} onPress={finish} disabled={run.answered < run.total} />}
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 12 },
-  h: { fontSize: 18, fontWeight: '800' },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8, marginBottom: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 40 },
-  item: { padding: 12, borderRadius: 12, borderWidth: 1, gap: 8 },
-  choice: { minHeight: 44, minWidth: 72, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  item: { padding: 12, borderRadius: radius.card, borderWidth: 1, gap: 8 },
+  choice: { borderWidth: 1, minHeight: 44, minWidth: 72, paddingHorizontal: 14, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 44, height: 44, borderRadius: 8 },
-  action: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 6 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  action: { borderWidth: 1, borderRadius: radius.control, padding: 10, gap: 6 },
+  input: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
 });

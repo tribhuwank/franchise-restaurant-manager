@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Btn, Screen } from '@/components/screen';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Screen, Tabs } from '@/components/screen';
 import { ClockSheet, StaffEditor } from '@/components/staff-sheets';
 import { PayrollPanel } from '@/components/payroll-panel';
 import { api, money, type Role, type Staff, type User } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useOutlet } from '@/lib/outlet';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 export default function StaffScreen() {
   const c = useColors();
@@ -58,22 +60,20 @@ export default function StaffScreen() {
 
   return (
     <Screen title={t('Staff')}>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-        <Btn small primary={view === 'people'} label={t('People')} onPress={() => setView('people')} />
-        <Btn small primary={view === 'payroll'} label={t('Payroll')} onPress={() => setView('payroll')} />
-      </View>
+      <Tabs value={view} onChange={setView} options={[['people', t('People')], ['payroll', t('Payroll')]]} />
       {view === 'payroll' ? <PayrollPanel /> : <>
       <Text style={{ color: c.mute, marginBottom: 8 }}>{t('{n} of {total} clocked in', { n: staff.filter(p => p.clockedIn).length, total: staff.length })}</Text>
       {staff.map(p => (
-        <View key={p.id} style={[s.row, { borderColor: c.line }]}>
-          <View style={{ flex: 1 }}>
+        <View key={p.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
+          <View style={{ flexGrow: 1, flexBasis: '100%' }}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
             <Text style={{ color: c.mute }}>{t(p.role)} · {p.monthlySalary ? t('{amount} a month', { amount: money(p.monthlySalary, p.currency) }) : t('{amount} an hour', { amount: money(p.hourlyRate, p.currency) })}
               {p.userId ? ` · ${outletAccounts.find(a => a.id === p.userId)?.username ?? t('linked')}` : ''}{p.since ? ` · ${t('in since {time}', { time: hhmm(p.since) })}` : ''}</Text>
           </View>
           <Btn small label={t('Edit')} onPress={() => setEditing(p)} />
           <Btn small label={t('Clocks')} onPress={() => setClocksOf(p)} />
-          <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} trackColor={{ true: c.ok }} accessibilityLabel={t('{name} clocked in', { name: p.name })} />
+          <View style={{ flex: 1 }} />
+          <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} accessibilityLabel={t('{name} clocked in', { name: p.name })} />
         </View>
       ))}
       {editing && outlet && <StaffEditor outletId={outlet.id} person={editing} accounts={outletAccounts}
@@ -81,8 +81,8 @@ export default function StaffScreen() {
       {clocksOf && outlet && <ClockSheet outletId={outlet.id} person={clocksOf} onClose={() => { setClocksOf(null); load(); }} />}
       {accounts.length > 0 && <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700', marginTop: 24 }}>{t('Sign-in accounts')}</Text>}
       {accounts.map(u => (
-        <View key={u.id} style={[s.row, { borderColor: c.line }]}>
-          <View style={{ flex: 1 }}>
+        <View key={u.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
+          <View style={{ flexGrow: 1, flexBasis: '100%' }}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{u.displayName}</Text>
             <Text style={{ color: c.mute }}>{u.username} · {t(u.role)}{u.phone ? ` · ${u.phone}` : ''}{u.active ? '' : ` · ${t('disabled')}`}</Text>
             {phoneFor?.id === u.id && (
@@ -104,10 +104,7 @@ export default function StaffScreen() {
           <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{t('Add a sign-in')}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['Cashier', 'Cook', 'Rider'] as Role[]).map(r => (
-              <Pressable key={r} onPress={() => setAdding({ ...adding, role: r })} accessibilityRole="radio" accessibilityState={{ checked: adding.role === r }}
-                style={[s.chip, { backgroundColor: adding.role === r ? c.red : c.soft }]}>
-                <Text style={{ color: adding.role === r ? c.bg : c.ink, fontWeight: '600' }}>{t(r)}</Text>
-              </Pressable>
+              <Choice key={r} on={adding.role === r} label={t(r)} onPress={() => setAdding({ ...adding, role: r })} />
             ))}
           </View>
           {(['displayName', 'username', 'password', 'phone'] as const).map(k => (
@@ -129,7 +126,6 @@ export default function StaffScreen() {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, gap: 12 },
-  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center' },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 14, borderWidth: 1, borderRadius: radius.card, marginBottom: 10, gap: 12 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

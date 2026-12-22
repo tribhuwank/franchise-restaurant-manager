@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Line = { ingredientId: number; ingredient: string; unit: string; quantity: number; unitCost: number | null; cost: number | null };
 type Dish = { id: number; name: string; category: string; active: boolean; price: number | null; netPrice: number | null; cost: number;
@@ -41,11 +42,9 @@ export default function CostingPage() {
 
   return (
     <>
-      <h1>Recipe costs</h1>
-      <p className="muted">
-        Each dish&apos;s food cost from its recipe at the cheapest active supplier price in the country, against its price before tax.
-        Click a dish to change its recipe; outlet stock goes down by these amounts with every sale.
-      </p>
+      <PageHead title="Recipe costs" sub="What each dish costs to make, against its price."
+        help={<>Each dish&apos;s food cost from its recipe at the cheapest active supplier price in the country, against its price before tax.
+        Click a dish to change its recipe; outlet stock goes down by these amounts with every sale.</>} />
       <div className="filters">
         <label>Country
           <select value={country} onChange={e => setCountry(e.target.value)}><option value="IN">India</option><option value="NP">Nepal</option></select>
@@ -94,7 +93,7 @@ export default function CostingPage() {
                         })}
                       </tbody>
                     </table>
-                    <div className="filters" style={{ marginTop: 8 }}>
+                    <div className="filters">
                       <button onClick={() => setEdit([...edit, { ingredientId: 0, quantity: "" }])}>Add ingredient</button>
                       <button className="primary" onClick={() => save(x)}>Save recipe</button>
                       <button onClick={() => setOpen(null)}>Cancel</button>
