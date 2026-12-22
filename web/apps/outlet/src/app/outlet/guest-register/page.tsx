@@ -41,7 +41,7 @@ export default function GuestRegisterPage() {
               <tr key={g.id}><td><b>{g.name}</b><small>{country(g.nationality)}{g.minor ? ", under 18" : ""}{g.phone ? ` · ${g.phone}` : ""}</small></td><td>{s.room ?? "–"}</td>
                 <td>{when(s.checkedInAt)}<small>{s.checkedOutAt ? `left ${when(s.checkedOutAt)}` : "staying"}</small></td><td>{g.erased ? "Removed" : <>{g.idType}<small>{g.idNumber}</small></>}</td>
                 <td>{g.nationality === "NP" ? "Not needed" : g.erased ? "–" : g.fnmisAt ? <Pill tone="ok">Done</Pill> : <button type="button" className="o-btn small" disabled={busy} onClick={() => act(() => call(`${url}/guests/${g.id}/fnmis`, { method: "PUT", body: JSON.stringify({ done: true }) }), "Marked as done")}>Mark done</button>}</td>
-                <td className="num">{s.checkedOutAt && !g.erased && <button type="button" className="o-btn small danger" disabled={busy} onClick={() => erase(g)}>Remove</button>}</td></tr>))}</tbody>
+                <td className="num">{s.checkedOutAt && !g.erased && (g.nationality === "NP" || g.fnmisAt) && <button type="button" className="o-btn small danger" disabled={busy} onClick={() => erase(g)}>Remove</button>}</td></tr>))}</tbody>
           </table></div>)}
       </section>
       {toast.node}

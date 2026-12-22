@@ -21,6 +21,7 @@ services:
       Modules__Remotes__Growth: http://growth:8080
       Modules__Remotes__Reporting: http://reporting:8080
       Modules__Remotes__Assistant: http://assistant:8080
+      Modules__Remotes__Hotel: http://hotel:8080
 
   # Starts first: it applies database changes for everyone, and only listens once they're done.
   platform:
@@ -64,6 +65,10 @@ services:
   reporting:
     <<: *module
     environment: { <<: *env, Modules__Host: Reporting }
+
+  hotel:
+    <<: *module
+    environment: { <<: *env, Modules__Host: Hotel }
 
   # The only service that talks to the AI model, so it can sit next to it: docs/ASSISTANT.md
   assistant:

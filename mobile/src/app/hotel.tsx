@@ -8,6 +8,7 @@ import { api, money, type HotelBoard, type HotelRoom, type StayRow } from '@/lib
 import { dateLocale, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { fonts, radius, useColors } from '@/lib/theme';
+import { guests } from '@/lib/hotel';
 
 type View_ = 'today' | 'rooms' | 'coming';
 
@@ -42,7 +43,7 @@ export default function Hotel() {
     <Pressable key={x.id} onPress={() => setOpen(x.id)} accessibilityRole="button" style={({ pressed }) => [card, s.between, { opacity: pressed ? 0.7 : 1 }]}>
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 17 }}>{x.roomName ? `${x.roomName} · ` : ''}{x.guestName}</Text>
-        <Text style={{ color: c.mute }}>{x.typeName} · {day(x.arrive)} – {day(x.depart)} · {t('{n} guests', { n: x.adults + x.children })}</Text>
+        <Text style={{ color: c.mute }}>{x.typeName} · {day(x.arrive)} – {day(x.depart)} · {guests(t, x.adults + x.children)}</Text>
       </View>
       {action && <Text style={{ color: c.deep, fontFamily: fonts.semi }}>{action}</Text>}
     </Pressable>);

@@ -39,7 +39,7 @@ export function StaySheet({ url, id, board, onClose, onChanged, toast }: { url: 
     <Sheet title={r.roomName ? `Room ${r.roomName}: ${r.guestName}` : r.guestName} onClose={onClose} wide>
       <div>
         <p className="sub" style={{ margin: 0 }}><StatusPill s={r.status} /> {r.typeName} · {day(r.arrive, true)} to {day(r.depart, true)}, {count(r.nights, "night")} · {people(r)} · {MEALS[r.meals]} · {r.source}{s.sourceRef ? ` ${s.sourceRef}` : ""}</p>
-        {r.phone && <p className="sub" style={{ margin: "4px 0 0" }}><a href={`tel:${r.phone}`}>{r.phone}</a></p>}
+        {r.phone && <p className="sub hotel-tel" style={{ margin: "4px 0 0" }}><a href={`tel:${r.phone}`}>{r.phone}</a></p>}
         {r.note && <p className="notice" style={{ margin: "8px 0 0" }}>{r.note}</p>}
         {s.cancelReason && <p className="sub" style={{ margin: "4px 0 0" }}>Why: {s.cancelReason}</p>}
       </div>

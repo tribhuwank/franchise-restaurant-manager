@@ -425,3 +425,4 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 .hotel-bar { z-index: 1; margin: 4px 3px; border: 1px solid var(--red); border-radius: 8px; background: var(--tint); color: var(--deep); font: inherit; font-size: 13px; font-weight: 600; padding: 0 8px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .hotel-bar.InHouse { background: var(--red); color: light-dark(#fff, #1c1917); }
 .hotel-bar.CheckedOut { background: var(--soft); border-color: var(--o-line); color: var(--mute); }
+.o-kpis small a, .hotel-tel a { color: var(--deep); font-weight: 600; }

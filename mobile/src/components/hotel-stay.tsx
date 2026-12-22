@@ -4,7 +4,7 @@ import { InvoiceSheet } from '@/components/invoice-sheet';
 import { Btn, Choice, Sheet, Tabs } from '@/components/screen';
 import { Text, TextInput } from '@/components/text';
 import { api, money, type HotelBoard, type Khata, type Outlet, type Stay, type StayMoney, type Vacancy } from '@/lib/api';
-import { addDays, countryName, findCountries, MEALS } from '@/lib/hotel';
+import { addDays, countryName, findCountries, guests, MEALS } from '@/lib/hotel';
 import { dateLocale, useT } from '@/lib/i18n';
 import { printText } from '@/lib/print';
 import { fonts, radius, useColors } from '@/lib/theme';
@@ -133,7 +133,7 @@ export function StaySheet({ outlet, board, id, onClose }: { outlet: Outlet; boar
   const part = { outlet, board, stay, busy, run, step };
   return (
     <Sheet title={r.roomName ? `${r.roomName} · ${r.guestName}` : r.guestName} onClose={onClose}>
-      <Text style={{ color: c.mute }}>{r.typeName} · {day(r.arrive)} – {day(r.depart)} · {t('{n} guests', { n: r.adults + r.children })} · {t(MEALS[r.meals])}</Text>
+      <Text style={{ color: c.mute }}>{r.status === 'CheckedOut' ? `${t('Checked out')} · ` : ''}{r.typeName} · {day(r.arrive)} – {day(r.depart)} · {guests(t, r.adults + r.children)} · {t(MEALS[r.meals])}</Text>
       {r.note && <Text style={{ color: c.ink }}>{r.note}</Text>}
       <Tabs value={shown} onChange={setTab} options={[['guests', t('Guests')], ['bill', t('Bill')]]} />
       {error && <Text style={{ color: c.bad }} accessibilityLiveRegion="polite">{error}</Text>}
@@ -264,7 +264,8 @@ function Bill({ outlet, board, stay, busy, step }: Part) {
   const { t } = useT();
   const r = stay.stay, cur = r.currency;
   const open = r.status === 'Booked' || r.status === 'InHouse';
-  const [mode, setMode] = useState<'pay' | 'extra' | 'move' | 'out' | null>(null);
+  const [picked, setMode] = useState<'pay' | 'extra' | 'move' | 'out' | null>(null);
+  const mode = open ? picked : null; // nothing more to do once they've left
   const [m, setM] = useState<StayMoney>({ amount: 0, method: 'Cash' });
   const [extra, setExtra] = useState({ name: '', price: '', quantity: 1 });
   const [invoice, setInvoice] = useState(false);
@@ -318,7 +319,7 @@ function CheckOut({ outlet, board, stay, busy, step }: Omit<Part, 'run'>) {
   const left = cents(due - pays.reduce((a, p) => a + p.amount, 0));
   return (
     <Card title={`${t('Check out')}: ${money(stay.totalToday, cur)}`}>
-      {stay.nightsToday < stay.stay.nights && <Text style={{ color: c.deep }}>{t('They leave early and pay for {n} nights.', { n: stay.nightsToday })}</Text>}
+      {stay.nightsToday < stay.stay.nights && <Text style={{ color: c.deep }}>{t('They leave early. Nights to pay: {n}', { n: stay.nightsToday })}</Text>}
       {due > 0 && pays.map((p, i) => <MoneyFields key={i} methods={[...board.paymentMethods, 'Credit']} value={p} onChange={v => setPays(pays.map((x, j) => (j === i ? v : x)))} />)}
       {credit && <View style={s.wrap}>{khatas.map(k => <Choice key={k.id} on={khata === k.id} label={k.name} onPress={() => setKhata(k.id)} />)}</View>}
       {due > 0 && left > 0 && <><Text style={{ color: c.mute }}>{t('{amount} more to pay.', { amount: money(left, cur) })}</Text><Btn small label={t('Pay the rest another way')} onPress={() => setPays([...pays, { amount: left, method: 'Card' }])} /></>}

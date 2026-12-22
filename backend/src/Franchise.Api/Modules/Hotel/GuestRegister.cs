@@ -162,6 +162,7 @@ public static class GuestRegister
             var guest = await db.StayGuests.SingleOrDefaultAsync(x => x.Id == guestId && x.OutletId == outletId);
             if (guest is null) return Results.NotFound();
             if (await db.Stays.AnyAsync(s => s.Id == guest.StayId && (s.Status == StayStatus.InHouse || s.Status == StayStatus.Booked))) return Results.Conflict("They haven't left yet.");
+            if (guest.Nationality != "NP" && guest.FnmisAt is null && guest.ErasedAt is null) return Results.Conflict("Enter this guest in FNMIS and mark it done first.");
             (guest.Name, guest.IdNumber, guest.VisaNumber, guest.VisaExpires, guest.BirthDate, guest.Gender, guest.Phone) = ("Removed", "", null, null, null, null, null);
             (guest.Address, guest.TemporaryAddress, guest.ComingFrom, guest.GoingTo, guest.Purpose) = (null, null, null, null, null);
             (guest.GuardianName, guest.GuardianRelation, guest.GuardianPhone, guest.ErasedAt) = (null, null, null, clock.GetUtcNow());

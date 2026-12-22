@@ -6,6 +6,8 @@ export const COUNTRIES: [string, string][] = ('NP Nepal|IN India|CN China|BD Ban
   + 'MX Mexico|MY Malaysia|NG Nigeria|NL Netherlands|NO Norway|NZ New Zealand|OM Oman|PA Panama|PE Peru|PH Philippines|PL Poland|PS Palestine|PT Portugal|PY Paraguay|QA Qatar|RO Romania|RS Serbia|RU Russia|RW Rwanda|SA Saudi Arabia|SD Sudan|'
   + 'SE Sweden|SG Singapore|SI Slovenia|SK Slovakia|SN Senegal|SY Syria|TH Thailand|TJ Tajikistan|TL Timor-Leste|TM Turkmenistan|TN Tunisia|TR Türkiye|TW Taiwan|TZ Tanzania|UA Ukraine|UG Uganda|UY Uruguay|UZ Uzbekistan|VE Venezuela|VN Vietnam|'
   + 'YE Yemen|ZA South Africa|ZM Zambia|ZW Zimbabwe').split('|').map(x => [x.slice(0, 2), x.slice(3)]);
+export const guests = (t: (key: string, gaps?: Record<string, string | number>) => string, n: number) => n === 1 ? t('1 guest') : t('{n} guests', { n });
+
 /** What each meal plan is called on screen. */
 export const MEALS: Record<string, string> = { None: 'Room only', Breakfast: 'Breakfast', HalfBoard: 'Half board', FullBoard: 'Full board' };
 export const countryName = (code: string) => COUNTRIES.find(c => c[0] === code)?.[1] ?? code;

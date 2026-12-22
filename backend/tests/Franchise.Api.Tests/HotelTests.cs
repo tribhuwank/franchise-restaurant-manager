@@ -168,6 +168,12 @@ public class HotelTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Refused(HttpStatusCode.Conflict, "haven't left", d.Boss($"/guests/{anna.Id}/erase", new { }));
         s = await d.Stay(s.Stay.Id);
         await Read<StayDto>(await d.Post($"{url}/check-out", new { payments = new[] { new { amount = s.TotalToday, method = "Cash" } } }));
+        // Details the authorities still need can't be erased.
+        foreach (var done in new[] { false, true })
+        {
+            await Read<GuestDto>(await d.Cashier.PutAsJsonAsync($"{d.Url}/guests/{anna.Id}/fnmis", new { done }));
+            if (!done) await Refused(HttpStatusCode.Conflict, "FNMIS", d.Boss($"/guests/{anna.Id}/erase", new { }));
+        }
         Assert.True((await Read<GuestDto>(await d.Boss($"/guests/{anna.Id}/erase", new { }))).Erased);
         Assert.Null(await InDb((db, _) => db.StayGuests.Where(g => g.Id == anna.Id).Select(g => g.Address).SingleAsync()));
     }

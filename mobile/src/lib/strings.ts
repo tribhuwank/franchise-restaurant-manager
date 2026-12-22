@@ -183,6 +183,7 @@ const T: Record<string, [string, string]> = {
 
   // Tables
   '{busy} of {all} tables have guests.': ['{all} मध्ये {busy} टेबलमा पाहुना छन्।', '{all} में से {busy} टेबल पर मेहमान हैं।'],
+  '1 guest': ['१ जना', '1 मेहमान'],
   '{n} guests': ['{n} जना', '{n} मेहमान'],
   'free': ['खाली', 'खाली'],
   'billing': ['बिल बन्दै', 'बिल बन रहा है'],
@@ -937,6 +938,7 @@ const T: Record<string, [string, string]> = {
   'Leaving': ['जाँदै', 'जा रहे हैं'],
   'Nobody leaves today.': ['आज कोही जाँदैनन्।', 'आज कोई नहीं जा रहा।'],
   'Check out': ['चेक-आउट', 'चेक-आउट'],
+  'Checked out': ['चेक-आउट भयो', 'चेक-आउट हो गया'],
   'No bookings yet.': ['अहिलेसम्म बुकिङ छैन।', 'अभी कोई बुकिंग नहीं।'],
   'Hotel room': ['होटल कोठा', 'होटल का कमरा'],
   'Put it on the room': ['कोठाको बिलमा राख्नुहोस्', 'कमरे के बिल में डालें'],
@@ -994,7 +996,7 @@ const T: Record<string, [string, string]> = {
   'How many': ['कति वटा', 'कितने'],
   'Add to the bill': ['बिलमा थप्नुहोस्', 'बिल में जोड़ें'],
   'No other room is clean and empty.': ['अर्को सफा र खाली कोठा छैन।', 'कोई दूसरा साफ और खाली कमरा नहीं है।'],
-  'They leave early and pay for {n} nights.': ['चाँडै जाँदैछन्, {n} रातको मात्र तिर्छन्।', 'वे जल्दी जा रहे हैं और {n} रातों का भुगतान करेंगे।'],
+  'They leave early. Nights to pay: {n}': ['चाँडै जाँदैछन्। तिर्ने रात: {n}', 'वे जल्दी जा रहे हैं। भुगतान की रातें: {n}'],
   '{amount} more to pay.': ['अझै {amount} तिर्न बाँकी।', 'अभी {amount} और देना है।'],
   'Pay the rest another way': ['बाँकी अर्को तरिकाले तिर्नुहोस्', 'बाकी दूसरे तरीके से दें'],
   'Give back {amount} by': ['{amount} फिर्ता दिने तरिका', '{amount} वापस देने का तरीका'],

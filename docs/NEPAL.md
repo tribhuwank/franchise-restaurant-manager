@@ -50,3 +50,7 @@ Outlet site, **Khata**. A manager opens an account with a limit; the till refuse
 ## The restaurant's own payment QR
 
 Outlet site, **Bills & cash**, Settings: a manager adds a picture of the Fonepay, NepalPay, wallet or bank QR they already have. The cashier checks that the money arrived and types its transaction number. The app refuses a number already used at that outlet, but it **can't see the bank account**, so the check by eye matters. Khalti, eSewa and Fonepay merchant accounts still confirm by themselves.
+
+## Hotels
+
+The hotel module's rules, sources and gaps are in [HOTEL.md](HOTEL.md). In short: room prices include 13% VAT, there is no service charge, the guest register keeps what the authorities ask for, foreign guests are entered in FNMIS by hand, and five-star hotels and luxury resorts aren't supported because their 2% luxury fee isn't calculated.

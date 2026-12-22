@@ -58,7 +58,7 @@ function HotelReport({ url }: { url: string }) {
         <div><span>Average night</span><b>{money(r.averageRate, r.currency)}</b><small>before VAT</small></div>
         <div><span>Earned per room</span><b>{money(r.perRoom, r.currency)}</b><small>a night, empty rooms counted</small></div>
         <div><span>Room income</span><b>{money(r.revenue, r.currency)}</b><small>before VAT</small></div>
-        <div><span>Food put on rooms</span><b>{money(r.foodToRooms, r.currency)}</b><small>counted in restaurant sales</small></div>
+        <div><span>Food put on rooms</span><b>{money(r.foodToRooms, r.currency)}</b><small>today included, counted in restaurant sales</small></div>
       </div>
     </section>
   );
