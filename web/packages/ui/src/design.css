@@ -252,3 +252,4 @@ td:last-child, th:last-child { padding-right: 0; }
 .crm-stage-pill, .crm-tag, .crm-tier, .crm-q-table, .crm-tip-kind { border: 0; border-radius: 99px; padding: 3px 10px; font-weight: 600; }
 .crm-stage { border-top: 0; border-radius: var(--r); padding: 10px 6px; }
 .crm-tip-btn { min-height: 40px; border-color: var(--line); color: var(--ink); font-weight: 600; } .crm-tip-btn:hover { background: var(--tint); }
+.kds-sound { min-height: 44px; } @media (max-width: 720px) { .kds-stat { flex: 1 1 40%; min-width: 0; } }
