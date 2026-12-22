@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Entry = { id: number; at: string; userId: number | null; user: string | null; role: string | null; outletId: number | null; outlet: string | null;
   action: string; method: string; path: string; status: number; note: string | null; ip: string | null };
@@ -42,8 +43,8 @@ export default function AuditPage() {
 
   return (
     <>
-      <h1>Audit log</h1>
-      <p className="sub">Every change made in the apps, by whom and where, including attempts that were refused. Passwords and codes are never recorded. Entries can&apos;t be edited or deleted.</p>
+      <PageHead title="Audit log" sub="Every change made in the apps, by whom and where."
+        help={<>Every change made in the apps, by whom and where, including attempts that were refused. Passwords and codes are never recorded. Entries can&apos;t be edited or deleted.</>} />
       <div className="filters">
         <label>Outlet<select value={outletId} onChange={e => setOutletId(e.target.value)}>
           <option value="">All</option>{outlets.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>

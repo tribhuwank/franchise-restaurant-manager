@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice } from '@/components/screen';
 import { ApiError, api, minRedeem, money, offerAmount, pointValue, type Customer, type Discount, type OfferFields, type Outlet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { store } from '@/lib/store';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 export type OfferState = { discountId?: number; phone: string; name: string; member: Customer | null; usePoints: boolean };
 export const emptyOffer: OfferState = { phone: '', name: '', member: null, usePoints: false };
@@ -70,11 +71,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
           const on = offer.discountId === d.id;
           const locked = d.managerOnly && !can('Manager');
           return (
-            <Pressable key={d.id} disabled={locked} accessibilityState={{ selected: on, disabled: locked }}
-              onPress={() => onChange({ ...offer, discountId: on ? undefined : d.id })}
-              style={[s.chip, { backgroundColor: on ? c.red : c.card, opacity: locked ? 0.4 : 1 }]}>
-              <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600' }}>{d.name}{locked ? ` · ${t('manager')}` : ''}</Text>
-            </Pressable>
+            <Choice key={d.id} on={on} label={`${d.name}${locked ? ` · ${t('manager')}` : ''}`} disabled={locked} onPress={() => onChange({ ...offer, discountId: on ? undefined : d.id })} />
           );
         })}
       </View>
@@ -92,20 +89,9 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
         <View style={{ marginBottom: 6 }}>
           <Text style={{ color: c.ink }}>{offer.member.name ?? t('Member')} · {t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
           {offer.member.canRedeem && (
-            <Pressable onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} accessibilityRole="checkbox"
-              accessibilityState={{ checked: offer.usePoints }} style={[s.chip, { backgroundColor: offer.usePoints ? c.red : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
-              <Text style={{ color: offer.usePoints ? c.bg : c.ink, fontWeight: '600' }}>
-                {offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * pointValue(offer.member), outlet.currency) }) : t('Use points')}
-              </Text>
-            </Pressable>
+            <Choice toggle on={offer.usePoints} label={offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * pointValue(offer.member), outlet.currency) }) : t('Use points')} onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} />
           )}
-          <Pressable onPress={() => api.setMarketing(outlet.id, offer.member!.id, !offer.member!.marketingOptIn).then(m => onChange({ ...offer, member: m })).catch(() => {})}
-            accessibilityRole="checkbox" accessibilityState={{ checked: !!offer.member.marketingOptIn }} disabled={offline}
-            style={[s.chip, { backgroundColor: offer.member.marketingOptIn ? c.red : c.card, alignSelf: 'flex-start', marginTop: 6 }]}>
-            <Text style={{ color: offer.member.marketingOptIn ? c.bg : c.ink, fontWeight: '600' }}>
-              {offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')}
-            </Text>
-          </Pressable>
+          <Choice toggle on={!!offer.member.marketingOptIn} label={offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')} disabled={offline} onPress={() => api.setMarketing(outlet.id, offer.member!.id, !offer.member!.marketingOptIn).then(m => onChange({ ...offer, member: m })).catch(() => {})} />
           {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: minRedeem(offer.member) })}</Text>}
         </View>
       ) : !phoneElsewhere && offer.phone.trim() !== '' && (
@@ -123,6 +109,5 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
 const s = StyleSheet.create({
   label: { fontWeight: '600', marginBottom: 6, marginTop: 6 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
-  input: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

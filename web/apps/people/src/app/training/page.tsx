@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Lesson = { title: string; text: string; videoUrl: string | null };
 type Question = { text: string; options: string[]; answer: number };
@@ -54,8 +55,8 @@ export default function TrainingPage() {
 
   return (
     <>
-      <h1>Staff training</h1>
-      <p className="sub">Short courses staff take on their phone (Rota tab): read the lessons, pass the quiz. Required courses count towards each outlet&apos;s score; refresher courses like food safety expire and must be taken again. The starting courses are examples: replace them with your own standards and local food-safety rules.</p>
+      <PageHead title="Staff training" sub="Courses, and who has passed them."
+        help={<>Short courses staff take on their phone (Rota tab): read the lessons, pass the quiz. Required courses count towards each outlet&apos;s score; refresher courses like food safety expire and must be taken again. The starting courses are examples: replace them with your own standards and local food-safety rules.</>} />
       <div className="kpis">
         <div><b>{pct(done, total)}</b><span>Required training up to date</span></div>
         <div><b>{outlets.reduce((a, x) => a + x.people, 0)}</b><span>Staff with logins</span></div>
@@ -102,9 +103,9 @@ export default function TrainingPage() {
       </table></div>
       {!draft && <p><button onClick={() => setDraft(empty)}>New course</button></p>}
 
-      {draft && <div className="card" style={{ display: "grid", gap: 12, maxWidth: 820, marginTop: 14 }}>
+      {draft && <div className="card" style={{ display: "grid", gap: 12, maxWidth: 820 }}>
         <h3 style={{ margin: 0 }}>{draft.id === null ? "New course" : `Edit: ${draft.title}`}</h3>
-        <div className="filters" style={{ marginBottom: 0 }}>
+        <div className="filters">
           <label style={{ flex: "1 1 260px" }}>Title<input value={draft.title} onChange={e => upd({ title: e.target.value })} /></label>
           <label>Country<select value={draft.countryCode ?? ""} onChange={e => upd({ countryCode: e.target.value || null })}>
             <option value="">Both</option><option value="NP">Nepal</option><option value="IN">India</option></select></label>
@@ -126,7 +127,7 @@ export default function TrainingPage() {
 
         <h3 style={{ margin: "8px 0 0" }}>Lessons</h3>
         {draft.lessons.map((l, i) => <div key={i} className="card-lite" style={{ display: "grid", gap: 6 }}>
-          <div className="filters" style={{ marginBottom: 0 }}>
+          <div className="filters">
             <label style={{ flex: 1 }}>Lesson {i + 1} title<input value={l.title} onChange={e => setLesson(i, { title: e.target.value })} /></label>
             <label style={{ flex: 1 }}>Video link (optional, https://)<input value={l.videoUrl ?? ""} onChange={e => setLesson(i, { videoUrl: e.target.value })} /></label>
             {draft.lessons.length > 1 && <button type="button" className="linkish" onClick={() => upd({ lessons: draft.lessons.filter((_, k) => k !== i) })}>Remove</button>}
@@ -137,7 +138,7 @@ export default function TrainingPage() {
 
         <h3 style={{ margin: "8px 0 0" }}>Quiz</h3>
         {draft.quiz.map((q, i) => <div key={i} className="card-lite" style={{ display: "grid", gap: 6 }}>
-          <div className="filters" style={{ marginBottom: 0 }}>
+          <div className="filters">
             <label style={{ flex: 1 }}>Question {i + 1}<input value={q.text} onChange={e => setQ(i, { text: e.target.value })} /></label>
             {draft.quiz.length > 1 && <button type="button" className="linkish" onClick={() => upd({ quiz: draft.quiz.filter((_, k) => k !== i) })}>Remove</button>}
           </div>

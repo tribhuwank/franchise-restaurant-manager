@@ -1,13 +1,15 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import { Btn, Screen } from '@/components/screen';
+import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { api, money, type AlertLog, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type SmsGateway, type Zone, trackingLink } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useShareLocation } from '@/lib/share-location';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const REFRESH_MS = 15_000;
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -89,7 +91,7 @@ export default function Deliveries() {
         </Text>
       )}
       {me && (
-        <View style={{ marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft, gap: 2 }}>
+        <View style={{ marginBottom: 14, padding: 16, borderRadius: radius.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, gap: 2 }}>
           <Text style={{ color: c.ink, fontWeight: '700' }}>{t('My pay')}</Text>
           <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{money(me.total, outlet.currency)} <Text style={{ color: c.mute, fontSize: 14, fontWeight: '400' }}>{t('to be paid')}</Text></Text>
           <Text style={{ color: c.mute }}>{t('{n} deliveries · {km} km · tips {amount}', { n: me.deliveries, km: me.km.toFixed(1), amount: money(me.tips, outlet.currency) })}</Text>
@@ -99,14 +101,14 @@ export default function Deliveries() {
         </View>
       )}
       {desk && online !== null && (
-        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
+        <View style={[s.between, { marginBottom: 14, padding: 16, borderRadius: radius.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
           <Text style={{ color: online ? c.ok : c.bad, fontWeight: '700', flex: 1 }}>{online ? t('Website orders are open') : t('Website orders are paused')}</Text>
           {manager && <Btn small primary={!online} label={online ? t('Pause') : t('Open')}
             onPress={() => act(api.setOnlineOrdering(outlet.id, !online).then(x => setOnline(x.open)))} />}
         </View>
       )}
       {rider && onDuty !== null && (
-        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: onDuty ? c.soft : c.card, borderWidth: 1, borderColor: c.line }]}>
+        <View style={[s.between, { marginBottom: 14, padding: 16, borderRadius: radius.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: onDuty ? c.ok : c.ink, fontWeight: '700' }}>{onDuty ? t('On duty') : t('Off duty')}</Text>
             <Text style={{ color: c.mute }}>{onDuty ? (auto ? t('New deliveries come to you automatically.') : t('Take deliveries from the list below.')) : t('Go on duty when you start work.')}</Text>
@@ -116,7 +118,7 @@ export default function Deliveries() {
         </View>
       )}
       {desk && auto !== null && (
-        <View style={[s.between, { marginBottom: 14, padding: 12, borderRadius: 12, backgroundColor: c.soft }]}>
+        <View style={[s.between, { marginBottom: 14, padding: 16, borderRadius: radius.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.ink, fontWeight: '700' }}>{auto ? t('Riders are assigned automatically') : t('Riders are assigned by hand')}</Text>
             {auto && <Text style={{ color: c.mute }}>{t('Each waiting delivery goes to the free rider on duty with the least to carry.')}</Text>}
@@ -130,7 +132,7 @@ export default function Deliveries() {
       {desk && riders.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
           {riders.map(r => (
-            <View key={r.userId} style={[s.rider, { backgroundColor: c.soft }]}>
+            <View key={r.userId} style={[s.rider, { backgroundColor: c.card, borderColor: c.line }]}>
               <Text style={{ color: c.ink, fontWeight: '700' }}>{r.name} <Text style={{ color: r.onDuty ? c.ok : c.mute, fontWeight: '600' }}>· {r.onDuty ? t('On duty') : t('Off duty')}</Text></Text>
               <Text style={{ color: c.mute }}>{r.active ? t('{n} out now', { n: r.active }) : t('Free')} · {t('{n} delivered today', { n: r.deliveredToday })}</Text>
               {r.stars !== null && <Text style={{ color: c.ink }}>★ {t('{n} from customers (30 days)', { n: r.stars.toFixed(1) })}</Text>}
@@ -316,7 +318,7 @@ function ReasonSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => v
     <Sheet title={t("Couldn't deliver #{n}", { n: job.orderNumber })} onClose={onClose}>
       <Text style={{ color: c.mute }}>{t('Bring the food back. A manager decides whether to cancel the order.')}</Text>
       <View style={[s.actions]}>
-        {REASONS.map(r => <Btn key={r} small label={t(r)} primary={reason === t(r)} onPress={() => setReason(t(r))} />)}
+        {REASONS.map(r => <Choice key={r} on={reason === t(r)} label={t(r)} onPress={() => setReason(t(r))} />)}
       </View>
       <TextInput value={reason} onChangeText={setReason} maxLength={200} placeholder={t('What happened?')} placeholderTextColor={c.mute}
         accessibilityLabel={t('What happened?')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
@@ -357,27 +359,11 @@ function ZoneSheet({ zone, currency, onClose, onSave }: { zone: Partial<Zone>; c
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const c = useColors();
-  const { t } = useT();
-  return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
-        {children}
-      </ScrollView>
-    </Modal>
-  );
-}
-
 const s = StyleSheet.create({
-  h: { fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  card: { borderRadius: 14, padding: 14, marginBottom: 10, gap: 4 },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 8 },
+  card: { borderRadius: radius.card, borderWidth: 1, padding: 16, marginBottom: 10, gap: 4 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  rider: { borderRadius: 12, padding: 12, gap: 4, minWidth: 170 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  rider: { borderRadius: radius.card, borderWidth: 1, padding: 16, gap: 4, minWidth: 170 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

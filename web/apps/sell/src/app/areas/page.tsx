@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@ng/ui/live-map";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Outlet = { id: number; name: string; city: string; countryCode: string; currency: string };
 type Spot = { latitude: number | null; longitude: number | null };
@@ -62,9 +63,9 @@ export default function AreasPage() {
 
   return (
     <>
-      <h1>Delivery areas</h1>
-      <p className="sub">When a customer shares their spot on the website, the first area that contains it sets the charge and the promised time.
-        An area can be a shape you draw, a furthest road distance, or both. The charge can add an amount per road km.</p>
+      <PageHead title="Delivery areas" sub="Where each outlet delivers, the charge and the time."
+        help={<>When a customer shares their spot on the website, the first area that contains it sets the charge and the promised time.
+        An area can be a shape you draw, a furthest road distance, or both. The charge can add an amount per road km.</>} />
       <div className="filters">
         <label>Outlet
           <select value={outletId ?? ""} onChange={e => { stop(); setOutletId(Number(e.target.value)); }}>

@@ -78,7 +78,7 @@ export default function TablePage() {
 
       {t.open && (
         <div className="chips">
-          <button className="chip" disabled={busy !== null} onClick={() => act("waiter", "/call", { kind: "waiter" }, tr("Our staff are on their way."))}>{tr("🙋 Call staff")}</button>
+          <button className="chip" disabled={busy !== null} onClick={() => act("waiter", "/call", { kind: "waiter" }, tr("Our staff are on their way."))}>{tr("Call staff")}</button>
           <button className="chip" disabled={busy !== null} onClick={() => act("bill", "/call", { kind: "bill" }, tr("We'll bring your bill."))}>{tr("🧾 Ask for the bill")}</button>
           {t.call && <span className="tag ok" style={{ alignSelf: "center" }}>{t.call === "bill" ? tr("Bill requested") : tr("Staff called")}</span>}
         </div>

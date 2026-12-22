@@ -71,8 +71,8 @@ function Members({ outletId, toast }: { outletId: number; toast: T }) {
         <div className="o-card-head">
           <div><h2>Members</h2><p>Customers join when the till or website takes their phone number.</p></div>
           <div className="o-head-actions">
-            <label className="o-search" style={{ width: 240 }}><Icon name="Search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name or phone" aria-label="Find a customer" /></label>
-            <select className="o-input" style={{ width: "auto" }} value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <label className="o-search"><Icon name="Search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name or phone" aria-label="Find a customer" /></label>
+            <select className="o-input" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </div>
         </div>
         {!b ? <Loading /> : b.list.length === 0 ? <Empty icon="Users" title={q ? "Nobody matches" : "No members yet"}>{q ? "Check the number, or search by name." : "Ask for a phone number at the till so guests earn points."}</Empty> : (

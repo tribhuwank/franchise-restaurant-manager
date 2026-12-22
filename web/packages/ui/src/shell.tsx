@@ -1,64 +1,33 @@
 "use client";
-import Link from "./link";
-import { usePathname } from "next/navigation";
+import Link, { sameZone } from "./link";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { AREAS, areaFor } from "./areas";
+import { Frame, findPage, type FrameGroup } from "./frame";
 import { useAccount } from "./gate";
-import { Icon } from "./icon";
-import { BrandLogo } from "./brand-boot";
 
 const ROLE: Record<string, string> = { Owner: "Owner", HeadOffice: "Head office" };
+const GROUPS: FrameGroup[] = AREAS.map(a => ({ key: a.key, title: a.label, icon: a.icon, pages: a.pages }));
+const BAR = ["home", "sell", "menu", "money"].map(k => AREAS.find(a => a.key === k)!)
+  .map(a => ({ href: a.home, label: a.key === "home" ? "Home" : a.label.split(" ")[0], icon: a.icon, group: a.key }));
 
-/** Head office frame: area pills across the top, the area's pages down the left, and the page in the middle. */
+/** Head office: the shared frame with every area's pages in the menu. */
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "/";
+  const router = useRouter();
+  const user = useAccount()?.user;
   const area = areaFor(path);
-  const account = useAccount();
-  const user = account?.user;
-  const initials = (user?.displayName ?? "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
-
+  // The longest match wins, so a page under another page's address lights up only itself.
+  const here = area.pages.filter(p => p.href === "/" ? path === "/" : path === p.href || path.startsWith(p.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const search = (text: string) => {
+    const page = findPage(GROUPS, text);
+    if (!page) return;
+    if (sameZone(page.href)) router.push(page.href); else window.location.assign(page.href);
+  };
   return (
-    <div className="app">
-      <header className="topbar">
-        <Link href="/" className="brand">
-          <BrandLogo />
-          <span>Nepali Grains<small>Head office</small></span>
-        </Link>
-        <nav className="area-pills" aria-label="Areas">
-          {AREAS.map(a => (
-            <Link key={a.key} href={a.home} className={a.key === area.key ? "on" : undefined} aria-current={a.key === area.key ? "page" : undefined}>{a.label}</Link>
-          ))}
-        </nav>
-        {user && (
-          <details className="me">
-            <summary><span className="avatar">{initials}</span><span className="me-name">{user.displayName}<small>{ROLE[user.role] ?? user.role}</small></span><Icon name="ChevronDown" size={16} /></summary>
-            <div className="me-menu">
-              <button type="button" onClick={account.changePassword}><Icon name="KeyRound" size={16} />Change password</button>
-              <button type="button" onClick={account.signOut}><Icon name="LogOut" size={16} />Sign out</button>
-            </div>
-          </details>
-        )}
-      </header>
-      <div className="frame">
-        <aside className="side" aria-label={`${area.label} pages`}>
-          <p className="side-title"><Icon name={area.icon} />{area.label}</p>
-          <nav>
-            {area.pages.map(p => {
-              const on = p.href === "/" ? path === "/" : path === p.href || path.startsWith(p.href + "/");
-              return <Link key={p.href} href={p.href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon name={p.icon} />{p.label}</Link>;
-            })}
-          </nav>
-        </aside>
-        <main>
-          {account?.note && <p className="notice">{account.note}</p>}
-          {children}
-        </main>
-      </div>
-      <nav className="bottombar" aria-label="Areas">
-        {AREAS.map(a => (
-          <Link key={a.key} href={a.home} className={a.key === area.key ? "on" : undefined}><Icon name={a.icon} size={20} /><span>{a.label.split(" ")[0]}</span></Link>
-        ))}
-      </nav>
-    </div>
+    <Frame site="Head office" home="/" place="Head office" role={ROLE[user?.role ?? ""] ?? user?.role ?? ""} groups={GROUPS} bar={BAR}
+      isOn={href => href === here} path={path} link={Link} onSearch={search} searchHint="Find a page">
+      {children}
+    </Frame>
   );
 }

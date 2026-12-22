@@ -2,6 +2,7 @@
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Outlet = { id: number; name: string };
 type Code = { tableId: number; table: string; area: string | null; url: string; active: boolean; svg?: string };
@@ -39,11 +40,9 @@ export default function TableQrPage() {
   return (
     <>
       <div className="no-print">
-        <h1>Table QR codes</h1>
-        <p className="muted">
-          Print these and put one on each table. Guests scan it to see the menu, send orders to the kitchen, call staff and pay with a wallet.
-          Orders only go through while the table is open on the till, so a copied code can&apos;t send food to an empty table.
-        </p>
+        <PageHead title="Table QR codes" sub="Codes guests scan to order from their table."
+          help={<>Print these and put one on each table. Guests scan it to see the menu, send orders to the kitchen, call staff and pay with a wallet.
+          Orders only go through while the table is open on the till, so a copied code can&apos;t send food to an empty table.</>} />
         <div className="filters">
           <label>Outlet
             <select value={outletId ?? ""} onChange={e => setOutletId(Number(e.target.value))}>

@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import { Btn } from '@/components/screen';
+import { Btn, Choice, Sheet } from '@/components/screen';
 import { api, money, type Complaint, type OutletComplaints } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const REMEDY: Record<string, string> = { None: 'Nothing', Apology: 'Apology', Replacement: 'Replacement', Refund: 'Refund', WalletCredit: 'Wallet credit', GiftCard: 'Gift card' };
@@ -63,19 +64,11 @@ function ComplaintSheet({ sheet, data, outletId, manager, onClose }: { sheet: Co
     try { await fn(); onClose(); } catch (e) { Alert.alert(t('Not saved'), err(e)); setBusy(false); }
   }
   const chip = (on: boolean, label: string, onPress: () => void) => (
-    <Pressable key={label} onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }}
-      style={[s.chip, { borderColor: on ? c.red : c.line, backgroundColor: on ? c.red : c.card }]}>
-      <Text style={{ color: on ? '#fff' : c.ink, fontWeight: '600' }}>{label}</Text>
-    </Pressable>
+    <Choice key={label} on={on} label={label} onPress={onPress} />
   );
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{isNew ? t('Log a complaint') : t(sheet.category)}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
+    <Sheet title={isNew ? t('Log a complaint') : t(sheet.category)} onClose={onClose}>
         {isNew ? <>
           <View style={s.wrap}>{[['Till', t('At the counter')], ['Phone', t('On the phone')]].map(([k, l]) => chip(f.channel === k, l, () => setF({ ...f, channel: k })))}</View>
           <Text style={{ color: c.mute }}>{t('What is it about?')}</Text>
@@ -116,18 +109,16 @@ function ComplaintSheet({ sheet, data, outletId, manager, onClose }: { sheet: Co
               onPress={() => run(() => api.resolveComplaint(outletId, sheet.id, { resolution: fixText.trim(), remedy, amount: needsAmount ? Number(amount) : null }))} />
           </>}
         </>}
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 12 },
-  h: { fontSize: 18, fontWeight: '800' },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8, marginBottom: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 40 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
-  job: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
+  job: { borderWidth: 1, borderRadius: radius.control, padding: 10, gap: 4 },
   note: { borderLeftWidth: 3, paddingLeft: 10, gap: 2 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
 });

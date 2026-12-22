@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Outlet = { id: number; name: string; city: string; countryCode: string };
 type Details = Outlet & { legalName: string | null; address: string | null; taxRegistration: string | null; receiptFooter: string | null;
@@ -47,8 +48,8 @@ export default function OutletsPage() {
 
   return (
     <>
-      <h1>Outlets</h1>
-      <p className="sub">Contact and tax details for each outlet. Managers open or pause website orders from the phone app.</p>
+      <PageHead title="Outlets" sub="Contact and tax details for each outlet."
+        help={<>Contact and tax details for each outlet. Managers open or pause website orders from the phone app.</>} />
       {msg && <p className={msg.startsWith("Saved") ? "sub" : "err"}>{msg}</p>}
       <div className="scroll">
         <table>

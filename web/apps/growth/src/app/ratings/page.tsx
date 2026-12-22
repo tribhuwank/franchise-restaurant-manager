@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type RatingsReport = {
   from: string; to: string;
@@ -28,8 +29,7 @@ export default function RatingsPage() {
 
   return (
     <>
-      <h1>Ratings</h1>
-      <p className="muted">Stars customers gave on their tracking page after their order arrived.</p>
+      <PageHead title="Ratings" sub={<>Stars customers gave on their tracking page after their order arrived.</>} />
       <div className="filters">
         <label>From <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></label>
         <label>To <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></label>

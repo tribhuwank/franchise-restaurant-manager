@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, money, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Report = {
   from: string; to: string; costInr: number;
@@ -30,8 +31,8 @@ export default function WastePage() {
 
   return (
     <>
-      <h1>Waste</h1>
-      <p className="sub">Logged on the phone&apos;s Stock tab when something is thrown away. Each entry takes the amount off stock and is costed at the lowest supplier price.</p>
+      <PageHead title="Waste" sub="What was thrown away, and what it cost."
+        help={<>Logged on the phone&apos;s Stock tab when something is thrown away. Each entry takes the amount off stock and is costed at the lowest supplier price.</>} />
       <div className="filters">
         <label>From<input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label>To<input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
@@ -54,7 +55,7 @@ export default function WastePage() {
           </tbody>
         </table>
       </div>
-      <div className="two" style={{ marginTop: 24 }}>
+      <div className="two">
         <section>
           <h2>Why</h2>
           {report?.reasons.length === 0 && <p className="sub">Nothing thrown away in these dates.</p>}

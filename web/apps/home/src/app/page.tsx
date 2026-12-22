@@ -76,7 +76,7 @@ export default function Today() {
           <h1>Today&apos;s data</h1>
           <p className="sub">All {day.outlets.length} outlets. Totals in Indian rupees, Nepal converted at 1.6 NPR to 1 INR.</p>
         </div>
-        <button type="button" className="pri small" onClick={() => setTick(n => n + 1)}>
+        <button type="button" className="small refresh" onClick={() => setTick(n => n + 1)}>
           <Icon name="RefreshCw" size={16} />Updated {updated ? updated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
         </button>
       </div>

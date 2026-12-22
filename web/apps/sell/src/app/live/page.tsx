@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type DeliveryMap = {
   outlets: { id: number; name: string; city: string; latitude: number | null; longitude: number | null }[];
@@ -31,16 +32,16 @@ export default function LivePage() {
 
   return (
     <>
-      <h1>Live delivery map</h1>
-      <p className="sub">Riders show while their app is open and shared a position in the last 10 minutes. Homes show when the customer shared their location.</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
-        <button className={outlet === null ? "pri" : ""} onClick={() => setOutlet(null)}>All outlets</button>
-        {data && !outlet && data.outlets.map(o => <button key={o.id} onClick={() => setOutlet(o.id)}>{o.name}</button>)}
+      <PageHead title="Live delivery map" sub="Riders out now, and where they are heading."
+        help={<>Riders show while their app is open and shared a position in the last 10 minutes. Homes show when the customer shared their location.</>} />
+      <div className="chips" role="group" aria-label="Outlet">
+        <button className={outlet === null ? "chip on" : "chip"} onClick={() => setOutlet(null)}>All outlets</button>
+        {data && !outlet && data.outlets.map(o => <button key={o.id} className="chip" onClick={() => setOutlet(o.id)}>{o.name}</button>)}
       </div>
       {error && <p className="err">{error}</p>}
       <LiveMap pins={pins} height={460} />
       {data && (
-        <div className="scroll" style={{ marginTop: 16 }}>
+        <div className="scroll">
           <table>
             <thead><tr><th>Rider</th><th>Outlet</th><th className="num">Deliveries on the go</th><th className="num">Last seen</th></tr></thead>
             <tbody>

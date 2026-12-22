@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { Dish3D } from "@ng/ui/dish-3d";
 import { API_URL, call, session, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Ar = { menuItemId: number; name: string; enabled: boolean; modelUrl: string | null; sizeCm: number | null;
   aroma: string | null; taste: string | null; spice: number | null; portion: string | null };
@@ -52,13 +53,13 @@ export default function ArMenuPage() {
 
   return (
     <>
-      <h1>AR menu</h1>
-      <p className="sub">Customers tap &ldquo;View on your table&rdquo; on the ordering website to see a dish life-size through their phone camera, on Android and iPhone, with no app.
+      <PageHead title="AR menu" sub="3D dishes customers can see on their own table."
+        help={<>Customers tap &ldquo;View on your table&rdquo; on the ordering website to see a dish life-size through their phone camera, on Android and iPhone, with no app.
         For each dish, upload a 3D model (.glb, in metres, under 15 MB) and describe its aroma and taste. To make a model, scan a plated dish with a phone 3D-scanning app
-        (for example Polycam, or Apple&apos;s Object Capture on a Mac) and export it as .glb.</p>
+        (for example Polycam, or Apple&apos;s Object Capture on a Mac) and export it as .glb.</>} />
       {msg && <p className="err" role="status">{msg}</p>}
-      <div className="ar-grid" style={{ display: "grid", gridTemplateColumns: "minmax(240px, 1fr) 2fr", gap: 24, alignItems: "start" }}>
-        <table>
+      <div className="split">
+        <div className="scroll"><table>
           <thead><tr><th>Dish</th><th>AR</th></tr></thead>
           <tbody>{items.map(a => (
             <tr key={a.menuItemId} onClick={() => pick(a)} style={{ cursor: "pointer", background: open?.menuItemId === a.menuItemId ? "var(--soft, #f6efe4)" : undefined }}>
@@ -66,9 +67,9 @@ export default function ArMenuPage() {
               <td>{a.enabled ? "✓ Showing" : a.modelUrl ? "Model, not showing" : "—"}</td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
         {open ? (
-          <section className="ar-panel" aria-label={`AR for ${open.name}`}>
+          <section className="card ar-panel" aria-label={`AR for ${open.name}`}>
             <h2 style={{ marginTop: 0 }}>{open.name}</h2>
             {open.modelUrl ? <Dish3D key={open.modelUrl} src={API_URL + open.modelUrl} alt={`3D model of ${open.name}`} height={300} />
               : <div className="dish-3d" style={{ height: 160 }}><span className="muted">No 3D model yet</span></div>}
@@ -76,7 +77,7 @@ export default function ArMenuPage() {
             {check && <p className="sub">Checked: {check.bytes < 1048576 ? `${Math.round(check.bytes / 1024)} KB` : `${(check.bytes / 1048576).toFixed(1)} MB`}, {check.meshes} part{check.meshes === 1 ? "" : "s"}.
               {check.warnings.length ? ` ⚠ ${check.warnings.join(" ")}` : " Ready for phones."}</p>}
             <p>
-              <label className="primary" style={{ display: "inline-block", cursor: "pointer" }}>
+              <label className="primary">
                 {busy ? "Checking…" : open.modelUrl ? "Replace the 3D model" : "Upload a 3D model (.glb)"}
                 <input type="file" accept=".glb,model/gltf-binary" onChange={upload} disabled={busy} style={{ display: "none" }} />
               </label>{" "}

@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import { Btn } from '@/components/screen';
+import { Btn, Choice, Sheet } from '@/components/screen';
 import { api, money, type EquipmentItem, type EquipmentJob, type OutletEquipment } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Sheet = { kind: 'report' } | { kind: 'fix'; job: EquipmentJob } | { kind: 'service'; item: EquipmentItem };
@@ -84,20 +85,12 @@ function EquipmentSheet({ sheet, data, outletId, onClose }: { sheet: Sheet; data
   const input = [s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.bg }];
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
+    <Sheet title={title} onClose={onClose}>
         {sheet.kind === 'report' ? <>
           <Text style={{ color: c.mute }}>{t('What is broken?')}</Text>
           <View style={s.wrap}>
             {working.map(i => (
-              <Pressable key={i.id} onPress={() => setItem(i.id)} accessibilityRole="radio" accessibilityState={{ selected: item === i.id }}
-                style={[s.chip, { borderColor: item === i.id ? c.red : c.line, backgroundColor: item === i.id ? c.red : c.card }]}>
-                <Text style={{ color: item === i.id ? '#fff' : c.ink, fontWeight: '600' }}>{i.name}</Text>
-              </Pressable>
+              <Choice key={i.id} on={item === i.id} label={i.name} onPress={() => setItem(i.id)} />
             ))}
           </View>
           <TextInput value={text} onChangeText={setText} multiline placeholder={t('What is wrong?')} placeholderTextColor={c.mute} accessibilityLabel={t('What is wrong?')}
@@ -116,26 +109,21 @@ function EquipmentSheet({ sheet, data, outletId, onClose }: { sheet: Sheet; data
             accessibilityLabel={t('Cost (0 if free)')} style={input} />
           {n > 0 && <View style={s.wrap}>
             {[['Cash', t('Paid cash')], ['Bank', t('Paid by bank')], ['Owed', t('Not paid yet')]].map(([k, label]) => (
-              <Pressable key={k} onPress={() => setPaid(k)} accessibilityRole="radio" accessibilityState={{ selected: paid === k }}
-                style={[s.chip, { borderColor: paid === k ? c.red : c.line, backgroundColor: paid === k ? c.red : c.card }]}>
-                <Text style={{ color: paid === k ? '#fff' : c.ink, fontWeight: '600' }}>{label}</Text>
-              </Pressable>
+              <Choice key={k} on={paid === k} label={label} onPress={() => setPaid(k)} />
             ))}
           </View>}
         </>}
         <Btn primary label={busy ? '…' : t('Save')} onPress={save} disabled={busy || !ok} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 12 },
-  h: { fontSize: 18, fontWeight: '800' },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8, marginBottom: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center', minHeight: 44 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 40 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 99, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
-  job: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 4 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  job: { borderWidth: 1, borderRadius: radius.control, padding: 10, gap: 4 },
+  input: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
 });

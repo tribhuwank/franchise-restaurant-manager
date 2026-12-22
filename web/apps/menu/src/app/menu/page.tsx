@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, money, pct, SignedOut, type CentralMenuItem } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 // Margin after tax and food cost. Nepal prices include 13% VAT; food cost is in INR (1 INR = 1.6 NPR).
 const ALLERGENS = ["Gluten", "Dairy", "Egg", "Nuts", "Peanuts", "Soy", "Sesame", "Fish", "Shellfish", "Mustard"];
@@ -35,8 +36,8 @@ export default function MenuPage() {
 
   return (
     <>
-      <h1>Central menu</h1>
-      <p className="sub">One price per country. India prices are before 5% GST. Nepal prices include 13% VAT, as Nepal requires. Changes reach every outlet in that country. Tag each dish&apos;s allergens and diet so outlets can warn guests with allergies.</p>
+      <PageHead title="Central menu" sub="Prices, diet and allergens for every outlet."
+        help={<>One price per country. India prices are before 5% GST. Nepal prices include 13% VAT, as Nepal requires. Changes reach every outlet in that country. Tag each dish&apos;s allergens and diet so outlets can warn guests with allergies.</>} />
       {msg && <p>{msg}</p>}
       <div className="scroll">
         <table>

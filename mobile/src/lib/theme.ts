@@ -7,9 +7,9 @@ import { store } from './store';
 // Head office can change the brand colours, light/dark and the logo on Admin > Theme (GET /api/theme); the app follows.
 const palette = {
   light: { bg: '#ffffff', page: '#f4f4f2', ink: '#1c1917', mute: '#78716c', soft: '#f5f4f1', line: '#ebe9e4', red: '#f2621c', teal: '#15803d', tint: '#fff1e8',
-    ok: '#15803d', bad: '#dc2626', card: '#ffffff' },
+    ok: '#15803d', bad: '#dc2626', card: '#ffffff', on: '#ffffff', deep: '#b3440f' },
   dark: { bg: '#1c1917', page: '#0f0d0c', ink: '#f5f5f4', mute: '#a8a29e', soft: '#292524', line: '#3a3532', red: '#ff8a4c', teal: '#4ade80', tint: '#3a2214',
-    ok: '#4ade80', bad: '#f87171', card: '#1c1917' },
+    ok: '#4ade80', bad: '#f87171', card: '#1c1917', on: '#1c1917', deep: '#ff9d68' },
 };
 export type Palette = typeof palette.light;
 
@@ -28,8 +28,8 @@ const readable = (c: string, on: string, toward: string) => { let out = c; for (
 export function branded(t: BrandTheme | null, dark: boolean): Palette {
   const base = palette[dark ? 'dark' : 'light'];
   if (!t || !HEX.test(t.primary) || !HEX.test(t.accent)) return base;
-  if (dark) return { ...base, red: readable(t.primary, base.bg, '#ffffff'), teal: readable(t.accent, base.bg, '#ffffff'), tint: mix(t.primary, base.bg, 0.78) };
-  return { ...base, red: t.primary, teal: readable(t.accent, base.bg, '#000000'), tint: mix(t.primary, '#ffffff', 0.9) };
+  if (dark) return { ...base, red: readable(t.primary, base.bg, '#ffffff'), teal: readable(t.accent, base.bg, '#ffffff'), tint: mix(t.primary, base.bg, 0.78), deep: readable(t.primary, mix(t.primary, base.bg, 0.78), '#ffffff') };
+  return { ...base, red: t.primary, teal: readable(t.accent, base.bg, '#000000'), tint: mix(t.primary, '#ffffff', 0.9), deep: readable(t.primary, mix(t.primary, '#ffffff', 0.9), '#000000') };
 }
 
 let current: BrandTheme | null = null;
@@ -62,4 +62,6 @@ export const useColors = (): Palette => {
 
 /** Josefin Sans, loaded in the root layout. Falls back to the system font until it's ready. */
 export const fonts = { regular: 'JosefinSans_400Regular', medium: 'JosefinSans_500Medium', semi: 'JosefinSans_600SemiBold', bold: 'JosefinSans_700Bold' };
+/** The two corner sizes: cards, and everything you press or type in. */
+export const radius = { card: 16, control: 12 };
 export const shadow = { shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 24, shadowOffset: { width: 0, height: 4 }, elevation: 2 };

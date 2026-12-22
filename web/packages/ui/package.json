@@ -6,6 +6,10 @@
   "description": "Shared look, sign-in, navigation and API client for every Nepali Grains web app.",
   "exports": {
     "./globals.css": "./src/globals.css",
+    "./design.css": "./src/design.css",
+    "./frame": "./src/frame.tsx",
+    "./page-head": "./src/page-head.tsx",
+    "./table-cards": "./src/table-cards.ts",
     "./api": "./src/api.ts",
     "./brand": "./src/brand.ts",
     "./brand-boot": "./src/brand-boot.tsx",

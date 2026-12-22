@@ -85,15 +85,7 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 
-/** A page heading with a line under it and the page's main buttons on the right. */
-export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="o-head">
-      <div><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}</div>
-      {children && <div className="o-head-actions">{children}</div>}
-    </div>
-  );
-}
+export { PageHead } from "./page-head";
 
 /** Pill tabs, as in the reference designs. */
 export function Tabs<T extends string>({ tabs, value, onChange, label, counts }: { tabs: readonly T[]; value: T; onChange: (t: T) => void; label: string; counts?: Partial<Record<T, number>> }) {

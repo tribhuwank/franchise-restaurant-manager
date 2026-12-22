@@ -2,6 +2,7 @@
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Note = { id: number; public: boolean; fromCustomer: boolean; author: string | null; text: string; at: string };
 type Complaint = { id: number; code: string; outletId: number; outlet: string; orderId: number | null; orderNumber: number | null; name: string; phone: string | null;
@@ -60,8 +61,8 @@ export default function ComplaintsPage() {
 
   return (
     <>
-      <h1>Complaints</h1>
-      <p className="sub">From the website (/help, and the &ldquo;Something wrong?&rdquo; link on every order), logged at the till or from a call, and opened automatically for 1 or 2 star ratings. Target times and how much a manager can give back without head office are set on <Link href="/settings">Settings</Link>. Wallet credit and gift cards given back are booked to 6130 Complaint goodwill.</p>
+      <PageHead title="Complaints" sub="What went wrong, who is fixing it and by when."
+        help={<>From the website (/help, and the &ldquo;Something wrong?&rdquo; link on every order), logged at the till or from a call, and opened automatically for 1 or 2 star ratings. Target times and how much a manager can give back without head office are set on <Link href="/settings">Settings</Link>. Wallet credit and gift cards given back are booked to 6130 Complaint goodwill.</>} />
       {ov && <div className="kpis">
         <div><b className={ov.open ? "" : ""}>{ov.open}</b><span>Open now</span></div>
         <div><b className={ov.overdue ? "err" : ""}>{ov.overdue}</b><span>Past target</span></div>
@@ -69,7 +70,7 @@ export default function ComplaintsPage() {
         <div><b>{pct(ov.satisfiedPercent)}</b><span>Customers happy with the fix</span></div>
         <div><b>{money(ov.goodwillInr, "INR")}</b><span>Goodwill given</span></div>
       </div>}
-      {ov && <div className="two" style={{ marginBottom: 16 }}>
+      {ov && <div className="two">
         <div className="scroll"><table>
           <thead><tr><th>Outlet</th><th className="num">Open</th><th className="num">Late</th><th className="num">Received</th><th className="num">Avg to fix</th><th className="num">On time</th><th className="num">Happy</th></tr></thead>
           <tbody>{ov.outlets.map(r => <tr key={r.outletId}><td>{r.outlet}</td><td className="num">{r.open}</td><td className={`num ${r.overdue ? "err" : ""}`}>{r.overdue}</td>
@@ -124,16 +125,16 @@ export default function ComplaintsPage() {
                 <button className={`chip ${reply.public ? "on" : ""}`} onClick={() => setReply({ ...reply, public: true })}>To customer (texted)</button>
                 <button className={`chip ${!reply.public ? "on" : ""}`} onClick={() => setReply({ ...reply, public: false })}>Staff note</button>
               </div>
-              <button disabled={!reply.text.trim()} onClick={() => act(`${base}/notes`, reply, reply.public ? "Reply sent." : "Note saved.")}>Send</button>
+              <button className="pri" disabled={!reply.text.trim()} onClick={() => act(`${base}/notes`, reply, reply.public ? "Reply sent." : "Note saved.")}>Send</button>
             </div>
           </>}
 
-          {live(c) && <div className="filters" style={{ marginTop: 12 }}>
+          {live(c) && <div className="filters">
             <label>Who&apos;s on it<select value={c.assignedToUserId ?? ""} onChange={e => act(`${base}/assign`, { userId: e.target.value ? Number(e.target.value) : null }, "Assigned.")}>
               <option value="">Nobody yet</option>{staff.map(s => <option key={s.id} value={s.id}>{s.name} ({s.role})</option>)}</select></label>
           </div>}
 
-          {live(c) && <div className="card-lite" style={{ marginTop: 12, display: "grid", gap: 8 }}>
+          {live(c) && <div className="card-lite" style={{ display: "grid", gap: 8 }}>
             <b>Put it right</b>
             <textarea rows={2} placeholder="What did you do? The customer sees this." value={fix.resolution} onChange={e => setFix({ ...fix, resolution: e.target.value })} />
             <div className="chips" style={{ margin: 0 }}>
@@ -142,11 +143,11 @@ export default function ComplaintsPage() {
             </div>
             {money3 && <label className="sub" style={{ margin: 0 }}>Amount ({c.currency}){fix.remedy === "Refund" ? ": do the refund itself from the till's refund screen" : ""}
               <input inputMode="decimal" value={fix.amount} onChange={e => setFix({ ...fix, amount: e.target.value })} style={{ width: 140 }} /></label>}
-            <div><button disabled={!fix.resolution.trim()} onClick={() => act(`${base}/resolve`, { resolution: fix.resolution, remedy: fix.remedy, amount: money3 ? Number(fix.amount) || null : null },
+            <div><button className="pri" disabled={!fix.resolution.trim()} onClick={() => act(`${base}/resolve`, { resolution: fix.resolution, remedy: fix.remedy, amount: money3 ? Number(fix.amount) || null : null },
               "Resolved. The customer has been texted to say if they're happy.")}>Mark resolved</button></div>
           </div>}
 
-          {c.resolution && <div className="card-lite" style={{ marginTop: 12 }}>
+          {c.resolution && <div className="card-lite">
             <b>Fix</b> <span className="sub">by {c.resolvedBy ?? "staff"}{c.resolvedAt ? `, ${when(c.resolvedAt)}` : ""}</span>
             <p style={{ margin: "4px 0" }}>{c.resolution}</p>
             {c.remedy && <div className="sum"><span>{REMEDY[c.remedy]}{c.giftCardCode ? ` · card ${c.giftCardCode}` : ""}</span><b>{c.remedyAmount ? money(c.remedyAmount, c.currency) : ""}</b></div>}

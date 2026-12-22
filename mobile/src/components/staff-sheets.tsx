@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Sheet } from '@/components/screen';
 import { api, type ClockRecord, type Staff, type User } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "2026-12-05 09:30" in the phone's time, which is the outlet's. */
@@ -37,9 +39,7 @@ export function StaffEditor({ outletId, person, accounts, linked, onClose, onSav
   };
   const free = accounts.filter(a => a.active && (a.id === person.userId || !linked.includes(a.id)));
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{person.name}</Text>
+    <Sheet title={person.name} onClose={onClose}>
         <TextInput style={input} value={name} onChangeText={setName} placeholder={t('Name')} placeholderTextColor={c.mute} accessibilityLabel={t('Name')} />
         <Text style={{ color: c.ink, fontWeight: '600' }}>{t('Pay ({currency})', { currency: person.currency })}</Text>
         <View style={s.row}>
@@ -49,19 +49,18 @@ export function StaffEditor({ outletId, person, accounts, linked, onClose, onSav
         <Text style={{ color: c.mute }}>{t('With a monthly salary the person gets it every month, plus overtime; leave it empty to pay by the hour worked.')}</Text>
         <View style={s.row}>
           <Text style={{ color: c.ink, flex: 1 }}>{t('Pays into the fund (SSF or PF/ESI)')}</Text>
-          <Switch value={fund} onValueChange={setFund} trackColor={{ true: c.ok }} accessibilityLabel={t('Pays into the fund')} />
+          <Switch value={fund} onValueChange={setFund} accessibilityLabel={t('Pays into the fund')} />
         </View>
         <Text style={{ color: c.ink, fontWeight: '600' }}>{t('Clocks in on their phone as')}</Text>
         <View style={[s.row, { flexWrap: 'wrap' }]}>
-          <Btn small primary={userId === null} label={t('Not linked')} onPress={() => setUserId(null)} />
-          {free.map(a => <Btn key={a.id} small primary={userId === a.id} label={`${a.displayName} (${a.username})`} onPress={() => setUserId(a.id)} />)}
+          <Choice on={userId === null} label={t('Not linked')} onPress={() => setUserId(null)} />
+          {free.map(a => <Choice key={a.id} on={userId === a.id} label={`${a.displayName} (${a.username})`} onPress={() => setUserId(a.id)} />)}
         </View>
         <View style={s.row}>
           <Btn label={t('Cancel')} onPress={onClose} />
           <View style={{ flex: 1 }}><Btn primary label={t('Save')} onPress={save} disabled={!name.trim()} /></View>
         </View>
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
@@ -90,9 +89,7 @@ export function ClockSheet({ outletId, person, onClose }: { outletId: number; pe
   };
   const now = localText(new Date().toISOString());
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 10 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{t('{name}: clock records', { name: person.name })}</Text>
+    <Sheet title={t('{name}: clock records', { name: person.name })} onClose={onClose}>
         <Text style={{ color: c.mute }}>{t('This month, plus anyone still clocked in. Changes need a reason and go in the audit log.')}</Text>
         {rows.length === 0 && <Text style={{ color: c.mute }}>{t('No clock records this month.')}</Text>}
         {rows.map(r => (
@@ -122,14 +119,12 @@ export function ClockSheet({ outletId, person, onClose }: { outletId: number; pe
             </View>
           </View>
         )}
-        <Btn label={t('Close')} onPress={onClose} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  rec: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
+  rec: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.control, padding: 12, gap: 8 },
 });

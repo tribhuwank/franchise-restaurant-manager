@@ -89,7 +89,7 @@ export default function BuyGiftCard() {
         <label className="field">{t("Your mobile number (we text you the code)")}<input inputMode="tel" value={form.buyerPhone} onChange={set("buyerPhone")} autoComplete="tel" /></label>
 
         <div className="chips">
-          <button type="button" className={`chip ${gift ? "on" : ""}`} onClick={() => setGift(true)}>{t("🎁 It's a gift")}</button>
+          <button type="button" className={`chip ${gift ? "on" : ""}`} onClick={() => setGift(true)}>{t("It's a gift")}</button>
           <button type="button" className={`chip ${!gift ? "on" : ""}`} onClick={() => setGift(false)}>{t("For me")}</button>
         </div>
         {gift && <>

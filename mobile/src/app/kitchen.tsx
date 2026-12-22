@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Btn, Screen } from '@/components/screen';
 import { CateringCard } from '@/components/catering-card';
@@ -9,7 +10,7 @@ import { listen, localLinkAvailable, wifiAddress } from '@/lib/kitchen-net';
 import { addAction, cards, keepTickets, nextStep, PORT, readTicket, type Card, type KitchenAction, type LocalTicket } from '@/lib/kitchen-tickets';
 import { useOutlet } from '@/lib/outlet';
 import { store } from '@/lib/store';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const COLS: [OrderStatus, string, string][] = [['New', 'New', 'Start'], ['Preparing', 'Preparing', 'Ready'], ['Ready', 'Ready to serve', 'Served']];
 const LATE_MIN = 15;
@@ -189,8 +190,8 @@ export default function Kitchen() {
 }
 
 const s = StyleSheet.create({
-  col: { borderRadius: 16, padding: 14, marginBottom: 14 },
-  h: { fontSize: 18, fontWeight: '800', marginBottom: 10 },
-  ticket: { borderRadius: 12, padding: 12, marginBottom: 10 },
+  col: { borderRadius: radius.card, padding: 14, marginBottom: 14 },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 10 },
+  ticket: { borderRadius: radius.card, padding: 12, marginBottom: 10 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 4 },
 });

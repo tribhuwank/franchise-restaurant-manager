@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, session, SignedOut, type User } from "@ng/ui/api";
 import { useOutlets } from "@ng/ui/outlets";
+import { PageHead } from "@ng/ui/page-head";
 
 const ROLES = ["Manager", "Cashier", "Cook", "Rider", "HeadOffice"] as const;
 
@@ -43,9 +44,9 @@ export default function UsersPage() {
   const canReset = (u: User) => u.id !== me?.id && u.active !== false && (me?.role === "Owner" || u.role !== "Owner");
   return (
     <>
-      <h1>Users</h1>
-      <p className="sub">Add managers and staff here: outlet managers sign in at /outlet. If someone forgets their password, give them a reset code. They enter it on the sign-in screen under “Forgot password?”. It works once, for 30 minutes.</p>
-      <form className="card" onSubmit={add} style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", alignItems: "end", marginBottom: 16 }}>
+      <PageHead title="Users" sub="Managers and staff who can sign in."
+        help={<>Add managers and staff here: outlet managers sign in at /outlet. If someone forgets their password, give them a reset code. They enter it on the sign-in screen under “Forgot password?”. It works once, for 30 minutes.</>} />
+      <form className="card" onSubmit={add} style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", alignItems: "end" }}>
         <label style={{ display: "grid", gap: 4 }}>Name<input required value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} placeholder="Sita Thapa" /></label>
         <label style={{ display: "grid", gap: 4 }}>Username<input required minLength={3} value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="thamel.manager" autoComplete="off" /></label>
         <label style={{ display: "grid", gap: 4 }}>First password<input required minLength={8} type="text" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="8 characters or more" autoComplete="new-password" /></label>

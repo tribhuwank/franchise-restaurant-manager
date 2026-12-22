@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text } from '@/components/text';
 import { useRouter } from 'expo-router';
-import { Btn, Screen } from '@/components/screen';
+import { Btn, Choice, Screen } from '@/components/screen';
 import { bluetoothAvailable, loadPrinter, printToBluetooth, savePrinter, scan, type FoundPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const TEST = ['Printer test', '------------------------------------------', 'If you can read this line,', 'the printer is ready.',
   '123456789012345678901234567890123456789012', 'Rs 1,234.00   ₹ 714.00'].join('\n'); // Printers only know plain Latin letters, so this stays English.
@@ -41,7 +43,7 @@ export default function PrinterScreen() {
             <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{saved.name}</Text>
             <View style={s.row}>
               <Text style={{ color: c.ink, flex: 1 }}>{t('Paper width')}</Text>
-              {([58, 80] as const).map(w => <Btn key={w} small primary={saved.paper === w} label={`${w} mm`} onPress={() => update({ ...saved, paper: w })} />)}
+              {([58, 80] as const).map(w => <Choice key={w} on={saved.paper === w} label={`${w} mm`} onPress={() => update({ ...saved, paper: w })} />)}
             </View>
             <View style={s.row}>
               <Text style={{ color: c.ink, flex: 1 }}>{t('Print a receipt for every order')}</Text>
@@ -81,7 +83,7 @@ export default function PrinterScreen() {
 }
 
 const s = StyleSheet.create({
-  box: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 12 },
+  box: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   found: { borderBottomWidth: 1, paddingVertical: 8 },
 });

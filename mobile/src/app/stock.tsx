@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn, Screen } from '@/components/screen';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { KitchenDeliveriesPanel } from '@/components/kitchen-deliveries';
 import { ReorderPanel } from '@/components/reorder-panel';
 import { api, money, WASTE_REASONS, type PurchaseOrder, type Stock, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const qty = (n: number) => String(Math.round(n * 1000) / 1000);
@@ -60,7 +61,7 @@ export default function StockScreen() {
       <KitchenDeliveriesPanel outletId={outlet.id} changed={changed} onChange={load} onLoaded={d => setHasKitchen(d.hasKitchen)} />
       {manager && <ReorderPanel outletId={outlet.id} changed={changed} onChange={load} />}
 
-      <View style={[s.box, { backgroundColor: c.soft }]}>
+      <View style={[s.box, { backgroundColor: c.card, borderColor: c.line }]}>
         <Text style={[s.h, { color: c.ink }]}>{t('Thrown away today')} · {money(waste?.cost ?? 0, outlet.currency)}</Text>
         {shown.length === 0 && <Text style={{ color: c.mute }}>{t('Nothing logged today.')}</Text>}
         {shown.map(w => (
@@ -80,7 +81,7 @@ export default function StockScreen() {
         const ratio = x.parLevel > 0 ? Math.min(x.quantity / x.parLevel, 1.4) / 1.4 : 0;
         const po = open(x.ingredientId);
         return (
-          <View key={x.ingredientId} style={[s.row, { borderColor: c.line }]}>
+          <View key={x.ingredientId} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
             <View style={s.top}>
               <Text style={{ color: c.ink, fontWeight: '600', flex: 1 }}>{x.name}</Text>
               <Text style={{ color: x.low ? c.bad : c.ink }}>{qty(x.quantity)} {x.unit}</Text>
@@ -143,10 +144,7 @@ function WasteSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletI
       <Text style={{ color: c.ink, fontWeight: '600' }}>{t('Why?')}</Text>
       <View style={[s.top, { flexWrap: 'wrap' }]}>
         {WASTE_REASONS.map(r => (
-          <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="radio" accessibilityState={{ checked: reason === r }}
-            style={[s.chip, { backgroundColor: reason === r ? c.red : c.soft }]}>
-            <Text style={{ color: reason === r ? c.bg : c.ink, fontWeight: '600' }}>{t(r)}</Text>
-          </Pressable>
+          <Choice key={r} on={reason === r} label={t(r)} onPress={() => setReason(r)} />
         ))}
       </View>
       <TextInput value={note} onChangeText={setNote} maxLength={200} placeholder={reason === 'Other' ? t('What happened?') : t('Note (optional)')}
@@ -178,7 +176,7 @@ function OrderSheet({ item, outletId, suppliers, currency, onClose, onSaved }: {
       <Text style={{ color: c.mute }}>{t('Brings it up to par. Pick who supplies it.')}</Text>
       {byPrice.map((sup, i) => (
         <Pressable key={sup.id} disabled={busy} onPress={() => order(sup.id)} accessibilityRole="button"
-          style={({ pressed }) => [s.option, { backgroundColor: c.soft, opacity: pressed ? 0.8 : 1 }]}>
+          style={({ pressed }) => [s.option, { backgroundColor: c.card, borderColor: c.line, opacity: pressed ? 0.8 : 1 }]}>
           <View style={s.top}>
             <Text style={{ color: c.ink, fontWeight: '700', flex: 1 }}>{sup.name}{i === 0 && byPrice.length > 1 ? ` · ${t('cheapest')}` : ''}</Text>
             <Text style={{ color: c.ink, fontWeight: '700' }}>{money(price(sup) * need, currency)}</Text>
@@ -222,30 +220,13 @@ function LevelsSheet({ item, outletId, onClose, onSaved }: { item: Stock; outlet
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const c = useColors();
-  const { t } = useT();
-  return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <View style={s.top}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
-        {children}
-      </ScrollView>
-    </Modal>
-  );
-}
-
 const s = StyleSheet.create({
-  row: { paddingVertical: 12, borderBottomWidth: 1, gap: 8 },
+  row: { padding: 14, borderWidth: 1, borderRadius: radius.card, marginBottom: 10, gap: 8 },
   top: { flexDirection: 'row', gap: 8 },
   track: { height: 18, borderRadius: 6, position: 'relative' },
   par: { position: 'absolute', top: -3, bottom: -3, width: 2 },
-  box: { borderRadius: 14, padding: 14, marginVertical: 14, gap: 2 },
-  h: { fontSize: 17, fontWeight: '800', marginBottom: 6 },
-  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
-  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  option: { padding: 14, borderRadius: 12, gap: 4 },
+  box: { borderRadius: radius.card, borderWidth: 1, padding: 16, marginVertical: 14, gap: 2 },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 6 },
+  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
+  option: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 4 },
 });

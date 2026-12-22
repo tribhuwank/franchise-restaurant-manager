@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LANGS, translate, type Lang, type Vars } from '@/lib/strings';
 import { store } from '@/lib/store';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const KEY = 'franchise.lang';
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'en', setLang: () => {} });
@@ -27,8 +27,8 @@ export function useT() {
 /** Dates in the chosen language (Gregorian calendar, Nepali or Hindi month and day names). */
 export const dateLocale = (lang: string) => (lang === 'ne' ? 'ne-NP' : lang === 'hi' ? 'hi-IN' : 'en-IN');
 
-/** EN · नेपाली · हिन्दी buttons. `light` is for the cream sign-in page, the default for the brown header. */
-export function LangSwitch({ light }: { light?: boolean } = {}) {
+/** EN · नेपाली · हिन्दी, on the sign-in page and in the account sheet. */
+export function LangSwitch() {
   const c = useColors();
   const { lang, setLang } = useT();
   return (
@@ -37,10 +37,8 @@ export function LangSwitch({ light }: { light?: boolean } = {}) {
         const on = l.code === lang;
         return (
           <Pressable key={l.code} onPress={() => setLang(l.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-            accessibilityLabel={l.english} style={[s.chip, light
-              ? { backgroundColor: on ? c.red : c.tint }
-              : { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]}>
-            <Text style={{ color: light ? (on ? '#fff' : c.red) : (on ? c.red : '#fff'), fontWeight: '700', fontSize: 14 }}>{l.label}</Text>
+            accessibilityLabel={l.english} style={[s.chip, { backgroundColor: on ? c.tint : c.card, borderColor: on ? c.red : c.line }]}>
+            <Text style={{ color: on ? c.deep : c.ink, fontWeight: '600', fontSize: 15 }}>{l.label}</Text>
           </Pressable>
         );
       })}
@@ -49,6 +47,6 @@ export function LangSwitch({ light }: { light?: boolean } = {}) {
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 6 },
-  chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: 99, justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: 8 },
+  chip: { minHeight: 44, minWidth: 52, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

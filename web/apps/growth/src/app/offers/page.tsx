@@ -3,6 +3,7 @@
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Discount = {
   id: number; name: string; kind: "Percent" | "Amount"; value: number; countryCode: string | null; minSpend: number; maxAmount: number;
@@ -57,8 +58,8 @@ export default function OffersPage() {
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
   return (
     <>
-      <h1>Offers and loyalty</h1>
-      <p className="sub">Offers come off the menu price before tax. Members earn and spend points by the rules on the <Link href="/settings">Settings</Link> page (to start: 1 point for every 100 rupees paid, at least 100 points at a time, each worth 1 rupee off).</p>
+      <PageHead title="Offers and loyalty" sub="Discounts, and how members earn and spend points."
+        help={<>Offers come off the menu price before tax. Members earn and spend points by the rules on the <Link href="/settings">Settings</Link> page (to start: 1 point for every 100 rupees paid, at least 100 points at a time, each worth 1 rupee off).</>} />
       {msg && <p>{msg}</p>}
       <div className="scroll">
         <table>

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Sheet } from '@/components/screen';
 import { api, money, type Customer, type Outlet, type Wallet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { fonts, useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const AMOUNTS = [500, 1000, 2000, 5000];
 
@@ -32,9 +33,7 @@ export function WalletSheet({ outlet, member, onClose }: { outlet: Outlet; membe
 
   const kind = (k: string) => ({ TopUp: t('Top-up'), Spent: t('Spent'), Refund: t('Refund'), Cashback: t('Cashback') } as Record<string, string>)[k] ?? k;
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => onClose(wallet)}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-        <Text style={[s.h, { color: c.ink }]}>{t('Nepali Grains wallet')}</Text>
+    <Sheet title={t('Nepali Grains wallet')} onClose={() => onClose(wallet)}>
         <View style={[s.card, { backgroundColor: c.red }]}>
           <Text style={{ color: '#ffffffcc' }}>{member.name ?? member.phone}</Text>
           <Text style={{ color: '#fff', fontSize: 30, fontFamily: fonts.bold, marginTop: 4 }}>{wallet ? money(wallet.balance, wallet.currency) : '…'}</Text>
@@ -44,18 +43,14 @@ export function WalletSheet({ outlet, member, onClose }: { outlet: Outlet; membe
         <Text style={[s.label, { color: c.ink }]}>{t('Top up')}</Text>
         <View style={s.row}>
           {AMOUNTS.map(a => (
-            <Pressable key={a} onPress={() => setAmount(String(a))} style={[s.chip, { backgroundColor: amount === String(a) ? c.red : c.soft }]}>
-              <Text style={{ color: amount === String(a) ? '#fff' : c.ink, fontFamily: fonts.semi }}>{money(a, outlet.currency)}</Text>
-            </Pressable>
+            <Choice key={a} on={amount === String(a)} label={money(a, outlet.currency)} onPress={() => setAmount(String(a))} />
           ))}
         </View>
         <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} accessibilityLabel={t('Top-up amount')} />
         <Text style={[s.label, { color: c.ink }]}>{t('Paid by')}</Text>
         <View style={s.row}>
           {outlet.paymentMethods.map(m => (
-            <Pressable key={m} onPress={() => setMethod(m)} style={[s.chip, { backgroundColor: method === m ? c.red : c.soft }]}>
-              <Text style={{ color: method === m ? '#fff' : c.ink, fontFamily: fonts.semi }}>{t(m)}</Text>
-            </Pressable>
+            <Choice key={m} on={method === m} label={t(m)} onPress={() => setMethod(m)} />
           ))}
         </View>
         {note && <Text style={{ color: c.ok }}>{note}</Text>}
@@ -71,19 +66,14 @@ export function WalletSheet({ outlet, member, onClose }: { outlet: Outlet; membe
             <Text style={{ color: e.amount < 0 ? c.ink : c.ok, fontFamily: fonts.semi }}>{e.amount > 0 ? '+' : '−'}{money(Math.abs(e.amount), wallet.currency)}</Text>
           </View>
         ))}
-        <Btn label={t('Close')} onPress={() => onClose(wallet)} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12, paddingBottom: 60 },
-  h: { fontSize: 24, fontFamily: fonts.bold },
   label: { fontFamily: fonts.semi, marginTop: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
-  card: { borderRadius: 18, padding: 18 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
+  card: { borderRadius: radius.card, borderWidth: 1, padding: 16 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, paddingVertical: 8 },
 });

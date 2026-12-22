@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn, Screen } from '@/components/screen';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { ClockCard } from '@/components/clock-card';
 import { OpsCard } from '@/components/ops-card';
 import { TrainingCard } from '@/components/training-card';
@@ -12,7 +13,7 @@ import { api, money, type Rota, type RotaShift } from '@/lib/api';
 import { dateLocale, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(iso + 'T00:00:00');
@@ -54,7 +55,7 @@ export default function RotaScreen() {
   const days = r ? Array.from({ length: 7 }, (_, i) => addDays(r.weekStart, i)) : [];
   return (
     <Screen title={t('Rota')} scroll={false}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
         <ClockCard />
         <SwapCard />
         <TempCard />
@@ -144,11 +145,9 @@ function AddShift({ date, staff, onClose, onSave }: {
   const input = [s.input, { borderColor: c.line, color: c.ink }];
   const pad = (t: string) => t.padStart(5, '0');
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800' }}>{t('Shift on {day}', { day: dayName(date, lang) })}</Text>
+    <Sheet title={t('Shift on {day}', { day: dayName(date, lang) })} onClose={onClose}>
         <View style={[s.row, { flexWrap: 'wrap' }]}>
-          {staff.map(p => <Btn key={p.id} small primary={staffId === p.id} label={`${p.name} · ${p.hours}h`} onPress={() => setStaffId(p.id)} />)}
+          {staff.map(p => <Choice key={p.id} on={staffId === p.id} label={`${p.name} · ${p.hours}h`} onPress={() => setStaffId(p.id)} />)}
         </View>
         <View style={s.row}>
           <TextInput style={[input, { flex: 1 }]} value={start} onChangeText={setStart} placeholder={`${t('Start')} 09:00`} placeholderTextColor={c.mute} accessibilityLabel={t('Start time')} />
@@ -159,8 +158,7 @@ function AddShift({ date, staff, onClose, onSave }: {
         <TextInput style={input} value={note} onChangeText={setNote} placeholder={t('Note (optional), e.g. Kitchen')} placeholderTextColor={c.mute} accessibilityLabel={t('Note')} />
         <Btn primary disabled={!ok} label={t('Add shift')} onPress={() => onSave({ staffId: staffId!, date, start: pad(start), end: pad(end), breakMinutes: Number(brk) || 0, note: note || undefined })} />
         <Btn label={t('Cancel')} onPress={onClose} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
@@ -169,6 +167,6 @@ const s = StyleSheet.create({
   day: { borderTopWidth: 1, paddingTop: 10, gap: 6 },
   shift: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   badge: { fontSize: 13, fontWeight: '600', minWidth: 64, textAlign: 'right' },
-  box: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  box: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 4 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

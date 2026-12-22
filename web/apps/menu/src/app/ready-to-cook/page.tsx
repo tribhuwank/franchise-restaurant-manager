@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { ean13Bits } from "@ng/ui/ean13";
+import { PageHead } from "@ng/ui/page-head";
 
 type Batch = { id: number; code: string; kitchen: string; remaining: number; madeOn: string; useBy: string; daysLeft: number };
 type Product = { id: number; sku: string; barcode: string; ingredientId: number; menuItemId: number; name: string; netQuantity: string; description: string | null;
@@ -95,8 +96,8 @@ export default function ReadyToCookPage() {
 
   return (
     <>
-      <h1>Ready to Cook</h1>
-      <p className="sub">Packaged Nepali Grains products sold at the till and on the website (menu category &ldquo;Ready to Cook&rdquo;). Each product is also a stock item counted in packs: the central kitchen makes it in batches (set its recipe on <a href="/central-kitchen">Central kitchen</a>), outlets order and receive packs, and every sale takes one off the shelf. Print labels with batch, use-by, barcode and a QR code to the cooking steps. Check label rules and the tax rate for packaged food with your food-safety adviser and accountant.</p>
+      <PageHead title="Ready to Cook" sub="Packaged products, their stock and their labels."
+        help={<>Packaged Nepali Grains products sold at the till and on the website (menu category &ldquo;Ready to Cook&rdquo;). Each product is also a stock item counted in packs: the central kitchen makes it in batches (set its recipe on <a href="/central-kitchen">Central kitchen</a>), outlets order and receive packs, and every sale takes one off the shelf. Print labels with batch, use-by, barcode and a QR code to the cooking steps. Check label rules and the tax rate for packaged food with your food-safety adviser and accountant.</>} />
       <div className="kpis">
         <div><b>{list.filter(p => p.active).length}</b><span>Products on sale</span></div>
         <div><b>{list.reduce((a, p) => a + p.outletStock, 0)}</b><span>Packs in outlets</span></div>
@@ -119,9 +120,9 @@ export default function ReadyToCookPage() {
       </table></div>
       {!form && <p><button onClick={() => setForm(blank)}>New product</button></p>}
 
-      {form && <div className="card" style={{ maxWidth: 860, marginTop: 12, display: "grid", gap: 8 }}>
+      {form && <div className="card" style={{ maxWidth: 860, display: "grid", gap: 8 }}>
         <h3 style={{ margin: 0 }}>{form.id ? `Edit ${form.name}` : "New product"}</h3>
-        <div className="filters" style={{ marginBottom: 0 }}>
+        <div className="filters">
           <label style={{ flex: "1 1 240px" }}>Name<input value={form.name} onChange={set("name")} /></label>
           <label>Net quantity<input value={form.netQuantity} onChange={set("netQuantity")} placeholder="500 g" style={{ width: 100 }} /></label>
           <label>Price Nepal (Rs, incl. VAT)<input inputMode="decimal" value={form.priceNP} onChange={set("priceNP")} style={{ width: 120 }} /></label>

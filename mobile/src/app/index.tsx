@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
-import { Btn, Screen } from '@/components/screen';
+import { Btn, Choice, Screen } from '@/components/screen';
 import { useNetworkState } from 'expo-network';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { InvoiceSheet } from '@/components/invoice-sheet';
@@ -13,12 +14,11 @@ import { refreshKitchenLink, shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
 import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { fonts, shadow, useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const TYPES: [OrderType, string][] = [['DineIn', 'Dine in'], ['Takeaway', 'Takeaway'], ['Delivery', 'Delivery']];
 
@@ -33,6 +33,10 @@ export default function Pos() {
 function PosScreen() {
   const c = useColors();
   const { outlet } = useOutlet();
+  // On a phone the order sits below the menu, so a bar with "View order" shows until it's on screen.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [cartTop, setCartTop] = useState({ wrap: 0, cart: 0 });
+  const [seenTo, setSeenTo] = useState(0);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -118,7 +122,8 @@ function PosScreen() {
   const cats = useMemo(() => [...new Set(menu.map(m => m.category))], [menu]);
   const lines = Object.entries(cart).map(([id, qty]) => ({ item: menu.find(m => m.id === +id)!, qty })).filter(l => l.item);
   const sum = lines.reduce((a, l) => a + l.item.price * l.qty, 0);
-  if (!outlet) return <Screen title={t('New order')}>{null}</Screen>;
+  // Same scroll props as below: the browser build only picks them up when the list first appears.
+  if (!outlet) return <Screen title={t('New order')} scrollRef={scroller} onScrollTo={setSeenTo}>{null}</Screen>;
   // Table rounds carry no offers: those go on the table's bill.
   const fromApp = !tabId && type === 'Delivery' && channel ? channels.find(x => x.code === channel) ?? null : null;
   const own = !tabId && type === 'Delivery' && !fromApp;
@@ -188,10 +193,16 @@ function PosScreen() {
     } finally { setBusy(false); }
   }
 
+  const count = lines.reduce((a, l) => a + l.qty, 0);
+  const cartInView = seenTo > cartTop.wrap + cartTop.cart + 120;
   return (
-    <Screen title={tabId ? t('Table {name}', { name: params.table ?? '' }) : t('New order')}>
+    <Screen title={tabId ? t('Table {name}', { name: params.table ?? '' }) : t('New order')} scrollRef={scroller} onScrollTo={setSeenTo}
+      footer={!wide && count > 0 && !cartInView ? (
+        <Btn primary label={`${t('View order')} · ${count === 1 ? t('1 item') : t('{n} items', { n: count })}`}
+          onPress={() => scroller.current?.scrollTo({ y: cartTop.wrap + cartTop.cart, animated: true })} />
+      ) : null}>
       {tabId && (
-        <View style={[s.outbox, { borderColor: c.ink, backgroundColor: c.soft }]}>
+        <View style={[s.outbox, { borderColor: c.ink, backgroundColor: c.card }]}>
           <Text style={{ color: c.ink, fontWeight: '700' }}>{t("Adding a round to table {name}. It goes to the kitchen now and is paid on the table's bill.", { name: params.table ?? '' })}</Text>
           <Text onPress={leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>{t('Back to a counter order')}</Text>
         </View>
@@ -207,12 +218,12 @@ function PosScreen() {
       {last && invoicing && <InvoiceSheet outletId={last.outletId} orderId={last.id} orderNumber={last.number}
         countryCode={outlet.countryCode} onClose={() => setInvoicing(false)} />}
       <Text onPress={() => router.push('/printer')} accessibilityRole="link" style={{ color: c.mute, marginBottom: 8 }}>
-        🖨 {printer ? `${printer.name}${printer.autoPrint ? ` · ${t('prints every order')}` : ''}` : t('No receipt printer · set one up')}
+        {printer ? `${printer.name}${printer.autoPrint ? ` · ${t('prints every order')}` : ''}` : t('No receipt printer · set one up')}
       </Text>
       <OutboxPanel outletId={outlet.id} />
-      <View style={wide ? s.split : undefined}>
+      <View style={wide ? s.split : undefined} onLayout={e => { const wrap = e.nativeEvent.layout.y; setCartTop(p => ({ ...p, wrap })); }}>
       <View style={wide ? { flex: 1.5 } : undefined}>
-      <View style={[s.search, shadow, { backgroundColor: c.card }]}>
+      <View style={[s.search, { backgroundColor: c.card, borderColor: c.line }]}>
         <Icon name="Search" color={c.mute} size={18} />
         <TextInput value={search} onChangeText={setSearch} placeholder={t('Search the menu')} placeholderTextColor={c.mute}
           accessibilityLabel={t('Search the menu')} style={{ flex: 1, minHeight: 44, fontSize: 16, color: c.ink, fontFamily: fonts.regular }} />
@@ -233,14 +244,14 @@ function PosScreen() {
         {menu.filter(m => search.trim() ? m.name.toLowerCase().includes(search.trim().toLowerCase()) : m.category === cat).map(m => (
           <Pressable key={m.id} disabled={!m.available} onPress={() => add(m.id, 1)} accessibilityRole="button"
             accessibilityLabel={`${m.name}, ${money(m.price, m.currency)}`}
-            style={({ pressed }) => [s.item, wide && s.itemWide, shadow, { backgroundColor: c.card, borderColor: cart[m.id] ? c.red : 'transparent',
+            style={({ pressed }) => [s.item, wide && s.itemWide, { backgroundColor: c.card, borderColor: cart[m.id] ? c.red : c.line,
               opacity: !m.available ? 0.4 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
             <View style={[s.plate, { backgroundColor: c.tint }]}><Text style={{ color: c.red, fontSize: 20, fontFamily: fonts.bold }}>{m.name.slice(0, 1)}</Text></View>
             <Text style={{ color: c.ink, fontSize: 16, fontFamily: fonts.semi }} numberOfLines={2}>{m.name}</Text>
             <View style={s.itemFoot}>
               <Text style={{ color: m.available ? c.red : c.mute, fontFamily: fonts.bold, fontSize: 15 }}>{m.available ? money(m.price, m.currency) : t('Not sold here')}</Text>
               {m.available && <View style={[s.plus, { backgroundColor: cart[m.id] ? c.red : c.soft }]}>
-                <Text style={{ color: cart[m.id] ? '#fff' : c.ink, fontFamily: fonts.bold }}>{cart[m.id] ? cart[m.id] : '+'}</Text>
+                <Text style={{ color: cart[m.id] ? c.on : c.ink, fontFamily: fonts.bold }}>{cart[m.id] ? cart[m.id] : '+'}</Text>
               </View>}
             </View>
           </Pressable>
@@ -248,21 +259,21 @@ function PosScreen() {
       </View>
       </View>
 
-      <View style={[s.cart, shadow, { backgroundColor: c.card }, wide && { marginTop: 0, flex: 1 }]}>
+      <View onLayout={e => { const cart = e.nativeEvent.layout.y; setCartTop(p => ({ ...p, cart })); }} style={[s.cart, { backgroundColor: c.card, borderColor: c.line }, wide && { marginTop: 0, flex: 1 }]}>
         <View style={s.cartHead}>
           <Text style={[s.h, { color: c.ink, marginBottom: 0 }]}>{t('Current order')}</Text>
-          {lines.length > 0 && <Text style={[s.count, { backgroundColor: c.tint, color: c.red }]}>{(n => n === 1 ? t('1 item') : t('{n} items', { n }))(lines.reduce((a, l) => a + l.qty, 0))}</Text>}
+          {lines.length > 0 && <Text style={[s.count, { backgroundColor: c.tint, color: c.deep }]}>{count === 1 ? t('1 item') : t('{n} items', { n: count })}</Text>}
         </View>
-        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Seg key={k} label={t(l)} on={type === k} onPress={() => setType(k)} />)}</View>}
+        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Choice key={k} label={t(l)} on={type === k} onPress={() => setType(k)} />)}</View>}
         {!tabId && type === 'Delivery' && channels.length > 0 && (
           <View style={{ marginBottom: 8 }}>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
-              <Seg label={t('Our delivery')} on={!channel} onPress={() => setChannel(null)} />
-              {channels.map(x => <Seg key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
+              <Choice label={t('Our delivery')} on={!channel} onPress={() => setChannel(null)} />
+              {channels.map(x => <Choice key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
             </View>
             {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={t('{app} order number', { app: fromApp.name })}
               placeholderTextColor={c.mute} accessibilityLabel={t('Delivery app order number')} autoCapitalize="characters"
-              style={{ minHeight: 44, borderWidth: 1, borderColor: c.line, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
+              style={{ minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16, color: c.ink, backgroundColor: c.card }} />}
           </View>
         )}
         {own && (
@@ -279,7 +290,7 @@ function PosScreen() {
             <TextInput value={directions} onChangeText={setDirections} placeholder={t('Directions for the rider (optional)')} placeholderTextColor={c.mute} maxLength={200}
               accessibilityLabel={t('Directions for the rider')} style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
             <View style={[s.row, { flexWrap: 'wrap', marginBottom: 0 }]}>
-              {zones.filter(z => z.active).map(z => <Seg key={z.id} label={`${z.name} · ${money(z.fee, outlet.currency)}`} on={zoneId === z.id} onPress={() => setZoneId(z.id)} />)}
+              {zones.filter(z => z.active).map(z => <Choice key={z.id} label={`${z.name} · ${money(z.fee, outlet.currency)}`} on={zoneId === z.id} onPress={() => setZoneId(z.id)} />)}
             </View>
             {zones.filter(z => z.active).length === 0 && <Text style={{ color: c.bad }}>{t('No delivery areas yet. A manager adds them under Deliveries.')}</Text>}
             {zone && <Text style={{ color: belowMin ? c.bad : c.mute }}>
@@ -311,9 +322,9 @@ function PosScreen() {
           <OfferPanel outlet={outlet} discounts={discounts} menuSum={sum} offer={offer} onChange={setOffer} offline={offline} phoneElsewhere={own} />
           <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>{t('Payment')}</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
-            {outlet.paymentMethods.map(p => <Seg key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
-            <Seg label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
-            {offer.member && !offline && <Seg label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
+            {outlet.paymentMethods.map(p => <Choice key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
+            <Choice label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
+            {offer.member && !offline && <Choice label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
           </View>
           {offer.member && !offline && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <Text style={{ color: c.mute, flex: 1 }}>{walletBalance === null ? t('Nepali Grains wallet') : t('Wallet: {amount}', { amount: money(walletBalance, outlet.currency) })}</Text>
@@ -325,13 +336,13 @@ function PosScreen() {
               .catch(e => setWalletInfo(e instanceof Error ? e.message : String(e)))} />
             <TextInput value={walletCode} onChangeText={setWalletCode} placeholder={t('Wallet code')} placeholderTextColor={c.mute}
               keyboardType="number-pad" maxLength={6} accessibilityLabel={t('Wallet code')}
-              style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
+              style={{ flex: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
           </View>}
           {wallet && walletInfo && <Text style={{ color: c.mute, marginBottom: 8 }}>{walletInfo}</Text>}
           {gift && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <TextInput value={giftCode} onChangeText={v => { setGiftCode(v); setGiftInfo(null); }} placeholder={t('Gift card code')} placeholderTextColor={c.mute}
               autoCapitalize="characters" autoCorrect={false} accessibilityLabel={t('Gift card code')}
-              style={{ flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
+              style={{ flex: 1, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, color: c.ink, borderColor: c.line, backgroundColor: c.card }} />
             <Btn small label={t('Check')} disabled={giftCode.trim().length < 16} onPress={() => api.giftCard(outlet.id, giftCode)
               .then(g => setGiftInfo(g.status === 'Void' ? t('This gift card was cancelled.') : t('{amount} left on this card', { amount: money(g.balance, g.currency) })))
               .catch(() => setGiftInfo(t('No gift card with that code.')))} />
@@ -369,7 +380,7 @@ function OutboxPanel({ outletId }: { outletId: number }) {
   if (!mine.length) return null;
   const waiting = mine.filter(p => p.state === 'waiting').length;
   return (
-    <View style={[s.outbox, { borderColor: c.red, backgroundColor: c.soft }]}>
+    <View style={[s.outbox, { borderColor: c.red, backgroundColor: c.card }]}>
       <Text style={{ color: c.ink, fontWeight: '700', marginBottom: 6 }}>
         {waiting ? `${waiting === 1 ? t('1 order waiting to send') : t('{n} orders waiting to send', { n: waiting })}${online ? '' : ` · ${t('offline')}`}` : t('Orders that need attention')}
       </Text>
@@ -388,38 +399,26 @@ function OutboxPanel({ outletId }: { outletId: number }) {
   );
 }
 
-function Seg({ label, on, onPress, disabled }: { label: string; on: boolean; onPress: () => void; disabled?: boolean }) {
-  const c = useColors();
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityState={{ selected: on, disabled }}
-      style={[s.seg, { backgroundColor: on ? c.red : c.card, opacity: disabled ? 0.4 : 1 }]}>
-      <Text style={{ color: on ? c.bg : c.ink, fontWeight: '600', fontSize: 14 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const s = StyleSheet.create({
   note: { fontWeight: '600', marginBottom: 12 },
-  outbox: { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 14 },
+  outbox: { borderWidth: 1, borderRadius: radius.card, padding: 12, marginBottom: 14 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  pill: { paddingHorizontal: 16, minHeight: 40, alignItems: 'center', borderRadius: 999, borderWidth: 1, flexDirection: 'row', gap: 8 },
+  pill: { paddingHorizontal: 16, minHeight: 44, alignItems: 'center', borderRadius: radius.control, borderWidth: 1, flexDirection: 'row', gap: 8 },
   pills: { gap: 8, paddingVertical: 4, marginBottom: 12 },
   pillCount: { fontSize: 12, fontFamily: fonts.semi },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 16, marginBottom: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 14, marginBottom: 10 },
   split: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
   plate: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   itemFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  plus: { minWidth: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  plus: { minWidth: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   itemWide: { width: '31.5%' },
   cartHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   count: { fontFamily: fonts.semi, fontSize: 13, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  item: { width: '48%', minHeight: 150, padding: 14, borderRadius: 18, borderWidth: 2 },
-  badge: { position: 'absolute', top: 8, right: 8, color: '#fff', fontWeight: '800', minWidth: 24, textAlign: 'center', borderRadius: 12, overflow: 'hidden', paddingHorizontal: 6 },
-  cart: { marginTop: 20, padding: 18, borderRadius: 20 },
-  h: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
+  item: { width: '48%', minHeight: 150, padding: 14, borderRadius: radius.card, borderWidth: 1 },
+  cart: { marginTop: 16, borderWidth: 1, padding: 16, borderRadius: radius.card },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 10 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
   total: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  seg: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });
