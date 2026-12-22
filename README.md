@@ -9,7 +9,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | `backend/` | REST API and live kitchen updates | ASP.NET Core on .NET 10 (LTS), EF Core, PostgreSQL, SignalR |
 | `mobile/` | Outlet app: POS, kitchen display, stock, staff | React Native with Expo (Expo Router), TypeScript |
 | `web/` | Separate web apps: seven head office areas (`apps/home`, `sell`, `menu`, `money`, `people`, `growth`, `admin`) and the customer website (`apps/shop`), sharing `packages/ui` (look, sign-in, navigation, API client). See [web/README.md](web/README.md) | Next.js, TypeScript |
-| `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
+| `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); hotels with a restaurant in [docs/HOTEL.md](docs/HOTEL.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
 
 ## Country rules built in
 
@@ -122,6 +122,10 @@ A cashier or manager issues a tax invoice for a paid order with `POST /api/outle
 - **Your data** (Admin): the owner downloads everything as a ZIP; head office answers a customer who asks for their data or its removal.
 
 Details: [docs/NEPAL.md](docs/NEPAL.md).
+
+## Hotel rooms
+
+For hotels in Nepal that also have a restaurant. A manager switches it on for an outlet (outlet site, **Rooms & prices**). It adds bookings, a room calendar, check-in with the guest register, housekeeping, food charged to a room, and one bill at check-out. Details and limits: [docs/HOTEL.md](docs/HOTEL.md).
 
 ## Payments
 

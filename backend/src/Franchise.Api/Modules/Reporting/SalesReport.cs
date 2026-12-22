@@ -52,7 +52,7 @@ public static class SalesReport
         var days = await db.Database.SqlQuery<DayRow>($"""
             SELECT ("CreatedAt" AT TIME ZONE {tz})::date AS "Day", count(*)::int AS "Orders", sum("Total") AS "Gross", sum("Tax") AS "Tax"
             FROM selling."Orders"
-            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
+            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale', 'StayBill')
               AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
               AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from} AND {to}
             GROUP BY 1
@@ -60,7 +60,7 @@ public static class SalesReport
         var refunds = await db.Database.SqlQuery<RefundRow>($"""
             SELECT (r."CreatedAt" AT TIME ZONE {tz})::date AS "Day", sum(r."Amount") AS "Amount"
             FROM selling."Refunds" r JOIN selling."Orders" o ON o."Id" = r."OrderId"
-            WHERE r."OutletId" = {o.Id} AND r."Status" <> 'Failed' AND o."Status" <> 'Cancelled'
+            WHERE r."OutletId" = {o.Id} AND r."Status" <> 'Failed' AND o."Status" <> 'Cancelled' AND o."Kind" <> 'StayBill'
               AND r."CreatedAt" >= {start} AND r."CreatedAt" < {end}
               AND (r."CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from} AND {to}
             GROUP BY 1
@@ -70,7 +70,7 @@ public static class SalesReport
         var methods = await db.Database.SqlQuery<MethodRow>($"""
             SELECT "PaymentMethod" AS "Method", count(*)::int AS "Orders", sum("Total") AS "Amount"
             FROM selling."Orders"
-            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
+            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale', 'StayBill')
               AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
               AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from} AND {to}
             GROUP BY 1
@@ -78,7 +78,7 @@ public static class SalesReport
         var items = await db.Database.SqlQuery<ItemRow>($"""
             SELECT l."Name" AS "Name", sum(l."Quantity")::int AS "Quantity", sum(l."UnitPrice" * l."Quantity") AS "Amount"
             FROM selling."OrderLines" l JOIN selling."Orders" o ON o."Id" = l."OrderId"
-            WHERE o."OutletId" = {o.Id} AND o."Status" NOT IN ('Cancelled', 'AwaitingPayment') AND o."Kind" NOT IN ('TabRound', 'GiftCardSale')
+            WHERE o."OutletId" = {o.Id} AND o."Status" NOT IN ('Cancelled', 'AwaitingPayment') AND o."Kind" NOT IN ('TabRound', 'GiftCardSale', 'StayBill')
               AND o."CreatedAt" >= {start} AND o."CreatedAt" < {end}
               AND (o."CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from} AND {to}
             GROUP BY 1
@@ -86,7 +86,7 @@ public static class SalesReport
         var hours = await db.Database.SqlQuery<HourRow>($"""
             SELECT extract(hour FROM "CreatedAt" AT TIME ZONE {tz})::int AS "Hour", count(*)::int AS "Orders", sum("Total") AS "Gross"
             FROM selling."Orders"
-            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
+            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale', 'StayBill')
               AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
               AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from} AND {to}
             GROUP BY 1

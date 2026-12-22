@@ -39,6 +39,7 @@ public static class Refunds
                 "Card" => $"Refund {amount} on the card terminal.",
                 GiftCards.Method => $"{amount} has gone back on the customer's gift card.",
                 CreditAccounts.Method => $"{amount} has been taken off the customer's khata.",
+                Stays.Method => $"{amount} has been taken off the guest's hotel bill.",
                 OwnQr.Method => $"Send {amount} back to the customer from the outlet's own bank or wallet app.",
                 Wallets.Method => $"{amount} has gone into the customer's {Brand.Name} wallet.",
                 _ => $"Send {amount} back to the customer from the {r.Method} merchant portal.",

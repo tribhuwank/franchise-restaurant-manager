@@ -66,7 +66,7 @@ function Gate() {
           tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.semi },
           tabBarLabelPosition: 'below-icon',
         }}>
-        {(['index', 'tables', 'orders', 'deliveries', 'kitchen', 'stock', 'rota', 'sales', 'printer', 'staff'] as ScreenKey[]).map(k =>
+        {(['index', 'tables', 'orders', 'deliveries', 'kitchen', 'stock', 'rota', 'sales', 'hotel', 'printer', 'staff'] as ScreenKey[]).map(k =>
           <Tabs.Screen key={k} name={k} options={tab(k)} />)}
         <Tabs.Screen name="more" options={{ title: t('More'), tabBarIcon: ({ color }) => <Icon name="Ellipsis" color={String(color)} />, ...(more.length ? {} : OFF_BAR) }} />
       </Tabs>

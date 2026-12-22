@@ -1,5 +1,6 @@
 "use client";
 import { BrandName } from "@ng/ui/brand-boot";
+import NextLink from "next/link";
 import { useRef, useState } from "react";
 import { API_URL, call, upload } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
@@ -12,7 +13,7 @@ type Bill = { id: number; number: number; at: string; kind: string; type: string
 type Day = { date: string; currency: string; bills: number; sales: number; discounts: number; tax: number; refunds: number; voids: number; voidAmount: number;
   waiting: number; methods: { method: string; count: number; amount: number }[]; list: Bill[] };
 type Move = { id: number; in: boolean; amount: number; reason: string; by: string; at: string };
-type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; cashKhata: number;
+type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; cashKhata: number; cashHotel: number;
   expectedCash: number; closedAt: string | null; closedBy: string | null; countedCash: number | null; difference: number | null; note: string | null; movements: Move[] };
 type TillState = { open: Till | null; recent: Till[] };
 type Settings = { onlineOrdering: boolean; qrOrdering: boolean; bookings: boolean; autoAssign: boolean; hasKitchenScreen: boolean };
@@ -90,7 +91,7 @@ function Bills({ outletId, toast }: { outletId: number; toast: T }) {
                   <tr key={b.id} className="click" onClick={() => setOpen(b)}>
                     <td><b>#{b.number}</b><small>{b.items} items</small></td>
                     <td>{time(b.at)}</td>
-                    <td className="hide-sm">{b.table ? `Table ${b.table}` : b.channel ?? (b.online ? "Website" : b.type === "Delivery" ? "Delivery" : b.type === "DineIn" ? "Dine in" : "Takeaway")}</td>
+                    <td className="hide-sm">{b.table?.startsWith("Room ") ? b.table : b.table ? `Table ${b.table}` : b.channel ?? (b.online ? "Website" : b.type === "Delivery" ? "Delivery" : b.type === "DineIn" ? "Dine in" : "Takeaway")}</td>
                     <td>{b.method}</td>
                     <td><Pill tone={STATUS[b.status]?.tone ?? "mute"}>{STATUS[b.status]?.label ?? b.status}</Pill>{b.refunded > 0 && b.status !== "Cancelled" && <> <Pill tone="info">Refunded {money(b.refunded, cur)}</Pill></>}</td>
                     <td className="num"><b>{money2(b.total, cur)}</b>{b.discount > 0 && <small>{money(b.discount, cur)} off</small>}</td>
@@ -106,8 +107,8 @@ function Bills({ outletId, toast }: { outletId: number; toast: T }) {
             <div className="o-list">
               {d.methods.map(m => (
                 <div key={m.method} className="o-item">
-                  <span className="o-avatar"><Icon name={m.method === "Cash" ? "Banknote" : m.method === "Card" ? "CreditCard" : m.method === "Tab" ? "Armchair" : "Wallet"} size={18} /></span>
-                  <div><b>{m.method === "Tab" ? "Table bills" : m.method}</b><small>{m.count} bills · {d.sales ? Math.round(100 * m.amount / d.sales) : 0}%</small></div>
+                  <span className="o-avatar"><Icon name={m.method === "Room" ? "BedDouble" : m.method === "Cash" ? "Banknote" : m.method === "Card" ? "CreditCard" : m.method === "Tab" ? "Armchair" : "Wallet"} size={18} /></span>
+                  <div><b>{m.method === "Tab" ? "Table bills" : m.method === "Room" ? "Hotel rooms" : m.method}</b><small>{m.count} bills · {d.sales ? Math.round(100 * m.amount / d.sales) : 0}%</small></div>
                   <b>{money(m.amount, cur)}</b>
                 </div>
               ))}
@@ -156,7 +157,7 @@ function BillSheet({ outletId, bill, cur, onClose, onChanged, toast }: { outletI
           <h3>Receipt</h3>
           {receipt.data ? <pre style={{ margin: 0, fontSize: 12, lineHeight: 1.35, whiteSpace: "pre-wrap" }}>{receipt.data.text}</pre> : <Loading />}
           <button type="button" className="o-btn" onClick={print} disabled={!receipt.data}><Icon name="Printer" size={16} />Print again</button>
-          {bill.method !== "Tab" && bill.status !== "AwaitingPayment" && <InvoicePart outletId={outletId} orderId={bill.id} toast={toast} />}
+          {bill.method !== "Tab" && bill.method !== "Room" && bill.status !== "AwaitingPayment" && <InvoicePart outletId={outletId} orderId={bill.id} toast={toast} />}
         </div>
         <div className="o-recipe-sec" style={{ alignContent: "start" }}>
           <h3>Refund or void</h3>
@@ -238,7 +239,7 @@ function Drawer({ outletId, toast }: { outletId: number; toast: T }) {
             </div>
             <div className="o-kpis" style={{ marginBottom: 14 }}>
               <div><span>Float</span><b>{money(t.openingFloat, t.currency)}</b></div>
-              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b>{t.cashKhata > 0 && <small>and khata paid {money(t.cashKhata, t.currency)}</small>}</div>
+              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b>{t.cashKhata > 0 && <small>and khata paid {money(t.cashKhata, t.currency)}</small>}{t.cashHotel !== 0 && <small>and hotel guests {money(t.cashHotel, t.currency)}</small>}</div>
               <div><span>Refunds and paid out</span><b>{money(t.cashRefunds + t.paidOut, t.currency)}</b><small>put in {money(t.paidIn, t.currency)}</small></div>
               <div><span>Should be in the drawer</span><b>{money2(t.expectedCash, t.currency)}</b></div>
             </div>
@@ -300,6 +301,7 @@ function Drawer({ outletId, toast }: { outletId: number; toast: T }) {
 }
 
 function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
+  const scope = useOutletScope();
   const s = useLoad<Settings>(`/api/outlets/${outletId}/pos/settings`);
   const set = async (path: string, body: object, label: string) => {
     try { await call(`/api/outlets/${outletId}/${path}`, { method: "PUT", body: JSON.stringify(body) }); toast.show(label); s.reload(); } catch (e) { toast.fail(e); }
@@ -318,6 +320,10 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
           onChange={on => set("dispatch", { on }, on ? "Automatic assignment on" : "Automatic assignment off")} />
       </section>
       <PayQrCard outletId={outletId} toast={toast} />
+      {scope.outlet?.countryCode === "NP" && <section className="o-card">
+        <div className="o-card-head"><div><h2>Hotel rooms</h2><p>Does this restaurant belong to a hotel or guest house? Take bookings, keep the guest register, and put dinners on the guest&apos;s room.</p></div></div>
+        <NextLink className="o-btn" href="/outlet/rooms"><Icon name="BedDouble" size={16} />Rooms &amp; prices</NextLink>
+      </section>}
       <section className="o-card">
         <div className="o-card-head"><h2>Devices</h2></div>
         <div className="o-list">

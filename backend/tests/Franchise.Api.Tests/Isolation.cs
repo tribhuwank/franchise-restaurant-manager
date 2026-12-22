@@ -58,6 +58,32 @@ static class Isolation
         db.Add(new Invoice { OutletId = outletId, OrderId = sale.Id, Number = $"{outletId}/{word}/1", FiscalYear = "2083/84", Sequence = 90001, IssuedAt = now, IssuedByUserId = user.Id, SellerName = $"{word} Foods",
             SellerTaxId = o.TaxRegistration!, BuyerName = $"Buyer {word}", Currency = c.Currency, Taxable = 100, Tax = 0, Total = 100, IssuedByName = word });
         await db.SaveChangesAsync();
+        await MarkHotelAsync(db, o, word, now, today, user.Id);
+    }
+
+    /// <summary>A room with guests in it, a booking and a visitor. Passport details are the most private thing an outlet keeps.</summary>
+    static async Task MarkHotelAsync(AppDb db, Outlet o, string word, DateTimeOffset now, DateOnly today, int userId)
+    {
+        if (o.CountryCode != "NP") return;
+        o.Hotel = true;
+        var type = new RoomType { OutletId = o.Id, Name = $"Type {word}", Sleeps = 2, Rate = 1130, Note = word };
+        db.Add(type);
+        await db.SaveChangesAsync();
+        var room = new Room { OutletId = o.Id, TypeId = type.Id, Name = $"R {word}", Floor = word };
+        db.Add(room);
+        await db.SaveChangesAsync();
+        Stay Party(StayStatus status, int? roomId, DateOnly arrive) => new()
+        {
+            OutletId = o.Id, TypeId = type.Id, RoomId = roomId, Status = status, Arrive = arrive, Depart = arrive.AddDays(2), Adults = 1, GuestName = $"Lodger {word}", Phone = "9841111116", Source = "Phone",
+            Meals = "None", Rate = 1130, Currency = "NPR", Note = word, CreatedAt = now, CreatedByUserId = userId, CheckedInAt = status == StayStatus.InHouse ? now : null,
+            Guests = [new StayGuest { OutletId = o.Id, Name = $"Lodger {word}", Nationality = "GB", IdType = "Passport", IdNumber = $"P{word}", Address = word, AddedAt = now }],
+            Entries = [new StayEntry { OutletId = o.Id, Kind = StayEntryKind.Extra, Amount = 100, Note = word, At = now, UserId = userId }],
+        };
+        var stay = Party(StayStatus.InHouse, room.Id, today);
+        db.AddRange(stay, Party(StayStatus.Booked, null, today.AddDays(5)));
+        await db.SaveChangesAsync();
+        db.Add(new StayVisitor { StayId = stay.Id, OutletId = o.Id, Name = $"Visitor {word}", Phone = "9841111117", IdType = "Citizenship", IdNumber = word, ArrivedAt = now });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>And one of everything a restaurant's head office keeps.</summary>
@@ -103,7 +129,9 @@ static class Isolation
                 {"name":"Changed","title":"Changed","reason":"Changed","note":"Changed","text":"Changed","body":"Changed","amount":1,"quantity":1,"active":false,"phone":"9812345678",
                  "customerName":"Changed","limit":5,"seats":3,"covers":3,"partySize":3,"status":"Cancelled","method":"Cash","paymentMethod":"Cash","force":true,"menuItemId":{{id}},"tableId":{{id}},
                  "ingredientId":{{id}},"staffId":{{id}},"tabId":{{id}},"outletId":{{outletId}},"customerId":{{id}},"creditAccountId":{{id}},"countedCash":0,"openingFloat":0,"type":"DineIn",
-                 "at":"{{DateTime.UtcNow.AddHours(5):O}}","lines":[{"menuItemId":{{id}},"quantity":1,"ingredientId":{{id}}}],"bills":[{"paymentMethod":"Cash"}],"value":1,"price":1,"kind":"Other","details":"Changed"}
+                 "at":"{{DateTime.UtcNow.AddHours(5):O}}","lines":[{"menuItemId":{{id}},"quantity":1,"ingredientId":{{id}}}],"bills":[{"paymentMethod":"Cash"}],"value":1,"price":1,"kind":"Other","details":"Changed",
+                 "typeId":{{id}},"roomId":{{id}},"rate":500,"sleeps":2,"adults":1,"guestName":"Changed","source":"Phone","meals":"None","nationality":"NP","idType":"Citizenship","idNumber":"1234567",
+                 "arrive":"{{DateTime.UtcNow.AddDays(20):yyyy-MM-dd}}","depart":"{{DateTime.UtcNow.AddDays(21):yyyy-MM-dd}}","from":"{{DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}}","to":"{{DateTime.UtcNow.AddDays(1):yyyy-MM-dd}}"}
                 """, Encoding.UTF8, new MediaTypeHeaderValue("application/json")),
         };
     }

@@ -93,6 +93,8 @@ function PosScreen() {
   const gift = pay === 'GiftCard';
   const wallet = pay === 'Wallet';
   const extra = EXTRA_METHODS.includes(pay);
+  // A delivery can't go on a room.
+  useEffect(() => { if (type === 'Delivery' && pay === 'Room') setPay('Cash'); }, [type, pay]);
   const memberId = offer.member?.id;
   useEffect(() => {
     setWalletBalance(null); setWalletCode(''); setWalletInfo(null);
@@ -330,6 +332,7 @@ function PosScreen() {
             {outlet.paymentMethods.map(p => <Choice key={p} label={t(p)} on={pay === p} disabled={offline && !IMMEDIATE.includes(p)} onPress={() => setPay(p)} />)}
             <Choice label={t('Our QR')} on={pay === 'QR'} disabled={offline} onPress={() => setPay('QR')} />
             <Choice label={t('Khata')} on={pay === 'Credit'} disabled={offline} onPress={() => setPay('Credit')} />
+            {outlet.hotel && !own && <Choice label={t('Hotel room')} on={pay === 'Room'} disabled={offline} onPress={() => setPay('Room')} />}
             <Choice label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
             {offer.member && !offline && <Choice label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
           </View>

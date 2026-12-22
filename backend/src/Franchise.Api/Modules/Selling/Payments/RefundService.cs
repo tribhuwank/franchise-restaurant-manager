@@ -51,6 +51,12 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
                 if (c is not null && c.WalletBalance + want > Wallets.MaxBalance(settings, c.CountryCode))
                     throw new RefundException($"The wallet can only take {Invoicing.Money(Math.Max(0, Wallets.MaxBalance(settings, c.CountryCode) - c.WalletBalance))} {order.Currency} more. Refund the usual way.", 400);
             }
+            if (order.StayId is int stayId && order.Kind != OrderKind.StayBill)
+            {
+                if (toWallet) throw new RefundException("A bill on a room is taken off the guest's hotel bill.", 400);
+                await Stays.HoldAsync(db, stayId, ct);
+                if (await Stays.RefundProblemAsync(db, stayId) is { } why) throw new RefundException(why);
+            }
             var method = toWallet ? Wallets.Method : paid.Method;
             var gateway = payments.Gateway(method);
             refund = new Refund
@@ -61,6 +67,12 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
             };
             db.Refunds.Add(refund);
             await db.SaveChangesAsync(ct);
+            // Off the guest's bill in the same moment, while check-out can't start.
+            if (order.StayId is int onStay)
+            {
+                (refund.Status, refund.ProcessedAt) = (RefundStatus.Processed, clock.GetUtcNow());
+                await Stays.RefundAsync(db, refund, onStay, refund.ProcessedAt.Value, ct);
+            }
             await tx.CommitAsync(ct);
         }
 
@@ -79,7 +91,7 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
             refund.Status = r.State switch { RefundState.Processed => RefundStatus.Processed, RefundState.Failed => RefundStatus.Failed, _ => RefundStatus.Pending };
             if (refund.Status == RefundStatus.Processed) refund.ProcessedAt = clock.GetUtcNow();
         }
-        else
+        else if (refund.Status == RefundStatus.Pending)
         {
             // Staff hand the money back now (cash drawer, card terminal, or the wallet's merchant portal); a gift card or wallet gets it back on the card or wallet.
             refund.Status = RefundStatus.Processed;
@@ -104,17 +116,37 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         return refund;
     }
 
+    /// <summary>Gives a hotel guest money back after check-out, by any method, with a credit note against the stay's tax invoice.</summary>
+    public async Task<Refund> RefundStayAsync(Order bill, decimal amount, string method, string reason, int userId, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(3, {bill.Id})", ct);
+        var (paid, left) = await RefundableAsync(bill.Id, ct);
+        var want = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (want <= 0) throw new RefundException("Enter an amount above zero.", 400);
+        if (paid is null || want > left) throw new RefundException($"Only {Invoicing.Money(left)} {bill.Currency} is left to refund.", 400);
+        var now = clock.GetUtcNow();
+        var refund = new Refund { OutletId = bill.OutletId, OrderId = bill.Id, PaymentId = paid.Id, Method = method, Amount = want, Currency = bill.Currency,
+            Status = RefundStatus.Processed, Reason = reason, CreatedByUserId = userId, CreatedAt = now, ProcessedAt = now };
+        db.Refunds.Add(refund);
+        await db.SaveChangesAsync(ct);
+        if (method == CreditAccounts.Method) await CreditAccounts.RefundAsync(db, refund, now, ct);
+        await CreditNoteAsync(refund, Countries.All.Values.Single(c => c.Currency == bill.Currency), ct);
+        await tx.CommitAsync(ct);
+        return refund;
+    }
+
     /// <summary>An invoiced order gets a numbered credit note for the refund. Without an invoice it waits, in case one is made later.</summary>
     async Task CreditNoteAsync(Refund refund, CountryRules country, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         // The invoice is looked up after the lock: one being made at this moment is then seen here, or sees this refund.
         await CreditNotes.LockAsync(db, refund.OutletId, ct);
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == refund.OrderId && i.Status == InvoiceStatus.Issued, ct);
         if (invoice is null) return;
         await db.Entry(refund).ReloadAsync(ct); // the invoice may have given it its credit note already
         await CreditNotes.GiveAsync(db, invoice, country, clock.GetUtcNow(), refund.Id, ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
     }
 
     /// <summary>Records what the provider later said about a refund that was still going through.</summary>

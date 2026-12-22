@@ -33,6 +33,7 @@ public static partial class OwnQr
         if (r.Length is < 4 or > 40) return "A transaction number has 4 to 40 characters.";
         var used = await db.Payments.Where(p => p.OutletId == o.Id && p.Method == Method && p.TransactionId == r && p.Status == PaymentStatus.Paid)
             .Select(p => (int?)p.Order!.Number).FirstOrDefaultAsync();
+        if (used is null && await Stays.ReferenceUsedAsync(db, o.Id, r)) return $"Transaction {r} already paid for a hotel stay. Ask the customer to show the new payment.";
         return used is int n ? $"Transaction {r} already paid for bill #{n}. Ask the customer to show the new payment." : null;
     }
 

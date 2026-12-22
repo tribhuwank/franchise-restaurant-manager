@@ -5,14 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Platform;
 
-public record OutletDto(int Id, string Name, string City, string CountryCode, string Currency, decimal DailyTarget, IReadOnlyList<string> PaymentMethods);
+public record OutletDto(int Id, string Name, string City, string CountryCode, string Currency, decimal DailyTarget, IReadOnlyList<string> PaymentMethods,
+    /// <summary>It has rooms for guests, so the apps show the hotel screens.</summary>
+    bool Hotel = false);
 
 public static class Outlets
 {
     public static OutletDto ToDto(Outlet o)
     {
         var c = Countries.Get(o.CountryCode);
-        return new(o.Id, o.Name, o.City, o.CountryCode, c.Currency, o.DailyTarget, c.PaymentMethods);
+        return new(o.Id, o.Name, o.City, o.CountryCode, c.Currency, o.DailyTarget, c.PaymentMethods, o.Hotel);
     }
 
     public static void Map(IEndpointRouteBuilder app)

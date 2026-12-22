@@ -50,6 +50,7 @@ public static class Accounting
         ("1030", "Wallet and UPI payments to settle", AccountType.Asset),
         ("1040", "Delivery apps to pay us", AccountType.Asset),
         (CreditAccounts.Ledger, "Customers' khata (credit) to collect", AccountType.Asset),
+        (Stays.Ledger, "Hotel guests' bills to collect (less advances)", AccountType.Asset),
         ("1100", "Input tax (VAT/GST paid)", AccountType.Asset),
         ("1200", "Staff advances", AccountType.Asset),
         ("1300", "Outlets to pay head office", AccountType.Asset),
@@ -65,6 +66,7 @@ public static class Accounting
         ("3000", "Owner's capital", AccountType.Equity),
         ("3100", "Retained earnings", AccountType.Equity),
         ("4000", "Food sales", AccountType.Income),
+        (Stays.Income, "Room income", AccountType.Income),
         ("4100", "Sales returns", AccountType.Income),
         ("4500", "Royalty income", AccountType.Income),
         ("4510", "Marketing and franchise fee income", AccountType.Income),
@@ -93,6 +95,7 @@ public static class Accounting
         "Card" => "1020",
         "eSewa" or "Khalti" or "Fonepay" or "UPI" or OwnQr.Method => "1030",
         CreditAccounts.Method => CreditAccounts.Ledger,
+        Stays.Method => Stays.Ledger,
         GiftCards.Method => "2500",
         Wallets.Method => "2510",
         Complaints.GoodwillMethod => "6130",
@@ -213,7 +216,7 @@ public static class Accounting
             && !db.Orders.Any(o => o.Id == r.OrderId && o.Status == OrderStatus.Cancelled)).ToListAsync(ct);
         foreach (var r in refunds)
         {
-            var o = await db.Orders.FindAsync([r.OrderId], ct);
+            var o = await db.Orders.IgnoreQueryFilters().SingleOrDefaultAsync(x => x.Id == r.OrderId, ct);
             var c = Countries.Get(outlets[r.OutletId].CountryCode);
             var tax = r.CreditNoteTax;
             if (tax is null && o is { TaxPaidByPlatform: false })
@@ -336,6 +339,12 @@ public static class Accounting
             if (Make(ids, e.OutletId, Local(e.At, Countries.Get(outlets[e.OutletId].CountryCode)), source, $"khata:{e.Id}", memo, e.Currency, now,
                 (debit, amount, 0), (credit, 0, amount)) is { } j) made.Add(j);
         }
+
+        // Hotel: food charged to a room is a sale above, owed by the guest (1060). Check-out adds the nights and extras; what guests pay, in advance or at the end, comes off.
+        foreach (var x in await Stays.ToPostAsync(db, ct))
+            if (Make(ids, x.OutletId, Local(x.At, Countries.Get(outlets[x.OutletId].CountryCode)), x.Source, x.Key, x.Memo, x.Currency, now,
+                x.Method is null ? [(Stays.Ledger, x.Net + x.Tax, 0), (Stays.Income, 0, x.Net), ("2100", 0, x.Tax)]
+                : x.Net > 0 ? [(MoneyAccount(x.Method), x.Net, 0), (Stays.Ledger, 0, x.Net)] : [(Stays.Ledger, -x.Net, 0), (MoneyAccount(x.Method), 0, -x.Net)]) is { } j) made.Add(j);
 
         // Central kitchens (head office): raw ingredients bought in are food purchases; a delivery received by an outlet is the
         // outlet's food purchase, owed to head office, and head office's income.

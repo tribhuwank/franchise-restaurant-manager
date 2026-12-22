@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Builder;
 namespace Franchise.Api.Modules;
 
 /// <summary>
-/// The server is made of eight modules. Each adds its own services and endpoints here and keeps its tables in its own schema
-/// (<see cref="ModuleMap"/>). By default one program runs all eight; <see cref="ModuleHosting"/> lets each run as its own service.
+/// The server is made of modules. Each adds its own services and endpoints here and keeps its tables in its own schema
+/// (<see cref="ModuleMap"/>). By default one program runs them all; <see cref="ModuleHosting"/> lets each run as its own service.
 /// </summary>
 public static class ModuleRegistry
 {
@@ -18,6 +18,7 @@ public static class ModuleRegistry
         new("Finance", Finance.FinanceModule.AddServices, Finance.FinanceModule.Map),
         new("Workforce", Workforce.WorkforceModule.AddServices, Workforce.WorkforceModule.Map),
         new("Growth", Growth.GrowthModule.AddServices, Growth.GrowthModule.Map),
+        new("Hotel", Hotel.HotelModule.AddServices, Hotel.HotelModule.Map),
         new("Reporting", Reporting.ReportingModule.AddServices, Reporting.ReportingModule.Map),
         new("Assistant", Assistant.AssistantModule.AddServices, Assistant.AssistantModule.Map),
     ];

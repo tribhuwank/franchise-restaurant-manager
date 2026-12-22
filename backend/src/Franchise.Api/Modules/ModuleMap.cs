@@ -19,6 +19,7 @@ public static class ModuleMap
         ["Finance"] = "finance",
         ["Workforce"] = "workforce",
         ["Growth"] = "growth",
+        ["Hotel"] = "hotel",
         ["Assistant"] = "assistant",
     };
 
@@ -42,6 +43,7 @@ public static class ModuleMap
         ["ShiftSwap"] = "Workforce", ["TempSensor"] = "Workforce", ["TempReading"] = "Workforce",
         ["Discount"] = "Growth", ["Campaign"] = "Growth", ["CampaignMessage"] = "Growth", ["LoyaltyEntry"] = "Growth", ["Complaint"] = "Growth", ["ComplaintNote"] = "Growth",
         ["FranchiseLead"] = "Growth", ["FranchiseLeadEvent"] = "Growth",
+        ["RoomType"] = "Hotel", ["Room"] = "Hotel", ["Stay"] = "Hotel", ["StayGuest"] = "Hotel", ["StayVisitor"] = "Hotel", ["StayEntry"] = "Hotel",
         ["AiUse"] = "Assistant",
     };
 
@@ -54,6 +56,7 @@ public static class ModuleMap
         ["Finance"] = ["CateringOrders", "CateringPayments", "Channels", "CustomerAccounts", "Customers", "EquipmentJobs", "FranchiseLeads", "Ingredients", "KitchenDeliveries", "KitchenGoodsIn", "Kitchens", "Orders", "Outlets", "PayLines", "PayRuns", "Payments", "PurchaseOrders", "Refunds", "RiderPayouts", "TillMovements", "TillSessions", "Users"],
         ["Workforce"] = ["Orders", "Outlets", "Users"],
         ["Growth"] = ["Agreements", "Customers", "DeliveryZones", "GiftCards", "OpsRuns", "OpsTemplates", "Orders", "Outlets", "StockLevels", "Tables", "Users"],
+        ["Hotel"] = ["Invoices", "Journals", "Orders", "Outlets", "Refunds", "Users"],
         ["Assistant"] = ["Outlets"],
     };
 }

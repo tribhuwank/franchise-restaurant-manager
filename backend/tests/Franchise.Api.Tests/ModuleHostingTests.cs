@@ -50,7 +50,7 @@ public class ModuleHostingTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var gateway = Service("none", [.. ModuleRegistry.Names.Select(n => (n, (WebApplicationFactory<Program>?)Service(n)))]);
         var http = await Owner(gateway);
-        foreach (var path in new[] { "/api/outlets", "/api/outlets/1/orders", "/api/menu", "/api/gift-cards", "/api/training/courses", "/api/discounts", "/api/reports/franchise", "/api/assistant" })
+        foreach (var path in new[] { "/api/outlets", "/api/outlets/1/orders", "/api/menu", "/api/gift-cards", "/api/training/courses", "/api/discounts", "/api/reports/franchise", "/api/assistant", "/api/outlets/1/hotel" })
         {
             var res = await http.GetAsync(path);
             Assert.True(res.StatusCode == HttpStatusCode.OK, $"{path}: {res.StatusCode}");
@@ -106,7 +106,7 @@ public class ModuleHostingTests(ApiFactory api) : IClassFixture<ApiFactory>
         static ModuleHosting Read(string key, string value) => ModuleHosting.From(new ConfigurationBuilder().AddInMemoryCollection([new(key, value)]).Build());
         Assert.Throws<InvalidOperationException>(() => Read("Modules:Host", "Seling"));
         Assert.Throws<InvalidOperationException>(() => Read("Modules:Remotes:Selling", "selling:8080"));
-        Assert.Equal(8, Read("Modules:Host", "").Hosted.Count);
+        Assert.Equal(9, Read("Modules:Host", "").Hosted.Count);
         Assert.False(Read("Modules:Host", "").Split);
         Assert.Equal(["Selling"], Read("Modules:Host", "selling").Hosted);
     }

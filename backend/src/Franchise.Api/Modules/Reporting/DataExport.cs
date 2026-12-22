@@ -39,7 +39,7 @@ public static partial class DataExport
         await using (var w = new StreamWriter(readme))
             await w.WriteAsync("Your restaurant's data, one JSON file per table, grouped by area.\nAmounts are in the outlet's currency and times are UTC.\n" +
                 "Passwords, sign-in keys and gift card codes are left out. Uploaded pictures are not included: they are in the server's uploads backup.\n" +
-                "This holds customers' names, phone numbers and addresses. Keep it somewhere safe.\n");
+                "This holds customers' names, phone numbers and addresses, and hotel guests' identity document numbers. Keep it somewhere safe.\n");
         foreach (var t in types)
         {
             await using var file = await zip.CreateEntry($"{t.GetSchema()}/{t.GetTableName()}.json").OpenAsync(ct);
