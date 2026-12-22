@@ -38,7 +38,7 @@ public static class Royalties
         var sales = (await db.Database.SqlQuery<MonthRow>($"""
             SELECT count(*)::int AS "Orders", coalesce(sum("Subtotal"), 0) AS "Sales"
             FROM selling."Orders"
-            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale')
+            WHERE "OutletId" = {o.Id} AND "Status" NOT IN ('Cancelled', 'AwaitingPayment') AND "Kind" NOT IN ('TabRound', 'GiftCardSale', 'StayBill')
               AND "CreatedAt" >= {start} AND "CreatedAt" < {end}
               AND ("CreatedAt" AT TIME ZONE {tz})::date >= {month} AND ("CreatedAt" AT TIME ZONE {tz})::date < {next}
             """).ToListAsync()).Single();
@@ -46,7 +46,7 @@ public static class Royalties
         var refunds = (await db.Database.SqlQuery<RefundRow>($"""
             SELECT coalesce(sum(round(r."Amount" * o."Subtotal" / nullif(o."Total", 0), 2)), 0) AS "Amount"
             FROM selling."Refunds" r JOIN selling."Orders" o ON o."Id" = r."OrderId"
-            WHERE r."OutletId" = {o.Id} AND r."Status" <> 'Failed' AND o."Status" <> 'Cancelled'
+            WHERE r."OutletId" = {o.Id} AND r."Status" <> 'Failed' AND o."Status" <> 'Cancelled' AND o."Kind" <> 'StayBill'
               AND r."CreatedAt" >= {start} AND r."CreatedAt" < {end}
               AND (r."CreatedAt" AT TIME ZONE {tz})::date >= {month} AND (r."CreatedAt" AT TIME ZONE {tz})::date < {next}
             """).ToListAsync()).Single();

@@ -169,7 +169,7 @@ public static class Invoices
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
 
     /// <summary>Checks the buyer details against the country's rules and decides which kind of invoice to issue.</summary>
-    public static (InvoiceKind Kind, string? Error) Decide(CountryRules c, decimal total, string? name, string? address, string? taxId, string? state, bool full)
+    public static (InvoiceKind Kind, string? Error) Decide(CountryRules c, decimal total, string? name, string? address, string? taxId, string? state, bool full, bool stay = false)
     {
         if (taxId is not null && !Invoicing.IsValidTaxId(c, taxId))
             return (default, c.Code == "IN" ? "GSTIN must be 15 characters, like 29ABCDE1234F1Z5." : "PAN must be 9 digits.");
@@ -183,12 +183,13 @@ public static class Invoices
             return (InvoiceKind.TaxInvoice, null);
         }
 
-        if (total >= Invoicing.NepalAbbreviatedLimit && taxId is null)
+        // A hotel guest from abroad has no PAN: their name and address go on a full invoice instead. See docs/HOTEL.md.
+        if (total >= Invoicing.NepalAbbreviatedLimit && taxId is null && !stay)
             return (default, $"For bills of NPR {Invoicing.NepalAbbreviatedLimit:#,##0} or more, the buyer's PAN is required.");
         if (taxId is null && !full && total < Invoicing.NepalAbbreviatedLimit)
             return (InvoiceKind.AbbreviatedTaxInvoice, null);
         if (name is null || address is null)
-            return (default, "A full tax invoice needs the buyer's name and address.");
+            return (default, stay ? "A tax invoice of NPR 10,000 or more needs the guest's name and address." : "A full tax invoice needs the buyer's name and address.");
         return (InvoiceKind.TaxInvoice, null);
     }
 
@@ -196,7 +197,53 @@ public static class Invoices
         await db.Invoices.SingleOrDefaultAsync(i => i.OutletId == outletId && i.OrderId == orderId && i.Status == InvoiceStatus.Issued);
 
     static Task<Order?> LoadOrder(AppDb db, int outletId, int orderId) =>
-        db.Orders.Include(o => o.Lines.OrderBy(l => l.Id)).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+        db.Orders.IgnoreQueryFilters().Include(o => o.Lines.OrderBy(l => l.Id)).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId && o.Kind != OrderKind.GiftCardSale);
+
+    /// <param name="Field">Something the cashier can correct in the buyer's details.</param>
+    public record Refusal(string Message, bool Field = false);
+
+    /// <summary>Checks the buyer and issues the invoice with the next number. Call inside a transaction, and save nothing if it's refused.</summary>
+    public static async Task<(Invoice? Invoice, Refusal? Error)> CreateAsync(AppDb db, Outlet outlet, Order order, IssueInvoice req, ClaimsPrincipal user, DateTimeOffset now)
+    {
+        var c = Countries.Get(outlet.CountryCode);
+        if (string.IsNullOrWhiteSpace(outlet.TaxRegistration))
+            return (null, new($"Head office must set this outlet's {c.TaxRegistrationLabel} before tax invoices can be issued."));
+        if (c.Code == "IN" && string.IsNullOrWhiteSpace(outlet.Region))
+            return (null, new("Head office must set this outlet's state (place of supply) first."));
+
+        var name = Clean(req.BuyerName, 120);
+        var address = Clean(req.BuyerAddress, 200);
+        var taxId = Clean(req.BuyerTaxId, 15)?.ToUpperInvariant();
+        var state = Clean(req.BuyerState, 40);
+        var (kind, error) = Decide(c, order.Total, name, address, taxId, state, req.Full, order.Kind == OrderKind.StayBill);
+        if (error is not null) return (null, new(error, true));
+
+        var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
+        FiscalYear fy;
+        try { fy = Invoicing.FiscalYearOf(c, localDate); }
+        catch (InvalidOperationException e) { return (null, new(e.Message)); }
+
+        // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {outlet.Id})");
+        if (await Live(db, outlet.Id, order.Id) is { } raced) return (raced, null);
+        var series = await db.InvoiceSeries.FindAsync(outlet.Id, fy.Label);
+        if (series is null) { series = new InvoiceSeries { OutletId = outlet.Id, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
+        var seq = series.Next++;
+        var inv = new Invoice
+        {
+            OutletId = outlet.Id, OrderId = order.Id, Kind = kind, Status = InvoiceStatus.Issued,
+            Number = Invoicing.Number(outlet.Id, fy, seq), FiscalYear = fy.Label, Sequence = seq,
+            IssuedAt = now, IssuedByUserId = user.UserId(),
+            SellerName = outlet.LegalName ?? outlet.Name, SellerAddress = outlet.Address ?? outlet.City, SellerTaxId = outlet.TaxRegistration!,
+            PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
+            BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
+            Currency = order.Currency, Taxable = order.Subtotal, Tax = order.Tax, Total = order.Total, PrintCount = 1,
+            IssuedByName = Clean(user.FindFirstValue(Claims.DisplayName), 80), PaymentMethod = order.PaymentMethod,
+        };
+        db.Invoices.Add(inv);
+        await db.SaveChangesAsync();
+        return (inv, null);
+    }
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -210,51 +257,17 @@ public static class Invoices
             if (await Live(db, outletId, orderId) is { } existing) return Results.Ok(Build(existing, order));
             if (order.Status is OrderStatus.AwaitingPayment or OrderStatus.Cancelled)
                 return Results.Problem("Only paid orders can get a tax invoice.", statusCode: 409);
+            if (order.StayId is not null && order.Kind != OrderKind.StayBill)
+                return Results.Problem("This bill was charged to a hotel room, so it goes on the guest's tax invoice at check-out.", statusCode: 409);
             if (order.Kind == OrderKind.TabRound)
                 return Results.Problem("A table round is invoiced on the table's bill.", statusCode: 409);
             if (order.TaxPaidByPlatform)
                 return Results.Problem($"{order.Channel} collects and pays the GST on this order, so it issues the customer's tax invoice.", statusCode: 409);
-            var c = Countries.Get(outlet.CountryCode);
-            if (string.IsNullOrWhiteSpace(outlet.TaxRegistration))
-                return Results.Problem($"Head office must set this outlet's {c.TaxRegistrationLabel} before tax invoices can be issued.", statusCode: 409);
-            if (c.Code == "IN" && string.IsNullOrWhiteSpace(outlet.Region))
-                return Results.Problem("Head office must set this outlet's state (place of supply) first.", statusCode: 409);
-
-            var name = Clean(req.BuyerName, 120);
-            var address = Clean(req.BuyerAddress, 200);
-            var taxId = Clean(req.BuyerTaxId, 15)?.ToUpperInvariant();
-            var state = Clean(req.BuyerState, 40);
-            var (kind, error) = Decide(c, order.Total, name, address, taxId, state, req.Full);
-            if (error is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["buyer"] = [error] }, detail: error);
-
-            var now = clock.GetUtcNow();
-            var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
-            FiscalYear fy;
-            try { fy = Invoicing.FiscalYearOf(c, localDate); }
-            catch (InvalidOperationException e) { return Results.Problem(e.Message, statusCode: 409); }
-
             await using var tx = await db.Database.BeginTransactionAsync();
-            // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(2, {outletId})");
-            if (await Live(db, outletId, orderId) is { } raced) { await tx.RollbackAsync(); return Results.Ok(Build(raced, order)); }
-            var series = await db.InvoiceSeries.FindAsync(outletId, fy.Label);
-            if (series is null) { series = new InvoiceSeries { OutletId = outletId, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
-            var seq = series.Next++;
-            var inv = new Invoice
-            {
-                OutletId = outletId, OrderId = orderId, Kind = kind, Status = InvoiceStatus.Issued,
-                Number = Invoicing.Number(outletId, fy, seq), FiscalYear = fy.Label, Sequence = seq,
-                IssuedAt = now, IssuedByUserId = user.UserId(),
-                SellerName = outlet.LegalName ?? outlet.Name, SellerAddress = outlet.Address ?? outlet.City, SellerTaxId = outlet.TaxRegistration!,
-                PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
-                BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
-                Currency = order.Currency, Taxable = order.Subtotal, Tax = order.Tax, Total = order.Total, PrintCount = 1,
-                IssuedByName = Clean(user.FindFirstValue(Claims.DisplayName), 80), PaymentMethod = order.PaymentMethod,
-            };
-            db.Invoices.Add(inv);
-            await db.SaveChangesAsync();
+            var (inv, error) = await CreateAsync(db, outlet, order, req, user, clock.GetUtcNow());
+            if (error is not null) return error.Field ? Results.ValidationProblem(new Dictionary<string, string[]> { ["buyer"] = [error.Message] }, detail: error.Message) : Results.Problem(error.Message, statusCode: 409);
             await tx.CommitAsync();
-            return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv, order));
+            return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv!, order));
         }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
 
         app.MapGet(route, async (int outletId, int orderId, AppDb db) =>

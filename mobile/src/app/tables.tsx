@@ -336,10 +336,11 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
         ))}
         <Choice on={pay === 'QR'} label={t('Our QR')} onPress={() => setPay('QR')} />
         <Choice on={pay === 'Credit'} label={t('Khata')} onPress={() => setPay('Credit')} />
+        {outlet.hotel && <Choice on={pay === 'Room'} label={t('Hotel room')} onPress={() => setPay('Room')} />}
       </View>
       <PayExtra outletId={outlet.id} pay={pay} total={preview.total} currency={outlet.currency} value={more} onChange={setMore} />
       <Btn primary disabled={busy || chosen.length === 0 || !extraReady(pay, more, preview.total)} onPress={bill}
-        label={busy ? t('Billing…') : pay === 'Credit' ? t('Put it on the khata') : pay === 'QR' ? t('Paid by {method}', { method: t('Our QR') }) : IMMEDIATE.includes(pay) ? t('Paid by {method}', { method: t(pay) }) : t('Take payment by {method}', { method: t(pay) })} />
+        label={busy ? t('Billing…') : pay === 'Credit' ? t('Put it on the khata') : pay === 'Room' ? t('Put it on the room') : pay === 'QR' ? t('Paid by {method}', { method: t('Our QR') }) : IMMEDIATE.includes(pay) ? t('Paid by {method}', { method: t(pay) }) : t('Take payment by {method}', { method: t(pay) })} />
     </Sheet>
   );
 }

@@ -404,3 +404,25 @@ em.alg, .alg { color: var(--bad); font-style: normal; font-weight: 700; font-siz
 @media (max-width: 520px) { .pay-qr { grid-template-columns: 1fr; } .pay-qr img { width: 100%; height: auto; max-height: 300px; } }
 .pay-khata { display: grid; } .pay-khata button { display: grid; gap: 2px; text-align: left; padding: 10px 14px; }
 .pay-khata button:disabled { opacity: .55; cursor: not-allowed; } .pay-khata small { font-weight: 400; color: var(--mute); }
+
+/* Hotel: rooms at a glance and the two-week calendar */
+.hotel-row { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hotel-row:hover { border-color: var(--red); }
+.hotel-row small, .hotel-room small { display: block; color: var(--mute); font-size: 12.5px; }
+.hotel-room { align-content: start; }
+.hotel-room > button:first-child { display: grid; gap: 4px; border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 88px; align-content: start; }
+.hotel-room > button:first-child:disabled { cursor: default; }
+.hotel-cal { display: grid; gap: 4px; min-width: 860px; }
+.hotel-days { display: grid; gap: 2px; align-items: stretch; min-height: 44px; }
+.hotel-days > b { position: sticky; left: 0; z-index: 2; background: var(--bg); font-size: 14px; padding: 4px 6px 4px 0; grid-column: 1; }
+.hotel-days > b small { display: block; color: var(--mute); font-weight: 400; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hotel-days.head span { text-align: center; font-size: 12px; color: var(--mute); border-radius: 10px; padding: 4px 0; }
+.hotel-days.head span b { display: block; color: var(--ink); font-size: 15px; }
+.hotel-days.head .now { background: var(--tint); }
+.hotel-night { border: 1px solid var(--o-line); border-radius: 8px; background: none; cursor: pointer; min-height: 44px; }
+.hotel-night:hover:enabled { background: var(--tint); }
+.hotel-night:disabled { opacity: .5; cursor: default; }
+.hotel-bar { z-index: 1; margin: 4px 3px; border: 1px solid var(--red); border-radius: 8px; background: var(--tint); color: var(--deep); font: inherit; font-size: 13px; font-weight: 600; padding: 0 8px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.hotel-bar.InHouse { background: var(--red); color: light-dark(#fff, #1c1917); }
+.hotel-bar.CheckedOut { background: var(--soft); border-color: var(--o-line); color: var(--mute); }
+.o-kpis small a, .hotel-tel a { color: var(--deep); font-weight: 600; }

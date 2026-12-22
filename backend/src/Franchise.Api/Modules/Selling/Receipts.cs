@@ -18,7 +18,9 @@ public record ReceiptDto(
     /// <summary>The same receipt as plain text, 42 characters wide, for 80 mm thermal printers.</summary>
     string Text,
     /// <summary>Nepal: the date in the Bikram Sambat calendar.</summary>
-    string? Miti = null);
+    string? Miti = null,
+    /// <summary>The hotel room this bill was charged to.</summary>
+    string? RoomName = null);
 public record OutletDetails(int Id, string Name, string City, string CountryCode, string? LegalName, string? Address, string? TaxRegistration,
     string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering, double? Latitude = null, double? Longitude = null);
 public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null, double? Latitude = null, double? Longitude = null);
@@ -42,7 +44,7 @@ public static class Receipts
             order.Number, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture), type, lines,
             order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter,
             order.Discount, order.DiscountLabel, order.PointsEarned,
-            job is null ? null : string.Join("\n", new[] { job.CustomerName, job.Phone, job.Address, job.Note }.Where(x => !string.IsNullOrWhiteSpace(x))), "", BikramSambat.Miti(c, order.CreatedAt));
+            job is null ? null : string.Join("\n", new[] { job.CustomerName, job.Phone, job.Address, job.Note }.Where(x => !string.IsNullOrWhiteSpace(x))), "", BikramSambat.Miti(c, order.CreatedAt), order.RoomName);
         return r with { Text = ToText(r, c) };
     }
 
@@ -95,7 +97,12 @@ public static class Receipts
             Pair($"  Taxable amount", Money(r.Subtotal));
             Pair($"  {r.TaxLabel}", Money(r.Tax));
         }
-        Pair("Paid by", r.PaymentMethod == CreditAccounts.Method ? "Credit (khata), not yet paid" : r.PaymentMethod);
+        Pair("Paid by", r.PaymentMethod == CreditAccounts.Method ? "Credit (khata), not yet paid" : r.RoomName is not null ? "At check-out, not yet paid" : r.PaymentMethod);
+        if (r.RoomName is not null)
+        {
+            Pair("Charged to room", r.RoomName);
+            sb.AppendLine().AppendLine("Guest's name:").AppendLine().AppendLine("Guest's signature:").AppendLine();
+        }
         if (r.PointsEarned > 0) Pair("Loyalty points earned", r.PointsEarned.ToString(CultureInfo.InvariantCulture));
         sb.AppendLine(rule);
         Center(r.Footer ?? "Thank you");

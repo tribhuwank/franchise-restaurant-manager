@@ -23,7 +23,9 @@ public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRe
     /// <summary>With payment method "Credit": the customer's khata the bill goes on.</summary>
     int? CreditAccountId = null,
     /// <summary>With payment method "QR": the transaction number the cashier read in the outlet's own bank or wallet app.</summary>
-    string? PaymentReference = null);
+    string? PaymentReference = null,
+    /// <summary>With payment method "Room": the hotel guest's stay the bill goes on, paid at check-out.</summary>
+    int? StayId = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
@@ -34,7 +36,9 @@ public record OrderDto(int Id, int OutletId, int Number, string Type, string Sta
     /// <summary>Placed by the customer on the website.</summary>
     bool Online = false, string? ContactName = null, string? ContactPhone = null,
     /// <summary>The code in the customer's tracking link, for website and own-delivery orders.</summary>
-    string? TrackingCode = null, string? Note = null);
+    string? TrackingCode = null, string? Note = null,
+    /// <summary>The hotel room the bill was charged to.</summary>
+    string? RoomName = null);
 
 public static class Orders
 {
@@ -42,7 +46,7 @@ public static class Orders
         o.Currency, o.Subtotal, o.Tax, o.Total, o.CreatedAt, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.ClientOrderId,
         o.Payments.OrderByDescending(p => p.Id).Select(PaymentService.ToDto).FirstOrDefault(), o.Kind.ToString(), o.TabId, o.TableName,
         o.Discount, o.DiscountLabel, o.CustomerId, o.PointsRedeemed, o.PointsEarned, o.Channel, o.ChannelOrderId, o.Commission, o.TaxPaidByPlatform, o.DeliveryFee,
-        o.Online, o.ContactName, o.ContactPhone, o.TrackingCode, o.Note);
+        o.Online, o.ContactName, o.ContactPhone, o.TrackingCode, o.Note, o.RoomName);
 
     /// <summary>Payment method of a round sent to the kitchen from a table's tab. It is paid later, on the bill.</summary>
     public const string Tab = "Tab";
@@ -109,7 +113,7 @@ public static class Orders
         else if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
             errors.Add("Offers and loyalty go on the table's bill, not on a round.");
         else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
-        else if (!round && req.PaymentMethod != GiftCards.Method && req.PaymentMethod != Wallets.Method && !(online is null && req.PaymentMethod is CreditAccounts.Method or OwnQr.Method) && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+        else if (!round && req.PaymentMethod != GiftCards.Method && req.PaymentMethod != Wallets.Method && !(online is null && req.PaymentMethod is CreditAccounts.Method or OwnQr.Method or Stays.Method) && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
         // Paying with a Nepali Grains gift card: the card must cover the whole bill.
         var gift = req.PaymentMethod == GiftCards.Method;
         GiftCard? card = null;
@@ -145,6 +149,10 @@ public static class Orders
                 if (khataError is not null) errors.Add(khataError);
             }
         }
+        // On a hotel guest's room, paid when they check out.
+        var toRoom = req.PaymentMethod == Stays.Method && online is null;
+        if (toRoom && req.PlacedAt is { } roomAt && roomAt < clock.GetUtcNow().AddMinutes(-5)) errors.Add("A bill can only go to a room while the till is online.");
+        if (toRoom && req.DeliveryZoneId is not null) errors.Add("A delivery can't be charged to a room.");
         // Paid on the outlet's own QR, checked by the cashier.
         var ownQr = req.PaymentMethod == OwnQr.Method && online is null;
         if (ownQr && await OwnQr.ProblemAsync(db, outlet, req.PaymentReference) is { } qrProblem) errors.Add(qrProblem);
@@ -220,13 +228,22 @@ public static class Orders
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
 
         await using var tx = await db.Database.BeginTransactionAsync();
+        // The guest's bill is held first, before the order number, the same order check-out takes them in.
+        Stay? stay = null;
+        string? roomName = null;
+        if (toRoom)
+        {
+            (stay, roomName, var roomError) = await Stays.ForBillAsync(db, outletId, req.StayId);
+            if (roomError is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["room"] = [roomError] });
+        }
         // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
         var number = await NextNumberAsync(db, outletId);
-        var immediate = round || channel is not null || gift || wallet || credit || ownQr || PaymentService.IsImmediate(req.PaymentMethod);
+        var immediate = round || channel is not null || gift || wallet || credit || ownQr || toRoom || PaymentService.IsImmediate(req.PaymentMethod);
         var order = new Order
         {
             // A table round goes straight to the kitchen; it is paid on the bill.
-            Kind = round ? OrderKind.TabRound : OrderKind.Normal, TabId = tab?.Id, TableName = tableName,
+            Kind = round ? OrderKind.TabRound : OrderKind.Normal, TabId = tab?.Id, TableName = tableName ?? (roomName is null ? null : $"Room {roomName}"),
+            StayId = stay?.Id, RoomName = roomName,
             // Wallet and UPI orders wait for the payment before the kitchen sees them.
             OutletId = outletId, Number = number, Type = round ? OrderType.DineIn : channel is not null ? OrderType.Delivery : req.Type,
             PaymentMethod = req.PaymentMethod,
@@ -277,6 +294,11 @@ public static class Orders
             if (khata is not null)
             {
                 CreditAccounts.Charge(db, khata, order, order.Total, http.User.UserId(), now);
+                await db.SaveChangesAsync();
+            }
+            if (stay is not null)
+            {
+                Stays.Charge(db, stay, order, http.User.UserId(), now);
                 await db.SaveChangesAsync();
             }
             await Loyalty.CommitAsync(db, payments.Settings, order, priced, now);

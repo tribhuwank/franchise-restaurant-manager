@@ -59,6 +59,13 @@ public class Outlet
     public string? CbmsUser { get; set; }
     /// <summary>Encrypted (<see cref="Secrets"/>).</summary>
     public string? CbmsPassword { get; set; }
+    /// <summary>This outlet is a hotel too: rooms, stays and the guest register are switched on.</summary>
+    public bool Hotel { get; set; }
+    /// <summary>When guests can come in and must be out, local time, as "14:00" and "12:00".</summary>
+    public string? HotelCheckIn { get; set; }
+    public string? HotelCheckOut { get; set; }
+    /// <summary>Adults sharing a room must each sign a consent form first (Nepal, notice of 26 Mangsir 2083). Kept as a switch because the rule is new and debated.</summary>
+    public bool HotelConsent { get; set; } = true;
     public List<Staff> Staff { get; set; } = [];
 }
 
@@ -439,7 +446,12 @@ public enum OrderKind
     /// A gift card bought on the website, kept as an order only so the online payment providers can take the money. Not food and not
     /// a sale: hidden from every order query (a global filter), and paying it issues the card.
     /// </summary>
-    GiftCardSale
+    GiftCardSale,
+    /// <summary>
+    /// A hotel guest's bill at check-out: the nights and extras plus the restaurant bills charged to the room, on one tax invoice. Hidden from
+    /// order queries like gift cards, because its food was already counted as sales when it was ordered and rooms aren't restaurant sales.
+    /// </summary>
+    StayBill
 }
 /// <summary>AwaitingPayment: paid by wallet or UPI and not confirmed yet; the kitchen doesn't see it until it's paid.</summary>
 public enum OrderStatus { AwaitingPayment, New, Preparing, Ready, Served, Cancelled }
@@ -503,6 +515,9 @@ public class Order
     public int? AccountId { get; set; }
     /// <summary>A note for the kitchen, such as an allergy, "no onion" or "mains after starters".</summary>
     public string? Note { get; set; }
+    /// <summary>Charged to a hotel guest's room: the stay, and the room's name at the time. Paid with the room at check-out.</summary>
+    public int? StayId { get; set; }
+    public string? RoomName { get; set; }
     public List<OrderLine> Lines { get; set; } = [];
     public List<Payment> Payments { get; set; } = [];
 }

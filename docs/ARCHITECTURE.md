@@ -17,7 +17,7 @@ One idea runs through the whole system: the business has seven areas, and each a
 
 Each area is its own Next.js app, built into plain files and served by a small Caddy gateway (about 12 MB of memory for all seven). The customer website is the only web app with a Node server. Shared look, sign-in, navigation and the API client are in `web/packages/ui`. Details: [web/README.md](../web/README.md).
 
-## Server: eight modules, one program or eight services
+## Server: nine modules, one program or nine services
 
 By default the API is one .NET program (one process, one database), which keeps it light enough for the laptop server. The same code can also run each module as its own service behind a gateway: see [HOSTING-MODULES.md](HOSTING-MODULES.md). Inside it:
 
@@ -27,6 +27,6 @@ By default the API is one .NET program (one process, one database), which keeps 
 
 One server can also run several separate restaurants, each with its own database: see [RESTAURANTS.md](RESTAURANTS.md).
 
-The eighth module, `Assistant`, has no area of its own. It talks to a free AI model and is off until one is set: see [ASSISTANT.md](ASSISTANT.md).
+Two modules have no area of their own. `Hotel` (schema `hotel`) runs rooms, bookings, the guest register and guest bills for outlets that switch it on; its pages are in the outlet site and the phone app: see [HOTEL.md](HOTEL.md). `Assistant` talks to a free AI model and is off until one is set: see [ASSISTANT.md](ASSISTANT.md).
 
 Separate services still share one database. Moving a module's schema to its own database means closing its doors first.
