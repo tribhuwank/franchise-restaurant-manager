@@ -253,3 +253,13 @@ td:last-child, th:last-child { padding-right: 0; }
 .crm-stage { border-top: 0; border-radius: var(--r); padding: 10px 6px; }
 .crm-tip-btn { min-height: 40px; border-color: var(--line); color: var(--ink); font-weight: 600; } .crm-tip-btn:hover { background: var(--tint); }
 .kds-sound { min-height: 44px; } @media (max-width: 720px) { .kds-stat { flex: 1 1 40%; min-width: 0; } }
+
+/* ---- AI assistant ---- */
+.ai-ask { display: flex; gap: 8px; } .ai-ask input { flex: 1; min-width: 0; }
+.ai-ideas { margin-top: 10px; } .ai-ideas button { font-weight: 500; font-size: 14px; }
+.ai-log { display: grid; gap: 14px; } .ai-log article { border-top: 1px solid var(--line); padding-top: 12px; } .ai-log article:first-child { margin-top: 16px; }
+.ai-log p { margin: 6px 0 0; white-space: pre-line; }
+.ai-check { display: flex; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: var(--r); background: light-dark(#fef3c7, #3b2f0b); color: var(--ink); font-size: var(--t-small); }
+.ai-check svg { flex: none; margin-top: 1px; }
+.ai-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; } .ai-draft .ai-check { flex-basis: 100%; margin: 0; } .ai-draft small { color: var(--mute); }
+.ai-draft select, .o-card-head select { width: auto; }

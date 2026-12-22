@@ -10,6 +10,7 @@
     "./frame": "./src/frame.tsx",
     "./page-head": "./src/page-head.tsx",
     "./table-cards": "./src/table-cards.ts",
+    "./assistant": "./src/assistant.tsx",
     "./api": "./src/api.ts",
     "./brand": "./src/brand.ts",
     "./brand-boot": "./src/brand-boot.tsx",

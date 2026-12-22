@@ -27,8 +27,6 @@ public static class SellingModule
         // Nepal's tax department. Off for every outlet until a manager enters its CBMS sign-in.
         s.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(config["Cbms:BaseUrl"] ?? "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
         if (hosted) s.AddHostedService<CbmsSender>();
-        // Optional local AI for the front-of-house concierge (Ollama, free and open source). Off unless Ai:OllamaUrl is set.
-        s.AddHttpClient("ollama");
     }
 
     public static void Map(IEndpointRouteBuilder app)
