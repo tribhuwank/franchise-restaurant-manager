@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LANGS, translate, type Lang, type Vars } from '@/lib/strings';
+import { brandText, LANGS, translate, type Lang, type Vars } from '@/lib/strings';
 import { store } from '@/lib/store';
-import { radius, useColors } from '@/lib/theme';
+import { radius, useBrandName, useColors } from '@/lib/theme';
 
 const KEY = 'franchise.lang';
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'en', setLang: () => {} });
@@ -11,16 +11,17 @@ const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'e
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setState] = useState<Lang>('en');
   useEffect(() => {
-    store.get<Lang>(KEY).then(l => { if (l && LANGS.some(x => x.code === l)) setState(l); });
+    store.get<Lang>(KEY, '').then(l => { if (l && LANGS.some(x => x.code === l)) setState(l); });
   }, []);
-  const setLang = useCallback((l: Lang) => { setState(l); store.set(KEY, l); }, []);
+  const setLang = useCallback((l: Lang) => { setState(l); store.set(KEY, l, ''); }, []);
   return <Ctx.Provider value={{ lang, setLang }}>{children}</Ctx.Provider>;
 }
 
 /** t('Sign in') gives the text in the chosen language, falling back to English. Fill gaps with t('Table {name}', { name }). */
 export function useT() {
   const { lang, setLang } = useContext(Ctx);
-  const t = useCallback((key: string, vars?: Vars) => translate(lang, key, vars), [lang]);
+  const name = useBrandName();
+  const t = useCallback((key: string, vars?: Vars) => brandText(translate(lang, key, vars), name), [lang, name]);
   return { t, lang, setLang };
 }
 

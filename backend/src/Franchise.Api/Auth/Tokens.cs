@@ -35,6 +35,7 @@ public sealed class TokenIssuer(JwtOptions options, TimeProvider clock)
             new(Claims.SecurityStamp, user.SecurityStamp.ToString()),
         };
         if (user.MustChangePassword) claims.Add(new(Claims.MustChangePassword, "1"));
+        if (Hosting.CurrentRestaurant.Value is { IsMain: false } r) claims.Add(new(Claims.Restaurant, r.Slug));
         if (user.OutletId is int o) claims.Add(new(Claims.OutletId, o.ToString()));
         var now = clock.GetUtcNow();
         var expires = now.AddHours(options.Hours);

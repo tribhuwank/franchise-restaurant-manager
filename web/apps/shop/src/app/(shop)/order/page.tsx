@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { shop, type ShopOutletSummary } from "@/lib/shop";
+import { MAIN_NAME } from "@ng/ui/brand";
+import { useBrandName } from "@ng/ui/brand-boot";
 import { useShopT } from "@/lib/shop-i18n";
 import { Icon } from "@ng/ui/icon";
 
@@ -18,6 +20,7 @@ const LINKS = [
 /** Choose the restaurant to order from. */
 export default function ChooseOutlet() {
   const { t } = useShopT();
+  const own = useBrandName() === MAIN_NAME;
   const [outlets, setOutlets] = useState<ShopOutletSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(setOutlets).catch(e => setError(e.message)); }, []);
@@ -25,7 +28,7 @@ export default function ChooseOutlet() {
   return (
     <>
       <h1>{t("Order for delivery or pickup")}</h1>
-      <p className="muted">{t("Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.")}</p>
+      <p className="muted">{own ? t("Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.") : t("Cooked fresh. Pick your nearest restaurant.")}</p>
       <nav className="shop-links" aria-label={t("More from Nepali Grains")}>
         {LINKS.map(l => <Link key={l.href} href={l.href}><Icon name={l.icon} size={20} />{t(l.label)}</Link>)}
       </nav>

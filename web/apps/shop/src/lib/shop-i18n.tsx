@@ -1,5 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { brandText, MAIN_NAME } from "@ng/ui/brand";
+import { useBrandName } from "@ng/ui/brand-boot";
 import { SHOP_STRINGS } from "./shop-strings";
 
 /**
@@ -45,7 +47,8 @@ export function ShopLangProvider({ children }: { children: ReactNode }) {
 
 export function useShopT() {
   const { lang, setLang } = useContext(Ctx);
-  const t = useCallback((key: string, vars?: Vars) => translate(lang, key, vars), [lang]);
+  const name = useBrandName();
+  const t = useCallback((key: string, vars?: Vars) => brandText(translate(lang, key, vars), name), [lang, name]);
   return { t, lang, setLang };
 }
 
@@ -53,6 +56,11 @@ export function useShopT() {
 export function Tr({ children, vars }: { children: string; vars?: Vars }) {
   const { t } = useShopT();
   return <>{t(children, vars)}</>;
+}
+
+/** The line under the name. It describes Nepali Grains' food, so other restaurants don't get it. */
+export function Tagline() {
+  return useBrandName() === MAIN_NAME ? <small><Tr>Himalayan grain kitchen</Tr></small> : null;
 }
 
 export function ShopLangPicker() {

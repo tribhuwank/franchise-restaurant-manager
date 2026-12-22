@@ -76,9 +76,9 @@ public static class Training
         };
         return
         [
-            C("Welcome to Nepali Grains", "Who we are, how we serve guests and what we expect from the team.", "", true, null, 1,
+            C($"Welcome to {Brand.Name}", "Who we are, how we serve guests and what we expect from the team.", "", true, null, 1,
             [
-                new("Our story", "Nepali Grains serves home-style Himalayan grain dishes, freshly cooked. Every outlet follows the same recipes and standards, so a guest gets the same meal in Kathmandu or Bengaluru."),
+                new("Our story", Hosting.CurrentRestaurant.Value is { IsMain: false } ? $"Head office: tell the story of {Brand.Name} here. Every outlet follows the same recipes and standards, so a guest gets the same meal everywhere." : $"{Brand.Name} serves home-style Himalayan grain dishes, freshly cooked. Every outlet follows the same recipes and standards, so a guest gets the same meal in Kathmandu or Bengaluru."),
                 new("Serving guests", "Greet every guest within a minute. Repeat the order back. If something is wrong, say sorry, fix it and tell your manager. Never argue with a guest."),
                 new("Your shift", "Clock in on your phone when you arrive at the outlet. Check the rota for your shifts. Tell your manager early if you cannot come."),
             ],
@@ -116,7 +116,7 @@ public static class Training
             [
                 new("Taking an order", "Tap dishes on the POS tab, check the basket with the guest, then choose how they pay. Orders go to the kitchen screen as soon as they are paid."),
                 new("Payments", "Cash, card and the country's wallets (eSewa, Khalti, Fonepay in Nepal; UPI in India). For wallets, wait until the till shows the payment as received."),
-                new("Refunds", "Only managers can refund. A refund goes back the way the guest paid, or into their Nepali Grains wallet if they agree."),
+                new("Refunds", $"Only managers can refund. A refund goes back the way the guest paid, or into their {Brand.Name} wallet if they agree."),
             ],
             [
                 new("When does an order reach the kitchen?", ["When it is paid", "At the end of the day", "When the guest sits down"], 0),

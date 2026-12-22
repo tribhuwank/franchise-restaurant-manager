@@ -2,7 +2,7 @@
 import { useEffect, useId, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { useAccount } from "./gate";
 import { Icon } from "./icon";
-import { BrandLogo } from "./brand-boot";
+import { BrandLogo, BrandName } from "./brand-boot";
 import { useTableCards } from "./table-cards";
 
 export type FramePage = { href: string; label: string; icon: string; keywords?: string };
@@ -84,7 +84,7 @@ export function Frame({ site, home, place, role, groups, bar, isOn, path, link: 
     <div className={`f-app${menuOpen ? " menu-open" : ""}`}>
       <aside className="f-side" id="site-menu" aria-label={`${site} menu`}>
         <div className="f-side-top">
-          <L href={home} className="f-brand"><BrandLogo /><span>Nepali Grains<small>{site}</small></span></L>
+          <L href={home} className="f-brand"><BrandLogo /><span><BrandName /><small>{site}</small></span></L>
           <button type="button" className="o-icon-btn f-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><Icon name="X" /></button>
         </div>
         {sideTop}

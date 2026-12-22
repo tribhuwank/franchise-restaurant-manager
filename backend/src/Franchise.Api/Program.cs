@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -18,10 +19,14 @@ if (args is ["vapid-keys", ..])
 }
 
 var builder = WebApplication.CreateBuilder(args);
+// Commands talk to the person at the keyboard: no database log lines in between. Errors are still shown.
+if (args.Length > 0 && RestaurantSetup.Commands.Contains(args[0])) builder.Logging.ClearProviders();
 
 // Each module adds its own services (alerts, payments, background jobs). See Modules/Modules.cs.
 builder.AddModules();
-builder.Services.AddDbContext<AppDb>((sp, o) => o.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+builder.Services.AddSingleton<Restaurants>();
+// Each restaurant has its own database. See Hosting/Restaurants.cs.
+builder.Services.AddDbContext<AppDb>((sp, o) => o.UseNpgsql(sp.GetRequiredService<Restaurants>().ConnectionString(sp.GetRequiredService<Restaurants>().Current))
     .AddInterceptors(sp.GetRequiredService<AlertInterceptor>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -65,6 +70,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         OnTokenValidated = async ctx =>
         {
             var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDb>();
+            // One key signs every restaurant's tokens, so a token only works at the restaurant that gave it.
+            var restaurant = ctx.HttpContext.RequestServices.GetRequiredService<Restaurants>().Current;
+            if ((ctx.Principal?.FindFirst(Claims.Restaurant)?.Value ?? Restaurants.MainSlug) != restaurant.Slug)
+            {
+                ctx.Fail("Signed in at another restaurant.");
+                return;
+            }
             // A changed password also ends every session that signed in with the old one.
             var stamp = Guid.TryParse(ctx.Principal?.FindFirst(Claims.SecurityStamp)?.Value, out var g) ? g : Guid.Empty;
             if (!int.TryParse(ctx.Principal?.FindFirst("sub")?.Value, out var id) || !await db.Users.AnyAsync(u => u.Id == id && u.Active && u.SecurityStamp == stamp))
@@ -94,7 +106,8 @@ builder.Services.AddRateLimiter(o =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
-// Requests for a module that runs in another service go there before anything else happens: that service checks sign-in, limits and audit.
+// First find which restaurant the request is for. Then requests for a module that runs in another service go there before anything else happens: that service checks sign-in, limits and audit.
+app.Use(RestaurantMiddleware.InvokeAsync);
 app.Use((http, next) => http.RequestServices.GetRequiredService<ModuleForwarder>().InvokeAsync(http, next));
 // The API only returns JSON and files: tell browsers not to guess types, frame it or leak addresses.
 app.Use((http, next) =>
@@ -123,22 +136,47 @@ app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.MapGet("/health", (ModuleHosting hosting) => Results.Ok(new { status = "ok", modules = hosting.Hosted.Order() }));
+// Caddy asks this before it gets a certificate for an address, so strangers can't make it request certificates for theirs.
+app.MapGet("/hosting/domain", async (string domain, Restaurants list) =>
+    list.ByHost(await list.AllAsync(), domain) is { Active: true } ? Results.Ok() : Results.NotFound()).ExcludeFromDescription();
 app.MapModules();
 
+var restaurants = app.Services.GetRequiredService<Restaurants>();
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
 {
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-    await db.Database.MigrateAsync();
-    await Seed.RunAsync(db);
-    if (app.Configuration.GetValue<bool>("Database:SeedDemoUsers"))
-        await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
+    using (CurrentRestaurant.Use(restaurants.Main))
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        await db.Database.MigrateAsync();
+        await Seed.RunAsync(db);
+        if (app.Configuration.GetValue<bool>("Database:SeedDemoUsers"))
+            await Seed.DemoUsersAsync(db, scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>());
+    }
+    if (restaurants.Enabled)
+    {
+        await restaurants.EnsureTableAsync();
+        foreach (var r in (await restaurants.AllAsync(fresh: true)).Where(r => !r.IsMain))
+        {
+            using var _ = CurrentRestaurant.Use(r);
+            using var scope = app.Services.CreateScope();
+            // One restaurant's broken database must not keep the others closed.
+            try { await scope.ServiceProvider.GetRequiredService<AppDb>().Database.MigrateAsync(); }
+            catch (Exception e) { app.Logger.LogError(e, "Database update failed for {Restaurant}", r.Slug); }
+        }
+    }
 }
 
 // First run in production: dotnet Franchise.Api.dll create-owner <username> "<Display name>"
 if (args is ["create-owner", ..])
 {
+    using var _ = CurrentRestaurant.Use(restaurants.Main);
     Environment.ExitCode = await OwnerSetup.RunAsync(app.Services, args[1..], Console.In, Console.Out);
+    return;
+}
+if (args.Length > 0 && RestaurantSetup.Commands.Contains(args[0]))
+{
+    Environment.ExitCode = await RestaurantSetup.RunAsync(app.Services, args, Console.In, Console.Out);
     return;
 }
 

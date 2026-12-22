@@ -4,6 +4,7 @@ import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Btn, Sheet } from '@/components/screen';
+import { withRestaurant } from '@/lib/restaurant';
 import { api, API_URL, type OpsAction, type OpsRun, type OutletOps, type Photo } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
@@ -104,7 +105,7 @@ function ActionRow({ a, onDone }: { a: OpsAction; onDone: () => void }) {
       <View style={s.row}>
         <TextInput value={note} onChangeText={setNote} placeholder={t('What was done?')} placeholderTextColor={c.mute} accessibilityLabel={t('What was done?')}
           style={[s.input, { flex: 1, minWidth: 0, color: c.ink, borderColor: c.line, backgroundColor: c.bg }]} />
-        {photo ? <Image source={{ uri: API_URL + photo }} style={s.thumb} accessibilityLabel={t('Photo')} />
+        {photo ? <Image source={{ uri: withRestaurant(API_URL + photo) }} style={s.thumb} accessibilityLabel={t('Photo')} />
           : <Btn small label={busy ? '…' : '📷'} onPress={snap} disabled={busy} />}
         <Btn small primary label={t('Done')} onPress={done} disabled={!note.trim()} />
       </View>
@@ -148,7 +149,7 @@ function RunSheet({ run: initial, onClose }: { run: OpsRun; onClose: () => void 
                 onPress={() => answer(i.index, false)} style={[s.choice, { borderColor: i.ok === false ? c.bad : c.line, backgroundColor: i.ok === false ? c.bad : c.card }]}>
                 <Text style={{ color: i.ok === false ? c.on : c.ink, fontWeight: '700' }}>✗ {t('No')}</Text>
               </Pressable>
-              {i.photo && (i.photoUrl ? <Pressable onPress={() => !finished && snap(i.index)} accessibilityLabel={t('Photo')}><Image source={{ uri: API_URL + i.photoUrl }} style={s.thumb} /></Pressable>
+              {i.photo && (i.photoUrl ? <Pressable onPress={() => !finished && snap(i.index)} accessibilityLabel={t('Photo')}><Image source={{ uri: withRestaurant(API_URL + i.photoUrl) }} style={s.thumb} /></Pressable>
                 : <Btn small label={busy === i.index ? '…' : `📷 ${t('Photo')}`} onPress={() => snap(i.index)} disabled={finished || busy !== null} />)}
             </View>
             {i.ok === false && !finished && (

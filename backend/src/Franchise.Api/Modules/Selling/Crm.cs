@@ -345,7 +345,7 @@ public static class Crm
         foreach (var w in waits.Where(w => (now - w.AddedAt).TotalMinutes > w.QuoteMinutes).OrderBy(w => w.AddedAt).Take(3))
         {
             var waited = Mins(w.AddedAt, now);
-            var text = $"Sorry for the wait, {w.Name}. Your table at Nepali Grains {o.Name} is nearly ready, and there's a free tea for you when you sit down.";
+            var text = $"Sorry for the wait, {w.Name}. Your table at {Brand.Name} {o.Name} is nearly ready, and there's a free tea for you when you sit down.";
             tips.Add(new("wait", $"{w.Name} has waited {waited} min", $"Quoted {w.QuoteMinutes} min for {w.PartySize}. Say sorry and offer a free tea or a starter.", [],
                 WhatsAppLink(o.CountryCode, w.Phone, text)));
         }
@@ -386,7 +386,7 @@ public static class Crm
         var model = config["Ai:Model"];
         if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(model)) return null;
         var p = new StringBuilder();
-        p.AppendLine($"You help front-of-house staff at Nepali Grains {o.Name}, a restaurant. Answer in at most 4 short sentences. Never call a dish safe if its allergens clash.");
+        p.AppendLine($"You help front-of-house staff at {Brand.Name} {o.Name}, a restaurant. Answer in at most 4 short sentences. Never call a dish safe if its allergens clash.");
         if (g is not null)
             p.AppendLine($"Guest: {g.Name}, {g.Tier}, {g.Visits} visits{(g.Vip ? ", VIP" : "")}. Allergies: {(g.Allergies.Length == 0 ? "none" : string.Join(", ", g.Allergies))}. " +
                 $"Likes: {g.Preferences ?? "unknown"}. Usuals: {string.Join(", ", g.Favourites.Select(f => f.Name))}.");

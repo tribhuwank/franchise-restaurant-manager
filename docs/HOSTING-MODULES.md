@@ -52,8 +52,8 @@ They run apart, but they share **one database**, and a module still contains the
 
 Selling is also joined to Finance and Growth inside a single save: a bill can spend a gift card, a wallet balance and loyalty points at once, and either all of it happens or none. Giving those modules separate databases would need a design for undoing half-finished bills. Do that only if one database becomes the bottleneck. Workforce is the easiest to give its own database first.
 
-## Next stages
+## Stages
 
 1. **Modules as services**: this document.
-2. **Other restaurants (SaaS)**: proposed as one database per restaurant, chosen by web address, with the same program serving all of them. That keeps one restaurant's data out of another's by construction, and lets each be backed up, moved or deleted alone. The alternative, a restaurant column on every table, risks a leak from any query that forgets it. What it touches: the database connection per request, the restaurant in the sign-in token, background jobs looping over restaurants, the settings cache, live kitchen groups, upload folders, payment webhooks, and the brand name that is fixed in `Domain/Brand.cs`. Until then, a second restaurant can already have its own complete copy of the compose stack.
+2. **Other restaurants (SaaS)**: one database per restaurant, chosen by web address, with the same program or services for all of them. See [RESTAURANTS.md](RESTAURANTS.md).
 3. **AI as a service**: proposed as an eighth module, `Assistant`, that other modules call and that can be hosted on its own machine. It would take over the guest helper's optional Ollama call (`Selling/Crm.cs`) and stay on free, open models. Local models need far more memory than the rest of the app, so this is the module most likely to need its own server.

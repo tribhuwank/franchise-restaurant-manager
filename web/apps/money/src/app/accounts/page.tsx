@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useCallback, useEffect, useState } from "react";
 import { call, download, money, pct, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
@@ -112,7 +113,7 @@ export default function AccountsPage() {
   return (
     <>
       <PageHead title="Accounts" sub="The franchise's books: profit, balances, tax and journals."
-        help={<>Nepali Grains&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
+        help={<><BrandName />&apos; own double-entry books. Sales, refunds, received supplier orders, payroll, royalties and rider pay are posted automatically, once each.
         Rent, bills, paying suppliers and money reaching the bank go in as manual journals.</>} />
       <div className="filters">
         <label>Book

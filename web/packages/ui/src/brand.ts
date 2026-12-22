@@ -3,7 +3,23 @@
 // here, so buttons, pills, charts and tints always match the main colour.
 
 export type ThemeMode = "system" | "light" | "dark";
-export type BrandTheme = { primary: string; accent: string; mode: ThemeMode; logoUrl: string | null; version: string };
+export type BrandTheme = { primary: string; accent: string; mode: ThemeMode; logoUrl: string | null; version: string; name?: string };
+
+/** The business the apps were made for. Its name is in the texts; brandText puts another restaurant's name in its place. */
+export const MAIN_NAME = "Nepali Grains";
+const MAIN_NAMES = [MAIN_NAME, "नेपाली ग्रेन्स"];
+
+/** A text with the restaurant's own name in it. */
+export function brandText(text: string, name: string): string {
+  return name === MAIN_NAME ? text : MAIN_NAMES.reduce((s, n) => s.split(n).join(name), text);
+}
+
+/** The mark shown until head office uploads a logo: the NG emblem for Nepali Grains, the first letter for anyone else. */
+export function emblem(t: Pick<BrandTheme, "name" | "primary"> | null): string {
+  if (!t?.name || t.name === MAIN_NAME) return "/emblem.png";
+  const letter = [...t.name.trim()][0]?.toUpperCase().replace(/[<>&"']/g, "") ?? "";
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${t.primary}"/><text x="32" y="44" font-family="sans-serif" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">${letter}</text></svg>`)}`;
+}
 
 export const DEFAULT_THEME: BrandTheme = { primary: "#f2621c", accent: "#22a05e", mode: "system", logoUrl: null, version: "default" };
 
@@ -97,7 +113,7 @@ const CACHE = "ng.theme";
 
 /** Puts a theme on the page and remembers it, so the next visit paints in the right colours straight away. */
 export function applyTheme(t: BrandTheme, root: HTMLElement = document.documentElement) {
-  const vars = { ...cssVars(t), "--brand-logo": t.logoUrl ? `url("${encodeURI(t.logoUrl)}")` : "url(/emblem.png)" };
+  const vars = { ...cssVars(t), "--brand-logo": t.logoUrl ? `url("${encodeURI(t.logoUrl)}")` : `url("${emblem(t)}")` };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.brand = t.version;
   const meta = document.querySelector('meta[name="theme-color"]');

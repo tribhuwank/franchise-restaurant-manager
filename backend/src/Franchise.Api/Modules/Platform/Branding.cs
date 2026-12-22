@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Platform;
 
-public record ThemeDto(string Primary, string Accent, string Mode, string? LogoUrl, string Version, DateTimeOffset? UpdatedAt, string? UpdatedBy);
+public record ThemeDto(string Primary, string Accent, string Mode, string? LogoUrl, string Version, DateTimeOffset? UpdatedAt, string? UpdatedBy,
+    string Name, string? SiteUrl);
 public record SaveTheme(string? Primary, string? Accent, string? Mode);
 
 /// <summary>
@@ -68,14 +69,15 @@ public static partial class Branding
     }
 
     static string Folder(IConfiguration cfg, IWebHostEnvironment env) =>
-        Path.GetFullPath(cfg["Storage:LocalPath"] ?? Path.Combine(env.ContentRootPath, "data", "uploads"), env.ContentRootPath);
+        Hosting.CurrentRestaurant.UploadFolder(cfg, env);
 
     static async Task<ThemeDto> DtoAsync(Stored s, AppDb db)
     {
         var row = await db.Settings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == Key && x.Scope == "");
         var by = row?.UpdatedByUserId is int u ? await db.Users.Where(x => x.Id == u).Select(x => x.DisplayName).FirstOrDefaultAsync() : null;
         var version = row is null ? "default" : row.UpdatedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        return new(s.Primary, s.Accent, s.Mode, s.Logo is null ? null : $"/api/theme/logo/{s.Logo}", version, row?.UpdatedAt, by);
+        return new(s.Primary, s.Accent, s.Mode, s.Logo is null ? null : $"/api/theme/logo/{s.Logo}", version, row?.UpdatedAt, by,
+            Brand.Name, Hosting.CurrentRestaurant.Value is { IsMain: false } r ? r.Site : null);
     }
 
     static async Task SaveAsync(Stored s, AppDb db, Settings settings, ClaimsPrincipal user, TimeProvider clock)

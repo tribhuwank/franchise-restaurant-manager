@@ -25,4 +25,6 @@ By default the API is one .NET program (one process, one database), which keeps 
 - Each module's tables live in its own PostgreSQL schema (`selling."Orders"`, `menu."MenuItems"`, ...). `Modules/ModuleMap.cs` says who owns which table.
 - `ModuleMap.Doors` lists the other modules' tables each module still reads or writes directly. `ModuleRulesTests` fails when code reaches into a table that isn't listed, and when a listed door is no longer used, so the list can only shrink. The next step for any door is to replace it with a call to the owning module.
 
+One server can also run several separate restaurants, each with its own database: see [RESTAURANTS.md](RESTAURANTS.md).
+
 Separate services still share one database. Moving a module's schema to its own database means closing its doors first.

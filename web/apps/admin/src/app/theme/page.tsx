@@ -1,7 +1,8 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { API_URL, call, SignedOut, upload } from "@ng/ui/api";
-import { applyTheme, checks, cssVars, grade, isHex, PRESETS, type BrandTheme, type ThemeMode } from "@ng/ui/brand";
+import { applyTheme, checks, cssVars, emblem, grade, isHex, PRESETS, type BrandTheme, type ThemeMode } from "@ng/ui/brand";
 import { PageHead } from "@ng/ui/page-head";
 
 type Saved = BrandTheme & { updatedAt: string | null; updatedBy: string | null };
@@ -114,7 +115,7 @@ export default function ThemePage() {
             <h2>Logo</h2>
             <div className="theme-logo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={abs(saved?.logoUrl ?? null) ?? "/emblem.png"} alt="Current logo" />
+              <img src={abs(saved?.logoUrl ?? null) ?? emblem(saved)} alt="Current logo" />
               <div>
                 <p className="sub">A square PNG, JPEG or WebP, up to 1 MB. 512 × 512 looks sharp everywhere.</p>
                 <label className="primary">Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={busy} onChange={e => sendLogo(e.target.files?.[0])} /></label>
@@ -125,7 +126,7 @@ export default function ThemePage() {
 
           <div className="card-lite theme-preview" style={preview} aria-label="Preview">
             <h2>Preview</h2>
-            <div className="tp-bar"><b>Nepali Grains</b><span className="tp-pill on">Dashboard</span><span className="tp-pill">Sell</span></div>
+            <div className="tp-bar"><b><BrandName /></b><span className="tp-pill on">Dashboard</span><span className="tp-pill">Sell</span></div>
             <p>Today&apos;s sales are <b className="up">up 12%</b>. <a href="#" onClick={e => e.preventDefault()}>See the details</a></p>
             <div className="tp-row">
               <button type="button" className="primary">Take order</button>

@@ -35,7 +35,7 @@ public static class TableQr
 
     public static string NewToken() => string.Create(16, 0, (span, _) => { for (var i = 0; i < span.Length; i++) span[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)]; });
 
-    public static string Url(IConfiguration cfg, string token) => $"{(cfg["Shop:PublicUrl"] ?? "http://localhost:3000").TrimEnd('/')}/t/{token}";
+    public static string Url(IConfiguration cfg, string token) => $"{Hosting.CurrentRestaurant.SiteUrl(cfg)}/t/{token}";
 
     static async Task<(DiningTable? Table, Outlet? Outlet, TableTab? Tab)> FindAsync(AppDb db, string token)
     {

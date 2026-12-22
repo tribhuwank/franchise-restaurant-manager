@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { shop } from "@/lib/shop";
@@ -34,7 +35,7 @@ export default function BreakdownPage() {
   return (
     <>
       <h1>{m.name}</h1>
-      <p className="muted">{m.kind} · Nepali Grains {m.outlet}{m.nextServiceDue ? ` · next service ${new Date(m.nextServiceDue + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</p>
+      <p className="muted">{m.kind} · <BrandName /> {m.outlet}{m.nextServiceDue ? ` · next service ${new Date(m.nextServiceDue + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</p>
       {sent && <p className="card-lite" role="status">Thanks. The manager has been told. Put a &quot;Do not use&quot; sign on it if it isn&apos;t safe.</p>}
       {m.openProblem ? (
         <p className="card-lite"><b>Already reported:</b> {m.openProblem}{m.reportedAt ? `, ${new Date(m.reportedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}. The manager is on it.</p>

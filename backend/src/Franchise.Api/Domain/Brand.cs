@@ -1,7 +1,9 @@
 namespace Franchise.Api.Domain;
 
-/// <summary>The franchise brand, printed at the top of receipts and invoices.</summary>
+/// <summary>The brand of the restaurant being served, printed at the top of receipts and invoices and used in texts.</summary>
 public static class Brand
 {
-    public const string Name = "Nepali Grains";
+    /// <summary>The business this server was set up for.</summary>
+    public const string MainName = "Nepali Grains";
+    public static string Name => Hosting.CurrentRestaurant.Value?.Name ?? MainName;
 }

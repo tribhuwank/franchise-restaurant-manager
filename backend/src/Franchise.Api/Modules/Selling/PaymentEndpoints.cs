@@ -163,7 +163,7 @@ public static class PaymentEndpoints
     /// <summary>Where the provider sends the customer back: website orders go to their tracking page, till orders get a short page.</summary>
     static IResult Finished(Payment p, IConfiguration cfg)
     {
-        var site = cfg["Shop:PublicUrl"];
+        var site = Hosting.CurrentRestaurant.SiteUrl(cfg, "");
         if (p.Order is { Kind: OrderKind.GiftCardSale, TrackingCode: { } gift } && !string.IsNullOrWhiteSpace(site))
             return Results.Redirect($"{site.TrimEnd('/')}/gifts/bought/{gift}");
         if (p.Order?.TrackingCode is { } code && !string.IsNullOrWhiteSpace(site))

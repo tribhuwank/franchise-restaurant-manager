@@ -100,6 +100,17 @@ public static class Seed
         await db.SaveChangesAsync();
     }
 
+    /// <summary>A new restaurant's first outlet: tables and delivery areas to start with, and an empty menu and stock list for its head office to fill.</summary>
+    public static async Task FirstOutletAsync(AppDb db, string name, string city, string country, string legalName)
+    {
+        var o = new Outlet { Name = name, City = city, CountryCode = country, LegalName = legalName, OnlineOrdering = false };
+        db.Outlets.Add(o);
+        await db.SaveChangesAsync();
+        db.Tables.AddRange(DefaultTables(o.Id));
+        db.DeliveryZones.AddRange(OwnDelivery.DefaultZones(o.Id, country));
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Eight tables to start with: six of four inside, two of six on the terrace. Managers rename and add their own.</summary>
     public static IEnumerable<DiningTable> DefaultTables(int outletId) => Enumerable.Range(1, 8).Select(n => new DiningTable
     {

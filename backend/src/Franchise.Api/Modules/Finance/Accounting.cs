@@ -713,7 +713,7 @@ public static class Accounting
 }
 
 /// <summary>Keeps the books up to date in the background, so reports open quickly.</summary>
-public class AccountingSweeper(IServiceScopeFactory scopes, IConfiguration cfg, TimeProvider clock, ILogger<AccountingSweeper> log) : BackgroundService
+public class AccountingSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<AccountingSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -724,8 +724,11 @@ public class AccountingSweeper(IServiceScopeFactory scopes, IConfiguration cfg, 
         {
             try
             {
-                using var scope = scopes.CreateScope();
-                await Accounting.PostAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), clock, ct);
+                await restaurants.ForEachAsync("Posting to the books", async () =>
+                {
+                    using var scope = scopes.CreateScope();
+                    await Accounting.PostAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), clock, ct);
+                }, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Posting to the books failed"); }
         } while (await timer.WaitForNextTickAsync(ct));

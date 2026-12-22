@@ -5,6 +5,7 @@ import * as Network from 'expo-network';
 import { ApiError, api, type KitchenLinkInfo, type NewOrder, type Order } from './api';
 import { sendLine } from './kitchen-net';
 import { PORT, signTicket } from './kitchen-tickets';
+import { restaurantCode } from './restaurant';
 import { store } from './store';
 
 /**
@@ -54,17 +55,19 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState(true);
   const ref = useRef<Pending[]>([]);
   const sending = useRef(false);
+  // The restaurant these orders belong to. The layout starts a new outbox when the phone changes restaurant.
+  const [home] = useState(restaurantCode);
 
   const save = useCallback((next: Pending[]) => {
     ref.current = next;
     setPending(next);
-    store.set(KEY, next);
-  }, []);
+    store.set(KEY, next, home);
+  }, [home]);
 
   /** While the internet is down: hands waiting orders to the kitchen tablet on the Wi-Fi, if this outlet has one. */
   const toKitchen = useCallback(async () => {
     for (const p of ref.current.filter(x => x.state === 'waiting' && !x.kitchen && kitchenCanStart(x))) {
-      const link = await store.get<KitchenLinkInfo>(linkKey(p.outletId));
+      const link = await store.get<KitchenLinkInfo>(linkKey(p.outletId), home);
       if (!link?.address) continue;
       const line = signTicket({ clientOrderId: p.clientOrderId, outletId: p.outletId, code: shortCode(p.clientOrderId), type: p.type,
         label: p.label ?? (p.channel ? `${p.channel} ${p.channelOrderId ?? ''}`.trim() : null), lines: p.summary, placedAt: p.placedAt }, link.key);
@@ -76,15 +79,17 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
         break; // Tablet off or not on this Wi-Fi: try again on the next round.
       }
     }
-  }, [save]);
+  }, [save, home]);
 
   /** Sends waiting orders oldest first. Stops at the first network failure, since the rest would fail too. */
   const flush = useCallback(async (): Promise<Map<string, Order>> => {
     const done = new Map<string, Order>();
-    if (sending.current) return done;
+    if (sending.current || restaurantCode() !== home) return done;
     sending.current = true;
     try {
       for (const p of ref.current.filter(x => x.state === 'waiting')) {
+        // Never send one restaurant's orders to another.
+        if (restaurantCode() !== home) break;
         try {
           const order = await api.placeOrder(p.outletId, {
             type: p.type, paymentMethod: p.paymentMethod, lines: p.lines, clientOrderId: p.clientOrderId, placedAt: p.placedAt, tabId: p.tabId,
@@ -110,15 +115,15 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       sending.current = false;
     }
     return done;
-  }, [save, toKitchen]);
+  }, [save, toKitchen, home]);
 
   useEffect(() => {
-    store.get<Pending[]>(KEY).then(saved => { if (saved?.length) { save(saved); flush(); } });
+    store.get<Pending[]>(KEY, home).then(saved => { if (saved?.length) { save(saved); flush(); } });
     const timer = setInterval(() => { if (ref.current.some(x => x.state === 'waiting')) flush(); }, RETRY_MS);
     const net = Network.addNetworkStateListener(s => { if (s.isConnected) flush(); });
     const app = AppState.addEventListener('change', s => { if (s === 'active') flush(); });
     return () => { clearInterval(timer); net.remove(); app.remove(); };
-  }, [flush, save]);
+  }, [flush, save, home]);
 
   const submit: Ctx['submit'] = useCallback(async (outletId, o, extra) => {
     const p: Pending = { ...o, ...extra, outletId, clientOrderId: Crypto.randomUUID(), placedAt: new Date().toISOString(), state: 'waiting' };

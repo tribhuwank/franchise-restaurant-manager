@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo, BrandName } from "@ng/ui/brand-boot";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
@@ -37,9 +38,8 @@ function PackLabel({ p, batch, country, licence }: { p: Product; batch: Batch | 
   return (
     <div className="pack-label">
       <div className="pl-head">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/emblem.png" alt="" width={34} height={34} />
-        <div><b>Nepali Grains</b><small>READY TO COOK</small></div>
+        <BrandLogo className="pl-logo" />
+        <div><b><BrandName /></b><small>READY TO COOK</small></div>
         {country === "IN" && <span className={`vegmark ${p.veg ? "veg" : "nonveg"}`} aria-label={p.veg ? "Vegetarian" : "Non-vegetarian"}><i /></span>}
       </div>
       <h3>{p.name}</h3>
@@ -97,7 +97,7 @@ export default function ReadyToCookPage() {
   return (
     <>
       <PageHead title="Ready to Cook" sub="Packaged products, their stock and their labels."
-        help={<>Packaged Nepali Grains products sold at the till and on the website (menu category &ldquo;Ready to Cook&rdquo;). Each product is also a stock item counted in packs: the central kitchen makes it in batches (set its recipe on <a href="/central-kitchen">Central kitchen</a>), outlets order and receive packs, and every sale takes one off the shelf. Print labels with batch, use-by, barcode and a QR code to the cooking steps. Check label rules and the tax rate for packaged food with your food-safety adviser and accountant.</>} />
+        help={<>Packaged <BrandName /> products sold at the till and on the website (menu category &ldquo;Ready to Cook&rdquo;). Each product is also a stock item counted in packs: the central kitchen makes it in batches (set its recipe on <a href="/central-kitchen">Central kitchen</a>), outlets order and receive packs, and every sale takes one off the shelf. Print labels with batch, use-by, barcode and a QR code to the cooking steps. Check label rules and the tax rate for packaged food with your food-safety adviser and accountant.</>} />
       <div className="kpis">
         <div><b>{list.filter(p => p.active).length}</b><span>Products on sale</span></div>
         <div><b>{list.reduce((a, p) => a + p.outletStock, 0)}</b><span>Packs in outlets</span></div>

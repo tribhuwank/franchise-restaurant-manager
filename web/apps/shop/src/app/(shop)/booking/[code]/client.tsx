@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -32,7 +33,7 @@ export default function BookingPage() {
       <div className="card rows">
         <span className="big">{b.when}</span>
         <span>{t("Table for {n}, under {name}", { n: b.partySize, name: b.name })}</span>
-        <span className="muted">Nepali Grains {b.outlet}{b.address ? `, ${b.address}` : ""}</span>
+        <span className="muted"><BrandName /> {b.outlet}{b.address ? `, ${b.address}` : ""}</span>
         {b.outletPhone && <a href={`tel:${b.outletPhone}`}>📞 {b.outletPhone}</a>}
       </div>
       {b.status === "Booked" && <p className="muted">{t("We'll text you a reminder two hours before. We hold the table for 15 minutes after your time.")}</p>}

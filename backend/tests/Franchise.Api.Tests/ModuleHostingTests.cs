@@ -86,7 +86,7 @@ public class ModuleHostingTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         var untagged = api.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<ModuleTag>() is null).Select(e => e.RoutePattern.RawText).ToList();
-        Assert.Equal(["/health"], untagged);
+        Assert.Equal(["/health", "/hosting/domain"], untagged);
     }
 
     [Fact]

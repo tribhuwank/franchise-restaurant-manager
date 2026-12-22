@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LangSwitch, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { fonts, radius, useBrand, useColors } from '@/lib/theme';
+import { fonts, MAIN_NAME, radius, useBrand, useBrandName, useColors } from '@/lib/theme';
 
 // The app's shared pieces. Rules, the same as the web's design.css: one solid (primary) button per view; Tabs switch what
 // you are looking at (dark when chosen); Choice picks a value (tinted when chosen); cards are white with a thin line.
@@ -19,7 +19,6 @@ export function Screen({ title, children, scroll = true, footer, scrollRef, onSc
   title: string; children: ReactNode; scroll?: boolean; footer?: ReactNode; scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>; onScrollTo?: (bottom: number) => void;
 }) {
   const c = useColors();
-  const logo = useBrand()?.logoUrl;
   const { outlets, outlet, select, error, reload } = useOutlet();
   const { user } = useSession();
   const [account, setAccount] = useState(false);
@@ -36,7 +35,7 @@ export function Screen({ title, children, scroll = true, footer, scrollRef, onSc
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.card }}>
       <View style={[s.head, { backgroundColor: c.card, borderColor: c.line }]}>
-        <Image source={logo ? { uri: logo } : require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel="Nepali Grains" />
+        <Emblem />
         <Text style={[s.title, { color: c.ink }]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         <Pressable onPress={() => setAccount(true)} accessibilityRole="button" accessibilityLabel={t('Your account')} hitSlop={4}
           style={({ pressed }) => [s.avatar, { backgroundColor: c.tint, opacity: pressed ? 0.7 : 1 }]}>
@@ -56,6 +55,19 @@ export function Screen({ title, children, scroll = true, footer, scrollRef, onSc
       {account && <AccountSheet onClose={() => setAccount(false)} />}
     </SafeAreaView>
   );
+}
+
+/** The restaurant's logo; without one, our icon for Nepali Grains and the first letter for anyone else. */
+function Emblem() {
+  const c = useColors();
+  const logo = useBrand()?.logoUrl;
+  const name = useBrandName();
+  if (!logo && name !== MAIN_NAME) return (
+    <View style={[s.emblem, { backgroundColor: c.red, alignItems: 'center', justifyContent: 'center' }]} accessible accessibilityLabel={name}>
+      <Text style={{ color: c.on, fontSize: 20, fontFamily: fonts.bold }}>{name.charAt(0).toUpperCase()}</Text>
+    </View>
+  );
+  return <Image source={logo ? { uri: logo } : require('../../assets/images/icon.png')} style={s.emblem} accessibilityLabel={name} />;
 }
 
 /** Who is signed in, the language, a new password and signing out. */

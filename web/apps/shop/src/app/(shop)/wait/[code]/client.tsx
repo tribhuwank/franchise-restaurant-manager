@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { shop } from "@/lib/shop";
@@ -27,7 +28,7 @@ export default function WaitPage() {
       <h1>{w.status === "Notified" ? t("Your table is ready!") : w.status === "Seated" ? t("Enjoy your meal") : w.status === "Left" ? t("You've left the list") : t("You're on the list")}</h1>
       <div className="card rows">
         <span>{w.name}, party of {w.partySize}</span>
-        <span className="muted">Nepali Grains {w.outlet}</span>
+        <span className="muted"><BrandName /> {w.outlet}</span>
         {w.status === "Waiting" && <>
           <span className="big">{w.position === 1 ? t("You're next") : w.position === 2 ? t("1 party ahead of you") : t("{n} parties ahead of you", { n: w.position - 1 })}</span>
           <span className="muted">{left === 1 ? t("About 1 more minute") : left > 0 ? t("About {n} more minutes", { n: left }) : t("Any minute now")}</span>

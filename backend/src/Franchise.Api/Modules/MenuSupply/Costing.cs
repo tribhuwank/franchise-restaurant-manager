@@ -160,7 +160,7 @@ public static class Costing
                 return new DraftLine(p.Id, p.IngredientId, p.Ingredient!.Name, p.Ingredient.Unit, p.Quantity, s?.Quantity ?? 0, s?.ReorderPoint ?? 0, s?.ParLevel ?? 0,
                     p.UnitPrice, p.UnitPrice is decimal u ? R2(u * p.Quantity) : null);
             }).ToList();
-            var msg = $"Order from {o.Name} ({o.City}), Nepali Grains:\n" + string.Join("\n", lines.Select(l => $"- {l.Quantity:0.###} {l.Unit} {l.Ingredient}"))
+            var msg = $"Order from {o.Name} ({o.City}), {Brand.Name}:\n" + string.Join("\n", lines.Select(l => $"- {l.Quantity:0.###} {l.Unit} {l.Ingredient}"))
                 + (o.Phone is null ? "" : $"\nPlease call {o.Phone} to confirm.");
             return new DraftGroup(sup?.Id, sup?.Name ?? "Central kitchen", sup?.Phone, sup?.LeadDays ?? 1, lines.Sum(l => l.Cost ?? 0), lines, msg);
         }).OrderBy(g => g.Supplier).ToList();
@@ -298,7 +298,7 @@ public static class Costing
 }
 
 /// <summary>Checks every outlet's stock now and then and drafts orders for what is running low.</summary>
-public class ReorderSweeper(IServiceScopeFactory scopes, IConfiguration cfg, TimeProvider clock, ILogger<ReorderSweeper> log) : BackgroundService
+public class ReorderSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<ReorderSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -309,14 +309,17 @@ public class ReorderSweeper(IServiceScopeFactory scopes, IConfiguration cfg, Tim
         {
             try
             {
-                using var scope = scopes.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-                var push = scope.ServiceProvider.GetRequiredService<IPushSender>();
-                foreach (var o in await db.Outlets.Where(o => o.AutoReorder).ToListAsync(ct))
+                await restaurants.ForEachAsync("Reorder check", async () =>
                 {
-                    var made = await Costing.SuggestAsync(db, o, clock.GetUtcNow());
-                    if (made.Count > 0) await Costing.NotifyAsync(db, push, o, made.Count, clock, ct);
-                }
+                    using var scope = scopes.CreateScope();
+                    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+                    var push = scope.ServiceProvider.GetRequiredService<IPushSender>();
+                    foreach (var o in await db.Outlets.Where(o => o.AutoReorder).ToListAsync(ct))
+                    {
+                        var made = await Costing.SuggestAsync(db, o, clock.GetUtcNow());
+                        if (made.Count > 0) await Costing.NotifyAsync(db, push, o, made.Count, clock, ct);
+                    }
+                }, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "Reorder check failed"); }
         } while (await timer.WaitForNextTickAsync(ct));

@@ -34,7 +34,7 @@ public static class Refunds
                 "Cash" => $"Give {amount} back from the cash drawer.",
                 "Card" => $"Refund {amount} on the card terminal.",
                 GiftCards.Method => $"{amount} has gone back on the customer's gift card.",
-                Wallets.Method => $"{amount} has gone into the customer's Nepali Grains wallet.",
+                Wallets.Method => $"{amount} has gone into the customer's {Brand.Name} wallet.",
                 _ => $"Send {amount} back to the customer from the {r.Method} merchant portal.",
             },
         };

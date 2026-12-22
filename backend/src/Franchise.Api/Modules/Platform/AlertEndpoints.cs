@@ -90,7 +90,7 @@ public static class AlertEndpoints
             if (string.IsNullOrEmpty(o.SmsGatewayUrl)) return Invalid("Save the SMS phone's address first.");
             var to = AlertSender.E164(o.CountryCode, req.Phone);
             if (to is null) return Invalid($"Enter a {Countries.Get(o.CountryCode).Name} mobile number.");
-            const string text = "Nepali Grains: test message. Text alerts to customers are working.";
+            var text = $"{Brand.Name}: test message. Text alerts to customers are working.";
             var r = await sms.SendAsync(o.SmsGatewayUrl, o.SmsGatewayUser ?? "", o.SmsGatewayPassword ?? "", to, text, CancellationToken.None);
             db.AlertLogs.Add(new AlertLog { OutletId = o.Id, At = clock.GetUtcNow(), Channel = "sms", To = to, Text = text, Sent = r.Sent, Error = r.Error });
             await db.SaveChangesAsync();

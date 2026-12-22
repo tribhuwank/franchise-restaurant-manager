@@ -1,4 +1,5 @@
 "use client";
+import { BrandName } from "@ng/ui/brand-boot";
 import { useState } from "react";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money2, PageHead, Pill, time, useLoad } from "@ng/ui/outlet-kit";
@@ -31,7 +32,7 @@ export default function DayClosePage() {
         <button type="button" className="o-btn primary" onClick={() => window.print()}><Icon name="Printer" size={17} />Print</button>
       </PageHead>
       <div className="z-paper">
-        <header className="z-head"><b>Nepali Grains {d.outlet}</b>
+        <header className="z-head"><b><BrandName /> {d.outlet}</b>
           <span>Z-report for {new Date(d.date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
           <small>Printed {new Date(d.printedAt).toLocaleString("en-IN")}</small></header>
         <div className="o-kpis">

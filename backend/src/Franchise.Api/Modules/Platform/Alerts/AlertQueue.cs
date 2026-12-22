@@ -14,9 +14,9 @@ public record AlertEvent(AlertKind Kind, int OrderId, int? RiderId = null, strin
 /// <summary>Alerts waiting to go out. A background worker sends them, so a slow provider never slows the till.</summary>
 public class AlertQueue
 {
-    readonly Channel<AlertEvent> channel = Channel.CreateUnbounded<AlertEvent>();
-    public ChannelReader<AlertEvent> Reader => channel.Reader;
-    public void Enqueue(AlertEvent e) => channel.Writer.TryWrite(e);
+    readonly Channel<(Hosting.Restaurant? For, AlertEvent Event)> channel = Channel.CreateUnbounded<(Hosting.Restaurant?, AlertEvent)>();
+    public ChannelReader<(Hosting.Restaurant? For, AlertEvent Event)> Reader => channel.Reader;
+    public void Enqueue(AlertEvent e) => channel.Writer.TryWrite((Hosting.CurrentRestaurant.Value, e));
 }
 
 /// <summary>
@@ -135,8 +135,10 @@ public class AlertWorker(AlertQueue queue, IServiceScopeFactory scopes, ILogger<
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        await foreach (var ev in queue.Reader.ReadAllAsync(stop))
+        await foreach (var (restaurant, ev) in queue.Reader.ReadAllAsync(stop))
         {
+            // Sent for the restaurant whose order it is.
+            using var working = restaurant is null ? null : Hosting.CurrentRestaurant.Use(restaurant);
             try
             {
                 using var scope = scopes.CreateScope();

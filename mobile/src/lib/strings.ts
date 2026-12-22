@@ -373,6 +373,11 @@ const T: Record<string, [string, string]> = {
   'Gets offers by SMS ✓': ['SMS मा अफर पाउँछन् ✓', 'SMS पर ऑफ़र मिलते हैं ✓'],
   'Ask: offers by SMS?': ['सोध्नुहोस्: SMS मा अफर?', 'पूछें: SMS पर ऑफ़र?'],
   'Wallet': ['वालेट', 'वॉलेट'],
+  'Restaurant code: {code}': ['रेस्टुरेन्ट कोड: {code}', 'रेस्टोरेंट कोड: {code}'],
+  'Working at another restaurant?': ['अर्को रेस्टुरेन्टमा काम गर्नुहुन्छ?', 'किसी और रेस्टोरेंट में काम करते हैं?'],
+  'Type the restaurant code your manager gave you. Leave it empty for {main}.': ['म्यानेजरले दिएको रेस्टुरेन्ट कोड लेख्नुहोस्। {main} का लागि खाली छोड्नुहोस्।', 'मैनेजर का दिया रेस्टोरेंट कोड लिखें। {main} के लिए खाली छोड़ें।'],
+  'Restaurant code': ['रेस्टुरेन्ट कोड', 'रेस्टोरेंट कोड'],
+  'Use this restaurant': ['यो रेस्टुरेन्ट प्रयोग गर्नुहोस्', 'यह रेस्टोरेंट चुनें'],
   'Nepali Grains wallet': ['नेपाली ग्रेन्स वालेट', 'नेपाली ग्रेन्स वॉलेट'],
   'Wallet: {amount}': ['वालेट: {amount}', 'वॉलेट: {amount}'],
   'Wallet & top-up': ['वालेट र टप-अप', 'वॉलेट और टॉप-अप'],
@@ -889,6 +894,10 @@ const DICTS: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
 export const hasKey = (key: string) => key in T;
 
 /** The text for key in lang (English if there is none), with {gaps} filled from vars. */
+/** Puts another restaurant's name where the texts say ours. */
+export const brandText = (text: string, name: string) =>
+  name === 'Nepali Grains' ? text : ['Nepali Grains', 'नेपाली ग्रेन्स'].reduce((s, n) => s.split(n).join(name), text);
+
 export function translate(lang: Lang, key: string, vars?: Vars): string {
   const text = lang === 'en' ? key : DICTS[lang][key] ?? key;
   return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)) : text;
