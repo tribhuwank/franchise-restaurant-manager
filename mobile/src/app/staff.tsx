@@ -94,16 +94,16 @@ export default function StaffScreen() {
             )}
           </View>
           {u.active && u.role === 'Rider' && phoneFor?.id !== u.id && <Btn small label={t('Phone')} onPress={() => setPhoneFor({ id: u.id, value: u.phone ?? '' })} />}
-          {u.active && (u.role === 'Cashier' || u.role === 'Cook' || u.role === 'Rider' || me?.role === 'Owner' || me?.role === 'HeadOffice') &&
+          {u.active && (u.role === 'Cashier' || u.role === 'Cook' || u.role === 'Rider' || u.role === 'FrontDesk' || me?.role === 'Owner' || me?.role === 'HeadOffice') &&
             <Btn small label={t('Reset code')} onPress={() => giveCode(u)} />}
         </View>
       ))}
-      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: 'Rider' })} /></View>}
+      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: outlet?.hotelOnly ? 'FrontDesk' : 'Rider' })} /></View>}
       {adding && (
         <View style={{ marginTop: 16, gap: 8 }}>
           <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{t('Add a sign-in')}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {(['Cashier', 'Cook', 'Rider'] as Role[]).map(r => (
+            {((outlet?.hotelOnly ? ['FrontDesk', 'Cashier'] : outlet?.hotel ? ['Cashier', 'Cook', 'Rider', 'FrontDesk'] : ['Cashier', 'Cook', 'Rider']) as Role[]).map(r => (
               <Choice key={r} on={adding.role === r} label={t(r)} onPress={() => setAdding({ ...adding, role: r })} />
             ))}
           </View>

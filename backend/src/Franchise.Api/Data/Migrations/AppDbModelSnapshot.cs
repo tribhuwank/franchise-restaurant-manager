@@ -3049,6 +3049,9 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("HotelOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("KitchenAddress")
                         .HasColumnType("text");
 

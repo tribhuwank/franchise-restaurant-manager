@@ -16,8 +16,7 @@ export default function More() {
   const { user } = useSession();
   const { t } = useT();
   const { outlet } = useOutlet();
-  // Only for an outlet with rooms. A manager switches that on on the outlet website.
-  const keys = moreFor(user?.role).filter(k => k !== 'hotel' || outlet?.hotel);
+  const keys = moreFor(user?.role, outlet);
   return (
     <Screen title={t('More')}>
       <View style={s.grid}>

@@ -196,6 +196,16 @@ public static class Invoices
     static async Task<Invoice?> Live(AppDb db, int outletId, int orderId) =>
         await db.Invoices.SingleOrDefaultAsync(i => i.OutletId == outletId && i.OrderId == orderId && i.Status == InvoiceStatus.Issued);
 
+    /// <summary>The front desk prints invoices for guests' bills, not for restaurant sales.</summary>
+    static async ValueTask<object?> OnlyGuestBills(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var http = ctx.HttpContext;
+        if (http.User.Role() != Roles.FrontDesk) return await next(ctx);
+        var (outlet, order) = (Convert.ToInt32(http.GetRouteValue("outletId")), Convert.ToInt32(http.GetRouteValue("orderId")));
+        var db = http.RequestServices.GetRequiredService<AppDb>();
+        return await db.Orders.IgnoreQueryFilters().AnyAsync(o => o.Id == order && o.OutletId == outlet && o.Kind == OrderKind.StayBill) ? await next(ctx) : Results.Forbid();
+    }
+
     static Task<Order?> LoadOrder(AppDb db, int outletId, int orderId) =>
         db.Orders.IgnoreQueryFilters().Include(o => o.Lines.OrderBy(l => l.Id)).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId && o.Kind != OrderKind.GiftCardSale);
 
@@ -270,14 +280,14 @@ public static class Invoices
             if (error is not null) return error.Field ? Results.ValidationProblem(new Dictionary<string, string[]> { ["buyer"] = [error.Message] }, detail: error.Message) : Results.Problem(error.Message, statusCode: 409);
             await tx.CommitAsync();
             return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv!, order));
-        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+        }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
         app.MapGet(route, async (int outletId, int orderId, AppDb db) =>
         {
             var order = await LoadOrder(db, outletId, orderId);
             var inv = order is null ? null : await Live(db, outletId, orderId);
             return inv is null ? Results.NotFound() : Results.Ok(Build(inv, order!));
-        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+        }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
         // Every reprint after the first is marked as a copy of the original.
         app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
@@ -290,7 +300,7 @@ public static class Invoices
                 .SetProperty(i => i.LastPrintedAt, now).SetProperty(i => i.LastPrintedBy, by));
             await db.Entry(inv).ReloadAsync();
             return Results.Ok(Build(inv, order!));
-        }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
+        }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
         app.MapPost(route + "/cancel", async (int outletId, int orderId, CancelInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {

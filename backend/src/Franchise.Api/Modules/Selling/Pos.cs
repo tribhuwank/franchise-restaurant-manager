@@ -40,6 +40,13 @@ public static class Pos
         return (At(start), At(start.AddDays(1)));
     }
 
+    /// <summary>What the restaurant still has to do before its pages can be hidden, or null when nothing is left.</summary>
+    public static async Task<string?> UnfinishedAsync(AppDb db, int outletId, DateTimeOffset now) =>
+        await db.Orders.AnyAsync(o => o.OutletId == outletId && o.Status != OrderStatus.Served && o.Status != OrderStatus.Cancelled) || await db.Tabs.AnyAsync(t => t.OutletId == outletId && t.Status == TabStatus.Open)
+            ? "The restaurant still has open orders or tables. Finish or cancel them before hiding its pages."
+        : await db.Reservations.AnyAsync(r => r.OutletId == outletId && r.Status == BookingStatus.Booked && r.At > now)
+            ? "There are table bookings to come. Cancel them before hiding the restaurant's pages." : null;
+
     public static DateOnly Today(CountryRules c, DateTimeOffset now) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
 

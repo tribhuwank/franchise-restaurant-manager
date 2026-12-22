@@ -11,7 +11,7 @@ export type StayRow = { id: number; status: Status; guestName: string; phone: st
   nights: number; adults: number; children: number; source: string; meals: string; rate: number; currency: string; note: string | null; total: number; paid: number; due: number };
 export type RoomType = { id: number; name: string; sleeps: number; rate: number; note: string | null; active: boolean; rooms: number };
 export type Room = { id: number; name: string; typeId: number; typeName: string; floor: string | null; state: RoomState; stateNote: string | null; active: boolean; stay: StayRow | null; nextArrive: string | null };
-export type Settings = { on: boolean; checkIn: string; checkOut: string; consent: boolean };
+export type Settings = { on: boolean; checkIn: string; checkOut: string; consent: boolean; only: boolean };
 export type Board = { settings: Settings; supported: boolean; today: string; currency: string; types: RoomType[]; rooms: Room[]; arrivals: StayRow[]; leaving: StayRow[]; inHouse: number; guests: number; free: number;
   toClean: number; fnmisWaiting: number; paymentMethods: string[] };
 export type Vacancy = { typeId: number; name: string; sleeps: number; rate: number; free: number; roomIds: number[] };

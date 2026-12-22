@@ -7,6 +7,7 @@ import { api, money, type HotelBoard, type Khata, type Outlet, type Stay, type S
 import { addDays, countryName, findCountries, guests, MEALS } from '@/lib/hotel';
 import { dateLocale, useT } from '@/lib/i18n';
 import { printText } from '@/lib/print';
+import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -307,6 +308,7 @@ function Bill({ outlet, board, stay, busy, step }: Part) {
 function CheckOut({ outlet, board, stay, busy, step }: Omit<Part, 'run'>) {
   const c = useColors();
   const { t } = useT();
+  const { can } = useSession();
   const cur = stay.stay.currency, due = cents(stay.totalToday - stay.stay.paid);
   const [pays, setPays] = useState<StayMoney[]>([{ amount: Math.max(0, due), method: 'Cash' }]);
   const [back, setBack] = useState('Cash');
@@ -320,7 +322,7 @@ function CheckOut({ outlet, board, stay, busy, step }: Omit<Part, 'run'>) {
   return (
     <Card title={`${t('Check out')}: ${money(stay.totalToday, cur)}`}>
       {stay.nightsToday < stay.stay.nights && <Text style={{ color: c.deep }}>{t('They leave early. Nights to pay: {n}', { n: stay.nightsToday })}</Text>}
-      {due > 0 && pays.map((p, i) => <MoneyFields key={i} methods={[...board.paymentMethods, 'Credit']} value={p} onChange={v => setPays(pays.map((x, j) => (j === i ? v : x)))} />)}
+      {due > 0 && pays.map((p, i) => <MoneyFields key={i} methods={can('Manager', 'Cashier') ? [...board.paymentMethods, 'Credit'] : board.paymentMethods} value={p} onChange={v => setPays(pays.map((x, j) => (j === i ? v : x)))} />)}
       {credit && <View style={s.wrap}>{khatas.map(k => <Choice key={k.id} on={khata === k.id} label={k.name} onPress={() => setKhata(k.id)} />)}</View>}
       {due > 0 && left > 0 && <><Text style={{ color: c.mute }}>{t('{amount} more to pay.', { amount: money(left, cur) })}</Text><Btn small label={t('Pay the rest another way')} onPress={() => setPays([...pays, { amount: left, method: 'Card' }])} /></>}
       {due < 0 && <><Text style={{ color: c.ink }}>{t('Give back {amount} by', { amount: money(-due, cur) })}</Text><View style={s.wrap}>{board.paymentMethods.map(x => <Choice key={x} on={back === x} label={t(methodKey(x))} onPress={() => setBack(x)} />)}</View></>}

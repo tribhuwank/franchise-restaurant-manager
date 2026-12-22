@@ -51,8 +51,10 @@ Everyone signs in with a username and password and gets a token that lasts 12 ho
 | Manager | Own outlet | Orders, kitchen, stock and reordering, staff, menu on/off, add cashiers and cooks |
 | Cashier | Own outlet | Take orders, move tickets on the kitchen display |
 | Cook | Own outlet | Kitchen display, view stock |
+| Rider | Own outlet | Their own deliveries |
+| FrontDesk | Own outlet, hotel only | Book, check in and out, the guest register and guest bills ([docs/HOTEL.md](docs/HOTEL.md)) |
 
-The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
+The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. The outlet web site lets Manager and FrontDesk in. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
 
 In Development the API seeds demo accounts, all with the password `ChangeMe123!`: `owner`, `hq`, and for each outlet `<outlet>.manager`, `<outlet>.cashier`, `<outlet>.cook` (for example `thamel.cashier`, `connaughtplace.manager`). These are never created outside Development.
 
@@ -125,7 +127,7 @@ Details: [docs/NEPAL.md](docs/NEPAL.md).
 
 ## Hotel rooms
 
-For hotels in Nepal that also have a restaurant. A manager switches it on for an outlet (outlet site, **Rooms & prices**). It adds bookings, a room calendar, check-in with the guest register, housekeeping, food charged to a room, and one bill at check-out. Details and limits: [docs/HOTEL.md](docs/HOTEL.md).
+For hotels in Nepal, with a restaurant or without one (**Hotel only** hides the restaurant pages). A manager switches it on for an outlet (outlet site, **Rooms & prices**). It adds bookings, a room calendar, check-in with the guest register, housekeeping, food charged to a room, and one bill at check-out. Details and limits: [docs/HOTEL.md](docs/HOTEL.md).
 
 ## Payments
 

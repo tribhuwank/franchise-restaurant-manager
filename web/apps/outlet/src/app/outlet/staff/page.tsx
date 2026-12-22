@@ -17,8 +17,8 @@ type User = { id: number; username: string; displayName: string; role: string; o
 const TABS = ["Team", "Rota", "Attendance", "Sign-ins"] as const;
 type Tab = (typeof TABS)[number];
 const ROLES = ["Manager", "ShiftLead", "Cook", "Cashier", "Server", "Rider"];
-const ROLE_LABEL: Record<string, string> = { ShiftLead: "Shift lead" };
-const SIGN_IN_ROLES = ["Cashier", "Cook", "Rider", "Manager"];
+const ROLE_LABEL: Record<string, string> = { ShiftLead: "Shift lead", FrontDesk: "Front desk" };
+const SIGN_IN_ROLES = ["Cashier", "Cook", "Rider", "FrontDesk", "Manager"];
 const ATT: Record<string, { label: string; tone: string }> = {
   Upcoming: { label: "Upcoming", tone: "" }, OnShift: { label: "On shift", tone: "info" }, OnTime: { label: "On time", tone: "ok" },
   Late: { label: "Late", tone: "warn" }, NotIn: { label: "Not in yet", tone: "warn" }, NoShow: { label: "No show", tone: "bad" },
@@ -137,7 +137,7 @@ function Team({ outletId, fail }: Props) {
           <label>Hourly rate ({sym(edit.currency)})<input type="number" min={0} step="0.01" value={edit.hourlyRate} onChange={e => setEdit({ ...edit, hourlyRate: +e.target.value })} /></label>
           <label>Monthly salary ({sym(edit.currency)}, blank for hourly)<input type="number" min={0} step="1" value={edit.monthlySalary ?? ""} onChange={e => setEdit({ ...edit, monthlySalary: e.target.value ? +e.target.value : null })} /></label>
           <label>Sign-in<select value={edit.userId ?? ""} onChange={e => setEdit({ ...edit, userId: e.target.value ? +e.target.value : null })}>
-            <option value="">None</option>{users.map(u => <option key={u.id} value={u.id}>{u.username} ({u.role})</option>)}
+            <option value="">None</option>{users.map(u => <option key={u.id} value={u.id}>{u.username} ({ROLE_LABEL[u.role] ?? u.role})</option>)}
           </select></label>
           <label className="check"><input type="checkbox" checked={edit.inContributions} onChange={e => setEdit({ ...edit, inContributions: e.target.checked })} />Pays into the provident / social security fund</label>
           <div className="op-actions"><button type="submit" className="pri small">Save</button><button type="button" className="small" onClick={() => setEdit(null)}>Cancel</button></div>
@@ -317,13 +317,13 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
     <>
       {code && <p className="notice">Reset code for {code.user}: <b className="code">{code.code}</b>. It works once, until {time(code.expiresAt)}. Give it to them in person.</p>}
       <section className="panel">
-        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">For the phone app and, for managers, this website</span></div>
+        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">For the phone app and, for managers and the front desk, this website</span></div>
         <div className="table-wrap"><table className="plain fo-table">
           <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th /></tr></thead>
           <tbody>{users.map(u => (
             <tr key={u.id}>
               <td><b>{u.displayName}</b>{u.phone && <small>{u.phone}</small>}</td>
-              <td>{u.username}</td><td>{u.role}</td>
+              <td>{u.username}</td><td>{ROLE_LABEL[u.role] ?? u.role}</td>
               <td>{!u.active ? <span className="badge bad">Off</span> : u.mustChangePassword ? <span className="badge warn">New password due</span> : <span className="badge ok">Active</span>}</td>
               <td className="num nowrap">
                 {(!manager || u.role !== "Manager") && <><button type="button" className="small" onClick={() => reset(u)} disabled={!u.active}>Reset code</button>{" "}
@@ -337,7 +337,7 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
         <h2 className="fo-cap">New sign-in</h2>
         <label>Name<input value={add.displayName} onChange={e => setAdd({ ...add, displayName: e.target.value })} required /></label>
         <label>Username<input value={add.username} onChange={e => setAdd({ ...add, username: e.target.value })} required minLength={3} autoComplete="off" /></label>
-        <label>Role<select value={add.role} onChange={e => setAdd({ ...add, role: e.target.value })}>{SIGN_IN_ROLES.filter(r => !manager || r !== "Manager").map(r => <option key={r}>{r}</option>)}</select></label>
+        <label>Role<select value={add.role} onChange={e => setAdd({ ...add, role: e.target.value })}>{SIGN_IN_ROLES.filter(r => !manager || r !== "Manager").map(r => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></label>
         <label>First password<input type="password" value={add.password} onChange={e => setAdd({ ...add, password: e.target.value })} required minLength={8} autoComplete="new-password" /></label>
         <label>Mobile (optional)<input type="tel" value={add.phone} onChange={e => setAdd({ ...add, phone: e.target.value })} /></label>
         <div className="op-actions"><button type="submit" className="pri small">Create</button></div>

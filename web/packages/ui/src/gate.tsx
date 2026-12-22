@@ -3,12 +3,12 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { call, Refused, session, type Session, type User } from "./api";
 import { TwoStepScreen } from "./two-step";
 
-/** Which site this sign-in is for. Head office and outlet managers each have their own site, sign-in and saved session. */
+/** Which site this sign-in is for. Head office and outlets each have their own site, sign-in and saved session. */
 export type Audience = "hq" | "outlet";
-const ROLES: Record<Audience, string[]> = { hq: ["Owner", "HeadOffice"], outlet: ["Manager"] };
+const ROLES: Record<Audience, string[]> = { hq: ["Owner", "HeadOffice"], outlet: ["Manager", "FrontDesk"] };
 const WRONG_SITE: Record<Audience, string> = {
-  hq: "Outlet managers have their own site: sign in at /outlet.",
-  outlet: "This site is for outlet managers. Head office signs in on the head office site.",
+  hq: "Outlet managers and the front desk have their own site: sign in at /outlet.",
+  outlet: "This site is for outlet managers and the front desk. Head office signs in on the head office site.",
 };
 
 type Account = { user: User; signOut: () => void; changePassword: () => void; twoStep: () => void; note: string | null };

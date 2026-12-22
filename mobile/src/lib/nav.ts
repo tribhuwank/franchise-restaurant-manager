@@ -1,6 +1,6 @@
 // Which screens each role sees, and which four go on the bottom bar. The rest are on the "More" screen.
 // Keep in step with the API's roles: a screen a role can't use is never shown.
-export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
+export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider' | 'FrontDesk';
 export type ScreenKey = 'index' | 'tables' | 'orders' | 'deliveries' | 'kitchen' | 'stock' | 'rota' | 'sales' | 'staff' | 'printer' | 'hotel';
 
 export const SCREENS: Record<ScreenKey, { title: string; icon: string; hint: string }> = {
@@ -24,11 +24,11 @@ const ACCESS: Record<ScreenKey, Role[]> = {
   deliveries: ['Manager', 'Cashier', 'Rider'],
   kitchen: ['Manager', 'Cashier', 'Cook', 'Owner', 'HeadOffice'],
   stock: ['Manager', 'Cook'],
-  rota: ['Owner', 'HeadOffice', 'Manager', 'Cashier', 'Cook', 'Rider'],
+  rota: ['Owner', 'HeadOffice', 'Manager', 'Cashier', 'Cook', 'Rider', 'FrontDesk'],
   sales: ['Manager'],
   staff: ['Manager'],
-  hotel: ['Manager', 'Cashier'],
-  printer: ['Manager', 'Cashier'],
+  hotel: ['Manager', 'Cashier', 'FrontDesk'],
+  printer: ['Manager', 'Cashier', 'FrontDesk'],
 };
 
 // The bar shows a role's busiest screens first.
@@ -39,10 +39,21 @@ const BAR: Record<Role, ScreenKey[]> = {
   Rider: ['deliveries', 'rota'],
   Owner: ['kitchen', 'rota'],
   HeadOffice: ['kitchen', 'rota'],
+  FrontDesk: ['hotel', 'rota', 'printer'],
 };
+// At a hotel without a restaurant these are all there is, and they fit on the bar.
+const HOTEL_ONLY: ScreenKey[] = ['hotel', 'rota', 'staff', 'printer'];
 
-export const canSee = (role: string | undefined, key: ScreenKey) => !!role && ACCESS[key].includes(role as Role);
-export const barFor = (role: string | undefined): ScreenKey[] => (role && BAR[role as Role]) || ['rota'];
+/** What an outlet has: rooms for guests, and whether that is all it has. A manager sets both on the outlet website. */
+export type Place = { hotel?: boolean; hotelOnly?: boolean } | null | undefined;
+
+export function canSee(role: string | undefined, key: ScreenKey, place?: Place) {
+  if (!role || !ACCESS[key].includes(role as Role)) return false;
+  if (place?.hotelOnly) return HOTEL_ONLY.includes(key);
+  return key !== 'hotel' || role === 'FrontDesk' || !!place?.hotel;
+}
+export const barFor = (role: string | undefined, place?: Place): ScreenKey[] =>
+  place?.hotelOnly ? HOTEL_ONLY.filter(k => canSee(role, k, place)) : (role && BAR[role as Role]) || ['rota'];
 /** Everything else the role can open, for the More screen. */
-export const moreFor = (role: string | undefined): ScreenKey[] =>
-  (Object.keys(SCREENS) as ScreenKey[]).filter(k => canSee(role, k) && !barFor(role).includes(k));
+export const moreFor = (role: string | undefined, place?: Place): ScreenKey[] =>
+  (Object.keys(SCREENS) as ScreenKey[]).filter(k => canSee(role, k, place) && !barFor(role, place).includes(k));

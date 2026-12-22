@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -334,5 +336,104 @@ public class HotelTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Refused(HttpStatusCode.Forbidden, "", d.Cashier.GetAsync($"{d.Url}/report"));
         Assert.Equal(HttpStatusCode.OK, (await d.Cashier.GetAsync($"{d.Url}/calendar")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await (await factory.As("thamel.manager")).GetAsync($"/api/outlets/1/hotel/stays/{s.Stay.Id}")).StatusCode);
+    }
+
+    /// <summary>What the front desk may ask the server for. Everything else that needs a sign-in must turn them away.</summary>
+    static readonly string[] FrontDeskMay =
+    [
+        "/api/me", "/api/me/*", "/api/devices", "/api/devices/*", "/api/outlets", "/api/outlets/{id:int}", "/api/assistant",
+        "/api/outlets/{outletId:int}/rota", // when they work; only a manager changes it
+        "/api/outlets/{outletId:int}/hotel", "/api/outlets/{outletId:int}/hotel/*", "/api/outlets/{outletId:int}/orders/{orderId:int}/invoice", "/api/outlets/{outletId:int}/orders/{orderId:int}/invoice/*",
+    ];
+
+    [Fact]
+    public async Task The_front_desk_reaches_nothing_but_the_hotel()
+    {
+        var d = await Open();
+        var http = await factory.As("thamel.frontdesk");
+        var random = new Random(Isolation.Seed);
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>();
+        var open = endpoints.Endpoints.OfType<RouteEndpoint>().Where(e => e.Metadata.GetMetadata<IAuthorizeData>() is null).Select(e => "/" + e.RoutePattern.RawText!.TrimStart('/')).ToHashSet();
+        bool Allowed(string path) => FrontDeskMay.Contains(path) || FrontDeskMay.Any(a => a.EndsWith("/*") && path.StartsWith(a[..^1]));
+        var (problems, refused) = (new List<string>(), 0);
+        foreach (var (method, pattern) in Isolation.Routes(endpoints, "GET", "POST", "PUT", "PATCH", "DELETE"))
+        {
+            if (open.Contains(pattern) || Allowed(pattern.TrimEnd('/'))) continue;
+            var url = Isolation.Fill(pattern, random, d.Outlet, "NP");
+            var res = await http.SendAsync(Isolation.Request(method, url, random, d.Outlet));
+            // Two kinds of request are turned down for their shape before anybody asks who sent them: uploads, and waste without a real reason.
+            if (res.StatusCode == HttpStatusCode.UnsupportedMediaType) res = await http.PostAsync(url, new MultipartFormDataContent { { new ByteArrayContent([1, 2, 3]), "file", "a.png" } });
+            else if (method == "POST" && pattern.EndsWith("/waste")) res = await http.PostAsJsonAsync(url, new { ingredientId = 1, quantity = 1, reason = "Spoiled" });
+            if (res.StatusCode == HttpStatusCode.Forbidden) refused++; else problems.Add($"{method} {pattern} gave {(int)res.StatusCode}");
+        }
+        Assert.True(problems.Count == 0, $"seed {Isolation.Seed}\n" + string.Join("\n", problems));
+        Assert.True(refused > 300, $"only {refused} requests refused");
+    }
+
+    [Fact]
+    public async Task The_front_desk_looks_after_a_guest_from_arrival_to_invoice()
+    {
+        var boss = await Open();
+        var d = boss with { Cashier = await factory.As("thamel.frontdesk") };
+        var s = await d.Arrive(0);
+        await Read<OrderDto>(await boss.Dinner(s.Stay.Id));
+        s = await d.Stay(s.Stay.Id);
+        var khata = await Read<CreditStatement>(await d.Manager.PostAsJsonAsync($"/api/outlets/{d.Outlet}/khata", new { name = "Annapurna Tours", phone = "9841000078", limit = 50000 }));
+        var url = $"/stays/{s.Stay.Id}/check-out";
+        await Refused(HttpStatusCode.BadRequest, "Ask a manager", d.Post(url, new { payments = new[] { new { amount = s.Stay.Due, method = "Credit" } }, creditAccountId = khata.Account.Id }));
+        s = await Read<StayDto>(await d.Post(url, new { payments = new[] { new { amount = s.Stay.Due, method = "Cash" } } }));
+        var inv = await Read<InvoiceDto>(await d.Cashier.GetAsync($"/api/outlets/{d.Outlet}/orders/{s.BillOrderId}/invoice"));
+        Assert.Equal(s.InvoiceNumber, inv.Number);
+        (await d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders/{s.BillOrderId}/invoice/print", new { })).EnsureSuccessStatusCode();
+        await Refused(HttpStatusCode.Forbidden, "", d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders/{s.BillOrderId}/invoice/cancel", new { reason = "No" }));
+
+        // A restaurant sale's invoice is none of their business, and nor are prices, reports and whole passport numbers.
+        var sale = await Read<OrderDto>(await d.Manager.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders", new { type = "TakeAway", paymentMethod = "Cash", lines = new[] { new { menuItemId = d.Pizza, quantity = 1 } } }, Json));
+        await Refused(HttpStatusCode.Forbidden, "", d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders/{sale.Id}/invoice", new { }));
+        await Refused(HttpStatusCode.Forbidden, "", d.Cashier.GetAsync($"{d.Url}/report"));
+        await Refused(HttpStatusCode.Forbidden, "", d.Post("/types", new { name = "X", sleeps = 1, rate = 1 }));
+        await Refused(HttpStatusCode.Forbidden, "", d.Cashier.PutAsJsonAsync($"{d.Url}/settings", new { on = true, checkIn = "14:00", checkOut = "12:00", consent = true }));
+    }
+
+    [Fact]
+    public async Task A_hotel_without_a_restaurant_hides_it_and_can_bring_it_back()
+    {
+        var d = await Open();
+        object Settings(bool only, bool on = true) => new { on, checkIn = "14:00", checkOut = "12:00", consent = true, only };
+        async Task<OutletDto> Outlet() => (await d.Cashier.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single();
+        await InDb((db, _) => db.Orders.Where(o => o.OutletId == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Served)));
+        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.OnlineOrdering, true)));
+        var sale = await Read<OrderDto>(await d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders", new { type = "TakeAway", paymentMethod = "Cash", lines = new[] { new { menuItemId = d.Pizza, quantity = 1 } } }, Json));
+        await Refused(HttpStatusCode.Conflict, "open orders", d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(true)));
+        Assert.False((await Outlet()).HotelOnly);
+        await InDb((db, _) => db.Orders.Where(o => o.Id == sale.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Served)));
+
+        // Guests at a table who haven't paid yet count too.
+        var table = (await d.Cashier.GetFromJsonAsync<List<TableDto>>($"/api/outlets/{d.Outlet}/tables", Json))!.First(t => t.Tab is null);
+        await Read<TabDto>(await d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/tables/{table.Id}/tabs", new { covers = 2 }));
+        await Refused(HttpStatusCode.Conflict, "open orders or tables", d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(true)));
+        await InDb((db, _) => db.Tabs.Where(t => t.OutletId == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, TabStatus.Closed)));
+        var booking = new Reservation { OutletId = d.Outlet, Code = "HOTELONLY", Name = "Asha Lama", Phone = "9841000090", PartySize = 2, At = DateTimeOffset.UtcNow.AddDays(1), Source = "Phone", CreatedAt = DateTimeOffset.UtcNow };
+        await InDb((db, _) => { db.Add(booking); return db.SaveChangesAsync(); });
+        await Refused(HttpStatusCode.Conflict, "table bookings", d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(true)));
+        await InDb((db, _) => db.Reservations.Where(r => r.Id == booking.Id).ExecuteDeleteAsync());
+
+        Assert.True((await Read<HotelSettings>(await d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(true)))).Only);
+        Assert.True((await Outlet()).HotelOnly);
+        // Orders nobody would see are no longer taken from customers.
+        Assert.False(await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).AnyAsync(o => o.OnlineOrdering || o.QrOrdering || o.Bookings)));
+        Assert.False((await Read<HotelSettings>(await d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(false)))).Only);
+        Assert.False((await Outlet()).HotelOnly);
+        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.QrOrdering, true).SetProperty(o => o.Bookings, true)));
+    }
+
+    [Fact]
+    public async Task A_manager_adds_front_desk_sign_ins_for_their_own_outlet()
+    {
+        var d = await Open();
+        object User(int outlet) => new { username = $"desk{Interlocked.Increment(ref names)}.{outlet}", displayName = "Maya Gurung", password = "FrontDesk2083!", role = "FrontDesk", outletId = outlet };
+        (await d.Manager.PostAsJsonAsync("/api/users", User(d.Outlet))).EnsureSuccessStatusCode();
+        await Refused(HttpStatusCode.Forbidden, "", d.Manager.PostAsJsonAsync("/api/users", User(d.Outlet + 1)));
+        await Refused(HttpStatusCode.Forbidden, "", (await factory.As("thamel.frontdesk")).PostAsJsonAsync("/api/users", User(d.Outlet)));
     }
 }

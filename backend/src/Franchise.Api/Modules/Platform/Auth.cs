@@ -237,13 +237,13 @@ public static class AuthEndpoints
 
     /// <summary>
     /// The owner manages everyone. Head office manages outlet staff and other head office users, but not the owner.
-    /// A manager manages cashiers, cooks and riders at their own outlet.
+    /// A manager manages cashiers, cooks, riders and the front desk at their own outlet.
     /// </summary>
     static bool CanManage(HttpContext http, string targetRole, int? targetOutlet) => http.User.Role() switch
     {
         Roles.Owner => true,
         Roles.HeadOffice => targetRole != Roles.Owner,
-        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook or Roles.Rider && targetOutlet == http.User.OutletId(),
+        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook or Roles.Rider or Roles.FrontDesk && targetOutlet == http.User.OutletId(),
         _ => false,
     };
 }

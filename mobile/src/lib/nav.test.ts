@@ -1,18 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barFor, canSee, moreFor, SCREENS, type ScreenKey } from './nav.ts';
+import { barFor, canSee, moreFor, SCREENS, type Place, type ScreenKey } from './nav.ts';
 
-const ROLES = ['Manager', 'Cashier', 'Cook', 'Rider', 'Owner', 'HeadOffice'];
+const ROLES = ['Manager', 'Cashier', 'Cook', 'Rider', 'Owner', 'HeadOffice', 'FrontDesk'];
+const PLACES: Place[] = [undefined, {}, { hotel: true }, { hotel: true, hotelOnly: true }];
 
 test('the bottom bar never has more than four screens plus More', () => {
-  for (const r of ROLES) assert.ok(barFor(r).length <= 4, r);
+  for (const p of PLACES) for (const r of ROLES) assert.ok(barFor(r, p).length <= 4, r);
 });
 
 test('every screen on the bar or in More is one the role may use, and none is lost', () => {
-  for (const r of ROLES) {
-    for (const k of [...barFor(r), ...moreFor(r)]) assert.ok(canSee(r, k), `${r} ${k}`);
-    const all = (Object.keys(SCREENS) as ScreenKey[]).filter(k => canSee(r, k));
-    assert.deepEqual([...barFor(r), ...moreFor(r)].sort(), all.sort(), r);
+  for (const p of PLACES) for (const r of ROLES) {
+    for (const k of [...barFor(r, p), ...moreFor(r, p)]) assert.ok(canSee(r, k, p), `${r} ${k}`);
+    const all = (Object.keys(SCREENS) as ScreenKey[]).filter(k => canSee(r, k, p));
+    assert.deepEqual([...barFor(r, p), ...moreFor(r, p)].sort(), all.sort(), r);
   }
 });
 
@@ -20,4 +21,21 @@ test('riders and cooks only get their own work', () => {
   assert.deepEqual(barFor('Rider'), ['deliveries', 'rota']);
   assert.ok(!canSee('Cook', 'index'));
   assert.ok(!canSee('Rider', 'kitchen'));
+});
+
+test('only an outlet with rooms has the hotel screen', () => {
+  assert.ok(!moreFor('Cashier', {}).includes('hotel'));
+  assert.ok(moreFor('Cashier', { hotel: true }).includes('hotel'));
+});
+
+test('the front desk gets the hotel, their shifts and the printer, and nothing of the restaurant', () => {
+  for (const p of PLACES) assert.deepEqual([...barFor('FrontDesk', p), ...moreFor('FrontDesk', p)], ['hotel', 'rota', 'printer']);
+});
+
+test('a hotel without a restaurant shows nobody the restaurant screens', () => {
+  const only = { hotel: true, hotelOnly: true };
+  assert.deepEqual(barFor('Manager', only), ['hotel', 'rota', 'staff', 'printer']);
+  assert.deepEqual(barFor('Cashier', only), ['hotel', 'rota', 'printer']);
+  assert.deepEqual(barFor('Cook', only), ['rota']);
+  for (const r of ROLES) assert.deepEqual(moreFor(r, only), [], r);
 });

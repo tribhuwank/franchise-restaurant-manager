@@ -1,13 +1,24 @@
-# Hotels with a restaurant
+# Hotels
 
-For a hotel, lodge or guest house in Nepal that also runs a restaurant. It is off until a manager switches it on for an outlet: outlet site, **Rooms & prices**.
+For a hotel, lodge or guest house in Nepal, with a restaurant or without one. It is off until a manager switches it on for an outlet: outlet site, **Rooms & prices**.
 
 ## Who does what
 
 | | Phone app | Outlet site |
 |---|---|---|
-| Cashier (front desk) | Book, register guests, check in and out, take payments, add extras, move rooms, mark rooms clean | no sign-in |
+| Front desk | Book, register guests, check in and out, take payments, add extras, move rooms, mark rooms clean, see their own rota and clock in | the same (not the rota), and the guest register |
+| Cashier | the same, plus the restaurant's till | no sign-in |
 | Manager | the same | the same, plus room types and prices, discounts, giving money back, cancelling a paid booking, refunds after check-out, full document numbers, the register download and the hotel report |
+
+The front desk is a sign-in of its own. A manager adds it on the **Staff** page or in the phone app, or head office on **Users**. The server refuses it everything outside the hotel: orders, the till, the menu, stock, staff records, reports and the accounts. It can print the tax invoice of a guest's bill, not of a restaurant sale. Putting a bill on khata needs a manager or a cashier.
+
+## A hotel without a restaurant
+
+Switch on **Hotel only, no restaurant** under Rooms & prices. The outlet site and the phone app then show the hotel pages, bills and cash, khata, maintenance, staff and the books. Taking orders, tables, deliveries, the kitchen, the menu, stock, the daily routine, the assistant and customer pages are hidden.
+
+- Finish open orders, tables and table bookings first; the app says so if any are left.
+- Online orders, table QR orders and table bookings stop, because nobody would see them. Switch them on again yourself if the restaurant opens.
+- Nothing is deleted, and head office still sees everything. It hides pages; it is not a lock. What each person may do is decided by their role.
 
 ## From booking to bill
 

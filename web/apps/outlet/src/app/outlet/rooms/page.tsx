@@ -73,9 +73,10 @@ function SettingsCard({ url, s, onSaved, toast }: { url: string; s: Settings; on
       <Toggle on={s.on} disabled={busy} label="This outlet has rooms for guests" help="Shows the front desk, the guest register and “Room” as a way to pay at the till." onChange={on => save({ ...f, on }, on ? "Hotel switched on. Reload the page to see it in the menu." : "Hotel switched off")} />
       {s.on && <div className="o-form">
         <Toggle on={f.consent} label="Consent form for adults sharing a room" help="A government notice of 26 Mangsir 2083 asks hotels for it. Keep it on unless your local authority or lawyer says otherwise." onChange={consent => setF({ ...f, consent })} />
+        <Toggle on={f.only} label="Hotel only, no restaurant" help="Hides taking orders, tables, deliveries, the kitchen, the menu and stock here and in the phone app. Nothing is deleted, and you can switch it back here. Online orders, table QR orders and table bookings stop too; turn those on again yourself if the restaurant opens." onChange={only => setF({ ...f, only })} />
         <div className="row"><label>Check-in from<input type="time" value={f.checkIn} onChange={e => setF({ ...f, checkIn: e.target.value })} /></label><label>Check-out by<input type="time" value={f.checkOut} onChange={e => setF({ ...f, checkOut: e.target.value })} /></label></div>
         <span className="hint">Not for five-star hotels and luxury resorts yet: their 2% luxury fee isn&apos;t in the bill.</span>
-        <button type="button" className="o-btn" disabled={busy} onClick={() => save(f, "Saved")}>Save the settings</button></div>}
+        <button type="button" className="o-btn" disabled={busy} onClick={() => save(f, f.only !== s.only ? f.only ? "Saved. The restaurant pages are hidden: reload the page to see it." : "Saved. The restaurant pages are back: reload the page to see them." : "Saved")}>Save the settings</button></div>}
     </section>
   );
 }

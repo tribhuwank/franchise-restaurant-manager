@@ -9,6 +9,8 @@ export type Outlet = {
   dailyTarget: number; paymentMethods: string[];
   /** It has rooms for guests: show the hotel screen and "Room" as a way to pay. */
   hotel?: boolean;
+  /** It has no restaurant: hide the restaurant screens. */
+  hotelOnly?: boolean;
 };
 export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
 /** Where tills find the kitchen tablet on the outlet's Wi-Fi, and the key they sign local tickets with. */
@@ -215,7 +217,7 @@ export type PayRunSummary = { id: number; month: string; status: 'Draft' | 'Fina
 export type Payslip = { id: number; outlet: string; month: string; currency: string; line: PayLine };
 export const PAY_METHODS = ['Cash', 'Bank', 'eSewa', 'Khalti', 'UPI', 'Cheque'] as const;
 
-export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider';
+export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider' | 'FrontDesk';
 export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number;
   /** Drawn on the head office website; the phone keeps it as it is. */
   shape?: [number, number][] | null; maxKm?: number | null; feePerKm?: number };

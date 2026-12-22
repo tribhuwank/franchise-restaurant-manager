@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Hotel;
 
-public record HotelSettings(bool On, string CheckIn, string CheckOut, bool Consent);
+public record HotelSettings(bool On, string CheckIn, string CheckOut, bool Consent, bool Only = false);
 public record SaveRoomType(string Name, int Sleeps, decimal Rate, string? Note = null, bool Active = true);
 public record SaveRoom(string Name, int TypeId, string? Floor = null, bool Active = true);
 public record SetRoomState(RoomState State, string? Note = null);
@@ -31,7 +31,7 @@ public static partial class Rooms
     /// <summary>Hotel bills follow Nepal's rules only so far. India taxes rooms at other rates than food, which isn't built.</summary>
     public static bool Supported(Outlet o) => o.CountryCode == "NP";
 
-    public static HotelSettings SettingsOf(Outlet o) => new(o.Hotel, o.HotelCheckIn ?? "14:00", o.HotelCheckOut ?? "12:00", o.HotelConsent);
+    public static HotelSettings SettingsOf(Outlet o) => new(o.Hotel, o.HotelCheckIn ?? "14:00", o.HotelCheckOut ?? "12:00", o.HotelConsent, o.HotelOnly);
 
     internal static IResult Bad(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["hotel"] = [message] }, detail: message);
     internal static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
@@ -77,14 +77,14 @@ public static partial class Rooms
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var desk = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager, Roles.Cashier);
+        var desk = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.HotelRoles);
         var manager = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager);
 
         // Everyone's app asks this to decide whether to show the hotel pages.
         app.MapGet("/api/outlets/{outletId:int}/hotel/settings", async (int outletId, AppDb db) =>
-            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(SettingsOf(o)) : Results.NotFound()).WithTags("Hotel").ForOutlet(Roles.OutletRoles);
+            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(SettingsOf(o)) : Results.NotFound()).WithTags("Hotel").ForOutlet(Roles.OutletStaff);
 
-        manager.MapPut("/settings", async (int outletId, HotelSettings req, AppDb db, HttpContext http) =>
+        manager.MapPut("/settings", async (int outletId, HotelSettings req, AppDb db, HttpContext http, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -92,7 +92,15 @@ public static partial class Rooms
             if (!Clock().IsMatch(req.CheckIn ?? "") || !Clock().IsMatch(req.CheckOut ?? "")) return Bad("Enter the times like 14:00.");
             if (!req.On && await db.Stays.AnyAsync(s => s.OutletId == outletId && (s.Status == StayStatus.InHouse || s.Status == StayStatus.Booked)))
                 return Results.Conflict("There are guests or bookings. Check them out or cancel them before switching the hotel off.");
-            http.AuditNote($"hotel {(req.On ? "on" : "off")}, consent form {(req.Consent ? "required" : "not required")}");
+            var only = req.On && req.Only;
+            if (only && !o.HotelOnly)
+            {
+                if (await Pos.UnfinishedAsync(db, outletId, clock.GetUtcNow()) is { } unfinished) return Results.Conflict(unfinished);
+                // Nobody would see what customers send in, so stop taking it.
+                (o.OnlineOrdering, o.QrOrdering, o.Bookings) = (false, false, false);
+            }
+            o.HotelOnly = only;
+            http.AuditNote($"hotel {(req.On ? "on" : "off")}, consent form {(req.Consent ? "required" : "not required")}{(only ? ", restaurant pages hidden" : "")}");
             (o.Hotel, o.HotelCheckIn, o.HotelCheckOut, o.HotelConsent) = (req.On, req.CheckIn, req.CheckOut, req.Consent);
             await db.SaveChangesAsync();
             return Results.Ok(SettingsOf(o));
