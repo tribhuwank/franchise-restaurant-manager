@@ -76,7 +76,7 @@ public static class Catering
     static async Task<CateringOrder?> LoadAsync(AppDb db, int outletId, int id) =>
         await db.CateringOrders.Include(x => x.Lines).Include(x => x.Payments).SingleOrDefaultAsync(x => x.Id == id && x.OutletId == outletId);
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         // Website: ask for a quote.
         app.MapPost("/api/shop/catering", async (RequestCatering req, AppDb db, Settings settings, TimeProvider clock) =>

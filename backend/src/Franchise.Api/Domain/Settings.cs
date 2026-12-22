@@ -1,5 +1,6 @@
 using System.Globalization;
 using Franchise.Api.Data;
+using Franchise.Api.Modules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Domain;
@@ -77,18 +78,23 @@ public static class SettingKeys
 
 /// <summary>
 /// Reads settings: the saved value if head office set one, otherwise the old configuration key (if any), otherwise the shipped default.
-/// Values are cached and reloaded after each save. One instance per running app.
+/// Values are cached and reloaded after each save. One instance per running app. When modules run as separate services the save may
+/// happen in another one, so the cache is also read again after <see cref="SplitMaxAge"/>.
 /// </summary>
-public sealed class Settings(IServiceScopeFactory scopes, IConfiguration cfg)
+public sealed class Settings(IServiceScopeFactory scopes, IConfiguration cfg, ModuleHosting hosting)
 {
-    volatile IReadOnlyDictionary<(string Key, string Scope), string>? saved;
+    static readonly TimeSpan SplitMaxAge = TimeSpan.FromSeconds(10);
+    sealed record Cache(IReadOnlyDictionary<(string Key, string Scope), string> Values, long ReadAt);
+    volatile Cache? saved;
 
     IReadOnlyDictionary<(string, string), string> Saved()
     {
-        if (saved is { } s) return s;
+        if (saved is { } s && (!hosting.Split || Environment.TickCount64 - s.ReadAt < SplitMaxAge.TotalMilliseconds)) return s.Values;
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-        return saved = db.Settings.AsNoTracking().ToList().ToDictionary(x => (x.Key, x.Scope), x => x.Value);
+        var values = db.Settings.AsNoTracking().ToList().ToDictionary(x => (x.Key, x.Scope), x => x.Value);
+        saved = new Cache(values, Environment.TickCount64);
+        return values;
     }
 
     public void Reload() => saved = null;

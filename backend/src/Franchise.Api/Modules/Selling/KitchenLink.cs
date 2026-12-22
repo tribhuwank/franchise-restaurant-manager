@@ -38,7 +38,7 @@ public static class KitchenLink
 
     static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Kitchen");
 

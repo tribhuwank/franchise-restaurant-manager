@@ -90,6 +90,8 @@ cd franchise-restaurant-manager/deploy && ./scripts/update.sh
 
 This takes a backup, pulls the latest code from `main`, rebuilds and restarts. Database changes are applied automatically when the API starts.
 
+To run each server module as its own service instead of one program, see [docs/HOSTING-MODULES.md](../docs/HOSTING-MODULES.md). `update.sh` uses the one-program setup unless you put `COMPOSE_FILE=docker-compose.yml:docker-compose.services.yml` in `.env`.
+
 ## 7. The staff app on Google Play (internal testing)
 
 Internal testing lets up to 100 people you invite by email install the app from Play, with no review wait.

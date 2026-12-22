@@ -94,6 +94,8 @@ builder.Services.AddRateLimiter(o =>
 var app = builder.Build();
 
 app.UseExceptionHandler();
+// Requests for a module that runs in another service go there before anything else happens: that service checks sign-in, limits and audit.
+app.Use((http, next) => http.RequestServices.GetRequiredService<ModuleForwarder>().InvokeAsync(http, next));
 // The API only returns JSON and files: tell browsers not to guess types, frame it or leak addresses.
 app.Use((http, next) =>
 {
@@ -120,7 +122,7 @@ app.Use(Audit.Middleware);
 app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", (ModuleHosting hosting) => Results.Ok(new { status = "ok", modules = hosting.Hosted.Order() }));
 app.MapModules();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))

@@ -92,7 +92,7 @@ public static class FranchiseSales
             l.Events.OrderBy(e => e.At).ThenBy(e => e.Id).Select(e => new LeadEventDto(e.At, e.UserId is int u ? names.GetValueOrDefault(u) : null, e.Kind, e.Text)).ToList());
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         // Public form on the website. Same answer whether it made a new lead or added to an open one.
         app.MapPost("/api/shop/franchise-enquiry", async (FranchiseEnquiry req, AppDb db, TimeProvider clock) =>

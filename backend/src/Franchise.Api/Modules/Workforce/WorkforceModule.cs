@@ -5,11 +5,11 @@ namespace Franchise.Api.Modules.Workforce;
 /// <summary>Staff, rota, clock-in and payroll, training, operations checklists and equipment.</summary>
 public static class WorkforceModule
 {
-    public static void AddServices(IServiceCollection s, IConfiguration config)
+    public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         People.Map(app);
         Rota.Map(app);

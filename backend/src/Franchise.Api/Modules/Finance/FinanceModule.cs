@@ -5,12 +5,12 @@ namespace Franchise.Api.Modules.Finance;
 /// <summary>Accounts and journals, royalties, wallets and gift cards.</summary>
 public static class FinanceModule
 {
-    public static void AddServices(IServiceCollection s, IConfiguration config)
+    public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
-        s.AddHostedService<AccountingSweeper>();
+        if (hosted) s.AddHostedService<AccountingSweeper>();
     }
 
-    public static void Map(WebApplication app)
+    public static void Map(IEndpointRouteBuilder app)
     {
         Royalties.Map(app);
         Accounting.Map(app);
