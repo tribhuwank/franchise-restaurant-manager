@@ -31,6 +31,7 @@
     <Using Include="Franchise.Api.Modules.Finance" />
     <Using Include="Franchise.Api.Modules.Workforce" />
     <Using Include="Franchise.Api.Modules.Growth" />
+    <Using Include="Franchise.Api.Modules.Hotel" />
     <Using Include="Franchise.Api.Modules.Reporting" />
   </ItemGroup>
 </Project>

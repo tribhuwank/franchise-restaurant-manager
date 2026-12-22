@@ -28,6 +28,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TaxSync> TaxSyncs => Set<TaxSync>();
     public DbSet<CreditAccount> CreditAccounts => Set<CreditAccount>();
     public DbSet<CreditEntry> CreditEntries => Set<CreditEntry>();
+    public DbSet<RoomType> RoomTypes => Set<RoomType>();
+    public DbSet<Room> Rooms => Set<Room>();
+    public DbSet<Stay> Stays => Set<Stay>();
+    public DbSet<StayGuest> StayGuests => Set<StayGuest>();
+    public DbSet<StayVisitor> StayVisitors => Set<StayVisitor>();
+    public DbSet<StayEntry> StayEntries => Set<StayEntry>();
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
@@ -189,8 +195,10 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<Outlet>(e => { e.Property(x => x.RiderBasePay).HasPrecision(12, 2); e.Property(x => x.RiderPerKm).HasPrecision(12, 2); });
         b.Entity<Order>(e =>
         {
-            // Gift cards bought online ride on an order for the payment providers' sake, but they're never food or sales.
-            e.HasQueryFilter(x => x.Kind != OrderKind.GiftCardSale);
+            // Gift cards bought online ride on an order for the payment providers' sake, and hotel bills for the tax invoice's, but they're never food or sales.
+            e.HasQueryFilter(x => x.Kind != OrderKind.GiftCardSale && x.Kind != OrderKind.StayBill);
+            e.HasIndex(x => x.StayId).HasFilter("\"StayId\" IS NOT NULL");
+            e.Property(x => x.RoomName).HasMaxLength(20);
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();
             e.HasIndex(x => new { x.OutletId, x.Status });
             e.HasIndex(x => new { x.OutletId, x.CreatedAt });
@@ -436,6 +444,48 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.Amount).HasPrecision(12, 2);
             e.Property(x => x.BalanceAfter).HasPrecision(12, 2);
+        });
+        b.Entity<Outlet>(e => { e.Property(x => x.HotelCheckIn).HasMaxLength(5); e.Property(x => x.HotelCheckOut).HasMaxLength(5); e.Property(x => x.HotelConsent).HasDefaultValue(true); });
+        b.Entity<RoomType>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(40); e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.Rate).HasPrecision(12, 2); e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<Room>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(12); e.Property(x => x.Floor).HasMaxLength(20);
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(10); e.Property(x => x.StateNote).HasMaxLength(200);
+            e.HasOne<RoomType>().WithMany().HasForeignKey(x => x.TypeId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<Stay>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Status, x.Arrive });
+            e.HasIndex(x => new { x.OutletId, x.Depart });
+            // Two desks can't put two parties in one room.
+            e.HasIndex(x => x.RoomId).IsUnique().HasFilter("\"Status\" = 'InHouse'").HasDatabaseName("IX_Stays_OnePartyInRoom");
+            e.HasOne<RoomType>().WithMany().HasForeignKey(x => x.TypeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Room>().WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.GuestName).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(20); e.Property(x => x.Email).HasMaxLength(120);
+            e.Property(x => x.Source).HasMaxLength(20); e.Property(x => x.SourceRef).HasMaxLength(40); e.Property(x => x.Meals).HasMaxLength(10);
+            e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Note).HasMaxLength(300); e.Property(x => x.CancelReason).HasMaxLength(200);
+            foreach (var p in new[] { "Rate", "ChargesNet", "ChargesTax" }) e.Property(p).HasPrecision(12, 2);
+            e.HasMany(x => x.Guests).WithOne().HasForeignKey(x => x.StayId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Entries).WithOne().HasForeignKey(x => x.StayId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<StayGuest>(e =>
+        {
+            e.HasIndex(x => x.OutletId);
+            e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Nationality).HasMaxLength(2); e.Property(x => x.Gender).HasMaxLength(10);
+            e.Property(x => x.IdType).HasMaxLength(20); e.Property(x => x.IdNumber).HasMaxLength(40); e.Property(x => x.VisaNumber).HasMaxLength(40);
+            e.Property(x => x.Address).HasMaxLength(200); e.Property(x => x.TemporaryAddress).HasMaxLength(200); e.Property(x => x.Phone).HasMaxLength(20);
+            foreach (var p in new[] { "ComingFrom", "GoingTo", "Purpose", "GuardianName" }) e.Property(p).HasMaxLength(80);
+            e.Property(x => x.GuardianRelation).HasMaxLength(40); e.Property(x => x.GuardianPhone).HasMaxLength(20);
+        });
+        b.Entity<StayVisitor>(e => { e.HasIndex(x => new { x.OutletId, x.ArrivedAt }); e.HasIndex(x => x.StayId); e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(20);
+            e.Property(x => x.IdType).HasMaxLength(20); e.Property(x => x.IdNumber).HasMaxLength(40);
+            e.HasOne<Stay>().WithMany().HasForeignKey(x => x.StayId).OnDelete(DeleteBehavior.Restrict); });
+        b.Entity<StayEntry>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.At });
+            e.HasIndex(x => x.VoidsId).IsUnique().HasFilter("\"VoidsId\" IS NOT NULL");
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Method).HasMaxLength(20); e.Property(x => x.Reference).HasMaxLength(40); e.Property(x => x.Note).HasMaxLength(200);
         });
         b.Entity<Refund>(e =>
         {

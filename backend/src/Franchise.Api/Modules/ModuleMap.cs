@@ -19,6 +19,7 @@ public static class ModuleMap
         ["Finance"] = "finance",
         ["Workforce"] = "workforce",
         ["Growth"] = "growth",
+        ["Hotel"] = "hotel",
     };
 
     /// <summary>Which module owns each table, by entity type name.</summary>
@@ -41,6 +42,7 @@ public static class ModuleMap
         ["ShiftSwap"] = "Workforce", ["TempSensor"] = "Workforce", ["TempReading"] = "Workforce",
         ["Discount"] = "Growth", ["Campaign"] = "Growth", ["CampaignMessage"] = "Growth", ["LoyaltyEntry"] = "Growth", ["Complaint"] = "Growth", ["ComplaintNote"] = "Growth",
         ["FranchiseLead"] = "Growth", ["FranchiseLeadEvent"] = "Growth",
+        ["RoomType"] = "Hotel", ["Room"] = "Hotel", ["Stay"] = "Hotel", ["StayGuest"] = "Hotel", ["StayVisitor"] = "Hotel", ["StayEntry"] = "Hotel",
     };
 
     /// <summary>Other modules' tables (AppDb set names) each module still uses directly. Shrink this over time.</summary>
