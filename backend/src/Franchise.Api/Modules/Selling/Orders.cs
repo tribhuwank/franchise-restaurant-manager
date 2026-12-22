@@ -19,7 +19,11 @@ public record CreateOrder(OrderType Type, string PaymentMethod, List<OrderLineRe
     /// <summary>With payment method "Wallet" at the till: the code texted to the member (<paramref name="CustomerPhone"/>).</summary>
     string? WalletCode = null,
     /// <summary>A note for the kitchen (allergy, "no onion", course pacing), shown on the kitchen screen.</summary>
-    string? Note = null);
+    string? Note = null,
+    /// <summary>With payment method "Credit": the customer's khata the bill goes on.</summary>
+    int? CreditAccountId = null,
+    /// <summary>With payment method "QR": the transaction number the cashier read in the outlet's own bank or wallet app.</summary>
+    string? PaymentReference = null);
 public record OrderLineDto(int MenuItemId, string Name, int Quantity, decimal UnitPrice);
 public record OrderDto(int Id, int OutletId, int Number, string Type, string Status, string PaymentMethod, string Currency,
     decimal Subtotal, decimal Tax, decimal Total, DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, Guid? ClientOrderId,
@@ -105,7 +109,7 @@ public static class Orders
         else if (round && (req.DiscountId is not null || !string.IsNullOrWhiteSpace(req.CustomerPhone) || req.RedeemPoints != 0))
             errors.Add("Offers and loyalty go on the table's bill, not on a round.");
         else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
-        else if (!round && req.PaymentMethod != GiftCards.Method && req.PaymentMethod != Wallets.Method && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+        else if (!round && req.PaymentMethod != GiftCards.Method && req.PaymentMethod != Wallets.Method && !(online is null && req.PaymentMethod is CreditAccounts.Method or OwnQr.Method) && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
         // Paying with a Nepali Grains gift card: the card must cover the whole bill.
         var gift = req.PaymentMethod == GiftCards.Method;
         GiftCard? card = null;
@@ -129,6 +133,21 @@ public static class Orders
                 payer = who;
             }
         }
+        // On the customer's khata, to be paid later. Only staff can do this, and only up to the limit a manager gave.
+        var credit = req.PaymentMethod == CreditAccounts.Method && online is null;
+        CreditAccount? khata = null;
+        if (credit)
+        {
+            if (req.ClientOrderId is not null && req.PlacedAt is { } at && at < clock.GetUtcNow().AddMinutes(-5)) errors.Add("A khata can only be used while the till is online.");
+            else
+            {
+                (khata, var khataError) = await CreditAccounts.ForBillAsync(db, outletId, req.CreditAccountId);
+                if (khataError is not null) errors.Add(khataError);
+            }
+        }
+        // Paid on the outlet's own QR, checked by the cashier.
+        var ownQr = req.PaymentMethod == OwnQr.Method && online is null;
+        if (ownQr && await OwnQr.ProblemAsync(db, outlet, req.PaymentReference) is { } qrProblem) errors.Add(qrProblem);
         if (req.Lines?.Any(l => l.Quantity < 1) == true) errors.Add("Quantities must be at least 1.");
         // Our own delivery: the rider needs an area, an address and a phone number.
         var own = !round && string.IsNullOrWhiteSpace(req.Channel) && req.Type == OrderType.Delivery;
@@ -195,13 +214,15 @@ public static class Orders
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["giftCard"] = [giftProblem] });
         if (wallet && Wallets.Problem(payer, totals.Total + (zone is null ? 0 : online?.Tip ?? 0)) is { } walletProblem)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletProblem] });
+        if (khata is not null && CreditAccounts.Problem(khata, totals.Total) is { } khataProblem)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["khata"] = [khataProblem] });
         if (totals.Total == 0 && !round && !gift && !wallet && !PaymentService.IsImmediate(req.PaymentMethod))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["offer"] = ["Nothing is left to pay. Use Cash."] });
 
         await using var tx = await db.Database.BeginTransactionAsync();
         // One order at a time per outlet, so order numbers never clash when a phone sends a backlog.
         var number = await NextNumberAsync(db, outletId);
-        var immediate = round || channel is not null || gift || wallet || PaymentService.IsImmediate(req.PaymentMethod);
+        var immediate = round || channel is not null || gift || wallet || credit || ownQr || PaymentService.IsImmediate(req.PaymentMethod);
         var order = new Order
         {
             // A table round goes straight to the kitchen; it is paid on the bill.
@@ -218,9 +239,9 @@ public static class Orders
             ContactName = online?.Name, ContactPhone = online?.Phone, AccountId = online?.AccountId, Tip = zone is null ? 0 : online?.Tip ?? 0,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()[..Math.Min(req.Note.Trim().Length, 200)],
         };
-        if (!round && (channel is not null || gift || wallet || PaymentService.IsImmediate(req.PaymentMethod)))
+        if (!round && immediate)
             order.Payments.Add(new Payment { OutletId = outletId, Method = req.PaymentMethod, Amount = totals.Total + order.Tip, Currency = country.Currency,
-                Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+                Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now, TransactionId = ownQr ? OwnQr.CleanReference(req.PaymentReference) : null });
         Loyalty.Stamp(order, priced);
         db.Orders.Add(order);
         if (zone is not null)
@@ -253,8 +274,18 @@ public static class Orders
                 Wallets.Spend(db, payer, order, order.Total + order.Tip, Wallets.CashbackPercent(http), http.User.UserIdOrNull(), now);
                 await db.SaveChangesAsync();
             }
+            if (khata is not null)
+            {
+                CreditAccounts.Charge(db, khata, order, order.Total, http.User.UserId(), now);
+                await db.SaveChangesAsync();
+            }
             await Loyalty.CommitAsync(db, payments.Settings, order, priced, now);
             await tx.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException) when (khata is not null)
+        {
+            await tx.RollbackAsync();
+            return Results.Conflict("This khata was used at the same moment somewhere else. Check its balance and try again.");
         }
         catch (DbUpdateConcurrencyException) when (payer is not null)
         {

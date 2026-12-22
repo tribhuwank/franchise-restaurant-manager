@@ -12,7 +12,9 @@ public record CloseTill(decimal CountedCash, string? Note = null);
 public record TillMoveDto(int Id, bool In, decimal Amount, string Reason, string By, DateTimeOffset At);
 public record TillDto(int Id, string Currency, DateTimeOffset OpenedAt, string OpenedBy, decimal OpeningFloat,
     decimal CashSales, decimal CashRefunds, decimal PaidIn, decimal PaidOut, decimal ExpectedCash,
-    DateTimeOffset? ClosedAt, string? ClosedBy, decimal? CountedCash, decimal? Difference, string? Note, IReadOnlyList<TillMoveDto> Movements);
+    DateTimeOffset? ClosedAt, string? ClosedBy, decimal? CountedCash, decimal? Difference, string? Note, IReadOnlyList<TillMoveDto> Movements,
+    /// <summary>Cash customers paid in on their khata while the drawer was open.</summary>
+    decimal CashKhata = 0);
 public record TillState(TillDto? Open, IReadOnlyList<TillDto> Recent);
 
 public record PosBill(int Id, int Number, DateTimeOffset At, string Kind, string Type, string Status, string Method, string? Table, string? Channel,
@@ -72,15 +74,17 @@ public static class Pos
             && p.PaidAt >= s.OpenedAt && p.PaidAt < until).SumAsync(p => (decimal?)p.Amount) ?? 0;
         var refunds = await db.Refunds.Where(r => r.OutletId == s.OutletId && r.Method == "Cash" && !r.ByProvider && r.Status == RefundStatus.Processed
             && r.ProcessedAt >= s.OpenedAt && r.ProcessedAt < until).SumAsync(r => (decimal?)r.Amount) ?? 0;
+        var khata = -(await db.CreditEntries.Where(e => e.OutletId == s.OutletId && e.Kind == CreditEntryKind.Payment && e.Method == "Cash"
+            && e.At >= s.OpenedAt && e.At < until).SumAsync(e => (decimal?)e.Amount) ?? 0);
         var paidIn = s.Movements.Where(m => m.In).Sum(m => m.Amount);
         var paidOut = s.Movements.Where(m => !m.In).Sum(m => m.Amount);
-        var expected = s.ExpectedCash ?? s.OpeningFloat + sales - refunds + paidIn - paidOut;
+        var expected = s.ExpectedCash ?? s.OpeningFloat + sales + khata - refunds + paidIn - paidOut;
         var userIds = s.Movements.Select(m => m.UserId).Append(s.OpenedByUserId).Concat(s.ClosedByUserId is int c ? [c] : []).Distinct().ToList();
         var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
         string Name(int id) => names.GetValueOrDefault(id) ?? "?";
         return new TillDto(s.Id, s.Currency, s.OpenedAt, Name(s.OpenedByUserId), s.OpeningFloat, sales, refunds, paidIn, paidOut, expected,
             s.ClosedAt, s.ClosedByUserId is int by ? Name(by) : null, s.CountedCash, s.CountedCash is decimal counted ? counted - expected : null, s.Note,
-            s.Movements.OrderBy(m => m.At).Select(m => new TillMoveDto(m.Id, m.In, m.Amount, m.Reason, Name(m.UserId), m.At)).ToList());
+            s.Movements.OrderBy(m => m.At).Select(m => new TillMoveDto(m.Id, m.In, m.Amount, m.Reason, Name(m.UserId), m.At)).ToList(), khata);
     }
 
     static Task<TillSession?> OpenSession(AppDb db, int outletId) =>

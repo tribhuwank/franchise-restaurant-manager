@@ -8,6 +8,7 @@ public static class PlatformModule
     public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
     {
         s.AddSingleton<Settings>();
+        s.AddSingleton<Secrets>();
         s.AddSingleton<AlertQueue>();
         s.AddSingleton<AlertInterceptor>();
         // Alerts with free tools only: Expo push (staff phones), Web Push (customer browsers), SMS Gateway for Android (texts).
@@ -22,6 +23,7 @@ public static class PlatformModule
     public static void Map(IEndpointRouteBuilder app)
     {
         AuthEndpoints.Map(app);
+        TwoStep.Map(app);
         Outlets.Map(app);
         Audit.Map(app);
         AlertEndpoints.Map(app);

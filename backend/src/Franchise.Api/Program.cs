@@ -97,10 +97,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(Shop.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         "shop:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("Shop:RequestsPerMinute", 20), Window = TimeSpan.FromMinutes(1) }));
-    // Temperature sensors, per device key (many sensors share one outlet's address).
+    // Temperature sensors. By address, not by the key they send: a stranger can make up a new key for every try. Room for 10 sensors in one outlet.
     o.AddPolicy(Franchise.Api.Modules.Workforce.FoodSafety.RateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
-        "iot:" + http.Request.Headers["X-Device-Key"].ToString(),
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
+        "iot:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -172,6 +172,13 @@ if (args is ["create-owner", ..])
 {
     using var _ = CurrentRestaurant.Use(restaurants.Main);
     Environment.ExitCode = await OwnerSetup.RunAsync(app.Services, args[1..], Console.In, Console.Out);
+    return;
+}
+// An owner locked out of two-step sign-in: dotnet Franchise.Api.dll two-step-off <username>
+if (args is ["two-step-off", ..])
+{
+    using var _ = CurrentRestaurant.Use(restaurants.Main);
+    Environment.ExitCode = await Franchise.Api.Modules.Platform.TwoStep.TurnOffAsync(app.Services, args[1..], Console.Out);
     return;
 }
 if (args.Length > 0 && RestaurantSetup.Commands.Contains(args[0]))

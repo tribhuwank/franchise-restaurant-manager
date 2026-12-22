@@ -46,7 +46,8 @@ public static class PaymentEndpoints
         // Cash or card instead of a wallet that failed or that the customer doesn't want to use.
         g.MapPost("/payment/settle", async (int outletId, int orderId, SettlePayment req, AppDb db, PaymentService svc) =>
         {
-            if (!PaymentService.IsImmediate(req.Method)) return Results.BadRequest("Settle with Cash or Card.");
+            if (!PaymentService.IsImmediate(req.Method) && req.Method != OwnQr.Method) return Results.BadRequest("Settle with Cash, Card or QR.");
+            if (req.Method == OwnQr.Method && await OwnQr.ProblemAsync(db, (await db.Outlets.FindAsync(outletId))!, req.Reference) is { } qrProblem) return Results.BadRequest(qrProblem);
             var order = await Load(db, outletId, orderId);
             if (order is null) return Results.NotFound();
             if (order.Status != OrderStatus.AwaitingPayment) return Results.Conflict("This order isn't waiting for payment.");
@@ -54,7 +55,7 @@ public static class PaymentEndpoints
             var open = order.Payments.Where(p => p.Status == PaymentStatus.Pending).ToList();
             foreach (var p in open) await svc.CheckAsync(p);
             if (open.Any(p => p.Status == PaymentStatus.Paid)) return Results.Conflict("The wallet payment just went through. Don't take cash.");
-            await svc.SettleAsync(order, req.Method, req.Reference);
+            await svc.SettleAsync(order, req.Method, req.Method == OwnQr.Method ? OwnQr.CleanReference(req.Reference) : req.Reference);
             return Results.Ok(Orders.ToDto((await Load(db, outletId, orderId))!));
         });
 

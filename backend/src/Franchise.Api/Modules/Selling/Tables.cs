@@ -14,7 +14,9 @@ public record UpdateTab(int? TableId, int? Covers);
 /// <param name="Lines">The items on this bill. Leave out to bill everything still unbilled.</param>
 /// <param name="WalletCode">With payment method "Wallet": the code texted to the member (<paramref name="CustomerPhone"/>).</param>
 public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = null,
-    int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0, string? WalletCode = null);
+    int? DiscountId = null, string? CustomerPhone = null, string? CustomerName = null, int RedeemPoints = 0, string? WalletCode = null,
+    /// <summary>With "Credit": the khata it goes on. With "QR": the transaction number the cashier checked.</summary>
+    int? CreditAccountId = null, string? PaymentReference = null);
 public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
 
@@ -35,7 +37,7 @@ public static class Tables
         if (outlet is null) return Results.NotFound();
         var country = Countries.Get(outlet.CountryCode);
         if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
-        if (req.Bills.FirstOrDefault(b => b.PaymentMethod != Wallets.Method && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
+        if (req.Bills.FirstOrDefault(b => b.PaymentMethod is not (Wallets.Method or CreditAccounts.Method or OwnQr.Method) && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
             return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
         if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
         // Bills paid from a member's wallet: check it's them (the code texted to their phone) before anything is saved.
@@ -46,6 +48,17 @@ public static class Tables
             if (walletError is not null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletError] });
             payers[b] = who!;
         }
+        var khatas = new Dictionary<BillRequest, CreditAccount>();
+        foreach (var b in req.Bills.Where(b => b.PaymentMethod == CreditAccounts.Method))
+        {
+            var (khata, khataError) = await CreditAccounts.ForBillAsync(db, outletId, b.CreditAccountId);
+            if (khataError is not null) return Problem(khataError);
+            khatas[b] = khata!;
+        }
+        var qrBills = req.Bills.Where(b => b.PaymentMethod == OwnQr.Method).ToList();
+        foreach (var b in qrBills)
+            if (await OwnQr.ProblemAsync(db, outlet, b.PaymentReference) is { } qrProblem) return Problem(qrProblem);
+        if (qrBills.Select(b => OwnQr.CleanReference(b.PaymentReference)).Distinct().Count() < qrBills.Count) return Problem("Each bill paid by QR needs its own transaction number.");
 
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {tabId})");
@@ -103,7 +116,9 @@ public static class Tables
             var payer = payers.GetValueOrDefault(b);
             if (payer is not null && Wallets.Problem(payer, totals.Total) is { } walletProblem)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["wallet"] = [walletProblem] });
-            var immediate = payer is not null || PaymentService.IsImmediate(b.PaymentMethod);
+            var khata = khatas.GetValueOrDefault(b);
+            if (khata is not null && CreditAccounts.Problem(khata, totals.Total) is { } khataProblem) return Problem(khataProblem);
+            var immediate = payer is not null || khata is not null || b.PaymentMethod == OwnQr.Method || PaymentService.IsImmediate(b.PaymentMethod);
             if (totals.Total == 0 && !immediate) return Problem("Nothing is left to pay on a bill. Use Cash.");
             var bill = new Order
             {
@@ -115,7 +130,7 @@ public static class Tables
             };
             if (immediate)
                 bill.Payments.Add(new Payment { OutletId = outletId, Method = b.PaymentMethod, Amount = totals.Total, Currency = country.Currency,
-                    Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now });
+                    Status = PaymentStatus.Paid, CreatedAt = now, PaidAt = now, TransactionId = b.PaymentMethod == OwnQr.Method ? OwnQr.CleanReference(b.PaymentReference) : null });
             Loyalty.Stamp(bill, priced);
             db.Orders.Add(bill);
             try
@@ -126,6 +141,15 @@ public static class Tables
                     Wallets.Spend(db, payer, bill, bill.Total, walletCashback, user.UserIdOrNull(), now);
                     await db.SaveChangesAsync();
                 }
+                if (khata is not null)
+                {
+                    CreditAccounts.Charge(db, khata, bill, bill.Total, user.UserId(), now);
+                    await db.SaveChangesAsync();
+                }
+            }
+            catch (DbUpdateConcurrencyException) when (khata is not null)
+            {
+                return Results.Conflict("This khata was used at the same moment somewhere else. Check its balance and try again.");
             }
             catch (DbUpdateConcurrencyException) when (payer is not null)
             {

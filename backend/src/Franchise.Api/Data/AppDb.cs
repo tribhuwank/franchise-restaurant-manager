@@ -25,6 +25,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceSeries> InvoiceSeries => Set<InvoiceSeries>();
     public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<TaxSync> TaxSyncs => Set<TaxSync>();
+    public DbSet<CreditAccount> CreditAccounts => Set<CreditAccount>();
+    public DbSet<CreditEntry> CreditEntries => Set<CreditEntry>();
     public DbSet<RotaShift> RotaShifts => Set<RotaShift>();
     public DbSet<DiningTable> Tables => Set<DiningTable>();
     public DbSet<TableTab> Tabs => Set<TableTab>();
@@ -392,9 +395,47 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(24);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
             e.Property(x => x.Number).HasMaxLength(24);
+            e.Property(x => x.IssuedByName).HasMaxLength(80);
+            e.Property(x => x.LastPrintedBy).HasMaxLength(80);
+            e.Property(x => x.PaymentMethod).HasMaxLength(20);
             e.Property(x => x.FiscalYear).HasMaxLength(10);
             e.Property(x => x.Currency).HasMaxLength(3);
             foreach (var p in new[] { "Taxable", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+        });
+        b.Entity<TaxSync>(e =>
+        {
+            // Each bill, return and cancellation is queued once.
+            e.HasIndex(x => new { x.InvoiceId, x.Kind }).IsUnique().HasFilter("\"RefundId\" IS NULL");
+            e.HasIndex(x => x.RefundId).IsUnique();
+            e.HasIndex(x => x.NextAt).HasFilter("\"SentAt\" IS NULL");
+            e.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.LastError).HasMaxLength(300);
+        });
+        b.Entity<CreditAccount>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.Phone }).IsUnique();
+            e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(15);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.Limit).HasPrecision(12, 2);
+            e.Property(x => x.Balance).HasPrecision(12, 2);
+            e.Property(x => x.Version).IsRowVersion();
+        });
+        b.Entity<CreditEntry>(e =>
+        {
+            e.HasIndex(x => new { x.AccountId, x.Id });
+            e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => new { x.OutletId, x.At });
+            e.HasOne<CreditAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Method).HasMaxLength(20);
+            e.Property(x => x.Reference).HasMaxLength(40);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.BalanceAfter).HasPrecision(12, 2);
         });
         b.Entity<Refund>(e =>
         {

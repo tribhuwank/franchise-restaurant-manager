@@ -23,7 +23,11 @@ public record InvoiceDto(
     decimal Taxable, IReadOnlyList<InvoiceTax> Taxes, decimal Total,
     bool PricesIncludeTax, string AmountInWords, int PrintCount, string? CancelReason,
     /// <summary>Plain text, 42 characters wide, for 80 mm thermal printers.</summary>
-    string Text);
+    string Text,
+    /// <summary>Nepal: the bill's date in the Bikram Sambat calendar, who issued it and how it was paid.</summary>
+    string? Miti = null, string? IssuedBy = null, string? PaymentMethod = null,
+    /// <summary>Nepal: what the QR code on the bill says (seller, bill number and date, buyer's PAN, total and VAT).</summary>
+    string? Qr = null);
 
 public static class Invoices
 {
@@ -67,7 +71,14 @@ public static class Invoices
             inv.SellerName, inv.SellerAddress, c.TaxRegistrationLabel, inv.SellerTaxId, inv.PlaceOfSupply, c.Code == "IN" ? Invoicing.RestaurantSac : null,
             inv.BuyerName, inv.BuyerAddress, inv.BuyerTaxId, inv.BuyerState,
             lines, inv.Currency, discount, order.DiscountLabel, inv.Taxable, taxes, inv.Total, c.TaxMode == TaxMode.Inclusive && abbreviated,
-            Invoicing.InWords(inv.Total, inv.Currency), inv.PrintCount, inv.CancelReason, "");
+            Invoicing.InWords(inv.Total, inv.Currency), inv.PrintCount, inv.CancelReason, "",
+            BikramSambat.Miti(c, inv.IssuedAt), inv.IssuedByName, inv.PaymentMethod);
+        if (c.Code == "NP")
+        {
+            var day = DateOnly.FromDateTime(local.DateTime);
+            dto = dto with { Qr = string.Join("\n", new[] { $"Seller PAN: {inv.SellerTaxId}", $"Bill no: {inv.Number}", $"Date: {BikramSambat.TryFrom(day)?.ToString() ?? $"{day:yyyy-MM-dd}"}",
+                inv.BuyerTaxId is null ? null : $"Buyer PAN: {inv.BuyerTaxId}", $"Total: NPR {inv.Total:0.00}", $"VAT: NPR {inv.Tax:0.00}" }.OfType<string>()) };
+        }
         return dto with { Text = ToText(dto, c) };
     }
 
@@ -95,6 +106,7 @@ public static class Invoices
         sb.AppendLine(rule);
         Pair("Invoice no.", d.Number);
         Pair("Date", d.LocalDate);
+        if (d.Miti is not null) Pair("Miti", d.Miti);
         Pair("Fiscal year", d.FiscalYear);
         Pair("Order", $"#{d.OrderNumber}");
         if (d.PlaceOfSupply is not null) Pair("Place of supply", d.PlaceOfSupply);
@@ -128,6 +140,8 @@ public static class Invoices
             Pair($"Total {d.Currency}", Invoicing.Money(d.Total));
         }
         Line(d.AmountInWords);
+        if (d.PaymentMethod is not null) Pair("Paid by", d.PaymentMethod == CreditAccounts.Method ? "Credit (khata)" : d.PaymentMethod);
+        if (d.IssuedBy is not null) Pair("Issued by", d.IssuedBy);
         sb.AppendLine(rule);
         if (d.Kind == InvoiceKind.TaxInvoice)
         {
@@ -235,6 +249,7 @@ public static class Invoices
                 PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
                 BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
                 Currency = order.Currency, Taxable = order.Subtotal, Tax = order.Tax, Total = order.Total, PrintCount = 1,
+                IssuedByName = Clean(user.FindFirstValue(Claims.DisplayName), 80), PaymentMethod = order.PaymentMethod,
             };
             db.Invoices.Add(inv);
             await db.SaveChangesAsync();
@@ -250,12 +265,14 @@ public static class Invoices
         }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);
 
         // Every reprint after the first is marked as a copy of the original.
-        app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db) =>
+        app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var order = await LoadOrder(db, outletId, orderId);
             var inv = order is null ? null : await Live(db, outletId, orderId);
             if (inv is null) return Results.NotFound();
-            await db.Invoices.Where(i => i.Id == inv.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.PrintCount, i => i.PrintCount + 1));
+            var (now, by) = (clock.GetUtcNow(), Clean(user.FindFirstValue(Claims.DisplayName), 80));
+            await db.Invoices.Where(i => i.Id == inv.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.PrintCount, i => i.PrintCount + 1)
+                .SetProperty(i => i.LastPrintedAt, now).SetProperty(i => i.LastPrintedBy, by));
             await db.Entry(inv).ReloadAsync();
             return Results.Ok(Build(inv, order!));
         }).WithTags("Invoices").ForOutlet(Roles.Manager, Roles.Cashier);

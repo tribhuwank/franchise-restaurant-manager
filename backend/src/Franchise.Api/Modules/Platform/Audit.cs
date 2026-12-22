@@ -46,6 +46,21 @@ public static class Audit
         ["POST /api/users"] = "User added",
         ["PUT /api/users/{id:int}/active"] = "User enabled or disabled",
         ["PUT /api/users/{id:int}/password"] = "Password set by admin",
+        ["POST /api/auth/two-step/confirm"] = "Two-step sign-in switched on",
+        ["POST /api/auth/two-step/off"] = "Two-step sign-in switched off",
+        ["POST /api/auth/two-step/start"] = "Two-step sign-in started",
+        ["POST /api/users/{id:int}/two-step-off"] = "Two-step sign-in switched off by admin",
+        ["POST /api/export"] = "All data downloaded",
+        ["POST /api/privacy/customers/export"] = "Customer's data downloaded",
+        ["POST /api/privacy/customers/erase"] = "Customer's data removed",
+        ["POST /api/outlets/{outletId:int}/pay-qr"] = "Payment QR changed",
+        ["DELETE /api/outlets/{outletId:int}/pay-qr"] = "Payment QR removed",
+        ["PUT /api/outlets/{outletId:int}/cbms"] = "Tax department sending changed",
+        ["POST /api/outlets/{outletId:int}/khata"] = "Khata opened",
+        ["PUT /api/outlets/{outletId:int}/khata/{id:int}"] = "Khata changed",
+        ["POST /api/outlets/{outletId:int}/khata/{id:int}/payments"] = "Khata payment taken",
+        ["POST /api/outlets/{outletId:int}/khata/{id:int}/write-off"] = "Khata written off",
+        ["POST /api/outlets/{outletId:int}/khata/{id:int}/remind"] = "Khata reminder sent",
         ["POST /api/auth/password"] = "Own password changed",
         ["POST /api/discounts"] = "Offer added",
         ["PUT /api/channels/{id:int}"] = "Delivery app terms changed",
@@ -113,6 +128,21 @@ public static class Audit
         {
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Audit").LogError(e, "Audit entry not saved: {Action} {Path}", entry.Action, entry.Path);
         }
+    }
+
+    /// <summary>
+    /// Writes down a failed sign-in, so a break-in attempt shows in the log. The typed name isn't kept when no user has it:
+    /// people sometimes type their password there by mistake.
+    /// </summary>
+    public static async Task SignInFailedAsync(HttpContext http, AppUser? user, string why)
+    {
+        var db = http.RequestServices.GetRequiredService<AppDb>();
+        db.AuditEntries.Add(new AuditEntry
+        {
+            At = DateTimeOffset.UtcNow, UserId = user?.Id, User = user?.DisplayName, Role = user?.Role, OutletId = user?.OutletId, Action = "Sign-in failed",
+            Method = http.Request.Method, Path = "/api/auth/login", Status = StatusCodes.Status401Unauthorized, Note = why, Ip = Trim(http.Connection.RemoteIpAddress?.ToString(), 45),
+        });
+        await db.SaveChangesAsync();
     }
 
     static string? Trim(string? s, int max) => s is null ? null : s.Length <= max ? s : s[..max];
