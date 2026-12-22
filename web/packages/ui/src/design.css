@@ -238,3 +238,17 @@ td:last-child, th:last-child { padding-right: 0; }
 /* ---- Sign in: the same card on every site ---- */
 .login { width: min(400px, calc(100% - 32px)); max-width: none; margin: max(24px, 9vh) auto 32px; padding: 28px 20px; border: 1px solid var(--line); border-radius: 20px; text-align: left; }
 .login h1 { margin: 0; font-size: var(--t-h1); line-height: 1.2; } .login .sub { margin: -6px 0 4px; font-size: 15px; } .login label { font-size: var(--t-small); font-weight: 500; color: var(--mute); }
+
+/* ---- Guests & floor: the same cards, spacing and type as every other page ---- */
+.o-card > .o-chips, .crm-ai > .o-chips { margin: 0 0 12px; } .o-card > .o-search-box, .crm-cat-tools { margin-bottom: 8px; }
+.crm-table, .crm-table.st-Free { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; background: var(--bg); }
+.crm-table:not(.st-Free) { background: var(--soft); }
+.crm-t-top b { display: inline-flex; align-items: center; gap: 7px; } .crm-t-top b::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: #d6d3d1; }
+.st-Seated .crm-t-top b::before { background: #60a5fa; } .st-InKitchen .crm-t-top b::before { background: #f97316; } .st-Served .crm-t-top b::before { background: #22a05e; } .st-Billing .crm-t-top b::before { background: #a855f7; }
+.crm-builder { padding: var(--pad); } .crm-builder-head { margin: 0; padding: 0; background: none; border: 0; }
+.crm-builder-head h2, .crm-ai-head h2 { font-size: var(--t-h2); font-weight: 600; } .crm-builder-head small { font-size: var(--t-small); }
+.crm-order { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; } .crm-dish { border-radius: var(--r); padding: 12px; }
+.crm-order-top b, .crm-order-top small, .crm-q-table, .crm-stats b { font-family: inherit; font-variant-numeric: tabular-nums; } .crm-order-top b { font-size: 16px; } .crm-order-top small { font-size: var(--t-small); }
+.crm-stage-pill, .crm-tag, .crm-tier, .crm-q-table, .crm-tip-kind { border: 0; border-radius: 99px; padding: 3px 10px; font-weight: 600; }
+.crm-stage { border-top: 0; border-radius: var(--r); padding: 10px 6px; }
+.crm-tip-btn { min-height: 40px; border-color: var(--line); color: var(--ink); font-weight: 600; } .crm-tip-btn:hover { background: var(--tint); }
