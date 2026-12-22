@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import QRCode from 'react-native-qrcode-svg';
 import { Btn } from '@/components/screen';
 import { api, IMMEDIATE, money, type Order } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const POLL_MS = 3000;
 
@@ -41,7 +42,7 @@ export function PaymentSheet({ order, methods, onDone }: { order: Order; methods
   const wallets = methods.filter(m => !IMMEDIATE.includes(m));
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={() => run(() => api.cancel(o.outletId, o.id))}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
+      <ScrollView style={{ backgroundColor: c.page }} contentContainerStyle={s.wrap}>
         <Text style={[s.h, { color: c.ink }]}>{t('Order #{n}', { n: o.number })} · {money(o.total, o.currency)}</Text>
         {p?.status === 'Pending' && (
           <>
@@ -87,10 +88,10 @@ export function PaymentSheet({ order, methods, onDone }: { order: Order; methods
 
 const s = StyleSheet.create({
   wrap: { padding: 20, gap: 14, paddingBottom: 60 },
-  h: { fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  h: { fontSize: 22, fontFamily: fonts.bold },
   qr: { alignSelf: 'center', padding: 16, backgroundColor: '#fff', borderRadius: 16 },
-  box: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  box: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 4 },
   label: { fontWeight: '700', marginTop: 8 },
   row: { flexDirection: 'row', gap: 8 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

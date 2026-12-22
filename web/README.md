@@ -11,7 +11,7 @@ The web side is split into separate apps, one per area of the business, so each 
 | `apps/people` | `/payroll`, `/training`, `/operations`, `/equipment` | People and outlet operations |
 | `apps/growth` | `/offers`, `/campaigns`, `/ratings`, `/complaints`, `/franchise-sales` | Growth |
 | `apps/admin` | `/outlets`, `/users`, `/settings`, `/audit` | Admin |
-| `apps/outlet` | `/outlet`, `/outlet/kitchen`, `/outlet/staff`, `/outlet/payroll`, `/outlet/accounts` | The outlet managers' own site: its own sign-in (managers only), brown outlet layout and saved session, apart from head office |
+| `apps/outlet` | `/outlet`, `/outlet/kitchen`, `/outlet/staff`, `/outlet/payroll`, `/outlet/accounts` | The outlet managers' own site: its own sign-in (managers only), menu and saved session, apart from head office. It shares the frame and styles below, not the content |
 | `apps/shop` | everything else (`/order`, `/track`, `/book`, ...) | Customer website |
 | `packages/ui` | | Shared: theme (`globals.css`), sign-in (`gate`), top pills and sidebar (`shell`), `areas.ts` (which page lives where), API client |
 
@@ -37,3 +37,16 @@ npm run caddyfile                                          # print the gateway c
 ```
 
 To add a page: create it in the right `apps/<area>/src/app/<page>/page.tsx` and add it to that area in `areas.ts`.
+
+## Layout and styles
+
+Every page is built for a phone first and shares one look:
+
+- `packages/ui/src/design.css` holds the rules (sizes, cards, buttons, tabs, chips, tables, sheets). It loads last, after `globals.css` and `outlet.css`.
+- `packages/ui/src/frame.tsx` is the frame: a bottom bar and page tabs on phones, a left sidebar from 961px. Head office (`shell.tsx`) and the outlet site (`outlet-layout.tsx`) each give it their own menu.
+- Start a page with `PageHead` (`page-head.tsx`): title, one short line, an optional folded "How this works", and the page's buttons.
+- One solid (`pri`) button per view. Tabs and date ranges are dark when chosen. Chips and filters are tinted when chosen.
+- Touch targets are 44px and no text is under 12px. A table with four or more columns turns into cards on phones by itself; add `wide` to the table to keep it as a table.
+- Use the CSS variables (`--red`, `--deep`, `--tint`, `--ink`), never colour codes: head office can change them on the Theme page.
+
+The phone app follows the same rules in `mobile/src/components/screen.tsx` (`Screen`, `Sheet`, `Btn`, `Choice`, `Tabs`).

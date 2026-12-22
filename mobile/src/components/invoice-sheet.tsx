@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Sheet } from '@/components/screen';
 import { api, ApiError, type BuyerDetails, type Invoice } from '@/lib/api';
 import { printText } from '@/lib/print';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 /**
  * Issues a tax invoice for a paid order and prints it. The server checks the buyer rules:
@@ -44,9 +46,7 @@ export function InvoiceSheet({ outletId, orderId, orderNumber, countryCode, onCl
   );
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
-        <Text style={[s.h, { color: c.ink }]}>{t('Tax invoice')} · {t('Order #{n}', { n: orderNumber })}</Text>
+    <Sheet title={`${t('Tax invoice')} · ${t('Order #{n}', { n: orderNumber })}`} onClose={onClose}>
         {inv ? (
           <>
             <Text style={{ color: c.ok, fontSize: 18, textAlign: 'center' }}>{t('{title} {n} issued', { title: inv.title, n: inv.number })}</Text>
@@ -74,9 +74,7 @@ export function InvoiceSheet({ outletId, orderId, orderNumber, countryCode, onCl
           </>
         )}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
-        <Btn label={t('Close')} onPress={onClose} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
@@ -86,8 +84,6 @@ function clean(b: BuyerDetails): BuyerDetails {
 }
 
 const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12, paddingBottom: 60 },
-  h: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

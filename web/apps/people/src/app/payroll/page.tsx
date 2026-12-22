@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, download, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Row = { outletId: number; outlet: string; runId: number | null; currency: string; status: string; people: number; gross: number;
   net: number; employerCost: number; employerCostInr: number; unpaid: number };
@@ -22,11 +23,9 @@ export default function PayrollPage() {
 
   return (
     <>
-      <h1>Payroll</h1>
-      <p className="muted">
-        Outlet managers work out each month on the phone (Staff tab, Payroll) from staff clock-ins, add bonuses and advances, make it final and mark each person paid.
-        Overtime and fund rates (Nepal SSF, India PF and ESI) start from national rules; check them with your accountant.
-      </p>
+      <PageHead title="Payroll" sub="What each outlet pays its staff this month."
+        help={<>Outlet managers work out each month on the phone (Staff tab, Payroll) from staff clock-ins, add bonuses and advances, make it final and mark each person paid.
+        Overtime and fund rates (Nepal SSF, India PF and ESI) start from national rules; check them with your accountant.</>} />
       <div className="filters">
         <label>Month <input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
       </div>

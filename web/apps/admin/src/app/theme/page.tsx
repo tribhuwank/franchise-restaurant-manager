@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { API_URL, call, SignedOut, upload } from "@ng/ui/api";
 import { applyTheme, checks, cssVars, grade, isHex, PRESETS, type BrandTheme, type ThemeMode } from "@ng/ui/brand";
+import { PageHead } from "@ng/ui/page-head";
 
 type Saved = BrandTheme & { updatedAt: string | null; updatedBy: string | null };
 const MODES: { v: ThemeMode; label: string }[] = [{ v: "system", label: "Follow the device" }, { v: "light", label: "Always light" }, { v: "dark", label: "Always dark" }];
@@ -53,8 +54,8 @@ export default function ThemePage() {
 
   return (
     <>
-      <h1>Theme &amp; logo</h1>
-      <p className="sub">Our own look, in one place. Pick the main colour and a second colour; every head office page, the outlet site, the customer website and the staff phone app use them. Shades, tints and dark-mode versions are worked out for you.</p>
+      <PageHead title="Theme & logo" sub="The colours and logo every site and app uses."
+        help={<>Our own look, in one place. Pick the main colour and a second colour; every head office page, the outlet site, the customer website and the staff phone app use them. Shades, tints and dark-mode versions are worked out for you.</>} />
       {msg && <p className={msg.ok ? "notice" : "err"} role="status">{msg.text}</p>}
 
       <div className="theme-grid">

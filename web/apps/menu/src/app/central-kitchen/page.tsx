@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Summary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; currency: string; prefix: string; batches: number; expiringSoon: number; toSend: number };
 type Stock = { ingredientId: number; name: string; unit: string; quantity: number; unitCost: number };
@@ -63,8 +64,8 @@ export default function CentralKitchenPage() {
   const live = v?.batches.filter(b => b.status === "Good" && b.remaining > 0) ?? [];
   return (
     <>
-      <h1>Central kitchen</h1>
-      <p className="sub">Raw ingredients are booked in at cost, made into batches with a code and a use-by date, and sent to outlets oldest batch first. Outlets order with &ldquo;Order from central kitchen&rdquo; and receive deliveries on the phone. Received goods are the outlet&apos;s food purchase, owed to head office at cost (2400), and head office&apos;s income (4520).</p>
+      <PageHead title="Central kitchen" sub="Ingredients in, batches made, deliveries out to outlets."
+        help={<>Raw ingredients are booked in at cost, made into batches with a code and a use-by date, and sent to outlets oldest batch first. Outlets order with &ldquo;Order from central kitchen&rdquo; and receive deliveries on the phone. Received goods are the outlet&apos;s food purchase, owed to head office at cost (2400), and head office&apos;s income (4520).</>} />
       <div className="filters">
         <label>Kitchen<select value={id ?? ""} onChange={e => setId(Number(e.target.value))}>
           {kitchens.map(k => <option key={k.id} value={k.id}>{k.name} ({k.countryCode === "NP" ? "Nepal" : "India"})</option>)}
@@ -82,7 +83,7 @@ export default function CentralKitchenPage() {
         <h2>To send</h2>
         {v.toSend.length === 0 && <p className="sub">No open orders from outlets.</p>}
         {v.toSend.map(t => (
-          <div key={t.outletId} className="card" style={{ marginBottom: 12 }}>
+          <div key={t.outletId} className="card">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <b>{t.outlet}</b>
               <button onClick={() => sendOutlet(t)} disabled={t.lines.some(l => l.available < l.quantity)}>Send all</button>
@@ -98,7 +99,7 @@ export default function CentralKitchenPage() {
             <option value="">Choose…</option>{v.recipes.map(r => <option key={r.ingredientId} value={r.ingredientId}>{r.item} ({qty(r.batchYield)} {r.unit} a batch)</option>)}
           </select></label>
           <label>Batches<input type="number" min={1} max={50} style={{ width: 80 }} value={make.batches} onChange={e => setMake({ ...make, batches: e.target.value })} /></label>
-          <button disabled={!make.ingredientId}>Make</button>
+          <button className="pri" disabled={!make.ingredientId}>Make</button>
         </form>
         <div className="scroll"><table>
           <thead><tr><th>Batch</th><th>Item</th><th className="num">Made</th><th className="num">Left</th><th className="num">Cost / unit</th><th>Use by</th><th /></tr></thead>
@@ -137,7 +138,7 @@ export default function CentralKitchenPage() {
           <label>Quantity<input style={{ width: 90 }} value={goods.quantity} onChange={e => setGoods({ ...goods, quantity: e.target.value })} /></label>
           <label>Cost per unit ({cur === "NPR" ? "Rs" : "₹"})<input style={{ width: 110 }} value={goods.unitCost} onChange={e => setGoods({ ...goods, unitCost: e.target.value })} /></label>
           <label>Supplier<input style={{ width: 160 }} value={goods.supplier} onChange={e => setGoods({ ...goods, supplier: e.target.value })} /></label>
-          <button disabled={!goods.ingredientId || !goods.quantity}>Book in</button>
+          <button className="pri" disabled={!goods.ingredientId || !goods.quantity}>Book in</button>
         </form>
         <div className="scroll"><table>
           <thead><tr><th>Ingredient</th><th className="num">In the kitchen</th><th className="num">Average cost</th></tr></thead>
@@ -157,19 +158,19 @@ export default function CentralKitchenPage() {
         </table></div>
         {!recipe && <p><button onClick={() => setRecipe({ ingredientId: "", batchYield: "", shelfLifeDays: "3", method: "", lines: [{ ingredientId: "", quantity: "" }, { ingredientId: "", quantity: "" }] })}>Add a recipe</button></p>}
         {recipe && <form className="card" onSubmit={saveRecipe} style={{ display: "grid", gap: 10, maxWidth: 640 }}>
-          <div className="filters" style={{ marginBottom: 0 }}>
+          <div className="filters">
             <label>Item made<select value={recipe.ingredientId} onChange={e => setRecipe({ ...recipe, ingredientId: e.target.value })}>
               <option value="">Choose…</option>{ings.map(i => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</select></label>
             <label>A batch makes<input style={{ width: 90 }} value={recipe.batchYield} onChange={e => setRecipe({ ...recipe, batchYield: e.target.value })} /></label>
             <label>Keeps (days)<input style={{ width: 80 }} value={recipe.shelfLifeDays} onChange={e => setRecipe({ ...recipe, shelfLifeDays: e.target.value })} /></label>
           </div>
-          {recipe.lines.map((l, i) => <div key={i} className="filters" style={{ marginBottom: 0 }}>
+          {recipe.lines.map((l, i) => <div key={i} className="filters">
             <label>Uses<select value={l.ingredientId} onChange={e => { const lines = [...recipe.lines]; lines[i] = { ...l, ingredientId: e.target.value }; if (i === lines.length - 1) lines.push({ ingredientId: "", quantity: "" }); setRecipe({ ...recipe, lines }); }}>
               <option value="">—</option>{ings.map(x => <option key={x.id} value={x.id}>{x.name} ({x.unit})</option>)}</select></label>
             <label>Quantity<input style={{ width: 90 }} value={l.quantity} onChange={e => { const lines = [...recipe.lines]; lines[i] = { ...l, quantity: e.target.value }; setRecipe({ ...recipe, lines }); }} /></label>
           </div>)}
           <label className="sub">Method<textarea rows={2} value={recipe.method} onChange={e => setRecipe({ ...recipe, method: e.target.value })} /></label>
-          <div style={{ display: "flex", gap: 8 }}><button>Save recipe</button><button type="button" className="linkish" onClick={() => setRecipe(null)}>Cancel</button></div>
+          <div style={{ display: "flex", gap: 8 }}><button className="pri">Save recipe</button><button type="button" className="linkish" onClick={() => setRecipe(null)}>Cancel</button></div>
         </form>}
       </>}
 
@@ -179,7 +180,7 @@ export default function CentralKitchenPage() {
         <label>City<input style={{ width: 130 }} value={newK.city} onChange={e => setNewK({ ...newK, city: e.target.value })} /></label>
         <label>Country<select value={newK.countryCode} onChange={e => setNewK({ ...newK, countryCode: e.target.value })}><option value="NP">Nepal</option><option value="IN">India</option></select></label>
         <label>Batch letters<input style={{ width: 80 }} value={newK.prefix} onChange={e => setNewK({ ...newK, prefix: e.target.value })} placeholder="KTM" /></label>
-        <button disabled={!newK.name || !newK.prefix}>Add</button>
+        <button className="pri" disabled={!newK.name || !newK.prefix}>Add</button>
       </form>
     </>
   );

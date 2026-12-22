@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import { Btn } from '@/components/screen';
+import { Btn, Sheet } from '@/components/screen';
 import { api, type CourseToTake, type MyCourse, type QuizResult, type TeamTraining } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const ICON: Record<MyCourse['status'], string> = { NotStarted: '⬜', Failed: '🔁', Done: '✅', DueSoon: '⏰', Expired: '⚠️' };
@@ -94,12 +95,7 @@ function CourseSheet({ course, onClose }: { course: CourseToTake; onClose: () =>
   const retake = () => { setResult(null); setAnswers(course.quiz.map(() => null)); setPage(0); };
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 80 }}>
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{course.title}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
+    <Sheet title={course.title} onClose={onClose}>
         <View style={s.dots}>
           {[...course.lessons.map((_, i) => i), lessons].map(i => (
             <View key={i} style={[s.dot, { backgroundColor: i <= page ? c.red : c.line, flex: i === lessons ? 2 : 1 }]} />
@@ -127,7 +123,7 @@ function CourseSheet({ course, onClose }: { course: CourseToTake; onClose: () =>
                 const on = answers[q.index] === i;
                 return (
                   <Pressable key={i} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setAnswers(a => a.map((v, k) => (k === q.index ? i : v)))}
-                    style={[s.opt, { borderColor: on ? c.red : c.line, backgroundColor: on ? c.soft : c.bg }]}>
+                    style={[s.opt, { borderColor: on ? c.red : c.line, backgroundColor: on ? c.tint : c.card }]}>
                     <Text style={{ color: c.ink }}>{on ? '◉' : '○'}  {o}</Text>
                   </Pressable>
                 );
@@ -160,18 +156,17 @@ function CourseSheet({ course, onClose }: { course: CourseToTake; onClose: () =>
           {!result.passed && <Text style={{ color: c.mute }}>{t('Read the lessons again, then retake the quiz.')}</Text>}
           {result.passed ? <Btn primary label={t('Done')} onPress={onClose} /> : <Btn primary label={t('Retake')} onPress={retake} />}
         </>}
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 8, marginBottom: 12 },
-  h: { fontSize: 18, fontWeight: '800' },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8, marginBottom: 12 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 44 },
   dots: { flexDirection: 'row', gap: 4 },
   dot: { height: 5, borderRadius: 3 },
-  q: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
-  opt: { borderWidth: 1, borderRadius: 10, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  q: { borderWidth: 1, borderRadius: radius.card, padding: 12, gap: 8 },
+  opt: { borderWidth: 1, borderRadius: radius.control, minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
 });

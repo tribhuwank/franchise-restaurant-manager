@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Btn } from '@/components/screen';
 import { api } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 /** Change your own password. Other phones signed in as you are signed out; this one gets a fresh session. */
 export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () => void }) {
@@ -42,4 +43,4 @@ export function PasswordForm({ intro, onDone }: { intro?: string; onDone?: () =>
   );
 }
 
-const s = StyleSheet.create({ input: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 } });
+const s = StyleSheet.create({ input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 } });

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
 import { Btn } from '@/components/screen';
 import { api, money, type DraftLine, type Reorder } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const qty = (n: number) => String(Math.round(n * 1000) / 1000);
@@ -23,10 +25,10 @@ export function ReorderPanel({ outletId, changed, onChange }: { outletId: number
   };
   if (!r) return null;
   return (
-    <View style={[s.box, { backgroundColor: c.soft }]}>
+    <View style={[s.box, { backgroundColor: c.card, borderColor: c.line }]}>
       <View style={s.row}>
         <Text style={[s.h, { color: c.ink, flex: 1 }]}>{t('Suggested orders')}</Text>
-        <Switch value={r.autoReorder} onValueChange={v => act(() => api.setAutoReorder(outletId, v))} trackColor={{ true: c.ok }} accessibilityLabel={t('Draft orders automatically')} />
+        <Switch value={r.autoReorder} onValueChange={v => act(() => api.setAutoReorder(outletId, v))} accessibilityLabel={t('Draft orders automatically')} />
       </View>
       <Text style={{ color: c.mute }}>
         {r.autoReorder ? t('When stock falls to its reorder point, the app drafts an order to par from the cheapest supplier. Nothing is ordered until you approve.')
@@ -79,9 +81,9 @@ function Line({ l, currency, onSave, onDiscard }: { l: DraftLine; currency: stri
 }
 
 const s = StyleSheet.create({
-  box: { borderRadius: 14, padding: 14, marginTop: 14, gap: 8 },
-  h: { fontSize: 17, fontWeight: '800' },
+  box: { borderRadius: radius.card, borderWidth: 1, padding: 16, marginTop: 14, gap: 8 },
+  h: { fontSize: 18, fontFamily: fonts.bold },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  group: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
-  input: { width: 90, minHeight: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, fontSize: 16 },
+  group: { borderWidth: 1, borderRadius: radius.card, padding: 12, gap: 4 },
+  input: { width: 90, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 10, fontSize: 16 },
 });

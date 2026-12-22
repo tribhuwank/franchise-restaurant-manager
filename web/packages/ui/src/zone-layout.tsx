@@ -1,5 +1,7 @@
 import "@fontsource-variable/josefin-sans";
 import "./globals.css";
+import "./outlet.css";
+import "./design.css";
 import type { ReactNode } from "react";
 import { ThemeBoot, ThemeScript } from "./brand-boot";
 import { Gate } from "./gate";

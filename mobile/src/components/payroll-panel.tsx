@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Btn } from '@/components/screen';
 import { api, money, PAY_METHODS, type PayLine, type PayrollSettings, type PayRun } from '@/lib/api';
 import { dateLocale, useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const firstOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
@@ -206,6 +207,6 @@ function TermsEditor({ value, onSaved }: { value: PayrollSettings; onSaved: (t: 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   k: { flex: 1 },
-  box: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 6 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  box: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 6 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

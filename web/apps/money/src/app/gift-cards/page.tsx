@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Entry = { kind: string; amount: number; outlet: string; orderNumber: number | null; method: string | null; note: string | null; at: string };
 type Card = { id: number; code: string; countryCode: string; currency: string; value: number; balance: number; status: string; soldAt: string; soldBy: string;
@@ -24,8 +25,8 @@ export default function GiftCardsPage() {
 
   return (
     <>
-      <h1>Gift cards</h1>
-      <p className="sub">Sold at the till on the phone (POS, &ldquo;Sell a gift card&rdquo;) and spent as a payment method. Money on unspent cards is owed to the holders, so it sits in the accounts as a liability (2500) until it&apos;s spent.</p>
+      <PageHead title="Gift cards" sub="Cards sold, and the money still owed on them."
+        help={<>Sold at the till on the phone (POS, &ldquo;Sell a gift card&rdquo;) and spent as a payment method. Money on unspent cards is owed to the holders, so it sits in the accounts as a liability (2500) until it&apos;s spent.</>} />
       {data && <div className="kpis">
         {data.summary.map(s => <div key={s.countryCode}><b>{amt(s.outstanding, s.currency)}</b><span>Unspent in {s.countryCode === "NP" ? "Nepal" : "India"} · {s.cards} cards</span></div>)}
         {data.summary.map(s => <div key={s.countryCode + "s"}><b>{amt(s.spent, s.currency)}</b><span>Spent of {amt(s.sold, s.currency)} sold</span></div>)}

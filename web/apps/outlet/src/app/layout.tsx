@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { OutletLayout } from "@ng/ui/outlet-layout";
 
 export const metadata: Metadata = { title: "Nepali Grains outlet", description: "Nepali Grains outlet manager: sell, kitchen, staff, customers and money for one outlet" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f2621c" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f2621c" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <OutletLayout>{children}</OutletLayout>;

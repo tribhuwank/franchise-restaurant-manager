@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
-import { Empty, initials, Loading, money, money2, Sheet, time, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { Empty, initials, Loading, money, money2, PageHead, Sheet, time, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Brief = { id: number | null; name: string; tier: string; vip: boolean; allergies: string[] };
@@ -50,7 +50,8 @@ export default function CrmPage() {
   const [pacing, setPacing] = useState<(typeof PACING)[number]>("All together");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [firing, setFiring] = useState(false);
-  const [now, setNow] = useState(() => new Date());
+  const [, setNow] = useState(() => new Date());
+  // Redraw every half minute so waiting times stay right.
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
 
   const b = board.data;
@@ -106,24 +107,15 @@ export default function CrmPage() {
 
   return (
     <div className="crm">
-      <section className="crm-band" aria-label="Service right now">
-        <div className="crm-brand">
-          <i><Icon name="Sparkles" size={22} /></i>
-          <div><b>Guests <em>&amp; floor</em></b><small>Nepali Grains · {outlet?.name}</small>
-            <span className="crm-live"><span />{b.kpis.tablesBusy} of {b.kpis.tablesBusy + b.kpis.tablesFree} tables in use</span></div>
-        </div>
-        <div className="crm-kpis">
-          <div><span>Guests in</span><b>{b.kpis.activeGuests}</b></div>
-          <div><span>Spend per cover</span><b>{money(b.kpis.avgSpendPerCover, cur)}</b></div>
-          <div><span>VIP / repeat</span><b>{b.kpis.vipShare}%</b></div>
-          <div><span>Active orders</span><b>{b.kpis.activeOrders}</b></div>
-          <div><span>Points used today</span><b>{b.kpis.pointsRedeemedToday.toLocaleString("en-IN")}</b></div>
-        </div>
-        <div className="crm-band-end">
-          <div className="crm-clock"><b>{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</b>
-            <small>{now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })} · turn ~{b.kpis.avgTurnMinutes} min</small></div>
-          <button type="button" className="o-btn primary" onClick={() => setWalkIn(true)}><Icon name="UserPlus" size={18} />Walk-in</button>
-        </div>
+      <PageHead title="Guests & floor" sub={<>{b.kpis.tablesBusy} of {b.kpis.tablesBusy + b.kpis.tablesFree} tables in use · a table turns in about {b.kpis.avgTurnMinutes} min</>}>
+        <button type="button" className="o-btn primary" onClick={() => setWalkIn(true)}><Icon name="UserPlus" size={18} />Walk-in</button>
+      </PageHead>
+      <section className="o-kpis" aria-label="Service right now">
+        <div><span>Guests in</span><b>{b.kpis.activeGuests}</b></div>
+        <div><span>Active orders</span><b>{b.kpis.activeOrders}</b></div>
+        <div><span>Spend per cover</span><b>{money(b.kpis.avgSpendPerCover, cur)}</b></div>
+        <div><span>VIP / repeat</span><b>{b.kpis.vipShare}%</b></div>
+        <div><span>Points used today</span><b>{b.kpis.pointsRedeemedToday.toLocaleString("en-IN")}</b></div>
       </section>
 
       <div className="crm-cols">
@@ -363,7 +355,7 @@ function ConciergePanel({ outletId, customerId, tabId, dishes, onAdd, onNote }: 
       <div className="crm-ai-head"><h2 id="ai-h"><Icon name="Sparkles" size={18} />Concierge</h2>
         <span>{reply?.source === "ai" ? "Local AI" : "House rules"}</span>
         <button type="button" className="crm-ai-refresh" onClick={() => setTick(t => t + 1)} aria-label="Refresh tips"><Icon name="RefreshCw" size={15} /></button></div>
-      {!reply ? <Loading what="Thinking" /> : reply.tips.length === 0 ? <p className="crm-hint light">All calm. Pick a table to get tips for that guest.</p> :
+      {!reply ? <Loading what="Thinking" /> : reply.tips.length === 0 ? <p className="crm-hint">All calm. Pick a table to get tips for that guest.</p> :
         <div className="crm-tips">
           {reply.tips.map((t, i) => (
             <article key={i} className={`crm-tip k-${t.kind}`}>
@@ -391,7 +383,7 @@ function Pipeline({ orders, cur, onAdvance }: { orders: PipeOrder[]; cur: string
   const shown = orders.filter(o => stage === "All" || o.stage === stage);
   return (
     <section className="o-card" aria-labelledby="pipe-h">
-      <div className="o-card-head"><h2 id="pipe-h">Order pipeline</h2><span className="crm-live dark"><span />Live</span></div>
+      <div className="o-card-head"><h2 id="pipe-h">Order pipeline</h2><span className="crm-live"><span />Live</span></div>
       <div className="crm-stages">
         {STAGES.map(s => <div key={s} className={`crm-stage sg-${s}`}><b>{orders.filter(o => o.stage === s).length}</b><span>{s}</span></div>)}
       </div>

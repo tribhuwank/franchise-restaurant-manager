@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Notice = { id: number; title: string; body: string; for: string; urgent: boolean; showUntil: string | null; from: string; at: string; readBy: number; managers: number };
 type Outlet = { id: number; name: string; countryCode: string };
@@ -28,11 +29,11 @@ export default function NoticesPage() {
 
   return (
     <>
-      <h1>Notices to outlets</h1>
-      <p className="sub">Tell outlet managers about price changes, hygiene reminders or holiday plans. They see a bell on their site and mark each notice read.</p>
+      <PageHead title="Notices to outlets" sub="Messages for outlet managers, shown on their site."
+        help={<>Tell outlet managers about price changes, hygiene reminders or holiday plans. They see a bell on their site and mark each notice read.</>} />
       {msg && <p className="err">{msg}</p>}
       {ok && <p className="notice">{ok}</p>}
-      <form className="card" onSubmit={send} style={{ display: "grid", gap: 10, maxWidth: 720, marginBottom: 20 }}>
+      <form className="card" onSubmit={send} style={{ display: "grid", gap: 10, maxWidth: 720 }}>
         <label>Title <input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={120} required /></label>
         <label>Message <textarea rows={4} value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} maxLength={2000} required /></label>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
@@ -42,7 +43,7 @@ export default function NoticesPage() {
           </select></label>
           <label>Show until (optional) <input type="date" value={form.showUntil} onChange={e => setForm({ ...form, showUntil: e.target.value })} /></label>
           <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={form.urgent} onChange={e => setForm({ ...form, urgent: e.target.checked })} /> Urgent</label>
-          <button type="submit">Send notice</button>
+          <button type="submit" className="pri">Send notice</button>
         </div>
       </form>
       <div className="scroll">

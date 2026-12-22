@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
 import { Btn } from '@/components/screen';
 import { api, type Booking, type BookingDay, type TableInfo, type WaitEntry } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -139,7 +141,7 @@ function NewBooking({ date, onClose, onSaved }: { date: Date; onClose: () => voi
       .then(onSaved).catch(e => Alert.alert(t('Not saved'), err(e)));
   };
   return (
-    <View style={[s.card, { backgroundColor: c.soft, borderColor: c.line }]}>
+    <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>
       <TextInput style={input} value={name} onChangeText={setName} placeholder={t('Name')} placeholderTextColor={c.mute} accessibilityLabel={t('Name')} />
       <TextInput style={input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={t('Mobile number')} placeholderTextColor={c.mute} accessibilityLabel={t('Mobile number')} />
       <View style={s.row}>
@@ -168,7 +170,7 @@ function NewWait({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
     api.addWait(outlet.id, { name: name.trim(), phone: phone.trim() || null, partySize: Number(size) || 0 }).then(onSaved).catch(e => Alert.alert(t('Not saved'), err(e)));
   };
   return (
-    <View style={[s.card, { backgroundColor: c.soft, borderColor: c.line }]}>
+    <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>
       <TextInput style={input} value={name} onChangeText={setName} placeholder={t('Name')} placeholderTextColor={c.mute} accessibilityLabel={t('Name')} />
       <View style={s.row}>
         <TextInput style={[input, { flex: 2, minWidth: 0 }]} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={t('Mobile (for a text)')} placeholderTextColor={c.mute} accessibilityLabel={t('Mobile (for a text)')} />
@@ -211,9 +213,9 @@ function Settings({ initial, onSaved }: { initial: BookingDay['settings']; onSav
 }
 
 const s = StyleSheet.create({
-  h: { fontSize: 18, fontWeight: '800', marginTop: 4 },
-  card: { padding: 12, borderRadius: 12, borderWidth: 1, gap: 8 },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginTop: 4 },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1, gap: 8 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
 });

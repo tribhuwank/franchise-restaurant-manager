@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Entry = { kind: string; amount: number; balanceAfter: number; outlet: string | null; orderNumber: number | null; method: string | null; note: string | null; at: string };
 type Wallet = { customerId: number; currency: string; balance: number; entries: Entry[] };
@@ -26,8 +27,8 @@ export default function WalletsPage() {
 
   return (
     <>
-      <h1>Wallets</h1>
-      <p className="sub">Loyalty members top up at the till (cash, card, eSewa, Khalti, Fonepay or UPI) and pay from the wallet at the till, at the table or online. It&apos;s closed loop: no cash-out and no sending to others. Balances are owed to members, so they sit in the accounts as a liability (2510); cashback is a cost (6120). Confirm the RBI/NRB position with your accountant or lawyer before launch.</p>
+      <PageHead title="Wallets" sub="Money members have topped up and spent."
+        help={<>Loyalty members top up at the till (cash, card, eSewa, Khalti, Fonepay or UPI) and pay from the wallet at the till, at the table or online. It&apos;s closed loop: no cash-out and no sending to others. Balances are owed to members, so they sit in the accounts as a liability (2510); cashback is a cost (6120). Confirm the RBI/NRB position with your accountant or lawyer before launch.</>} />
       {data && <div className="kpis">
         {data.summary.map(s => <div key={s.countryCode}><b>{amt(s.balances, s.currency)}</b><span>Owed to members in {s.countryCode === "NP" ? "Nepal" : "India"} · {s.wallets} wallets</span></div>)}
         {data.summary.map(s => <div key={s.countryCode + "t"}><b>{amt(s.toppedUp, s.currency)}</b><span>Topped up · {amt(s.spent, s.currency)} spent · {amt(s.cashback, s.currency)} cashback</span></div>)}

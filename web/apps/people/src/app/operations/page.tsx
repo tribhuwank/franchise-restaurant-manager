@@ -3,6 +3,7 @@ import Link from "@ng/ui/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Summary = { id: number; name: string; kind: string; date: string; completedAt: string | null; score: number | null; criticalFails: number; answered: number; total: number };
 type Row = { outletId: number; outlet: string; dailyDone: number; dailyTotal: number; dailyMissing: string[]; lastAudit: Summary | null; openActions: number; overdue: number; onboarding: Summary | null };
@@ -36,8 +37,8 @@ export default function OperationsPage() {
 
   return (
     <>
-      <h1>Operations</h1>
-      <p className="sub">Opening and closing checklists at every outlet today, hygiene and brand audit scores, things to put right, and new outlets being set up.</p>
+      <PageHead title="Operations" sub="Checklists, audits and things to put right."
+        help={<>Opening and closing checklists at every outlet today, hygiene and brand audit scores, things to put right, and new outlets being set up.</>} />
       {error && <p className="err" role="alert">{error}</p>}
       {rows && <div className="scroll"><table>
         <thead><tr><th>Outlet</th><th>Today&apos;s checklists</th><th>Last audit</th><th className="num">To put right</th><th>Onboarding</th><th /></tr></thead>
@@ -72,7 +73,7 @@ export default function OperationsPage() {
       <p><button onClick={() => setEdit({ id: 0, name: "", kind: "Daily", countryCode: null, active: true, sortOrder: templates.length + 1, items: [{ text: "", photo: false, critical: false }] })}>New list</button></p>
 
       {edit && (
-        <section className="card-lite" style={{ marginTop: 16 }}>
+        <section className="card-lite">
           <div className="filters">
             <label>Name <input style={{ width: 260 }} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
             <label>Kind <select value={edit.kind} onChange={e => setEdit({ ...edit, kind: e.target.value as Template["kind"] })}>

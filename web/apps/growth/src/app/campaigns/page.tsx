@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Campaign = { id: number; name: string; text: string; countryCode: string | null; outletId: number | null; outlet: string | null; minPoints: number; awayDays: number | null;
   bonusPoints: number; status: string; createdAt: string; sentAt: string | null; recipients: number; delivered: number; failed: number; pending: number };
@@ -34,10 +35,10 @@ export default function CampaignsPage() {
 
   return (
     <>
-      <h1>Campaigns</h1>
-      <p className="sub">Texts go only to members who said yes to offers at the till, from the outlet they last ate at, and each one ends with a stop link.
-        Use {"{name}"} and {"{points}"} in the text. In India, bulk promotional SMS from an ordinary SIM can break TRAI&apos;s DLT rules, so check before sending large campaigns there.</p>
-      <section className="card-lite" style={{ marginBottom: 20 }}>
+      <PageHead title="Campaigns" sub="Text offers to members who said yes to them."
+        help={<>Texts go only to members who said yes to offers at the till, from the outlet they last ate at, and each one ends with a stop link.
+        Use {"{name}"} and {"{points}"} in the text. In India, bulk promotional SMS from an ordinary SIM can break TRAI&apos;s DLT rules, so check before sending large campaigns there.</>} />
+      <section className="card-lite">
         <h2 style={{ marginTop: 0 }}>New campaign</h2>
         <div className="filters">
           <label>Name<input style={{ width: 220 }} value={form.name} onChange={set("name")} placeholder="Winter thali week" /></label>

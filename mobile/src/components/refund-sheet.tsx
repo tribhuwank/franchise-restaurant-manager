@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Sheet } from '@/components/screen';
 import { api, money, type Order, type Refund, type RefundSummary } from '@/lib/api';
 import { printText } from '@/lib/print';
 import { useT } from '@/lib/i18n';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 /**
  * Manager refunds part or all of a paid order. Khalti and UPI money goes back through the provider; for cash, card,
@@ -41,9 +43,7 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
   }
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap}>
-        <Text style={[s.h, { color: c.ink }]}>{t('Refund order #{n}', { n: order.number })}</Text>
+    <Sheet title={t('Refund order #{n}', { n: order.number })} onClose={onClose}>
         {sum && <Text style={{ color: c.mute, textAlign: 'center' }}>
           {t('Paid {amount} by {method}', { amount: money(sum.paid, sum.currency), method: t(order.paymentMethod) })} · {t('refunded {amount}', { amount: money(sum.refunded, sum.currency) })} · {t('left {amount}', { amount: money(sum.left, sum.currency) })}
         </Text>}
@@ -77,17 +77,13 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
             {money(r.amount, r.currency)} · {t(r.status)} · {r.reason}
           </Text>
         ))}
-        <Btn label={t('Close')} onPress={onClose} />
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12, paddingBottom: 60 },
-  h: { fontSize: 22, fontWeight: '800', textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  box: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  box: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 8 },
   label: { fontWeight: '700', marginTop: 8 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

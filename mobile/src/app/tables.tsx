@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Switch } from '@/components/switch';
+import { Text } from '@/components/text';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Btn, Screen } from '@/components/screen';
+import { Btn, Choice, Screen, Sheet, Tabs } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
 import { BookingsPanel } from '@/components/bookings-panel';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
@@ -10,7 +12,7 @@ import { printReceipt } from '@/lib/print';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
-import { useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const REFRESH_MS = 20_000;
 const STATUS: Record<string, string> = { New: 'new', Preparing: 'preparing', Ready: 'ready', Served: 'served', Cancelled: 'cancelled', AwaitingPayment: 'waiting' };
@@ -60,14 +62,11 @@ export default function Tables() {
   return (
     <Screen title={t('Tables')}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
-      <View style={[s.row, { marginBottom: 12 }]}>
-        <Btn small primary={view === 'floor'} label={t('Floor')} onPress={() => setView('floor')} />
-        <Btn small primary={view === 'bookings'} label={t('Bookings and waitlist')} onPress={() => setView('bookings')} />
-      </View>
+      <Tabs value={view} onChange={setView} options={[['floor', t('Floor')], ['bookings', t('Bookings and waitlist')]]} />
       {view === 'bookings' ? <BookingsPanel tables={tables} manager={manager} onSeated={load} /> : <>
       <Text style={{ color: c.mute, marginBottom: 12 }}>{t('{busy} of {all} tables have guests.', { busy, all: tables.filter(x => x.active).length })}</Text>
       {calls.map(x => (
-        <View key={x.id} style={[s.call, { backgroundColor: c.soft, borderColor: c.red }]} accessibilityLiveRegion="polite">
+        <View key={x.id} style={[s.call, { backgroundColor: c.card, borderColor: c.red }]} accessibilityLiveRegion="polite">
           <Text style={{ color: c.ink, fontWeight: '700', flex: 1 }}>
             🔔 {x.call === 'bill' ? t('{name} would like the bill.', { name: x.name }) : t('{name} is asking for staff.', { name: x.name })}
           </Text>
@@ -90,12 +89,12 @@ export default function Tables() {
                 <Pressable key={tb.id} accessibilityRole="button"
                   accessibilityLabel={`${t('Table {name}', { name: tb.name })}, ${tb.tab ? t('{n} guests', { n: tb.tab.covers }) : t('free')}`}
                   onPress={() => (tb.tab ? setTabId(tb.tab.id) : setSeating(tb))}
-                  style={({ pressed }) => [s.table, { backgroundColor: tb.tab ? c.red : c.soft, opacity: pressed ? 0.8 : 1 }]}>
-                  <Text style={{ color: tb.tab ? c.bg : c.ink, fontSize: 20, fontWeight: '800' }}>{tb.name}{tb.tab && tb.call ? ' 🔔' : ''}</Text>
+                  style={({ pressed }) => [s.table, { backgroundColor: tb.tab ? c.red : c.card, borderColor: tb.tab ? c.red : c.line, opacity: pressed ? 0.8 : 1 }]}>
+                  <Text style={{ color: tb.tab ? c.on : c.ink, fontSize: 20, fontWeight: '800' }}>{tb.name}{tb.tab && tb.call ? ' 🔔' : ''}</Text>
                   {tb.tab ? (
                     <>
-                      <Text style={{ color: c.bg }}>{t('{n} guests', { n: tb.tab.covers })} · {t('{n} min', { n: mins })}</Text>
-                      <Text style={{ color: c.bg, fontWeight: '700' }}>{money(tb.tab.total, outlet.currency)}{tb.tab.billing ? ` · ${t('billing')}` : ''}</Text>
+                      <Text style={{ color: c.on }}>{t('{n} guests', { n: tb.tab.covers })} · {t('{n} min', { n: mins })}</Text>
+                      <Text style={{ color: c.on, fontWeight: '700' }}>{money(tb.tab.total, outlet.currency)}{tb.tab.billing ? ` · ${t('billing')}` : ''}</Text>
                     </>
                   ) : <Text style={{ color: c.mute }}>{t('Free · {n} seats', { n: tb.seats })}</Text>}
                 </Pressable>
@@ -209,7 +208,7 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
       <Text style={[s.h, { color: c.ink }]}>{t('Rounds')}</Text>
       {tab.rounds.length === 0 && <Text style={{ color: c.mute }}>{t('Nothing ordered yet.')}</Text>}
       {tab.rounds.map(r => (
-        <View key={r.id} style={[s.card, { backgroundColor: c.soft, opacity: r.status === 'Cancelled' ? 0.5 : 1 }]}>
+        <View key={r.id} style={[s.card, { backgroundColor: c.card, borderColor: c.line, opacity: r.status === 'Cancelled' ? 0.5 : 1 }]}>
           <View style={s.between}>
             <Text style={{ color: c.ink, fontWeight: '700' }}>#{r.number} · {t(STATUS[r.status] ?? r.status)}</Text>
             {open && r.status === 'New' && can('Manager') && <Text onPress={() => cancelRound(r)} accessibilityRole="button" style={{ color: c.bad }}>{t('Cancel')}</Text>}
@@ -236,7 +235,7 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
 
       {tab.bills.length > 0 && <Text style={[s.h, { color: c.ink }]}>{t('Bills')}</Text>}
       {tab.bills.map(b => (
-        <View key={b.id} style={[s.card, { backgroundColor: c.soft, opacity: b.status === 'Cancelled' ? 0.5 : 1 }]}>
+        <View key={b.id} style={[s.card, { backgroundColor: c.card, borderColor: c.line, opacity: b.status === 'Cancelled' ? 0.5 : 1 }]}>
           <View style={s.between}>
             <Text style={{ color: c.ink, fontWeight: '700' }}>#{b.number} · {money(b.total, b.currency)} · {t(b.paymentMethod)}</Text>
             <Text style={{ color: b.status === 'Served' ? c.ok : c.mute }}>
@@ -330,10 +329,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
       <Text style={{ color: c.mute }}>{t(preview.taxNote, { amount: money(preview.tax, outlet.currency) })}</Text>
       <View style={[s.row, { flexWrap: 'wrap', marginTop: 8 }]}>
         {outlet.paymentMethods.map(p => (
-          <Pressable key={p} onPress={() => setPay(p)} accessibilityState={{ selected: pay === p }}
-            style={[s.seg, { backgroundColor: pay === p ? c.red : c.card }]}>
-            <Text style={{ color: pay === p ? c.bg : c.ink, fontWeight: '600' }}>{t(p)}</Text>
-          </Pressable>
+          <Choice key={p} on={pay === p} label={t(p)} onPress={() => setPay(p)} />
         ))}
       </View>
       <Btn primary disabled={busy || chosen.length === 0} onPress={bill}
@@ -342,30 +338,13 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
   );
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const c = useColors();
-  const { t } = useT();
-  return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 10, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <View style={s.between}>
-          <Text style={{ color: c.ink, fontSize: 22, fontWeight: '800', flex: 1 }}>{title}</Text>
-          <Text onPress={onClose} accessibilityRole="button" style={{ color: c.red, fontSize: 16, fontWeight: '600' }}>{t('Close')}</Text>
-        </View>
-        {children}
-      </ScrollView>
-    </Modal>
-  );
-}
-
 const s = StyleSheet.create({
   area: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  call: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, borderWidth: 2, marginBottom: 8 },
+  call: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.card, borderWidth: 2, marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  table: { width: '31%', minWidth: 100, minHeight: 96, padding: 12, borderRadius: 14, justifyContent: 'space-between' },
+  table: { width: '31%', minWidth: 100, minHeight: 96, padding: 12, borderRadius: radius.card, borderWidth: 1, justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  h: { fontSize: 18, fontWeight: '800', marginTop: 12 },
-  card: { padding: 12, borderRadius: 12 },
-  seg: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
+  h: { fontSize: 18, fontFamily: fonts.bold, marginTop: 12 },
+  card: { padding: 16, borderRadius: radius.card, borderWidth: 1 },
 });

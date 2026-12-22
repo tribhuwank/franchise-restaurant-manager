@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { call, money, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Statement = {
   id: number; outletId: number; outlet: string; franchiseeName: string | null; month: string; currency: string; orders: number; netSales: number;
@@ -50,8 +51,8 @@ export default function RoyaltiesPage() {
   const unpaid = rows.filter(s => s.status !== "Paid").reduce((a, s) => a + s.totalInr, 0);
   return (
     <>
-      <h1>Royalties</h1>
-      <p className="sub">Each outlet pays a share of its net sales before tax (after refunds), a marketing fund share and a fixed monthly fee, plus GST or VAT on those. Each outlet&apos;s month follows its local time. Drafts are worked out again each time; issued statements don&apos;t change.</p>
+      <PageHead title="Royalties" sub="What each outlet owes head office each month."
+        help={<>Each outlet pays a share of its net sales before tax (after refunds), a marketing fund share and a fixed monthly fee, plus GST or VAT on those. Each outlet&apos;s month follows its local time. Drafts are worked out again each time; issued statements don&apos;t change.</>} />
       <div className="filters">
         <label>Month<input type="month" value={month} onChange={e => setMonth(e.target.value)} style={{ width: 170 }} /></label>
         <button className="pri" onClick={generate}>Work out statements</button>

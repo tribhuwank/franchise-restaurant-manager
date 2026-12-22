@@ -2,6 +2,7 @@
 import Link from "@ng/ui/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { PageHead } from "@ng/ui/page-head";
 
 type Value = { scope: string; value: string | null; default: string | null; set: boolean; updatedAt: string | null; updatedBy: string | null };
 type Setting = { key: string; group: string; label: string; help: string; kind: string; perCountry: boolean; min: number | null; max: number | null; required: boolean; values: Value[] };
@@ -56,24 +57,24 @@ export default function SettingsPage() {
 
   return (
     <>
-      <h1>Settings</h1>
-      <p className="sub">The franchise-wide numbers the app started with. A value nobody has saved yet is a <span className="pill muted">placeholder</span>, our starting guess: replace each one with your real figure, even if it&apos;s the same (saving it confirms it). Empty a number to go back to the starting value. Each outlet&apos;s own details are listed at the bottom.</p>
+      <PageHead title="Settings" sub="Franchise-wide numbers, and what still needs your real figures."
+        help={<>The franchise-wide numbers the app started with. A value nobody has saved yet is a <span className="pill muted">placeholder</span>, our starting guess: replace each one with your real figure, even if it&apos;s the same (saving it confirms it). Empty a number to go back to the starting value. Each outlet&apos;s own details are listed at the bottom.</>} />
       {page && <div className="kpis">
         <div><b className={page.placeholders ? "err" : ""}>{page.placeholders}</b><span>Placeholders left</span></div>
         <div><b className={page.missingRequired ? "err" : ""}>{page.missingRequired}</b><span>Registration numbers missing</span></div>
         <div><b className={page.outlets.some(o => o.missing.length) ? "err" : ""}>{page.outlets.filter(o => o.missing.length).length}</b><span>Outlets with details missing</span></div>
       </div>}
-      <div className="filters no-print" style={{ position: "sticky", top: 8, zIndex: 2, alignItems: "center", background: "var(--bg)", padding: "8px 0" }}>
+      <div className="filters no-print sticky">
         <div className="chips" style={{ margin: 0 }}>
           <button className={`chip ${!onlyOpen ? "on" : ""}`} onClick={() => setOnlyOpen(false)}>All settings</button>
           <button className={`chip ${onlyOpen ? "on" : ""}`} onClick={() => setOnlyOpen(true)}>Only what&apos;s left to do</button>
         </div>
-        <button disabled={!dirty} onClick={save}>{dirty ? `Save ${dirty} change${dirty === 1 ? "" : "s"}` : "Saved"}</button>
+        <button className={dirty ? "pri" : undefined} disabled={!dirty} onClick={save}>{dirty ? `Save ${dirty} change${dirty === 1 ? "" : "s"}` : "Saved"}</button>
         {dirty > 0 && <button className="linkish" onClick={() => { setEdits({}); setChEdits({}); }}>Undo</button>}
         {msg && <span role="status" className={msg.ok ? "" : "err"}>{msg.text}</span>}
       </div>
 
-      {groups.map(([group, items]) => <section key={group} className="card" style={{ marginBottom: 16 }}>
+      {groups.map(([group, items]) => <section key={group} className="card">
         <h2 style={{ marginTop: 0 }}>{group}</h2>
         <div className="settings-list">
           {items.map(s => <div key={s.key} className="setting">
@@ -102,7 +103,7 @@ export default function SettingsPage() {
         </div>
       </section>)}
 
-      {!onlyOpen && channels.length > 0 && <section className="card" style={{ marginBottom: 16 }}>
+      {!onlyOpen && channels.length > 0 && <section className="card">
         <h2 style={{ marginTop: 0 }}>Delivery apps</h2>
         <p className="sub">What each app keeps from an order before tax, and the tax it charges on that commission. Use the rates in your contract with each app.</p>
         <table><thead><tr><th>App</th><th>Country</th><th className="num">Commission</th><th className="num">Tax on commission</th></tr></thead>

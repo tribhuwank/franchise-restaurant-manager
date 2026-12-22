@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Btn } from '@/components/screen';
 import { api, type KitchenDeliveries, type KitchenDelivery } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { fonts, useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const qty = (n: number) => String(Math.round(n * 1000) / 1000);
 const day = (d: string) => new Date(d + (d.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -66,8 +67,8 @@ export function KitchenDeliveriesPanel({ outletId, changed, onChange, onLoaded }
 }
 
 const s = StyleSheet.create({
-  box: { borderRadius: 16, padding: 14, marginVertical: 10, gap: 4 },
-  h: { fontFamily: fonts.semi, fontSize: 16 },
+  box: { borderRadius: radius.card, borderWidth: 1, padding: 16, marginVertical: 10, gap: 4 },
+  h: { fontFamily: fonts.bold, fontSize: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { width: 80, minHeight: 40, borderWidth: 1, borderRadius: 10, paddingHorizontal: 8 },
+  input: { width: 80, minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 8 },
 });

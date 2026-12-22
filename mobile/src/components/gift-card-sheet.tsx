@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Btn } from '@/components/screen';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import { Btn, Choice, Sheet } from '@/components/screen';
 import { api, money, type GiftCard, type Outlet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { printText } from '@/lib/print';
-import { fonts, useColors } from '@/lib/theme';
+import { fonts, radius, useColors } from '@/lib/theme';
 
 const AMOUNTS = [500, 1000, 2000, 5000];
 
@@ -33,9 +34,7 @@ export function GiftCardSheet({ outlet, onClose }: { outlet: Outlet; onClose: ()
   }
 
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
-        <Text style={[s.h, { color: c.ink }]}>{t('Sell a gift card')}</Text>
+    <Sheet title={t('Sell a gift card')} onClose={onClose}>
         {card ? (
           <>
             <View style={[s.card, { borderColor: c.line, backgroundColor: c.tint }]}>
@@ -53,18 +52,14 @@ export function GiftCardSheet({ outlet, onClose }: { outlet: Outlet; onClose: ()
             <Text style={[s.label, { color: c.ink }]}>{t('Amount')}</Text>
             <View style={s.row}>
               {AMOUNTS.map(a => (
-                <Pressable key={a} onPress={() => setAmount(String(a))} style={[s.chip, { backgroundColor: amount === String(a) ? c.red : c.soft }]}>
-                  <Text style={{ color: amount === String(a) ? '#fff' : c.ink, fontFamily: fonts.semi }}>{money(a, outlet.currency)}</Text>
-                </Pressable>
+                <Choice key={a} on={amount === String(a)} label={money(a, outlet.currency)} onPress={() => setAmount(String(a))} />
               ))}
             </View>
             <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={input} accessibilityLabel={t('Gift card amount')} />
             <Text style={[s.label, { color: c.ink }]}>{t('Paid by')}</Text>
             <View style={s.row}>
               {outlet.paymentMethods.map(m => (
-                <Pressable key={m} onPress={() => setMethod(m)} style={[s.chip, { backgroundColor: method === m ? c.red : c.soft }]}>
-                  <Text style={{ color: method === m ? '#fff' : c.ink, fontFamily: fonts.semi }}>{t(m)}</Text>
-                </Pressable>
+                <Choice key={m} on={method === m} label={t(m)} onPress={() => setMethod(m)} />
               ))}
             </View>
             <TextInput value={buyer} onChangeText={setBuyer} placeholder={t('From (optional)')} placeholderTextColor={c.mute} style={input} />
@@ -76,17 +71,13 @@ export function GiftCardSheet({ outlet, onClose }: { outlet: Outlet; onClose: ()
             <Btn label={t('Close')} onPress={onClose} />
           </>
         )}
-      </ScrollView>
-    </Modal>
+      </Sheet>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12 },
-  h: { fontSize: 24, fontFamily: fonts.bold },
   label: { fontFamily: fonts.semi, marginTop: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999 },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: 16 },
 });
