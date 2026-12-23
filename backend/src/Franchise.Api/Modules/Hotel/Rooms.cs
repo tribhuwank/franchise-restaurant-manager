@@ -104,7 +104,15 @@ public static partial class Rooms
             {
                 if (await Pos.UnfinishedAsync(db, outletId, clock.GetUtcNow()) is { } unfinished) return Results.Conflict(unfinished);
                 // Nobody would see what customers send in, so stop taking it.
+                o.HotelOnlyStopped = (o.OnlineOrdering ? CustomerOrders.Online : 0) | (o.QrOrdering ? CustomerOrders.TableQr : 0) | (o.Bookings ? CustomerOrders.TableBookings : 0);
                 (o.OnlineOrdering, o.QrOrdering, o.Bookings) = (false, false, false);
+            }
+            else if (!only && o.HotelOnly)
+            {
+                o.OnlineOrdering |= o.HotelOnlyStopped.HasFlag(CustomerOrders.Online);
+                o.QrOrdering |= o.HotelOnlyStopped.HasFlag(CustomerOrders.TableQr);
+                o.Bookings |= o.HotelOnlyStopped.HasFlag(CustomerOrders.TableBookings);
+                o.HotelOnlyStopped = CustomerOrders.None;
             }
             o.HotelOnly = only;
             http.AuditNote($"hotel {(req.On ? "on" : "off")}, consent form {(req.Consent ? "required" : "not required")}{(only ? ", restaurant pages hidden" : "")}");

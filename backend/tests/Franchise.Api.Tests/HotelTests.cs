@@ -402,7 +402,7 @@ public class HotelTests(ApiFactory factory) : IClassFixture<ApiFactory>
         object Settings(bool only, bool on = true) => new { on, checkIn = "14:00", checkOut = "12:00", consent = true, only };
         async Task<OutletDto> Outlet() => (await d.Cashier.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single();
         await InDb((db, _) => db.Orders.Where(o => o.OutletId == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Served)));
-        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.OnlineOrdering, true)));
+        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.OnlineOrdering, true).SetProperty(o => o.QrOrdering, true).SetProperty(o => o.Bookings, false)));
         var sale = await Read<OrderDto>(await d.Cashier.PostAsJsonAsync($"/api/outlets/{d.Outlet}/orders", new { type = "TakeAway", paymentMethod = "Cash", lines = new[] { new { menuItemId = d.Pizza, quantity = 1 } } }, Json));
         await Refused(HttpStatusCode.Conflict, "open orders", d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(true)));
         Assert.False((await Outlet()).HotelOnly);
@@ -424,7 +424,9 @@ public class HotelTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.False(await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).AnyAsync(o => o.OnlineOrdering || o.QrOrdering || o.Bookings)));
         Assert.False((await Read<HotelSettings>(await d.Manager.PutAsJsonAsync($"{d.Url}/settings", Settings(false)))).Only);
         Assert.False((await Outlet()).HotelOnly);
-        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.QrOrdering, true).SetProperty(o => o.Bookings, true)));
+        // What it stopped comes back, and what was already off stays off.
+        Assert.True(await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).AnyAsync(o => o.OnlineOrdering && o.QrOrdering && !o.Bookings)));
+        await InDb((db, _) => db.Outlets.Where(o => o.Id == d.Outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.Bookings, true)));
     }
 
     [Fact]

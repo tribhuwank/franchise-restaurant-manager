@@ -3242,6 +3242,9 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("HotelOnly")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("HotelOnlyStopped")
+                        .HasColumnType("integer");
+
                     b.Property<string>("HotelTerms")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
