@@ -1,6 +1,9 @@
 # The AI assistant
 
-The `Assistant` module answers questions about the business's own numbers and drafts texts. It's **off until you give it a model**, and everything else works without it. It uses free, open models on your own server, so nothing is sent to an AI company and there's nothing to pay for each answer.
+The `Assistant` module answers questions about the business's own numbers and drafts texts.
+
+- **Without an AI model** (how it starts) it answers the usual questions itself, straight from the reports: what to do first, sales, dishes, stock, staff, bookings, complaints, royalties and the forecast. These answers come at once, in English, and don't count towards the daily limit.
+- **With a model** it also takes free questions, answers in Nepali and Hindi, and drafts texts. It uses free, open models on your own server, so nothing is sent to an AI company and there's nothing to pay for each answer. If the model is down or busy, the reports answer what they can.
 
 ## What it does
 
@@ -24,7 +27,9 @@ It only reads and suggests. A person always presses Send.
 
 Even so, a small model can be wrong. Read before you use it.
 
-## Turning it on
+## Adding a model
+
+The model needs about 4.5 GB of memory while it works. On a computer that runs the live app with less than about 6 GB free, leave it off: the app would slow down for everyone.
 
 In `deploy/.env`, then `docker compose up -d --build`:
 
@@ -33,6 +38,8 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.ai.yml
 AI_URL=http://ollama:11434/v1
 AI_MODEL=gemma4:e2b
 ```
+
+If you name the files with `-f` instead, name every one you use, because `-f` overrides `COMPOSE_FILE`. On the laptop that's `docker-compose.yml`, `docker-compose.laptop.yml` and `docker-compose.ai.yml`, in every later update too.
 
 The model is downloaded once (several GB). The Assistant page says when it isn't ready.
 

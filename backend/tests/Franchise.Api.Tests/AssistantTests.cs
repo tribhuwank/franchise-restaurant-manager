@@ -70,15 +70,77 @@ public class AssistantTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsyncL
 
     static async Task<string> Why(HttpResponseMessage r) => (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString()!;
 
+    static async Task<AssistantAnswer> Ask(HttpClient http, string question, string? language = null)
+    {
+        var r = await http.PostAsJsonAsync("/api/assistant/ask", new { question, language });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        return (await r.Content.ReadFromJsonAsync<AssistantAnswer>())!;
+    }
+
     [Fact]
-    public async Task Off_until_a_model_is_set()
+    public async Task Without_a_model_the_usual_questions_are_answered_from_the_reports()
     {
         var hq = await SignIn(api, "owner");
         Assert.False((await hq.GetFromJsonAsync<AssistantStatus>("/api/assistant"))!.On);
-        var r = await hq.PostAsJsonAsync("/api/assistant/ask", new { question = "How are sales?" });
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
-        Assert.Contains("isn't switched on", await Why(r));
+        // Only texts need a model.
+        var draft = await hq.PostAsJsonAsync("/api/assistant/draft", new { kind = "Notice", points = "clean the fryers" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, draft.StatusCode);
+        Assert.Contains("isn't switched on", await Why(draft));
+
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var stock = await db.StockLevels.Include(s => s.Ingredient).Where(s => s.OutletId == 1).OrderBy(s => s.IngredientId).FirstAsync();
+        stock.Quantity = 0;
+        stock.ParLevel = 10;
+        await db.SaveChangesAsync();
+
+        var manager = await SignIn(api, "thamel.manager");
+        var low = await Ask(manager, "Which stock is low?");
+        Assert.False(low.Ai);
+        Assert.Contains($"{stock.Ingredient!.Name}: 0 {stock.Ingredient.Unit} left, run out", low.Text);
+        Assert.Equal(low.Text, (await Ask(manager, "is anything running low", "Nepali")).Text);
+        Assert.Contains("run out", (await Ask(manager, "What should I do first today?")).Text);
+        Assert.StartsWith("Sales today are Rs ", (await Ask(manager, "how much did we sell, any sales today")).Text);
+        Assert.Contains("clocked in", (await Ask(manager, "Who is working now?")).Text);
+        Assert.Contains("stock", (await Ask(manager, "Tell me a joke")).Text);
+        // Another outlet stays out of reach.
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync("/api/assistant/ask", new { question = "Which stock is low?", outletId = 2 })).StatusCode);
+        Assert.DoesNotContain("couldn't match", (await Ask(hq, "What needs attention at my outlets?")).Text);
+        Assert.Contains("own Assistant page", (await Ask(hq, "Which stock is low?")).Text);
+
         Assert.Empty(model.Asked);
+        Assert.Empty(await db.AiUses.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData("What should I do first today?")]
+    [InlineData("How are sales going today?")]
+    [InlineData("Which stock is low?")]
+    [InlineData("Which dishes sell best?")]
+    [InlineData("What should we prepare for tomorrow?")]
+    [InlineData("Who is working now?")]
+    public async Task The_outlet_pages_own_questions_never_wait_for_the_model(string question)
+    {
+        var a = await Ask(await SignIn(on, "thamel.manager"), question);
+        Assert.False(a.Ai);
+        Assert.NotEmpty(a.Text);
+        Assert.DoesNotContain("couldn't match", a.Text);
+        Assert.Empty(model.Asked);
+    }
+
+    [Fact]
+    public async Task A_model_that_is_down_leaves_the_reports_to_answer()
+    {
+        var manager = await SignIn(on, "thamel.manager");
+        model.Answer = _ => FakeModel.Say("Steady.");
+        Assert.True((await Ask(manager, "Why are sales steady?")).Ai);
+        // The model speaks Nepali; the app's own answers don't.
+        Assert.True((await Ask(manager, "Which stock is low?", "Nepali")).Ai);
+        model.Answer = _ => throw new HttpRequestException("refused");
+        var own = await Ask(manager, "Why are sales steady?");
+        Assert.False(own.Ai);
+        Assert.Contains("days", own.Text);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await manager.PostAsJsonAsync("/api/assistant/ask", new { question = "Tell me a joke" })).StatusCode);
     }
 
     [Fact]

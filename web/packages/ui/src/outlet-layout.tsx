@@ -44,7 +44,9 @@ function OutletShell({ children }: { children: ReactNode }) {
   // An old bookmark, or the address without a page: go to the first page this person has. Until the outlet's settings are in, the restaurant's home page would flash up at a hotel.
   const away = !groups.some(g => g.pages.some(p => isOn(p.href)));
   const waiting = away || (hotel === null && isOn("/outlet"));
-  useEffect(() => { if (away) router.replace(home); }, [away, home, router]);
+  // Not before the settings are in either: a hotel's own pages, opened from a bookmark or refreshed, would be sent away.
+  const known = desk || hotel !== null;
+  useEffect(() => { if (away && known) router.replace(home); }, [away, known, home, router]);
 
   useEffect(() => {
     if (!id) return;
