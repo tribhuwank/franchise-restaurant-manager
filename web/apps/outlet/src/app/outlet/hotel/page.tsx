@@ -47,6 +47,7 @@ function Desk({ find }: { find: string }) {
       <PageHead title="Front desk" sub={`${day(b.today, true)}. Check-in from ${b.settings.checkIn}, check-out by ${b.settings.checkOut}.`}>
         <button type="button" className="o-btn primary" onClick={() => setBooking({})}><Icon name="Plus" size={16} />Book a room</button>
       </PageHead>
+      {b.requests > 0 && <p className="notice" style={{ margin: 0 }}>{count(b.requests, "request")} from the website {b.requests === 1 ? "is" : "are"} waiting. <NextLink href="/outlet/services">Answer {b.requests === 1 ? "it" : "them"}</NextLink></p>}
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Front desk" />
       {tab === "Today" && <Today url={url} b={b} onOpen={setOpen} onBook={r => setBooking({ roomId: r.id, typeId: r.typeId })} onChanged={changed} toast={toast} />}
       {tab === "Calendar" && <Calendar key={changes} url={url} today={b.today} onOpen={setOpen} onBook={(r, arrive) => setBooking({ roomId: r.id, typeId: r.typeId, arrive })} />}

@@ -36,20 +36,20 @@ export function StaySheet({ url, id, board, onClose, onChanged, toast }: { url: 
 
   if (changing) return <BookingSheet url={url} board={board} stay={s} onClose={() => setChanging(false)} onDone={x => { st.setData(x); setChanging(false); toast.show("Booking saved"); onChanged(); }} toast={toast} />;
   return (
-    <Sheet title={r.roomName ? `Room ${r.roomName}: ${r.guestName}` : r.guestName} onClose={onClose} wide>
+    <Sheet title={r.visit ? `Bill: ${r.guestName}` : r.roomName ? `Room ${r.roomName}: ${r.guestName}` : r.guestName} onClose={onClose} wide>
       <div>
-        <p className="sub" style={{ margin: 0 }}><StatusPill s={r.status} /> {r.typeName} · {day(r.arrive, true)} to {day(r.depart, true)}, {count(r.nights, "night")} · {people(r)} · {MEALS[r.meals]} · {r.source}{s.sourceRef ? ` ${s.sourceRef}` : ""}</p>
+        <p className="sub" style={{ margin: 0 }}>{r.visit ? <>{r.status === "Booked" ? <Pill tone="info">Open</Pill> : r.status === "CheckedOut" ? <Pill tone="mute">Closed</Pill> : <StatusPill s={r.status} />} Trips, events and services, without a room</> : <><StatusPill s={r.status} /> {r.typeName} · {day(r.arrive, true)} to {day(r.depart, true)}, {count(r.nights, "night")} · {people(r)} · {MEALS[r.meals]} · {r.source}{s.sourceRef ? ` ${s.sourceRef}` : ""}</>}</p>
         {r.phone && <p className="sub hotel-tel" style={{ margin: "4px 0 0" }}><a href={`tel:${r.phone}`}>{r.phone}</a></p>}
         {r.note && <p className="notice" style={{ margin: "8px 0 0" }}>{r.note}</p>}
         {s.cancelReason && <p className="sub" style={{ margin: "4px 0 0" }}>Why: {s.cancelReason}</p>}
       </div>
       <div className="o-head-actions">
-        {open && <button type="button" className="o-btn" onClick={() => setChanging(true)}><Icon name="Pencil" size={16} />{r.status === "Booked" ? "Change" : "Stay longer or shorter"}</button>}
+        {open && !r.visit && <button type="button" className="o-btn" onClick={() => setChanging(true)}><Icon name="Pencil" size={16} />{r.status === "Booked" ? "Change" : "Stay longer or shorter"}</button>}
         {s.guests.length > 0 && <button type="button" className="o-btn" onClick={() => print(printCard(s, { name: outlet?.name ?? "", address: outlet?.city ?? "" }, board.settings))}><Icon name="Printer" size={16} />Registration card</button>}
-        {r.status !== "Booked" && <button type="button" className="o-btn" onClick={() => print(printText("Guest bill", s.text))}><Icon name="Receipt" size={16} />Print the bill</button>}
+        {(r.visit || r.status !== "Booked") && <button type="button" className="o-btn" onClick={() => print(printText("Guest bill", s.text))}><Icon name="Receipt" size={16} />Print the bill</button>}
       </div>
-      <Tabs tabs={TABS} value={shown} onChange={setTab} label="Stay" counts={{ Guests: s.guests.length }} />
-      {shown === "Guests" ? <Guests {...part} toast={toast} refresh={refresh} /> : <Bill {...part} cur={cur} toast={toast} />}
+      {!r.visit && <Tabs tabs={TABS} value={shown} onChange={setTab} label="Stay" counts={{ Guests: s.guests.length }} />}
+      {shown === "Guests" && !r.visit ? <Guests {...part} toast={toast} refresh={refresh} /> : <Bill {...part} cur={cur} toast={toast} />}
     </Sheet>
   );
 }
@@ -141,7 +141,7 @@ function Cancel({ s, board, post, busy }: Omit<Part, "url">) {
   const { manager } = useOutletScope();
   const paid = s.stay.paid, keep = Number(f.keep || 0);
   if (paid !== 0 && !manager) return <p className="sub" style={{ margin: 0 }}>They have paid {money2(paid, s.stay.currency)}, so a manager cancels this booking.</p>;
-  if (!on) return <div><button type="button" className="o-btn small danger" onClick={() => setOn(true)}>Cancel the booking</button></div>;
+  if (!on) return <div><button type="button" className="o-btn small danger" onClick={() => setOn(true)}>{s.stay.visit ? "Close this empty bill" : "Cancel the booking"}</button></div>;
   return (
     <div className="o-form">
       <Choice of={[["no", "They cancelled"], ["yes", "They didn't come"]]} value={f.noShow ? "yes" : "no"} onChange={v => setF({ ...f, noShow: v === "yes" })} />
@@ -181,13 +181,14 @@ function Bill({ url, s, board, post, busy, cur, toast }: Part & { cur: string; t
       </tbody></table></div>
 
       {open && !mode && <div className="o-head-actions">
-        {r.status === "InHouse" && <button type="button" className="o-btn primary" onClick={() => start("out")}><Icon name="LogOut" size={16} />Check out</button>}
+        {(r.status === "InHouse" || r.visit) && <button type="button" className="o-btn primary" onClick={() => start("out")}><Icon name={r.visit ? "Receipt" : "LogOut"} size={16} />{r.visit ? "Settle the bill" : "Check out"}</button>}
         <button type="button" className="o-btn" onClick={() => start("pay", r.due > 0 ? String(r.due) : "")}><Icon name="Banknote" size={16} />Take a payment</button>
         <button type="button" className="o-btn" onClick={() => start("extra")}><Icon name="Plus" size={16} />Add an extra</button>
         {manager && <button type="button" className="o-btn" onClick={() => start("discount")}>Discount</button>}
         {manager && r.paid > 0 && <button type="button" className="o-btn" onClick={() => start("back")}>Give money back</button>}
         {r.status === "InHouse" && <button type="button" className="o-btn" onClick={() => start("move")}>Move room</button>}
       </div>}
+      {r.visit && open && !mode && r.total <= 0 && <Cancel s={s} board={board} post={post} busy={busy} />}
       {mode === "extra" && <div className="o-form"><div className="row"><label>What<input value={text} maxLength={80} onChange={e => setText(e.target.value)} placeholder="Laundry, airport pickup, extra bed" /></label>
         <label>Price each ({cur}, VAT included)<input inputMode="decimal" value={m.amount} onChange={e => setM({ ...m, amount: e.target.value })} /></label><label>How many<input type="number" min={1} value={n} onChange={e => setN(e.target.value)} /></label></div>
         {buttons("Add to the bill", !!text.trim() && Number(m.amount) > 0 && Number(n) >= 1, () => post("/extras", { name: text, price: Number(m.amount), quantity: Number(n) }, "Added to the bill"))}</div>}
@@ -217,16 +218,18 @@ function CheckOut({ s, board, post, busy, onCancel }: Part & { onCancel: () => v
   const [pays, setPays] = useState<Money[]>([{ ...NO_MONEY, amount: String(Math.max(0, due)) }]);
   const [back, setBack] = useState("Cash");
   const [khata, setKhata] = useState<number | null>(null);
-  const [buyer, setBuyer] = useState({ buyerName: "", buyerAddress: "", buyerTaxId: "" });
-  const [company, setCompany] = useState(false);
+  // A guest without a room isn't on the register, so a big bill has no address for its tax invoice yet.
+  const big = s.stay.visit && s.taxReady && s.totalToday >= 10_000;
+  const [buyer, setBuyer] = useState({ buyerName: big ? s.stay.guestName : "", buyerAddress: "", buyerTaxId: "" });
+  const [company, setCompany] = useState(big);
   const credit = pays.some(p => p.method === "Credit");
   const book = useLoad<{ accounts: { id: number; name: string; available: number; active: boolean }[] }>(credit ? `/api/outlets/${outletId}/khata` : null);
   const sum = Math.round(pays.reduce((a, p) => a + Number(p.amount || 0), 0) * 100) / 100;
   const early = s.nightsToday < s.stay.nights;
   const go = () => post("/check-out", { expectedTotal: s.totalToday, payments: due > 0 ? pays.map(moneyBody) : [], creditAccountId: credit ? khata : null, giveBackMethod: due < 0 ? back : null,
-    ...(company ? { ...Object.fromEntries(Object.entries(buyer).map(([k, v]) => [k, v.trim() || null])), fullInvoice: true } : {}) }, "Checked out");
+    ...(company ? { ...Object.fromEntries(Object.entries(buyer).map(([k, v]) => [k, v.trim() || null])), fullInvoice: true } : {}) }, s.stay.visit ? "Bill settled" : "Checked out");
   return (
-    <div className="o-recipe-sec"><h3>Check out: {money2(s.totalToday, cur)}</h3>
+    <div className="o-recipe-sec"><h3>{s.stay.visit ? "Settle the bill" : "Check out"}: {money2(s.totalToday, cur)}</h3>
       {early && <p className="notice" style={{ margin: 0 }}>They leave {count(s.stay.nights - s.nightsToday, "night")} early and pay for {count(s.nightsToday, "night")}. If your hotel charges for leaving early, add it as an extra first.</p>}
       <div className="o-form">
         {due > 0 && pays.map((p, i) => <MoneyFields key={i} cur={cur} methods={manager ? [...board.paymentMethods, "Credit"] : board.paymentMethods} value={p} onChange={v => setPays(pays.map((x, j) => j === i ? v : x))} />)}
@@ -235,9 +238,10 @@ function CheckOut({ s, board, post, busy, onCancel }: Part & { onCancel: () => v
         {due > 0 && sum !== due && <span className="hint">{sum < due ? `${money2(due - sum, cur)} more to pay.` : `${money2(sum - due, cur)} too much.`}</span>}
         {due < 0 && <div className="o-field">They paid {money2(-due, cur)} too much. Give it back by<Choice of={board.paymentMethods.map(x => [x, methodName(x)] as const)} value={back} onChange={setBack} /></div>}
         <div className="o-field">Tax invoice for<Choice of={[["guest", s.stay.guestName], ["company", "A company, or another name"]]} value={company ? "company" : "guest"} onChange={v => setCompany(v === "company")} /></div>
+        {big && <span className="hint">A tax invoice of NPR 10,000 or more needs a name and an address.</span>}
         {company && <div className="row"><label>Name<input value={buyer.buyerName} maxLength={120} onChange={e => setBuyer({ ...buyer, buyerName: e.target.value })} /></label>
           <label>Address<input value={buyer.buyerAddress} maxLength={200} onChange={e => setBuyer({ ...buyer, buyerAddress: e.target.value })} /></label><label>PAN<input value={buyer.buyerTaxId} maxLength={15} inputMode="numeric" onChange={e => setBuyer({ ...buyer, buyerTaxId: e.target.value })} /></label></div>}
-        <button type="button" className="o-btn primary big" disabled={busy || (due > 0 && (sum !== due || !pays.every(moneyReady))) || (credit && !khata)} onClick={go}>{busy ? "Checking out…" : due > 0 ? `Take ${money2(due, cur)} and check out` : "Check out"}</button>
+        <button type="button" className="o-btn primary big" disabled={busy || (due > 0 && (sum !== due || !pays.every(moneyReady))) || (credit && !khata)} onClick={go}>{busy ? "Saving…" : s.stay.visit ? due > 0 ? `Take ${money2(due, cur)} and close the bill` : "Close the bill" : due > 0 ? `Take ${money2(due, cur)} and check out` : "Check out"}</button>
         <button type="button" className="o-btn" onClick={onCancel}>Not yet</button>
       </div>
     </div>

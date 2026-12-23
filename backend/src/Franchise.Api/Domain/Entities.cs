@@ -68,6 +68,10 @@ public class Outlet
     public string? HotelCheckOut { get; set; }
     /// <summary>Adults sharing a room must each sign a consent form first (Nepal, notice of 26 Mangsir 2083). Kept as a switch because the rule is new and debated.</summary>
     public bool HotelConsent { get; set; } = true;
+    /// <summary>Guests can ask for rooms and services on the website.</summary>
+    public bool HotelOnline { get; set; }
+    /// <summary>What happens to the money when a guest cancels, in the hotel's words. Must be shown before anyone books online (E-Commerce Act 2081).</summary>
+    public string? HotelTerms { get; set; }
     public List<Staff> Staff { get; set; } = [];
 }
 

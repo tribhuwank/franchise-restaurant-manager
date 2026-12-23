@@ -20,12 +20,12 @@ test("a restaurant sees no hotel pages, and one with rooms sees everything", () 
 test("a hotel without a restaurant keeps its rooms, bills, staff and books only", () => {
   const site = { desk: false, hotel: true, only: true }, p = pages(site);
   assert.equal(firstPage(site), "/outlet/hotel");
-  for (const h of ["/outlet/rooms", "/outlet/pos", "/outlet/khata", "/outlet/maintenance", "/outlet/staff", "/outlet/tax-books", "/outlet/accounts", "/outlet/notices"]) assert.ok(p.includes(h), h);
+  for (const h of ["/outlet/rooms", "/outlet/services", "/outlet/pos", "/outlet/khata", "/outlet/maintenance", "/outlet/staff", "/outlet/tax-books", "/outlet/accounts", "/outlet/notices"]) assert.ok(p.includes(h), h);
   for (const h of ["/outlet", "/outlet/till", "/outlet/tables", "/outlet/kitchen", "/outlet/menu", "/outlet/deliveries", "/outlet/buying"]) assert.ok(!p.includes(h), h);
 });
 
-test("the front desk sees the desk and the guest register, whatever the outlet has", () => {
-  for (const only of [true, false]) for (const hotel of [true, false]) assert.deepEqual(pages({ desk: true, hotel, only }), ["/outlet/hotel", "/outlet/guest-register"]);
+test("the front desk sees the desk, the services and the guest register, whatever the outlet has", () => {
+  for (const only of [true, false]) for (const hotel of [true, false]) assert.deepEqual(pages({ desk: true, hotel, only }), ["/outlet/hotel", "/outlet/services", "/outlet/guest-register"]);
 });
 
 test("the phone's bar only leads to pages in the menu", () => {

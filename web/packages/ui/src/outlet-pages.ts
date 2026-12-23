@@ -18,6 +18,7 @@ export const OUTLET_GROUPS: FrameGroup[] = [
   ] },
   { key: "hotel", title: "Hotel", icon: "BedDouble", pages: [
     { href: "/outlet/hotel", label: "Front desk", icon: "BedDouble", keywords: "hotel rooms booking reservation check in check out guest calendar housekeeping" },
+    { href: "/outlet/services", label: "Trips, events & services", icon: "CalendarCheck", keywords: "hotel booking trip tour trek event hall wedding meeting spa massage airport pickup transfer online requests" },
     { href: "/outlet/guest-register", label: "Guest register", icon: "ScrollText", keywords: "hotel police fnmis passport citizenship foreign immigration identity" },
     { href: "/outlet/rooms", label: "Rooms & prices", icon: "Tag", keywords: "hotel room types rate occupancy setup" },
   ] },
@@ -50,13 +51,13 @@ const BAR = [
 ];
 const HOTEL_BAR = [
   { href: "/outlet/hotel", label: "Front desk", icon: "BedDouble" },
+  { href: "/outlet/services", label: "Services", icon: "CalendarCheck" },
   { href: "/outlet/guest-register", label: "Guests", icon: "ScrollText" },
-  { href: "/outlet/rooms", label: "Rooms", icon: "Tag" },
   { href: "/outlet/pos", label: "Bills", icon: "Receipt" },
 ];
 
 /** What the front desk opens. The server refuses them everything else. */
-const DESK = ["/outlet/hotel", "/outlet/guest-register"];
+const DESK = ["/outlet/hotel", "/outlet/services", "/outlet/guest-register"];
 /** What a hotel without a restaurant has no use for. Bills, khata, staff and the books stay. */
 const RESTAURANT = ["/outlet", "/outlet/daily", "/outlet/assistant", "/outlet/till", "/outlet/crm", "/outlet/tables", "/outlet/deliveries", "/outlet/kitchen", "/outlet/menu", "/outlet/menu-profit",
   "/outlet/buying", "/outlet/food-safety", "/outlet/customers", "/outlet/prime-cost"];

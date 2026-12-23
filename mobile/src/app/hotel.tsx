@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { Services } from '@/components/hotel-services';
 import { BookSheet, StaySheet } from '@/components/hotel-stay';
 import { Btn, Screen, Tabs } from '@/components/screen';
 import { Text } from '@/components/text';
@@ -10,7 +11,7 @@ import { useOutlet } from '@/lib/outlet';
 import { fonts, radius, useColors } from '@/lib/theme';
 import { guests } from '@/lib/hotel';
 
-type View_ = 'today' | 'rooms' | 'coming';
+type View_ = 'today' | 'rooms' | 'coming' | 'services';
 
 /** The front desk on a phone: who arrives and leaves today, the rooms, and the bookings to come. */
 export default function Hotel() {
@@ -23,6 +24,7 @@ export default function Hotel() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [booking, setBooking] = useState<{ typeId?: number; roomId?: number } | null>(null);
+  const [serving, setServing] = useState(false);
   const id = outlet?.id;
   const load = useCallback(() => {
     if (!id) return;
@@ -63,11 +65,14 @@ export default function Hotel() {
   const later = (coming ?? []).filter(x => b && x.arrive > b.today);
 
   return (
-    <Screen title={t('Hotel')} footer={b?.settings.on && b.rooms.length > 0 ? <Btn primary label={t('Book a room')} onPress={() => setBooking({})} /> : undefined}>
+    <Screen title={t('Hotel')} footer={b?.settings.on && view === 'services' ? <Btn primary label={t('Book a service')} onPress={() => setServing(true)} /> : b?.settings.on && b.rooms.length > 0 ? <Btn primary label={t('Book a room')} onPress={() => setBooking({})} /> : undefined}>
       {error && <Text style={{ color: c.bad, marginBottom: 8 }}>{error}</Text>}
-      {!b ? !error && <ActivityIndicator /> : !b.settings.on || b.rooms.length === 0 ? none(t('A manager adds the rooms on the outlet website, under Rooms & prices.')) : <>
-        <Tabs value={view} onChange={setView} options={[['today', t('Today')], ['rooms', t('Rooms')], ['coming', t('Coming')]]} />
+      {!b ? !error && <ActivityIndicator /> : !b.settings.on ? none(t('A manager adds the rooms on the outlet website, under Rooms & prices.')) : <>
+        <Tabs value={view} onChange={setView} options={[['today', t('Today')], ['rooms', t('Rooms')], ['coming', t('Coming')], ['services', t('Services')]]} />
+        {view === 'services' && outlet && <Services outlet={outlet} booking={serving} onBooked={() => setServing(false)} onBill={setOpen} />}
+        {view !== 'services' && b.rooms.length === 0 && none(t('A manager adds the rooms on the outlet website, under Rooms & prices.'))}
         {view === 'today' && <>
+          {!!b.requests && <View style={{ marginBottom: 8 }}><Btn label={t('Requests from the website: {n}', { n: b.requests })} onPress={() => setView('services')} /></View>}
           <View style={[card, s.stats]}>
             {([[b.guests, t('staying')], [b.free, t('rooms free')], [b.toClean, t('to clean')], [b.fnmisWaiting, t('for FNMIS')]] as [number, string][]).map(([n, label]) => (
               <View key={label} style={{ flex: 1, alignItems: 'center' }}><Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 22 }}>{n}</Text><Text style={{ color: c.mute, fontSize: 13, textAlign: 'center' }}>{label}</Text></View>))}

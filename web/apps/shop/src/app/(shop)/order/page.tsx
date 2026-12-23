@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { shop, type ShopOutletSummary } from "@/lib/shop";
+import { shop, type ShopHotel, type ShopOutletSummary } from "@/lib/shop";
 import { MAIN_NAME } from "@ng/ui/brand";
 import { useBrandName } from "@ng/ui/brand-boot";
 import { useShopT } from "@/lib/shop-i18n";
@@ -22,14 +22,18 @@ export default function ChooseOutlet() {
   const { t } = useShopT();
   const own = useBrandName() === MAIN_NAME;
   const [outlets, setOutlets] = useState<ShopOutletSummary[] | null>(null);
+  const [hotels, setHotels] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(setOutlets).catch(e => setError(e.message)); }, []);
+  // The link to the hotels only shows when one takes bookings.
+  useEffect(() => { shop<ShopHotel[]>("/hotels").then(h => setHotels(h.length > 0)).catch(() => {}); }, []);
 
   return (
     <>
       <h1>{t("Order for delivery or pickup")}</h1>
       <p className="muted">{own ? t("Dhiro, marshi, kodo, phapar and dal bhat, cooked fresh. Pick your nearest Nepali Grains.") : t("Cooked fresh. Pick your nearest restaurant.")}</p>
       <nav className="shop-links" aria-label={t("More from Nepali Grains")}>
+        {hotels && <Link href="/hotel"><Icon name="BedDouble" size={20} />{t("Stay with us")}</Link>}
         {LINKS.map(l => <Link key={l.href} href={l.href}><Icon name={l.icon} size={20} />{t(l.label)}</Link>)}
       </nav>
       {error && <p className="err">{error}</p>}

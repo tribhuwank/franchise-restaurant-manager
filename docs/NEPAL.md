@@ -53,4 +53,4 @@ Outlet site, **Bills & cash**, Settings: a manager adds a picture of the Fonepay
 
 ## Hotels
 
-The hotel module's rules, sources and gaps are in [HOTEL.md](HOTEL.md). In short: room prices include 13% VAT, there is no service charge, the guest register keeps what the authorities ask for, foreign guests are entered in FNMIS by hand, and five-star hotels and luxury resorts aren't supported because their 2% luxury fee isn't calculated.
+The hotel module's rules, sources and gaps are in [HOTEL.md](HOTEL.md). In short: trips and treks need a licensed agency, online booking shows the seller and the terms first, room prices include 13% VAT, there is no service charge, the guest register keeps what the authorities ask for, foreign guests are entered in FNMIS by hand, and five-star hotels and luxury resorts aren't supported because their 2% luxury fee isn't calculated.

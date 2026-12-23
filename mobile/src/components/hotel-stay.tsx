@@ -13,7 +13,7 @@ import { fonts, radius, useColors } from '@/lib/theme';
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-function Field({ label, ...props }: { label: string } & TextInputProps) {
+export function Field({ label, ...props }: { label: string } & TextInputProps) {
   const c = useColors();
   return (
     <View style={{ gap: 4 }}>
@@ -22,12 +22,12 @@ function Field({ label, ...props }: { label: string } & TextInputProps) {
     </View>
   );
 }
-function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
   const c = useColors();
   return <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>{title && <Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 18 }}>{title}</Text>}{children}</View>;
 }
 /** One fewer, the value, one more. */
-function Stepper({ label, value, text, min, max, onChange }: { label: string; value: number; text?: string; min: number; max: number; onChange: (n: number) => void }) {
+export function Stepper({ label, value, text, min, max, onChange }: { label: string; value: number; text?: string; min: number; max: number; onChange: (n: number) => void }) {
   const c = useColors();
   return (
     <View style={s.between}>
@@ -134,11 +134,11 @@ export function StaySheet({ outlet, board, id, onClose }: { outlet: Outlet; boar
   const part = { outlet, board, stay, busy, run, step };
   return (
     <Sheet title={r.roomName ? `${r.roomName} · ${r.guestName}` : r.guestName} onClose={onClose}>
-      <Text style={{ color: c.mute }}>{r.status === 'CheckedOut' ? `${t('Checked out')} · ` : ''}{r.typeName} · {day(r.arrive)} – {day(r.depart)} · {guests(t, r.adults + r.children)} · {t(MEALS[r.meals])}</Text>
+      <Text style={{ color: c.mute }}>{r.visit ? t('Trips, events and services, without a room') : `${r.status === 'CheckedOut' ? `${t('Checked out')} · ` : ''}${r.typeName} · ${day(r.arrive)} – ${day(r.depart)} · ${guests(t, r.adults + r.children)} · ${t(MEALS[r.meals])}`}</Text>
       {r.note && <Text style={{ color: c.ink }}>{r.note}</Text>}
-      <Tabs value={shown} onChange={setTab} options={[['guests', t('Guests')], ['bill', t('Bill')]]} />
+      {!r.visit && <Tabs value={shown} onChange={setTab} options={[['guests', t('Guests')], ['bill', t('Bill')]]} />}
       {error && <Text style={{ color: c.bad }} accessibilityLiveRegion="polite">{error}</Text>}
-      {shown === 'guests' ? <Guests {...part} /> : <Bill {...part} />}
+      {shown === 'guests' && !r.visit ? <Guests {...part} /> : <Bill {...part} />}
     </Sheet>
   );
 }
@@ -281,11 +281,11 @@ function Bill({ outlet, board, stay, busy, step }: Part) {
         <View style={s.between}><Text style={{ color: c.ink, flex: 1, fontFamily: fonts.bold }}>{r.due < 0 ? t('To give back') : t('Left to pay')}</Text><Text style={{ color: c.ink, fontFamily: fonts.bold }}>{money(Math.abs(r.due), cur)}</Text></View>
       </Card>
       {!mode && <>
-        {r.status === 'InHouse' && <Btn primary label={t('Check out')} onPress={() => setMode('out')} />}
+        {(r.status === 'InHouse' || (r.visit && open)) && <Btn primary label={r.visit ? t('Settle the bill') : t('Check out')} onPress={() => setMode('out')} />}
         {open && <Btn label={t('Take a payment')} onPress={() => { setM({ amount: Math.max(0, r.due), method: 'Cash' }); setMode('pay'); }} />}
         {open && <Btn label={t('Add an extra')} onPress={() => setMode('extra')} />}
         {r.status === 'InHouse' && <Btn label={t('Move to another room')} onPress={() => setMode('move')} />}
-        {r.status !== 'Booked' && <Btn label={t('Print the bill')} onPress={() => { printText(stay.text).catch(() => {}); }} />}
+        {(r.visit || r.status !== 'Booked') && <Btn label={t('Print the bill')} onPress={() => { printText(stay.text).catch(() => {}); }} />}
         {stay.billOrderId && stay.taxReady && <Btn label={t('Tax invoice')} onPress={() => setInvoice(true)} />}
       </>}
       {mode === 'pay' && <Card title={t('Take a payment')}><MoneyFields methods={board.paymentMethods} value={m} onChange={setM} /><Btn primary label={t('Save the payment')} disabled={busy || !paid(m)} onPress={() => step('payments', m).then(done)} /></Card>}
@@ -314,25 +314,28 @@ function CheckOut({ outlet, board, stay, busy, step }: Omit<Part, 'run'>) {
   const [back, setBack] = useState('Cash');
   const [khatas, setKhatas] = useState<Khata[]>([]);
   const [khata, setKhata] = useState<number | null>(null);
-  const [company, setCompany] = useState(false);
-  const [buyer, setBuyer] = useState({ buyerName: '', buyerAddress: '', buyerTaxId: '' });
+  // Nobody without a room is on the guest register, so a big bill has no address for its tax invoice yet.
+  const big = !!stay.stay.visit && stay.taxReady && stay.totalToday >= 10_000;
+  const [company, setCompany] = useState(big);
+  const [buyer, setBuyer] = useState({ buyerName: big ? stay.stay.guestName : '', buyerAddress: '', buyerTaxId: '' });
   const credit = pays.some(p => p.method === 'Credit');
   useEffect(() => { if (credit) api.khata(outlet.id).then(b => setKhatas(b.accounts.filter(a => a.active))).catch(() => {}); }, [credit, outlet.id]);
   const left = cents(due - pays.reduce((a, p) => a + p.amount, 0));
   return (
-    <Card title={`${t('Check out')}: ${money(stay.totalToday, cur)}`}>
+    <Card title={`${stay.stay.visit ? t('Settle the bill') : t('Check out')}: ${money(stay.totalToday, cur)}`}>
       {stay.nightsToday < stay.stay.nights && <Text style={{ color: c.deep }}>{t('They leave early. Nights to pay: {n}', { n: stay.nightsToday })}</Text>}
       {due > 0 && pays.map((p, i) => <MoneyFields key={i} methods={can('Manager', 'Cashier') ? [...board.paymentMethods, 'Credit'] : board.paymentMethods} value={p} onChange={v => setPays(pays.map((x, j) => (j === i ? v : x)))} />)}
       {credit && <View style={s.wrap}>{khatas.map(k => <Choice key={k.id} on={khata === k.id} label={k.name} onPress={() => setKhata(k.id)} />)}</View>}
       {due > 0 && left > 0 && <><Text style={{ color: c.mute }}>{t('{amount} more to pay.', { amount: money(left, cur) })}</Text><Btn small label={t('Pay the rest another way')} onPress={() => setPays([...pays, { amount: left, method: 'Card' }])} /></>}
       {due < 0 && <><Text style={{ color: c.ink }}>{t('Give back {amount} by', { amount: money(-due, cur) })}</Text><View style={s.wrap}>{board.paymentMethods.map(x => <Choice key={x} on={back === x} label={t(methodKey(x))} onPress={() => setBack(x)} />)}</View></>}
-      <Choice toggle on={company} label={t('Tax invoice for a company')} onPress={() => setCompany(!company)} />
+      {big && <Text style={{ color: c.deep }}>{t('A tax invoice of NPR 10,000 or more needs a name and an address.')}</Text>}
+      <Choice toggle on={company} label={big ? t('Name and address on the tax invoice') : t('Tax invoice for a company')} onPress={() => setCompany(!company)} />
       {company && <>
-        <Field label={t('Company name')} value={buyer.buyerName} maxLength={120} onChangeText={buyerName => setBuyer({ ...buyer, buyerName })} />
+        <Field label={big ? t('Name') : t('Company name')} value={buyer.buyerName} maxLength={120} onChangeText={buyerName => setBuyer({ ...buyer, buyerName })} />
         <Field label={t('Address')} value={buyer.buyerAddress} maxLength={200} onChangeText={buyerAddress => setBuyer({ ...buyer, buyerAddress })} />
         <Field label="PAN" value={buyer.buyerTaxId} maxLength={15} keyboardType="number-pad" onChangeText={buyerTaxId => setBuyer({ ...buyer, buyerTaxId })} />
       </>}
-      <Btn primary label={due > 0 ? t('Take {amount} and check out', { amount: money(due, cur) }) : t('Check out')} disabled={busy || (due > 0 && (left !== 0 || !pays.every(paid))) || (credit && !khata)}
+      <Btn primary label={stay.stay.visit ? due > 0 ? t('Take {amount} and close the bill', { amount: money(due, cur) }) : t('Close the bill') : due > 0 ? t('Take {amount} and check out', { amount: money(due, cur) }) : t('Check out')} disabled={busy || (due > 0 && (left !== 0 || !pays.every(paid))) || (credit && !khata)}
         onPress={() => step('check-out', { expectedTotal: stay.totalToday, payments: due > 0 ? pays : [], creditAccountId: credit ? khata : null, giveBackMethod: due < 0 ? back : null,
           ...(company ? { buyerName: buyer.buyerName.trim() || null, buyerAddress: buyer.buyerAddress.trim() || null, buyerTaxId: buyer.buyerTaxId.trim() || null, fullInvoice: true } : {}) })} />
     </Card>

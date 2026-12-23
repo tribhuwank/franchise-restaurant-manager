@@ -117,10 +117,16 @@ export type Tab = {
 /** A regular customer who pays later, up to a limit. */
 /** Hotel: a stay in lists, in full, and the front desk's day. */
 export type StayRow = { id: number; status: 'Booked' | 'InHouse' | 'CheckedOut' | 'Cancelled' | 'NoShow'; guestName: string; phone: string | null; roomId: number | null; roomName: string | null; typeId: number; typeName: string;
-  arrive: string; depart: string; nights: number; adults: number; children: number; source: string; meals: string; rate: number; currency: string; note: string | null; total: number; paid: number; due: number };
+  arrive: string; depart: string; nights: number; adults: number; children: number; source: string; meals: string; rate: number; currency: string; note: string | null; total: number; paid: number; due: number;
+  /** A bill for services only, without a room. */ visit?: boolean };
 export type HotelRoom = { id: number; name: string; typeId: number; typeName: string; state: 'Clean' | 'Dirty' | 'OutOfOrder'; stateNote: string | null; active: boolean; stay: StayRow | null; nextArrive: string | null };
 export type HotelBoard = { settings: { on: boolean; checkIn: string; checkOut: string; consent: boolean }; today: string; currency: string; types: { id: number; name: string; sleeps: number; rate: number; active: boolean }[];
-  rooms: HotelRoom[]; arrivals: StayRow[]; leaving: StayRow[]; inHouse: number; guests: number; free: number; toClean: number; fnmisWaiting: number; paymentMethods: string[] };
+  rooms: HotelRoom[]; arrivals: StayRow[]; leaving: StayRow[]; inHouse: number; guests: number; free: number; toClean: number; fnmisWaiting: number; paymentMethods: string[]; requests?: number };
+/** Trips, halls and services the hotel books, and one booking or request from the website (for a service, or for a room when serviceId is null). */
+export type HotelService = { id: number; name: string; price: number; per: 'Person' | 'Booking' | 'Hour'; capacity: number | null; times: string[]; active: boolean; partner: string | null };
+export type ServiceBooking = { id: number; status: 'Requested' | 'Confirmed' | 'Done' | 'Declined' | 'Cancelled' | 'NoShow'; serviceId: number | null; what: string; date: string; time: string; endDate: string; endTime: string;
+  nights: number | null; name: string; phone: string | null; people: number; children: number; amount: number; currency: string; note: string | null; reason: string | null; stayId: number | null; due: number | null; partner: string | null };
+export type HotelDiary = { today: string; currency: string; requests: ServiceBooking[]; bookings: ServiceBooking[]; services: HotelService[] };
 export type Vacancy = { typeId: number; name: string; sleeps: number; rate: number; free: number; roomIds: number[] };
 export type StayGuest = { id: number; name: string; nationality: string; birthDate: string | null; minor: boolean; idType: string; idNumber: string; phone: string | null; address: string | null; guardianName: string | null;
   fnmisAt: string | null; erased: boolean };
@@ -428,6 +434,11 @@ export const api = {
   hotelFree: (outletId: number, from: string, to: string, stayId?: number) => call<Vacancy[]>(`/api/outlets/${outletId}/hotel/free?from=${from}&to=${to}${stayId ? `&stayId=${stayId}` : ''}`),
   hotelInHouse: (outletId: number) => call<InHouseRoom[]>(`/api/outlets/${outletId}/hotel/in-house`),
   hotelBookings: (outletId: number) => call<StayRow[]>(`/api/outlets/${outletId}/hotel/stays?status=Booked`),
+  hotelDiary: (outletId: number) => call<HotelDiary>(`/api/outlets/${outletId}/hotel/bookings?days=30`),
+  openBills: (outletId: number) => call<StayRow[]>(`/api/outlets/${outletId}/hotel/stays?open=true`),
+  bookService: (outletId: number, body: object) => post<ServiceBooking>(`/api/outlets/${outletId}/hotel/bookings`, body),
+  /** confirm, decline, done or cancel. */
+  serviceDo: (outletId: number, id: number, step: string, body: object) => post<ServiceBooking>(`/api/outlets/${outletId}/hotel/bookings/${id}/${step}`, body),
   stay: (outletId: number, id: number) => call<Stay>(`/api/outlets/${outletId}/hotel/stays/${id}`),
   bookStay: (outletId: number, body: object) => post<Stay>(`/api/outlets/${outletId}/hotel/stays`, body),
   /** One step on a stay: check-in, extras, payments, move, check-out, cancel. */

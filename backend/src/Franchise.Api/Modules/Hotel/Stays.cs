@@ -34,7 +34,9 @@ public record RefundStay(decimal Amount, string Method, string Reason);
 public record StayRow(int Id, StayStatus Status, string GuestName, string? Phone, int? RoomId, string? RoomName, int TypeId, string TypeName, DateOnly Arrive, DateOnly Depart, int Nights,
     int Adults, int Children, string Source, string Meals, decimal Rate, string Currency, string? Note,
     /// <summary>Nights so far (or all of them, for a booking), extras and food, less what's been paid.</summary>
-    decimal Total, decimal Paid, decimal Due);
+    decimal Total, decimal Paid, decimal Due,
+    /// <summary>A bill for services only, without a room.</summary>
+    bool Visit = false);
 public record StayLine(long? Id, StayEntryKind Kind, string Text, int Quantity, decimal Amount, DateTimeOffset? At, string? Method, string? Reference, string? By, int? OrderId, bool Voided);
 public record StayDto(StayRow Stay, string? Email, string? SourceRef, DateTimeOffset? CheckedInAt, DateTimeOffset? CheckedOutAt, DateTimeOffset? ConsentAt, string? CancelReason,
     IReadOnlyList<GuestDto> Guests, IReadOnlyList<VisitorDto> Visitors, IReadOnlyList<string> Missing, IReadOnlyList<StayLine> Lines,
@@ -72,7 +74,7 @@ public static partial class Stays
     /// <summary>Nights to charge: at least one, and every night past the planned leaving day for a guest who is still here.</summary>
     public static int NightsOf(Stay s, DateOnly today) => Math.Max(1, (s.Status == StayStatus.InHouse ? (s.Depart > today ? s.Depart : today) : s.Depart).DayNumber - s.Arrive.DayNumber);
 
-    static bool IsMoney(StayEntry e) => e.Kind is StayEntryKind.Payment or StayEntryKind.PaidBack;
+    internal static bool IsMoney(StayEntry e) => e.Kind is StayEntryKind.Payment or StayEntryKind.PaidBack;
 
     /// <summary>What the stay costs and what's been paid. Until check-out the nights aren't a line yet, so they are worked out.</summary>
     public static (decimal Total, decimal Paid) Sums(Stay s, DateOnly today)
@@ -92,20 +94,23 @@ public static partial class Stays
         return stays.Select(s =>
         {
             var (total, paid) = Sums(s, today);
-            return new StayRow(s.Id, s.Status, s.GuestName, s.Phone, s.RoomId, s.RoomId is int r ? rooms[r] : null, s.TypeId, types[s.TypeId], s.Arrive, s.Depart, NightsOf(s, today),
-                s.Adults, s.Children, s.Source, s.Meals, s.Rate, s.Currency, s.Note, total, paid, total - paid);
+            return new StayRow(s.Id, s.Status, s.GuestName, s.Phone, s.RoomId, s.RoomId is int r ? rooms[r] : null, s.TypeId ?? 0, s.TypeId is int t ? types[t] : "Services, no room", s.Arrive, s.Depart, s.Visit ? 0 : NightsOf(s, today),
+                s.Adults, s.Children, s.Source, s.Meals, s.Rate, s.Currency, s.Note, total, paid, total - paid, s.Visit);
         }).ToList();
     }
 
-    static StayEntry Add(AppDb db, Stay s, StayEntryKind kind, decimal amount, string? note, int? userId, DateTimeOffset now, int quantity = 1)
+    internal static StayEntry Add(AppDb db, Stay s, StayEntryKind kind, decimal amount, string? note, int? userId, DateTimeOffset now, int quantity = 1)
     {
         var e = new StayEntry { StayId = s.Id, OutletId = s.OutletId, Kind = kind, Amount = R(amount), Quantity = quantity, Note = Clean(note, 200), At = now, UserId = userId };
         db.StayEntries.Add(e);
         return e;
     }
 
+    /// <summary>Takes a line off again by adding its opposite.</summary>
+    internal static void Void(AppDb db, Stay s, StayEntry e, int? userId, DateTimeOffset now) => Add(db, s, e.Kind, -e.Amount, $"Taken off: {e.Note}", userId, now, e.Quantity).VoidsId = e.Id;
+
     /// <summary>One change to a guest's bill at a time, so a dinner can't be charged to a room that is being checked out. Call inside a transaction.</summary>
-    static async Task<Stay?> LockAsync(AppDb db, int outletId, int stayId)
+    internal static async Task<Stay?> LockAsync(AppDb db, int outletId, int stayId)
     {
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(9, {stayId})");
         var s = await db.Stays.Include(x => x.Entries).Include(x => x.Guests).SingleOrDefaultAsync(x => x.Id == stayId && x.OutletId == outletId);
@@ -207,13 +212,13 @@ public static partial class Stays
         var voided = s.Entries.Where(e => e.VoidsId is not null).Select(e => e.VoidsId!.Value).ToHashSet();
         var lines = s.Entries.OrderBy(e => e.Id).Select(e => new StayLine(e.Id, e.Kind, EntryText(e), e.Quantity, e.Amount, e.At, e.Method, e.Reference,
             e.UserId is int u ? names.GetValueOrDefault(u) : null, e.OrderId, voided.Contains(e.Id) || e.VoidsId is not null)).ToList();
-        if (s.Status is StayStatus.Booked or StayStatus.InHouse)
+        if (!s.Visit && s.Status is StayStatus.Booked or StayStatus.InHouse)
             lines.Insert(0, new StayLine(null, StayEntryKind.Nights, NightsText(row.RoomName, row.TypeName), row.Nights, row.Nights * s.Rate, null, null, null, null, null, false));
         var bill = s.BillOrderId is int b ? await db.Orders.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.Id == b) : null;
         var invoice = s.BillOrderId is int b2 ? await db.Invoices.Where(i => i.OrderId == b2 && i.Status == InvoiceStatus.Issued).Select(i => i.Number).FirstOrDefaultAsync() : null;
         var refunded = s.BillOrderId is int b3 ? await db.Refunds.Where(r => r.OrderId == b3 && r.Status != RefundStatus.Failed).SumAsync(r => (decimal?)r.Amount) ?? 0 : 0;
         var dto = new StayDto(row, s.Email, s.SourceRef, s.CheckedInAt, s.CheckedOutAt, s.ConsentAt, s.CancelReason, s.Guests.OrderBy(g => g.Id).Select(GuestRegister.ToDto).ToList(),
-            visitors.Select(GuestRegister.ToDto).ToList(), s.Status == StayStatus.Booked ? Missing(s, o.HotelConsent) : [], lines,
+            visitors.Select(GuestRegister.ToDto).ToList(), s.Status == StayStatus.Booked && !s.Visit ? Missing(s, o.HotelConsent) : [], lines,
             nightsToday, row.Total - (row.Nights - nightsToday) * s.Rate,
             bill?.Tax ?? Billing.Calculate(c, Math.Max(0, row.Total)).Tax, bill?.Id, bill?.Number, invoice, refunded, !string.IsNullOrWhiteSpace(o.TaxRegistration), "");
         return dto with { Text = ToText(dto, o, c, now) };
@@ -237,8 +242,11 @@ public static partial class Stays
         sb.AppendLine(rule);
         Pair("Guest", s.GuestName);
         if (s.RoomName is not null) Pair("Room", $"{s.RoomName} {s.TypeName}");
-        Pair("From", s.Arrive.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
-        Pair("To", s.Depart.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
+        if (!s.Visit)
+        {
+            Pair("From", s.Arrive.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
+            Pair("To", s.Depart.ToString("dd MMM yyyy", CultureInfo.InvariantCulture));
+        }
         Pair("Printed", TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
         if (BikramSambat.Miti(c, now) is { } miti) Pair("Miti", miti);
         sb.AppendLine(rule);
@@ -269,7 +277,7 @@ public static partial class Stays
         lines.AddRange(live.Where(e => e.Kind == StayEntryKind.Extra).Select(e => Line(e.Note!, e.Quantity, e.Amount / e.Quantity)));
         var ownDiscount = -live.Where(e => e.Kind == StayEntryKind.Discount).Sum(e => e.Amount);
         var charges = lines.Sum(l => l.Quantity * l.UnitPrice) - ownDiscount;
-        if (charges < 0) return "The discount is more than the room and extras come to. Take some of it off.";
+        if (charges < 0) return "The discount is more than the bill comes to. Take some of it off.";
         var own = Billing.Calculate(c, charges);
         (s.ChargesNet, s.ChargesTax) = (own.Subtotal, own.Tax);
 
@@ -351,7 +359,7 @@ public static partial class Stays
     }
 
     /// <summary>Whether the room, or one of the type, is free for the dates. Call after <see cref="Rooms.LockAsync"/>.</summary>
-    static async Task<string?> FreeProblemAsync(AppDb db, int outletId, int typeId, int? roomId, DateOnly from, DateOnly to, DateOnly today, int? except)
+    internal static async Task<string?> FreeProblemAsync(AppDb db, int outletId, int typeId, int? roomId, DateOnly from, DateOnly to, DateOnly today, int? except)
     {
         var free = await Rooms.FreeAsync(db, outletId, from, to, today, except);
         if (roomId is int id)
@@ -368,11 +376,13 @@ public static partial class Stays
         var g = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.HotelRoles);
         var manager = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager);
 
-        g.MapGet("/stays", async (int outletId, StayStatus? status, string? q, AppDb db, TimeProvider clock) =>
+        // Room bookings and guests. With open=true: every bill a service can go on, also those without a room.
+        g.MapGet("/stays", async (int outletId, StayStatus? status, string? q, bool? open, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             var list = db.Stays.Include(s => s.Entries).Where(s => s.OutletId == outletId);
+            list = open == true ? list.Where(s => s.Status == StayStatus.InHouse || s.Status == StayStatus.Booked) : list.Where(s => !s.Visit);
             if (status is not null) list = list.Where(s => s.Status == status);
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -438,9 +448,10 @@ public static partial class Stays
             await Rooms.LockAsync(db, outletId);
             var s = await LockAsync(db, outletId, id);
             if (s is null) return Results.NotFound();
+            if (s.Visit) return Results.Conflict("This bill has no room. Change the service booking instead.");
             if (s.Status is not (StayStatus.Booked or StayStatus.InHouse)) return Results.Conflict("This stay is over.");
             var inHouse = s.Status == StayStatus.InHouse;
-            if (inHouse) req = req with { Arrive = s.Arrive, RoomId = s.RoomId, TypeId = s.TypeId };
+            if (inHouse) req = req with { Arrive = s.Arrive, RoomId = s.RoomId, TypeId = s.TypeId!.Value };
             var type = await db.RoomTypes.SingleOrDefaultAsync(t => t.Id == req.TypeId && t.OutletId == outletId);
             if (await BookingProblemAsync(db, o, req, type, http.User.CanUseOutlet(outletId, Roles.Manager), s.Rate, today) is { } error) return Bad(error);
             if (inHouse && req.Adults + req.Children > s.Guests.Count) return Bad("Record the new guest with an identity document first, then change the number of guests.");
@@ -468,6 +479,7 @@ public static partial class Stays
             await Rooms.LockAsync(db, outletId);
             var s = await LockAsync(db, outletId, id);
             if (s is null) return Results.NotFound();
+            if (s.Visit) return Results.Conflict("This bill has no room. Book a room first.");
             if (s.Status != StayStatus.Booked) return Results.Conflict("This booking is already checked in, or was cancelled.");
             if (s.Arrive > today) return Results.Conflict($"This booking starts on {s.Arrive:d MMMM}. Change its first night if they came early.");
             var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == req.RoomId && r.OutletId == outletId && r.Active);
@@ -476,7 +488,7 @@ public static partial class Stays
             if (await db.Stays.AnyAsync(x => x.RoomId == room.Id && x.Status == StayStatus.InHouse)) return Results.Conflict($"There are still guests in room {room.Name}.");
             // Came a day or more late: the nights they weren't here aren't charged. Take a no-show charge as an extra if the hotel has one.
             var depart = s.Depart > today ? s.Depart : today.AddDays(1);
-            if (await FreeProblemAsync(db, outletId, s.TypeId, room.Id, today, depart, today, id) is { } full) return Results.Conflict(full);
+            if (await FreeProblemAsync(db, outletId, s.TypeId!.Value, room.Id, today, depart, today, id) is { } full) return Results.Conflict(full);
             if (req.Consent && s.ConsentAt is null) s.ConsentAt = now;
             if (Missing(s, o.HotelConsent) is { Count: > 0 } missing) return Bad(string.Join(" ", missing));
             (s.RoomId, s.Status, s.CheckedInAt, s.Arrive, s.Depart) = (room.Id, StayStatus.InHouse, now, today, depart);
@@ -540,22 +552,23 @@ public static partial class Stays
         {
             if (Clean(req.Reason, 100) is not { } reason) return Task.FromResult<IResult?>(Bad("Say what the discount is for."));
             var today = Pos.Today(Countries.Get(o.CountryCode), now);
-            var charges = NightsOf(s, today) * s.Rate + s.Entries.Where(e => e.Kind is StayEntryKind.Extra or StayEntryKind.Discount).Sum(e => e.Amount);
-            if (req.Amount <= 0 || R(req.Amount) > charges) return Task.FromResult<IResult?>(Bad($"Enter up to {Invoicing.Money(charges)}, what the room and extras come to."));
+            var charges = (s.Visit ? 0 : NightsOf(s, today) * s.Rate) + s.Entries.Where(e => e.Kind is StayEntryKind.Extra or StayEntryKind.Discount).Sum(e => e.Amount);
+            if (req.Amount <= 0 || R(req.Amount) > charges) return Task.FromResult<IResult?>(Bad($"Enter up to {Invoicing.Money(charges)}, what the bill comes to without food."));
             Add(db, s, StayEntryKind.Discount, -req.Amount, reason, http.User.UserId(), now);
             http.AuditNote($"stay {s.Id}: discount {req.Amount}, {reason}");
             return Task.FromResult<IResult?>(null);
         }));
 
-        manager.MapPost("/stays/{id:int}/lines/{lineId:long}/undo", (int outletId, int id, long lineId, AppDb db, HttpContext http, TimeProvider clock) => AddLineAsync(outletId, id, db, clock, (o, s, now) =>
+        manager.MapPost("/stays/{id:int}/lines/{lineId:long}/undo", (int outletId, int id, long lineId, AppDb db, HttpContext http, TimeProvider clock) => AddLineAsync(outletId, id, db, clock, async (o, s, now) =>
         {
             var e = s.Entries.FirstOrDefault(x => x.Id == lineId);
-            if (e is null) return Task.FromResult<IResult?>(Results.NotFound());
-            if (e.Kind is not (StayEntryKind.Extra or StayEntryKind.Discount) || e.VoidsId is not null) return Task.FromResult<IResult?>(Bad("Only an extra or a discount can be taken off. Give a payment back instead."));
-            if (s.Entries.Any(x => x.VoidsId == e.Id)) return Task.FromResult<IResult?>(Results.Conflict("That line was already taken off."));
-            Add(db, s, e.Kind, -e.Amount, $"Taken off: {e.Note}", http.User.UserId(), now, e.Quantity).VoidsId = e.Id;
+            if (e is null) return Results.NotFound();
+            if (e.Kind is not (StayEntryKind.Extra or StayEntryKind.Discount) || e.VoidsId is not null) return Bad("Only an extra or a discount can be taken off. Give a payment back instead.");
+            if (s.Entries.Any(x => x.VoidsId == e.Id)) return Results.Conflict("That line was already taken off.");
+            if (await db.HotelBookings.AnyAsync(b => b.EntryId == e.Id)) return Results.Conflict("This line is a booking. Cancel it under Trips, events & services.");
+            Void(db, s, e, http.User.UserId(), now);
             http.AuditNote($"stay {s.Id}: took off {e.Note}, {e.Amount}");
-            return Task.FromResult<IResult?>(null);
+            return null;
         }));
 
         g.MapPost("/stays/{id:int}/payments", (int outletId, int id, StayMoney req, AppDb db, HttpContext http, TimeProvider clock) => AddLineAsync(outletId, id, db, clock, async (o, s, now) =>
@@ -581,9 +594,9 @@ public static partial class Stays
             await using var tx = await db.Database.BeginTransactionAsync();
             var s = await LockAsync(db, outletId, id);
             if (s is null) return Results.NotFound();
-            if (s.Status != StayStatus.InHouse) return Results.Conflict("They aren't checked in.");
+            if (s.Status != (s.Visit ? StayStatus.Booked : StayStatus.InHouse)) return Results.Conflict(s.Visit ? "This bill is already closed." : "They aren't checked in.");
             // Leaving today, whatever was planned: a guest who goes early pays for the nights they stayed.
-            s.Depart = today;
+            if (!s.Visit) s.Depart = today;
             var (total, paid) = Sums(s, today);
             if (req.ExpectedTotal is decimal seen && R(seen) != total) return Results.Conflict($"The bill has changed: it is now {Invoicing.Money(total)}. Check it with the guest.");
             var pays = req.Payments ?? [];
@@ -601,24 +614,24 @@ public static partial class Stays
             }
             if (pays.Where(p => p.Method == OwnQr.Method).GroupBy(p => OwnQr.CleanReference(p.Reference)).Any(x => x.Count() > 1)) return Bad("Each QR payment needs its own transaction number.");
 
-            var room = (await db.Rooms.FindAsync(s.RoomId!.Value))!;
-            var typeName = (await db.RoomTypes.FindAsync(s.TypeId))!.Name;
-            var nights = NightsOf(s, today);
-            if (s.Rate > 0) Add(db, s, StayEntryKind.Nights, nights * s.Rate, NightsText(room.Name, typeName), user.UserId(), now, nights);
+            var room = s.Visit ? null : (await db.Rooms.FindAsync(s.RoomId!.Value))!;
+            var typeName = s.Visit ? "" : (await db.RoomTypes.FindAsync(s.TypeId))!.Name;
+            var nights = s.Visit ? 0 : NightsOf(s, today);
+            if (nights * s.Rate > 0) Add(db, s, StayEntryKind.Nights, nights * s.Rate, NightsText(room!.Name, typeName), user.UserId(), now, nights);
             foreach (var p in pays) if (await PayAsync(db, o, s, p, back: false, creditAllowed: true, user.UserId(), now) is { } payError) return Bad(payError);
             if (due < 0 && await PayAsync(db, o, s, new StayMoney(-due, req.GiveBackMethod ?? ""), back: true, creditAllowed: false, user.UserId(), now) is { } backError) return Bad(backError);
-            if (await MakeBillAsync(db, o, s, room.Name, typeName, pays, req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), req.FullInvoice, user, now) is { } billError) return Bad(billError);
+            if (await MakeBillAsync(db, o, s, room?.Name, typeName, pays, req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), req.FullInvoice, user, now) is { } billError) return Bad(billError);
             if (khata is not null)
             {
                 var bill = (await db.Orders.IgnoreQueryFilters().SingleAsync(x => x.Id == s.BillOrderId))!;
                 CreditAccounts.Charge(db, khata, bill, R(credit!.Amount), user.UserId(), now);
             }
             (s.Status, s.CheckedOutAt) = (StayStatus.CheckedOut, now);
-            (room.State, room.StateNote, room.StateAt) = (RoomState.Dirty, null, now);
+            if (room is not null) (room.State, room.StateNote, room.StateAt) = (RoomState.Dirty, null, now);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateConcurrencyException) { return Results.Conflict("This khata was used at the same moment somewhere else. Check its balance and try again."); }
             await tx.CommitAsync();
-            http.AuditNote($"stay {s.Id}, room {room.Name}, {nights} nights, {total} {s.Currency}");
+            http.AuditNote($"stay {s.Id}, {(room is null ? "no room" : $"room {room.Name}, {nights} nights")}, {total} {s.Currency}");
             return Results.Ok(await BuildAsync(db, o, id, now));
         });
 
@@ -639,7 +652,8 @@ public static partial class Stays
             if (paid - keep > 0 && await PayAsync(db, o, s, new StayMoney(paid - keep, req.GiveBackMethod ?? ""), back: true, creditAllowed: false, http.User.UserId(), now) is { } backError) return Bad(backError);
             // What was arranged before arrival (a pickup, a discount) goes with the booking.
             foreach (var e in s.Entries.Where(e => e.Kind is StayEntryKind.Extra or StayEntryKind.Discount && e.VoidsId is null && s.Entries.All(x => x.VoidsId != e.Id)).ToList())
-                Add(db, s, e.Kind, -e.Amount, $"Taken off: {e.Note}", http.User.UserId(), now, e.Quantity).VoidsId = e.Id;
+                Void(db, s, e, http.User.UserId(), now);
+            await HotelBookings.CancelWithStayAsync(db, s.Id);
             if (keep > 0)
             {
                 Add(db, s, StayEntryKind.CancelCharge, keep, "Cancellation charge", http.User.UserId(), now);

@@ -6,7 +6,7 @@ import { Empty, Loading, money, PageHead, Pill, Sheet, Toggle, useLoad, useToast
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import { Choice, count, useSaving, type Board, type Room, type RoomType, type Settings, type T } from "../hotel/kit";
 
-type Report = { currency: string; occupancy: number; averageRate: number; perRoom: number; revenue: number; foodToRooms: number };
+type Report = { currency: string; occupancy: number; averageRate: number; perRoom: number; revenue: number; foodToRooms: number; services: number };
 
 /** The hotel's set-up: switching it on, room types with prices, rooms, and how full it has been. */
 export default function RoomsPage() {
@@ -58,6 +58,7 @@ function HotelReport({ url }: { url: string }) {
         <div><span>Average night</span><b>{money(r.averageRate, r.currency)}</b><small>before VAT</small></div>
         <div><span>Earned per room</span><b>{money(r.perRoom, r.currency)}</b><small>a night, empty rooms counted</small></div>
         <div><span>Room income</span><b>{money(r.revenue, r.currency)}</b><small>before VAT</small></div>
+        <div><span>Trips, events &amp; extras</span><b>{money(r.services, r.currency)}</b><small>today included, with VAT</small></div>
         <div><span>Food put on rooms</span><b>{money(r.foodToRooms, r.currency)}</b><small>today included, counted in restaurant sales</small></div>
       </div>
     </section>
