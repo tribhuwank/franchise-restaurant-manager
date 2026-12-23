@@ -19,7 +19,7 @@ export function TempCard() {
   const { outlet } = useOutlet();
   const [v, setV] = useState<OutletTemps | null>(null);
   const [unit, setUnit] = useState<TempUnit | null>(null);
-  const away = user?.role === 'Rider' || user?.role === 'FrontDesk'; // not their work, and the server says no
+  const away = ['Rider', 'FrontDesk', 'TableManager'].includes(user?.role ?? ''); // not their work, and the server says no
   const load = useCallback(() => { if (outlet && !away) api.temps(outlet.id).then(setV).catch(() => setV(null)); }, [outlet, away]);
   useFocusEffect(load);
   if (!outlet || !v || v.sensors.length === 0 || away) return null;

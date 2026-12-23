@@ -18,13 +18,18 @@ public static class Roles
     /// <summary>Works the hotel's front desk at one outlet and reaches nothing of the restaurant.</summary>
     public const string FrontDesk = "FrontDesk";
 
+    /// <summary>Looks after the tables at one outlet: seats guests, takes their orders and serves them. Takes no money.</summary>
+    public const string TableManager = "TableManager";
+
     public static readonly string[] HeadOfficeRoles = [Owner, HeadOffice];
-    /// <summary>Outlet roles that work the till, kitchen and stock. Riders and the front desk are left out on purpose.</summary>
+    /// <summary>Outlet roles that work the till, kitchen and stock. Riders, table managers and the front desk are left out on purpose.</summary>
     public static readonly string[] OutletRoles = [Manager, Cashier, Cook];
+    /// <summary>Who may seat guests, move them and take their orders. Bills are for managers and cashiers only.</summary>
+    public static readonly string[] TableRoles = [Manager, Cashier, TableManager];
     /// <summary>Who may use the hotel: bookings, check-in, the guest register and guest bills. Prices and refunds are the manager's.</summary>
     public static readonly string[] HotelRoles = [Manager, Cashier, FrontDesk];
-    /// <summary>Everyone who belongs to an outlet, riders and the front desk included.</summary>
-    public static readonly string[] OutletStaff = [.. OutletRoles, Rider, FrontDesk];
+    /// <summary>Everyone who belongs to an outlet, riders, table managers and the front desk included.</summary>
+    public static readonly string[] OutletStaff = [.. OutletRoles, TableManager, Rider, FrontDesk];
     public static readonly string[] All = [.. HeadOfficeRoles, .. OutletStaff];
 
     public static bool IsHeadOffice(string? role) => role is Owner or HeadOffice;

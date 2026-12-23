@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
@@ -340,11 +341,13 @@ public static class Orders
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders").ForOutlet(Roles.OutletRoles);
+        var g = app.MapGroup("/api/outlets/{outletId:int}/orders").WithTags("Orders").ForOutlet([.. Roles.OutletRoles, Roles.TableManager]);
 
-        g.MapGet("/", async (int outletId, bool? open, bool? awaitingPayment, AppDb db) =>
+        g.MapGet("/", async (int outletId, bool? open, bool? awaitingPayment, AppDb db, ClaimsPrincipal user) =>
         {
             var q = db.Orders.Include(o => o.Lines).Include(o => o.Payments).Where(o => o.OutletId == outletId);
+            // A table manager sees what the tables ordered, not the counter's orders or anyone's bill.
+            if (user.Role() == Roles.TableManager) q = q.Where(o => o.Kind == OrderKind.TabRound);
             if (awaitingPayment == true) q = q.Where(o => o.Status == OrderStatus.AwaitingPayment);
             // The kitchen sees counter orders and table rounds, never the bill at the end of a tab.
             if (open == true) q = q.Where(o => o.Kind != OrderKind.TabBill
@@ -353,12 +356,16 @@ public static class Orders
         });
 
         g.MapPost("/", (int outletId, CreateOrder req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, PaymentService payments, HttpContext http) =>
-            PlaceAsync(outletId, req, db, hub, clock, payments, http)).ForOutlet(Roles.Manager, Roles.Cashier);
+            // A table manager sends rounds to the kitchen for their tables. Anything that takes a payment is the till's.
+            http.User.Role() == Roles.TableManager && (req.PaymentMethod != Tab || !string.IsNullOrWhiteSpace(req.Channel))
+                ? Task.FromResult(Results.Forbid()) : PlaceAsync(outletId, req, db, hub, clock, payments, http)).ForOutlet(Roles.TableRoles);
 
-        g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock) =>
+        g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, ClaimsPrincipal user) =>
         {
             var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
             if (order is null) return Results.NotFound();
+            // Cooking is the kitchen's to mark; a table manager only marks a table's food as served.
+            if (user.Role() == Roles.TableManager && (order.Kind != OrderKind.TabRound || order.Status is OrderStatus.New or OrderStatus.Preparing)) return Results.Forbid();
             if (!Next.TryGetValue(order.Status, out var next)) return Results.Conflict($"Order is already {order.Status}.");
             order.Status = next;
             order.UpdatedAt = clock.GetUtcNow();

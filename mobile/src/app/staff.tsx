@@ -7,6 +7,7 @@ import { ClockSheet, StaffEditor } from '@/components/staff-sheets';
 import { PayrollPanel } from '@/components/payroll-panel';
 import { api, money, type Role, type Staff, type User } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { rolesToGive } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { useOutlet } from '@/lib/outlet';
 import { radius, useColors } from '@/lib/theme';
@@ -24,9 +25,16 @@ export default function StaffScreen() {
   const accounts = outletAccounts.filter(x => x.id !== me?.id);
   const loadAccounts = useCallback(() => { api.users().then(u => setOutletAccounts(u.filter(x => x.outletId === outlet?.id))).catch(() => {}); }, [outlet]);
   useEffect(loadAccounts, [loadAccounts]);
-  // A new sign-in for a cashier, cook or rider. They choose their own password the first time they sign in.
+  // A new sign-in for someone at the outlet. They choose their own password the first time they sign in.
   const [adding, setAdding] = useState<{ displayName: string; username: string; password: string; phone: string; role: Role } | null>(null);
   const [phoneFor, setPhoneFor] = useState<{ id: number; value: string } | null>(null);
+  const [roleFor, setRoleFor] = useState<number | null>(null);
+  const changeRole = async (u: User, role: Role) => {
+    if (role === u.role) { setRoleFor(null); return; }
+    try { await api.setUserRole(u.id, role); setRoleFor(null); loadAccounts(); Alert.alert(t('Role changed'), t('{name} is now {role} and has to sign in again.', { name: u.displayName, role: t(role) })); }
+    catch (e) { Alert.alert(t('Not saved'), e instanceof Error ? e.message : String(e)); }
+  };
+  const mine = (u: User) => !['Manager', 'Owner', 'HeadOffice'].includes(u.role) || me?.role === 'Owner' || me?.role === 'HeadOffice';
   async function savePhone() {
     if (!phoneFor) return;
     try { await api.setUserPhone(phoneFor.id, phoneFor.value.trim()); setPhoneFor(null); loadAccounts(); }
@@ -94,16 +102,19 @@ export default function StaffScreen() {
             )}
           </View>
           {u.active && u.role === 'Rider' && phoneFor?.id !== u.id && <Btn small label={t('Phone')} onPress={() => setPhoneFor({ id: u.id, value: u.phone ?? '' })} />}
-          {u.active && (u.role === 'Cashier' || u.role === 'Cook' || u.role === 'Rider' || u.role === 'FrontDesk' || me?.role === 'Owner' || me?.role === 'HeadOffice') &&
-            <Btn small label={t('Reset code')} onPress={() => giveCode(u)} />}
+          {u.active && mine(u) && <>
+            <Btn small label={t('Change role')} onPress={() => setRoleFor(roleFor === u.id ? null : u.id)} />
+            <Btn small label={t('Reset code')} onPress={() => giveCode(u)} />
+          </>}
+          {roleFor === u.id && <View style={s.roles}>{rolesToGive(outlet).map(r => <Choice key={r} on={u.role === r} label={t(r)} onPress={() => changeRole(u, r)} />)}</View>}
         </View>
       ))}
-      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: outlet?.hotelOnly ? 'FrontDesk' : 'Rider' })} /></View>}
+      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: rolesToGive(outlet)[0] })} /></View>}
       {adding && (
         <View style={{ marginTop: 16, gap: 8 }}>
           <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{t('Add a sign-in')}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {((outlet?.hotelOnly ? ['FrontDesk', 'Cashier'] : outlet?.hotel ? ['Cashier', 'Cook', 'Rider', 'FrontDesk'] : ['Cashier', 'Cook', 'Rider']) as Role[]).map(r => (
+          <View style={s.roles}>
+            {rolesToGive(outlet).map(r => (
               <Choice key={r} on={adding.role === r} label={t(r)} onPress={() => setAdding({ ...adding, role: r })} />
             ))}
           </View>
@@ -126,6 +137,7 @@ export default function StaffScreen() {
 }
 
 const s = StyleSheet.create({
+  roles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: 14, borderWidth: 1, borderRadius: radius.card, marginBottom: 10, gap: 12 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
 });

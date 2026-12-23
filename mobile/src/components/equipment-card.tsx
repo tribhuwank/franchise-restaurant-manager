@@ -21,7 +21,7 @@ export function EquipmentCard() {
   const [v, setV] = useState<OutletEquipment | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const manager = user?.role === 'Manager';
-  const away = user?.role === 'Rider' || user?.role === 'FrontDesk'; // not their work, and the server says no
+  const away = ['Rider', 'FrontDesk', 'TableManager'].includes(user?.role ?? ''); // not their work, and the server says no
   const load = useCallback(() => { if (outlet && !away) api.equipment(outlet.id).then(setV).catch(() => setV(null)); }, [outlet, away]);
   useFocusEffect(load);
   if (!outlet || !v || away) return null;

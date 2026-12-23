@@ -156,7 +156,7 @@ public static class Tables
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Tables").ForOutlet(Roles.OutletRoles);
+        var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Tables").ForOutlet([.. Roles.OutletRoles, Roles.TableManager]);
 
         g.MapGet("/tables", async (int outletId, AppDb db) =>
         {
@@ -226,7 +226,7 @@ public static class Tables
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict($"{t.Name} was just opened on another device."); }
             return Results.Created($"/api/outlets/{outletId}/tabs/{tab.Id}", await Build(db, tab));
-        }).ForOutlet(Roles.Manager, Roles.Cashier);
+        }).ForOutlet(Roles.TableRoles);
 
         g.MapGet("/tabs/{tabId:int}", async (int outletId, int tabId, AppDb db) =>
             await db.Tabs.SingleOrDefaultAsync(x => x.Id == tabId && x.OutletId == outletId) is { } tab ? Results.Ok(await Build(db, tab)) : Results.NotFound());
@@ -252,7 +252,7 @@ public static class Tables
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException) { return Results.Conflict("That table was just taken on another device."); }
             return Results.Ok(await Build(db, tab));
-        }).ForOutlet(Roles.Manager, Roles.Cashier);
+        }).ForOutlet(Roles.TableRoles);
 
         g.MapPost("/tabs/{tabId:int}/bills", (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user, HttpContext http) =>
             BillAsync(outletId, tabId, req, db, payments, clock, user, Wallets.CashbackPercent(http))).ForOutlet(Roles.Manager, Roles.Cashier);
@@ -277,7 +277,7 @@ public static class Tables
             tab.ClosedAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
             return Results.Ok(await Build(db, tab));
-        }).ForOutlet(Roles.Manager, Roles.Cashier);
+        }).ForOutlet(Roles.TableRoles);
     }
 
     public sealed record Left(int MenuItemId, string Name, decimal UnitPrice)

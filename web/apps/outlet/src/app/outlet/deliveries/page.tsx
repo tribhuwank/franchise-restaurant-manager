@@ -24,7 +24,7 @@ export default function DeliveriesPage() {
   const id = scope.outletId;
   const jobs = useLoad<Delivery[]>(id ? `/api/outlets/${id}/deliveries` : null, 15_000);
   const riders = useLoad<Rider[]>(id ? `/api/outlets/${id}/riders` : null, 30_000);
-  const settings = useLoad<Settings>(id ? `/api/outlets/${id}/pos/settings` : null);
+  const settings = useLoad<Settings>(id && scope.manager ? `/api/outlets/${id}/pos/settings` : null);
   const toast = useToast();
   const [assign, setAssign] = useState<Delivery | null>(null);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
@@ -59,7 +59,7 @@ export default function DeliveriesPage() {
                 const stage = STAGES.find(s => s.key === j.status);
                 const lateBy = !j.finishedAt ? minsAgo(j.createdAt) - j.promisedMinutes : 0;
                 return (
-                  <div key={j.id} className={`o-item${lateBy > 0 ? " urgent" : ""}`}>
+                  <div key={j.id} className={`o-item o-job${lateBy > 0 ? " urgent" : ""}`}>
                     <span className="o-avatar">#{String(j.orderNumber).slice(-3)}</span>
                     <div>
                       <b>{j.customerName ?? "Customer"} · {money(j.total + j.tip, j.currency)} {j.cashToCollect > 0 ? "cash to collect" : `paid by ${j.paymentMethod}`}</b>
@@ -67,7 +67,7 @@ export default function DeliveriesPage() {
                       <small>{j.address}{j.zone ? ` · ${j.zone}` : ""} · {j.phone}</small>
                       <small>Ordered {time(j.createdAt)} · {j.riderName ? `rider ${j.riderName}` : "no rider yet"} · kitchen: {j.orderStatus}{lateBy > 0 ? ` · ${lateBy} min late` : ""}{j.failReason ? ` · ${j.failReason}` : ""}</small>
                     </div>
-                    <div className="o-head-actions" style={{ flexDirection: "column", alignItems: "flex-end" }}>
+                    <div className="o-head-actions">
                       {stage ? <Pill tone={stage.tone}>{stage.label}</Pill> : <Pill tone={j.status === "Delivered" ? "ok" : "bad"}>{j.status}</Pill>}
                       {!j.finishedAt && j.status !== "OnTheWay" && <button type="button" className="o-btn small" onClick={() => setAssign(j)}>{j.riderId ? "Change rider" : "Give to a rider"}</button>}
                       <a className="o-btn small" href={`tel:${j.phone}`}><Icon name="Phone" size={14} />Call</a>
@@ -88,7 +88,7 @@ export default function DeliveriesPage() {
                     <span className="o-avatar">{r.name.split(" ").map(w => w[0]).slice(0, 2).join("")}</span>
                     <div><b>{r.name}</b><small>{r.onDuty ? "On duty" : "Off duty"} · {r.active} now · {r.deliveredToday} done today{r.stars ? ` · ${r.stars.toFixed(1)}★` : ""}</small>
                       {r.cashHeld > 0 && <small style={{ color: "var(--warn)" }}>Holding {money(r.cashHeld, cur)} cash</small>}</div>
-                    {r.cashHeld > 0 && <button type="button" className="o-btn small" onClick={() => cashIn(r)}>Take cash in</button>}
+                    {scope.manager && r.cashHeld > 0 && <button type="button" className="o-btn small" onClick={() => cashIn(r)}>Take cash in</button>}
                   </div>
                 ))}
               </div>

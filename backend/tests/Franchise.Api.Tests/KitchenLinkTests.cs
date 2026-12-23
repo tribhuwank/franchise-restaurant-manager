@@ -36,6 +36,8 @@ public class KitchenLinkTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await cook.PutAsJsonAsync($"/api/outlets/{outlet}/kitchen-link", new { address = "8.8.8.8:8899" }, Json)).StatusCode);
         (await cook.PutAsJsonAsync($"/api/outlets/{outlet}/kitchen-link", new { address = "192.168.1.20:8899" }, Json)).EnsureSuccessStatusCode();
         var link = (await cashier.GetFromJsonAsync<KitchenLinkDto>($"/api/outlets/{outlet}/kitchen-link", Json))!;
+        // A table manager's rounds reach the kitchen over the Wi-Fi too.
+        Assert.Equal(HttpStatusCode.OK, (await (await factory.As("thamel.tablemanager")).GetAsync($"/api/outlets/{outlet}/kitchen-link")).StatusCode);
         Assert.Equal("192.168.1.20:8899", link.Address);
         Assert.Equal(44, link.Key.Length);
 

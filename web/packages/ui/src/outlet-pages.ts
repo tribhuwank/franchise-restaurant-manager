@@ -1,4 +1,4 @@
-import type { FrameGroup } from "./frame";
+import type { FrameGroup, FramePage } from "./frame";
 
 /** The outlet manager's site, grouped the way a shift runs. Nothing from head office. */
 export const OUTLET_GROUPS: FrameGroup[] = [
@@ -56,27 +56,71 @@ const HOTEL_BAR = [
   { href: "/outlet/pos", label: "Bills", icon: "Receipt" },
 ];
 
-/** What the front desk opens. The server refuses them everything else. */
-const DESK = ["/outlet/hotel", "/outlet/services", "/outlet/guest-register"];
+/** The jobs people sign in for at an outlet, besides the manager. Each has a dashboard of its own; the server refuses them everything else. */
+export type Job = "TableManager" | "Cook" | "Cashier" | "Rider" | "FrontDesk";
+export type OutletRole = "Manager" | Job;
+type Work = { label: string; icon: string; does: string; pages: FramePage[] };
+
+const DESK: FramePage[] = OUTLET_GROUPS.find(g => g.key === "hotel")!.pages.filter(p => p.href !== "/outlet/rooms");
+const DAILY: FramePage = { href: "/outlet/daily", label: "Checklists", icon: "ListChecks", keywords: "opening closing routine" };
+
+export const JOBS: Record<Job, Work> = {
+  TableManager: { label: "Table manager", icon: "Armchair", does: "Seats guests, takes their orders and serves them. Takes no payments.", pages: [
+    { href: "/outlet/floor", label: "My tables", icon: "Armchair", keywords: "floor ready serve calls dashboard" },
+    { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "menu dishes round" },
+    { href: "/outlet/tables", label: "Bookings", icon: "CalendarDays", keywords: "reservations waitlist walk in" },
+  ] },
+  Cook: { label: "Cook", icon: "ChefHat", does: "Cooks the tickets, preps, logs waste and switches dishes off when they run out.", pages: [
+    { href: "/outlet/kitchen", label: "Kitchen", icon: "ChefHat", keywords: "tickets prep stock waste equipment menu dashboard" },
+    { href: "/outlet/food-safety", label: "Food safety", icon: "Thermometer", keywords: "temperature fridge freezer log" },
+    DAILY,
+  ] },
+  Cashier: { label: "Cashier", icon: "Receipt", does: "Sells at the counter, takes table payments, runs the cash drawer and hands orders to riders.", pages: [
+    { href: "/outlet/counter", label: "Counter", icon: "Store", keywords: "dashboard bills ready drawer" },
+    { href: "/outlet/till", label: "Take orders", icon: "ShoppingCart", keywords: "till new order sell" },
+    { href: "/outlet/tables", label: "Tables", icon: "Armchair", keywords: "floor bill bookings waitlist" },
+    { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders" },
+    { href: "/outlet/pos", label: "Cash drawer", icon: "Banknote", keywords: "float count close pay out" },
+    { href: "/outlet/khata", label: "Khata (credit)", icon: "NotebookPen", keywords: "udhaar owed repayment" },
+    DAILY,
+  ] },
+  Rider: { label: "Rider", icon: "Bike", does: "Sees only their own deliveries, the cash to collect and what they earned.", pages: [
+    { href: "/outlet/rides", label: "My deliveries", icon: "Bike", keywords: "pick up delivered cash duty dashboard" },
+  ] },
+  FrontDesk: { label: "Front desk", icon: "BedDouble", does: "Hotel rooms, check-in, services and the guest register. Nothing of the restaurant.", pages: DESK },
+};
+/** What a role is called on screen. */
+export const roleLabel = (role: string) => role === "Manager" ? "Outlet manager" : JOBS[role as Job]?.label ?? role;
+
 /** What a hotel without a restaurant has no use for. Bills, khata, staff and the books stay. */
-const RESTAURANT = ["/outlet", "/outlet/daily", "/outlet/assistant", "/outlet/till", "/outlet/crm", "/outlet/tables", "/outlet/deliveries", "/outlet/kitchen", "/outlet/menu", "/outlet/menu-profit",
+const RESTAURANT = ["/outlet", "/outlet/daily", "/outlet/assistant", "/outlet/till", "/outlet/counter", "/outlet/crm", "/outlet/tables", "/outlet/deliveries", "/outlet/kitchen", "/outlet/menu", "/outlet/menu-profit",
   "/outlet/buying", "/outlet/food-safety", "/outlet/customers", "/outlet/prime-cost"];
 
-/** @property desk The person works the front desk. @property hotel The outlet has rooms. @property only It has rooms and no restaurant. */
-export type OutletSite = { desk: boolean; hotel: boolean; only: boolean };
+/** @property role Whose menu it is. @property hotel The outlet has rooms. @property only It has rooms and no restaurant. */
+export type OutletSite = { role: string; hotel: boolean; only: boolean };
+
+const jobOf = (role: string): Work | undefined => role === "Manager" ? undefined : JOBS[role as Job];
+/** The pages of someone's job. A cashier is also the front desk where there are rooms. */
+function jobPages(work: Work, { role, hotel, only }: OutletSite): FramePage[] {
+  if (role !== "Cashier" || !hotel) return work.pages;
+  return only ? [...DESK, ...work.pages.filter(p => !RESTAURANT.includes(p.href))] : [...work.pages, ...DESK];
+}
 
 /** The menu for one person at one outlet. */
-export function outletGroups({ desk, hotel, only }: OutletSite): FrameGroup[] {
-  const shows = (g: FrameGroup, href: string) => desk ? DESK.includes(href) : only ? !RESTAURANT.includes(href) : g.key !== "hotel" || hotel;
+export function outletGroups(site: OutletSite): FrameGroup[] {
+  const { hotel, only } = site, work = jobOf(site.role);
+  if (work) return [{ key: "work", title: work.label, icon: work.icon, pages: jobPages(work, site) }];
+  const shows = (g: FrameGroup, href: string) => only ? !RESTAURANT.includes(href) : g.key !== "hotel" || hotel;
   const groups = OUTLET_GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => shows(g, p.href)) })).filter(g => g.pages.length > 0);
-  if (!only || desk) return groups;
+  if (!only) return groups;
   // The rooms come first, and what's left of the others gets a name that fits.
   const names: Record<string, { title: string; icon: string }> = { selling: { title: "Bills", icon: "Receipt" }, kitchen: { title: "Upkeep", icon: "Wrench" } };
   return groups.map(g => ({ ...g, ...names[g.key] })).sort((a, b) => Number(b.key === "hotel") - Number(a.key === "hotel"));
 }
 
 /** Up to four pages for the bar at the bottom of a phone. */
-export const outletBar = ({ desk, only }: OutletSite) => desk ? HOTEL_BAR.filter(b => DESK.includes(b.href)) : only ? HOTEL_BAR : BAR;
+export const outletBar = (site: OutletSite) => site.role === "FrontDesk" ? HOTEL_BAR.filter(b => DESK.some(d => d.href === b.href))
+  : jobOf(site.role) ? outletGroups(site)[0].pages.slice(0, 4) : site.only ? HOTEL_BAR : BAR;
 
-/** Where signing in lands. */
+/** Where signing in lands: a job's own dashboard. */
 export const firstPage = (site: OutletSite) => outletGroups(site)[0].pages[0].href;

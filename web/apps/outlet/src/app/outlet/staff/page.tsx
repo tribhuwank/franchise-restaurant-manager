@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
+import { Sheet } from "@ng/ui/outlet-kit";
+import { JOBS, roleLabel, type Job } from "@ng/ui/outlet-pages";
 import { OutletPicker, useOutletScope } from "@ng/ui/outlet-scope";
 
 type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null;
@@ -17,8 +19,8 @@ type User = { id: number; username: string; displayName: string; role: string; o
 const TABS = ["Team", "Rota", "Attendance", "Sign-ins"] as const;
 type Tab = (typeof TABS)[number];
 const ROLES = ["Manager", "ShiftLead", "Cook", "Cashier", "Server", "Rider"];
-const ROLE_LABEL: Record<string, string> = { ShiftLead: "Shift lead", FrontDesk: "Front desk" };
-const SIGN_IN_ROLES = ["Cashier", "Cook", "Rider", "FrontDesk", "Manager"];
+/** Jobs on the rota and payroll. What someone may open is the role of their sign-in. */
+const ROLE_LABEL: Record<string, string> = { ShiftLead: "Shift lead" };
 const ATT: Record<string, { label: string; tone: string }> = {
   Upcoming: { label: "Upcoming", tone: "" }, OnShift: { label: "On shift", tone: "info" }, OnTime: { label: "On time", tone: "ok" },
   Late: { label: "Late", tone: "warn" }, NotIn: { label: "Not in yet", tone: "warn" }, NoShow: { label: "No show", tone: "bad" },
@@ -137,7 +139,7 @@ function Team({ outletId, fail }: Props) {
           <label>Hourly rate ({sym(edit.currency)})<input type="number" min={0} step="0.01" value={edit.hourlyRate} onChange={e => setEdit({ ...edit, hourlyRate: +e.target.value })} /></label>
           <label>Monthly salary ({sym(edit.currency)}, blank for hourly)<input type="number" min={0} step="1" value={edit.monthlySalary ?? ""} onChange={e => setEdit({ ...edit, monthlySalary: e.target.value ? +e.target.value : null })} /></label>
           <label>Sign-in<select value={edit.userId ?? ""} onChange={e => setEdit({ ...edit, userId: e.target.value ? +e.target.value : null })}>
-            <option value="">None</option>{users.map(u => <option key={u.id} value={u.id}>{u.username} ({ROLE_LABEL[u.role] ?? u.role})</option>)}
+            <option value="">None</option>{users.map(u => <option key={u.id} value={u.id}>{u.username} ({roleLabel(u.role)})</option>)}
           </select></label>
           <label className="check"><input type="checkbox" checked={edit.inContributions} onChange={e => setEdit({ ...edit, inContributions: e.target.checked })} />Pays into the provident / social security fund</label>
           <div className="op-actions"><button type="submit" className="pri small">Save</button><button type="button" className="small" onClick={() => setEdit(null)}>Cancel</button></div>
@@ -294,54 +296,121 @@ function Clocks({ outletId, fail }: Props) {
   );
 }
 
+/** The sign-in that fits a job on the rota, until the manager picks another. */
+const ROLE_FOR_JOB: Record<string, Job> = { Server: "TableManager", ShiftLead: "Cashier", Manager: "Cashier", Cook: "Cook", Cashier: "Cashier", Rider: "Rider" };
+/** Easy to read out: no letters or digits that look alike. They replace it the first time they sign in. */
+const makePassword = () => { const set = "abcdefghjkmnpqrstuvwxyz23456789", n = crypto.getRandomValues(new Uint32Array(10)); return Array.from(n, x => set[x % set.length]).join(""); };
+const makeUsername = (outlet: string | undefined, name: string) => {
+  const word = (s: string) => s.trim().toLowerCase().split(/[\s,]+/)[0].replace(/[^a-z0-9]/g, "");
+  const who = word(name); // empty for a name in Devanagari, so the manager types one
+  return who ? [word(outlet ?? ""), who].filter(Boolean).join(".") : "";
+};
+const NEW_SIGN_IN = { staffId: "", username: "", displayName: "", role: "TableManager", password: "", phone: "" };
+
 function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
+  const { outlet } = useOutletScope();
+  const { staff, load: loadStaff } = useStaff(outletId, fail);
   const [users, setUsers] = useState<User[] | null>(null);
+  const [hotel, setHotel] = useState<{ on: boolean; only: boolean } | null>(null);
   const [code, setCode] = useState<{ user: string; code: string; expiresAt: string } | null>(null);
-  const [add, setAdd] = useState({ username: "", displayName: "", role: "Cashier", password: "", phone: "" });
+  const [add, setAdd] = useState(NEW_SIGN_IN);
+  const [made, setMade] = useState<{ name: string; username: string; password: string; role: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [move, setMove] = useState<{ user: User; role: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call<User[]>("/api/users").then(u => setUsers(u.filter(x => x.outletId === outletId))).catch(fail); }, [outletId, fail]);
   useEffect(load, [load]);
+  useEffect(() => { call<{ on: boolean; only: boolean }>(`/api/outlets/${outletId}/hotel/settings`).then(setHotel).catch(() => {}); }, [outletId]);
+
+  // A hotel without a restaurant has no tables, kitchen or riders, and a restaurant without rooms has no front desk.
+  const jobs = (Object.keys(JOBS) as Job[]).filter(j => hotel?.only ? j === "FrontDesk" || j === "Cashier" : j !== "FrontDesk" || hotel?.on);
+  const role = jobs.includes(add.role as Job) ? add.role : jobs[0];
+  const free = (staff ?? []).filter(s => !s.userId);
+  const pick = (staffId: string) => {
+    const s = free.find(x => x.id === +staffId);
+    setAdd(a => s ? { ...a, staffId, displayName: s.name, role: ROLE_FOR_JOB[s.role] ?? a.role, username: makeUsername(outlet?.name, s.name) } : { ...a, staffId });
+  };
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    setBusy(true);
     try {
-      await call("/api/users", { method: "POST", body: JSON.stringify({ ...add, outletId, phone: add.phone || null }) });
-      setAdd({ username: "", displayName: "", role: "Cashier", password: "", phone: "" }); load();
-    } catch (err) { fail(err); }
+      const u = await call<User>("/api/users", { method: "POST", body: JSON.stringify({ username: add.username, displayName: add.displayName, role, password: add.password, outletId, phone: add.phone || null }) });
+      setMade({ name: u.displayName, username: u.username, password: add.password, role }); setCopied(false);
+      const s = free.find(x => x.id === +add.staffId);
+      setAdd(NEW_SIGN_IN); load();
+      if (s) {
+        await call(`/api/outlets/${outletId}/staff/${s.id}`, { method: "PUT", body: JSON.stringify({ name: s.name, role: s.role, hourlyRate: s.hourlyRate, monthlySalary: s.monthlySalary, inContributions: s.inContributions, userId: u.id }) });
+        loadStaff();
+      }
+    } catch (err) { fail(err); } finally { setBusy(false); }
+  }
+  async function change(e: FormEvent) {
+    e.preventDefault();
+    if (!move) return;
+    setBusy(true);
+    try { await call(`/api/users/${move.user.id}/role`, { method: "PUT", body: JSON.stringify({ role: move.role }) }); setMove(null); load(); }
+    catch (err) { fail(err); } finally { setBusy(false); }
   }
   const reset = (u: User) => call<{ code: string; expiresAt: string }>(`/api/users/${u.id}/reset-code`, { method: "POST" })
     .then(r => setCode({ user: u.displayName, ...r })).catch(fail);
   const active = (u: User) => call(`/api/users/${u.id}/active`, { method: "PUT", body: JSON.stringify({ active: !u.active }) }).then(load).catch(fail);
   if (!users) return <p className="sub">Loading…</p>;
+  const address = typeof window === "undefined" ? "" : `${window.location.origin}/outlet`;
+  const does = (r: string) => JOBS[r as Job]?.does;
 
   return (
     <>
       {code && <p className="notice">Reset code for {code.user}: <b className="code">{code.code}</b>. It works once, until {time(code.expiresAt)}. Give it to them in person.</p>}
+      {made && (
+        <Sheet title={`Give this to ${made.name}`} onClose={() => setMade(null)}>
+          <div className="o-kv">
+            <div style={{ gridColumn: "1 / -1" }}><span>Address</span><b style={{ overflowWrap: "anywhere" }}>{address}</b></div><div><span>Username</span><b>{made.username}</b></div>
+            <div><span>First password</span><b className="code">{made.password}</b></div><div><span>Opens on</span><b>{JOBS[made.role as Job].pages[0].label}</b></div>
+          </div>
+          <button type="button" className="o-btn primary big" onClick={() => navigator.clipboard.writeText(`${address}\nUsername: ${made.username}\nFirst password: ${made.password}`).then(() => setCopied(true)).catch(fail)}><Icon name={copied ? "Check" : "ClipboardCheck"} size={18} />{copied ? "Copied" : "Copy"}</button>
+          <p className="fo-foot">The password is shown only now. They choose their own the first time they sign in, on this website or in the phone app.</p>
+        </Sheet>
+      )}
       <section className="panel">
-        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">For the phone app and, for managers and the front desk, this website</span></div>
+        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">One address for everyone; each person sees their own job</span></div>
         <div className="table-wrap"><table className="plain fo-table">
           <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th /></tr></thead>
           <tbody>{users.map(u => (
             <tr key={u.id}>
               <td><b>{u.displayName}</b>{u.phone && <small>{u.phone}</small>}</td>
-              <td>{u.username}</td><td>{ROLE_LABEL[u.role] ?? u.role}</td>
+              <td>{u.username}</td><td>{roleLabel(u.role)}</td>
               <td>{!u.active ? <span className="badge bad">Off</span> : u.mustChangePassword ? <span className="badge warn">New password due</span> : <span className="badge ok">Active</span>}</td>
               <td className="num nowrap">
-                {(!manager || u.role !== "Manager") && <><button type="button" className="small" onClick={() => reset(u)} disabled={!u.active}>Reset code</button>{" "}
+                {(!manager || u.role !== "Manager") && <><button type="button" className="small" onClick={() => setMove({ user: u, role: u.role })}>Change role</button>{" "}
+                <button type="button" className="small" onClick={() => reset(u)} disabled={!u.active}>Reset code</button>{" "}
                 <button type="button" className="small" onClick={() => active(u)}>{u.active ? "Turn off" : "Turn on"}</button></>}
               </td>
             </tr>
           ))}</tbody>
         </table></div>
       </section>
+      {move && (
+        <Sheet title={`Change ${move.user.displayName}'s role`} onClose={() => setMove(null)}>
+          <form className="o-form" onSubmit={change}>
+            <label>Role<select value={move.role} onChange={e => setMove({ ...move, role: e.target.value })}>{[...new Set([move.user.role as Job, ...jobs])].map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
+              <span className="hint">{does(move.role)}</span></label>
+            <p className="sub">They keep their username and password, and are signed out now so the new dashboard opens next time.</p>
+            <button type="submit" className="o-btn primary big" disabled={busy || move.role === move.user.role}>Change role</button>
+          </form>
+        </Sheet>
+      )}
       <form className="panel op-form" onSubmit={create}>
         <h2 className="fo-cap">New sign-in</h2>
+        <label>Who is it for<select value={add.staffId} onChange={e => pick(e.target.value)}><option value="">Someone not on the team list</option>{free.map(s => <option key={s.id} value={s.id}>{s.name} ({ROLE_LABEL[s.role] ?? s.role})</option>)}</select></label>
         <label>Name<input value={add.displayName} onChange={e => setAdd({ ...add, displayName: e.target.value })} required /></label>
-        <label>Username<input value={add.username} onChange={e => setAdd({ ...add, username: e.target.value })} required minLength={3} autoComplete="off" /></label>
-        <label>Role<select value={add.role} onChange={e => setAdd({ ...add, role: e.target.value })}>{SIGN_IN_ROLES.filter(r => !manager || r !== "Manager").map(r => <option key={r} value={r}>{ROLE_LABEL[r] ?? r}</option>)}</select></label>
-        <label>First password<input type="password" value={add.password} onChange={e => setAdd({ ...add, password: e.target.value })} required minLength={8} autoComplete="new-password" /></label>
+        <label>Role<select value={role} onChange={e => setAdd({ ...add, role: e.target.value })}>{jobs.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
+        <label>Username<input value={add.username} onChange={e => setAdd({ ...add, username: e.target.value })} required minLength={3} autoComplete="off" autoCapitalize="none" /></label>
+        <label>First password<input value={add.password} onChange={e => setAdd({ ...add, password: e.target.value })} required minLength={8} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
         <label>Mobile (optional)<input type="tel" value={add.phone} onChange={e => setAdd({ ...add, phone: e.target.value })} /></label>
-        <div className="op-actions"><button type="submit" className="pri small">Create</button></div>
-        <p className="fo-foot">They must choose their own password the first time they sign in. Link the sign-in to their staff record on the Team tab.</p>
+        <p className="fo-foot"><b>{roleLabel(role)}:</b> {does(role)}</p>
+        <div className="op-actions wide"><button type="submit" className="pri small" disabled={busy}>Create sign-in</button><button type="button" className="small" onClick={() => setAdd({ ...add, password: makePassword() })}>Make a password</button></div>
+        <p className="fo-foot">Another manager&apos;s sign-in is made by head office.</p>
       </form>
     </>
   );

@@ -44,6 +44,7 @@ public static class Audit
         ["POST /api/menu"] = "Menu item added",
         ["POST /api/users/{id:int}/reset-code"] = "Password reset code given",
         ["POST /api/users"] = "User added",
+        ["PUT /api/users/{id:int}/role"] = "User's role changed",
         ["PUT /api/users/{id:int}/active"] = "User enabled or disabled",
         ["PUT /api/users/{id:int}/password"] = "Password set by admin",
         ["POST /api/auth/two-step/confirm"] = "Two-step sign-in switched on",

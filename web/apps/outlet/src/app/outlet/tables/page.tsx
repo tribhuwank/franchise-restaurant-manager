@@ -1,17 +1,11 @@
 "use client";
 import { useState } from "react";
-import NextLink from "next/link";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
-import { Empty, Loading, minsAgo, money, money2, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { Empty, Loading, minsAgo, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { CASH, PayMethod, payBody, payReady, payWords, type Pay } from "@ng/ui/pay-method";
+import { Floor, type Table } from "./floor";
 
-type Table = { id: number; name: string; seats: number; area: string | null; sortOrder: number; active: boolean;
-  tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null; call: string | null; callAt: string | null };
-type TabLine = { menuItemId: number; name: string; quantity: number; unitPrice: number };
-type TabDto = { id: number; tableName: string; covers: number; status: string; openedAt: string; currency: string; remaining: TabLine[]; remainingTotal: number;
-  rounds: { id: number; number: number; status: string; lines: { name: string; quantity: number }[] }[]; bills: { id: number; number: number; total: number; paymentMethod: string; status: string }[] };
 type Booking = { id: number; code: string; name: string; phone: string; partySize: number; at: string; minutes: number; tableId: number | null; table: string | null; note: string | null; status: string; source: string };
 type Wait = { id: number; name: string; phone: string | null; partySize: number; quoteMinutes: number; status: string; addedAt: string; position: number };
 type Day = { date: string; bookings: Booking[]; waiting: Wait[]; settings: { bookings: boolean; hours: string; maxParty: number; sms: boolean } };
@@ -24,12 +18,14 @@ const today = () => new Date().toLocaleDateString("en-CA");
 /** The dining room: who is sitting where, table bills, bookings, the walk-in waitlist and table setup. */
 export default function TablesPage() {
   const scope = useOutletScope();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Floor");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(scope.role === "TableManager" ? "Bookings" : "Floor");
   const toast = useToast();
   const id = scope.outletId;
   const tables = useLoad<Table[]>(id ? `/api/outlets/${id}/tables` : null, 15_000);
   const day = useLoad<Day>(id ? `/api/outlets/${id}/bookings` : null, 30_000);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
+  // The table manager has the floor on their own dashboard; setting tables up is the manager's.
+  const tabs = scope.manager ? TABS : TABS.filter(t => t !== "Set up" && (t !== "Floor" || scope.role !== "TableManager"));
   const busy = tables.data?.filter(t => t.tab).length ?? 0;
   const live = tables.data?.filter(t => t.active).length ?? 0;
   const cur = scope.outlet?.countryCode === "IN" ? "INR" : "NPR";
@@ -37,102 +33,14 @@ export default function TablesPage() {
   return (
     <>
       <PageHead title="Tables & bookings" sub={`${busy} of ${live} tables taken${day.data ? ` · ${day.data.bookings.filter(b => b.status === "Booked").length} bookings still to come today · ${day.data.waiting.length} waiting` : ""}`}>
-        <Tabs tabs={TABS} value={tab} onChange={setTab} label="Tables" counts={{ Waitlist: day.data?.waiting.length, Bookings: day.data?.bookings.filter(b => b.status === "Booked").length }} />
+        <Tabs tabs={tabs} value={tab} onChange={setTab} label="Tables" counts={{ Waitlist: day.data?.waiting.length, Bookings: day.data?.bookings.filter(b => b.status === "Booked").length }} />
       </PageHead>
       {id && tab === "Floor" && <Floor outletId={id} tables={tables} cur={cur} toast={toast} />}
       {id && tab === "Bookings" && <Bookings outletId={id} tables={tables.data ?? []} toast={toast} />}
       {id && tab === "Waitlist" && <Waitlist outletId={id} day={day} tables={tables.data ?? []} toast={toast} />}
-      {id && tab === "Set up" && <Setup outletId={id} tables={tables} day={day} toast={toast} />}
+      {id && tab === "Set up" && scope.manager && <Setup outletId={id} tables={tables} day={day} toast={toast} />}
       {toast.node}
     </>
-  );
-}
-
-function Floor({ outletId, tables, cur, toast }: { outletId: number; tables: ReturnType<typeof useLoad<Table[]>>; cur: string; toast: T }) {
-  const [open, setOpen] = useState<Table | null>(null);
-  const [seat, setSeat] = useState<Table | null>(null);
-  const [covers, setCovers] = useState(2);
-  if (!tables.data) return tables.error ? <p className="err">{tables.error}</p> : <Loading what="Loading tables" />;
-  const list = tables.data.filter(t => t.active);
-  if (list.length === 0) return <div className="o-card"><Empty icon="Armchair" title="No tables yet">Add your tables under Set up.</Empty></div>;
-  const areas = Array.from(new Set(list.map(t => t.area ?? "Dining room")));
-  const doneCall = (t: Table) => call(`/api/outlets/${outletId}/tables/${t.id}/call/done`, { method: "POST" }).then(() => tables.reload()).catch(toast.fail);
-  const openTab = async () => {
-    if (!seat) return;
-    try { await call(`/api/outlets/${outletId}/tables/${seat.id}/tabs`, { method: "POST", body: JSON.stringify({ covers }) }); toast.show(`Table ${seat.name} seated`); setSeat(null); tables.reload(); }
-    catch (e) { toast.fail(e); }
-  };
-
-  return (
-    <>
-      {areas.map(a => (
-        <section key={a} className="o-card" style={{ marginBottom: 16 }}>
-          <div className="o-card-head"><h2>{a}</h2><p>Tap a free table to seat guests, or a busy one to see its bill.</p></div>
-          <div className="o-floor">
-            {list.filter(t => (t.area ?? "Dining room") === a).map(t => (
-              <button key={t.id} type="button" className={`o-tablecard${t.tab ? " busy" : ""}${t.call ? " call" : ""}`} onClick={() => t.tab ? setOpen(t) : setSeat(t)}>
-                <small>Table</small><b>{t.name}</b>
-                {t.tab ? <><span>{t.tab.covers} guests · {minsAgo(t.tab.openedAt)} min</span><span><b style={{ fontSize: 15 }}>{money(t.tab.total, cur)}</b> · {t.tab.rounds} rounds</span></>
-                  : <span style={{ color: "var(--ok)" }}>Free · {t.seats} seats</span>}
-                {t.call && <Pill tone="bad">{t.call === "Bill" ? "Wants the bill" : "Calling staff"}</Pill>}
-                {t.tab?.billing && <Pill tone="info">Being billed</Pill>}
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
-      {seat && (
-        <Sheet title={`Seat guests at table ${seat.name}`} onClose={() => setSeat(null)}>
-          <div className="o-field">How many guests?
-            <div className="o-choice">{[1, 2, 3, 4, 5, 6, 8, 10].map(n => <button key={n} type="button" aria-pressed={covers === n} onClick={() => setCovers(n)}>{n}</button>)}</div>
-          </div>
-          <button type="button" className="o-btn primary big" onClick={openTab}>Seat {covers} guests</button>
-          <p className="sub">Then add their dishes from <NextLink href="/outlet/till">Take orders</NextLink> (choose Dine in and this table) or let them order from the table QR code.</p>
-        </Sheet>
-      )}
-      {open?.tab && <TabSheet outletId={outletId} table={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); tables.reload(); }} onCall={doneCall} toast={toast} />}
-    </>
-  );
-}
-
-function TabSheet({ outletId, table, onClose, onDone, onCall, toast }: { outletId: number; table: Table; onClose: () => void; onDone: () => void; onCall: (t: Table) => void; toast: T }) {
-  const tab = useLoad<TabDto>(`/api/outlets/${outletId}/tabs/${table.tab!.id}`);
-  const [pay, setPay] = useState<Pay>(CASH);
-  const [busy, setBusy] = useState(false);
-  const t = tab.data;
-  const bill = async () => {
-    setBusy(true);
-    try {
-      await call(`/api/outlets/${outletId}/tabs/${t!.id}/bills`, { method: "POST", body: JSON.stringify({ bills: [payBody(pay)] }) });
-      toast.show(`Table ${table.name}: ${payWords(pay).toLowerCase()}`);
-      await call(`/api/outlets/${outletId}/tabs/${t!.id}/close`, { method: "POST", body: JSON.stringify({ force: false }) }).catch(() => {});
-      onDone();
-    } catch (e) { toast.fail(e); } finally { setBusy(false); }
-  };
-  const close = () => call(`/api/outlets/${outletId}/tabs/${t!.id}/close`, { method: "POST", body: JSON.stringify({ force: false }) })
-    .then(() => { toast.show(`Table ${table.name} is free`); onDone(); }).catch(toast.fail);
-
-  return (
-    <Sheet title={`Table ${table.name}`} onClose={onClose}>
-      {!t ? <Loading /> : (
-        <>
-          <p className="sub">{t.covers} guests since {time(t.openedAt)} · {t.rounds.length} rounds sent to the kitchen</p>
-          {table.call && <button type="button" className="o-btn" onClick={() => onCall(table)}><Icon name="Check" size={16} />Seen the call</button>}
-          <div className="o-sums" style={{ padding: 0 }}>
-            {t.remaining.map(l => <div key={l.menuItemId}><span>{l.quantity} × {l.name}</span><span>{money2(l.unitPrice * l.quantity, t.currency)}</span></div>)}
-            <div className="total"><span>Still to pay</span><span>{money2(t.remainingTotal, t.currency)}</span></div>
-          </div>
-          {t.bills.length > 0 && <p className="sub">Paid already: {t.bills.map(b => `#${b.number} ${money(b.total, t.currency)} (${b.paymentMethod})`).join(", ")}</p>}
-          {t.remaining.length > 0 ? (
-            <>
-              <PayMethod outletId={outletId} total={t.remainingTotal} cur={t.currency} value={pay} onChange={setPay} />
-              <button type="button" className="o-btn primary big" disabled={busy || !payReady(pay)} onClick={bill}>{busy ? "Billing…" : `${payWords(pay)}: ${money2(t.remainingTotal, t.currency)}`}</button>
-              <p className="sub" style={{ fontSize: 12.5 }}>Splitting a bill and offers are done on the till app.</p>
-            </>
-          ) : <button type="button" className="o-btn primary big" onClick={close}>Guests have left, free the table</button>}
-        </>
-      )}
-    </Sheet>
   );
 }
 

@@ -173,7 +173,7 @@ public static class TableQr
             t.CallKind = req.Kind;
             t.CallAt = now;
             await db.SaveChangesAsync();
-            var ids = await db.Users.Where(u => u.OutletId == o.Id && u.Active && (u.Role == Roles.Manager || u.Role == Roles.Cashier)).Select(u => u.Id).ToListAsync();
+            var ids = await db.Users.Where(u => u.OutletId == o.Id && u.Active && Roles.TableRoles.Contains(u.Role)).Select(u => u.Id).ToListAsync();
             var devices = await db.PushDevices.Where(d => ids.Contains(d.UserId)).ToListAsync();
             if (devices.Count > 0)
             {
@@ -190,7 +190,7 @@ public static class TableQr
         }).RequireRateLimiting(Shop.RateLimit);
 
         // ---- Staff ----
-        var s = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Table QR").ForOutlet(Roles.Manager, Roles.Cashier);
+        var s = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Table QR").ForOutlet(Roles.TableRoles);
 
         // Each table's link for its QR code. Tables without one get one now.
         s.MapGet("/table-qr", async (int outletId, AppDb db, IConfiguration cfg) =>

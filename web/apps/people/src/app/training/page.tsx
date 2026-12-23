@@ -13,7 +13,8 @@ type Outlet = { outletId: number; outlet: string; people: number; requiredDone: 
   peopleRows: { userId: number; name: string; role: string; requiredDone: number; requiredTotal: number; courses: Cell[] }[] };
 type Draft = Omit<Course, "id" | "passed" | "tries"> & { id: number | null };
 
-const ROLES = ["Manager", "Cashier", "Cook", "Rider"];
+const ROLES = ["Manager", "Cashier", "Cook", "TableManager", "Rider", "FrontDesk"];
+const ROLE_LABEL: Record<string, string> = { TableManager: "Table manager", FrontDesk: "Front desk" };
 const CELL: Record<string, [string, string]> = {
   Done: ["✓", "Passed"], DueSoon: ["⏰", "Due again soon"], Expired: ["⚠", "Expired"], Failed: ["✗", "Not passed yet"], NotStarted: ["·", "Not started"],
 };
@@ -75,7 +76,7 @@ export default function TrainingPage() {
           {o.peopleRows.length === 0 && <tr><td colSpan={3 + o.courses.length} className="sub">No staff logins at this outlet yet.</td></tr>}
           {o.peopleRows.map(p => (
             <tr key={p.userId}>
-              <td><b>{p.name}</b></td><td>{p.role}</td>
+              <td><b>{p.name}</b></td><td>{ROLE_LABEL[p.role] ?? p.role}</td>
               <td className="num">{p.requiredDone}/{p.requiredTotal}</td>
               {o.courses.map(c => {
                 const cell = p.courses.find(x => x.courseId === c.id);
@@ -95,7 +96,7 @@ export default function TrainingPage() {
         <tbody>{courses.map(c => (
           <tr key={c.id} style={{ opacity: c.active ? 1 : 0.5 }}>
             <td><b>{c.title}</b>{c.required ? <span className="pill" style={{ marginLeft: 6 }}>Required</span> : null}<div className="sub" style={{ margin: 0, fontSize: 13 }}>{c.summary}</div></td>
-            <td>{c.roles.length ? c.roles.join(", ") : "Everyone"}</td><td>{c.countryCode === "NP" ? "Nepal" : c.countryCode === "IN" ? "India" : "Both"}</td>
+            <td>{c.roles.length ? c.roles.map(r => ROLE_LABEL[r] ?? r).join(", ") : "Everyone"}</td><td>{c.countryCode === "NP" ? "Nepal" : c.countryCode === "IN" ? "India" : "Both"}</td>
             <td className="num">{c.lessons.length}</td><td className="num">{c.quiz.length}</td><td>{c.passPercent}%</td>
             <td>{c.refreshMonths ? `Every ${c.refreshMonths} months` : "Never"}</td><td className="num">{c.passed}</td>
             <td><button className="linkish" onClick={() => setDraft({ ...c, summary: c.summary ?? "" })}>Edit</button></td>
@@ -117,7 +118,7 @@ export default function TrainingPage() {
         <div className="chips">
           <span className="sub" style={{ margin: 0, alignSelf: "center" }}>Who takes it:</span>
           {ROLES.map(r => <button key={r} type="button" className={`chip ${draft.roles.includes(r) ? "on" : ""}`}
-            onClick={() => upd({ roles: draft.roles.includes(r) ? draft.roles.filter(x => x !== r) : [...draft.roles, r] })}>{r}</button>)}
+            onClick={() => upd({ roles: draft.roles.includes(r) ? draft.roles.filter(x => x !== r) : [...draft.roles, r] })}>{ROLE_LABEL[r] ?? r}</button>)}
           <span className="sub" style={{ margin: 0, alignSelf: "center" }}>{draft.roles.length ? "" : "(none picked = everyone)"}</span>
         </div>
         <div className="chips">

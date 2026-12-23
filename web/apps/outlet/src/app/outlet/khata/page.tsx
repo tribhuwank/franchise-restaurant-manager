@@ -17,7 +17,7 @@ const KIND: Record<string, string> = { Opening: "Owed from before", Bill: "Bill"
 
 /** Regular customers who pay later: who owes what, for how long, and taking their payments. */
 export default function KhataPage() {
-  const { outletId: id, outlet, unlinked } = useOutletScope();
+  const { outletId: id, outlet, unlinked, manager } = useOutletScope();
   const book = useLoad<Book>(id ? `/api/outlets/${id}/khata` : null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
@@ -32,7 +32,7 @@ export default function KhataPage() {
   return (
     <>
       <PageHead title="Khata (credit)" sub="Regulars and offices who eat now and pay later, each with a limit you set.">
-        <button type="button" className="o-btn primary" onClick={() => setAdding(true)}><Icon name="Plus" size={16} />Open a khata</button>
+        {manager && <button type="button" className="o-btn primary" onClick={() => setAdding(true)}><Icon name="Plus" size={16} />Open a khata</button>}
       </PageHead>
       <div className="o-kpis">
         <div><span>Owed to you</span><b>{money(b.owed, cur)}</b><small>by {b.owing} customer{b.owing === 1 ? "" : "s"}</small></div>
@@ -95,6 +95,7 @@ function OpenSheet({ outletId, cur, onClose, onDone, toast }: { outletId: number
 
 function StatementSheet({ outletId, id, country, onClose, onChanged, toast }: { outletId: number; id: number; country: string; onClose: () => void; onChanged: () => void; toast: T }) {
   const url = `/api/outlets/${outletId}/khata/${id}`;
+  const { manager } = useOutletScope();
   const st = useLoad<Statement>(url);
   const [mode, setMode] = useState<"pay" | "edit" | "write-off" | null>(null);
   const [amount, setAmount] = useState("");
@@ -137,8 +138,8 @@ function StatementSheet({ outletId, id, country, onClose, onChanged, toast }: { 
           {a.balance > 0 && <a className="o-btn" href={whatsapp} target="_blank" rel="noreferrer"><Icon name="MessageCircle" size={16} />Remind on WhatsApp</a>}
           {a.balance > 0 && s.canText && <button type="button" className="o-btn" disabled={busy} onClick={() => send("/remind", "POST", undefined, "Reminder sent")}><Icon name="Send" size={16} />Text a reminder</button>}
           <button type="button" className="o-btn" onClick={print}><Icon name="Printer" size={16} />Print</button>
-          <button type="button" className="o-btn" onClick={() => { setMode("edit"); setEdit({ name: a.name, phone: a.phone, limit: String(a.limit), note: a.note ?? "", active: a.active }); }}><Icon name="Pencil" size={16} />Change</button>
-          {a.balance > 0 && <button type="button" className="o-btn danger" onClick={() => { setMode("write-off"); setAmount(String(a.balance)); }}>Write off</button>}
+          {manager && <button type="button" className="o-btn" onClick={() => { setMode("edit"); setEdit({ name: a.name, phone: a.phone, limit: String(a.limit), note: a.note ?? "", active: a.active }); }}><Icon name="Pencil" size={16} />Change</button>}
+          {manager && a.balance > 0 && <button type="button" className="o-btn danger" onClick={() => { setMode("write-off"); setAmount(String(a.balance)); }}>Write off</button>}
         </div>
       )}
       {mode === "pay" && (
