@@ -7,14 +7,15 @@ using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Modules.Reporting;
 using Franchise.Api.Modules.Selling;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Assistant;
 
 public record AssistantStatus(bool On, string? Model, int UsedToday, int DailyLimit);
 public record AssistantAsk(string Question, int? OutletId = null, string? Language = null);
-/// <summary>An answer, and what to double-check in it: numbers that aren't in the reports, or the wrong language.</summary>
-public record AssistantAnswer(string Text, IReadOnlyList<string> Check);
+/// <summary>An answer, and what to double-check in it: numbers that aren't in the reports, or the wrong language. Ai is false when the app wrote it from the reports itself.</summary>
+public record AssistantAnswer(string Text, IReadOnlyList<string> Check, bool Ai = true);
 public record AssistantDraft(string Kind, string Points, string? Language = null);
 public record AssistantUseRow(DateOnly Day, int Requests, int Failed, long TokensIn, long TokensOut);
 
@@ -66,18 +67,36 @@ public static partial class AssistantEndpoints
                 outletId = user.OutletId();
                 if (outletId is null) return Results.Forbid();
             }
-            if (await StopAsync(db, settings, model, config, clock) is { } stop) return stop;
             var outlets = await db.Outlets.Where(o => outletId == null || o.Id == outletId).OrderBy(o => o.Id).ToListAsync(ct);
             if (outlets.Count == 0) return Results.NotFound();
             var now = clock.GetUtcNow();
+            // The app's own answers are in English. A question the page offers gets one at once; any other goes to the model if there is one.
+            var english = req.Language is not ("Nepali" or "Hindi");
+            var stop = await StopAsync(db, settings, model, config, clock);
+            var insights = await Insights.BuildAsync(db, outlets, 28, now);
+            string facts;
+            Func<bool, string?> ready;
+            if (outletId is not null)
+            {
+                var d = await OutletDashboard.BuildAsync(db, outlets[0], OpsPeriod.Days30, now);
+                (facts, ready) = (Facts(d), exact => ReadyAnswers.For(q, exact, d, insights));
+            }
+            else
+            {
+                var d = await FranchiseOps.BuildAsync(db, OpsPeriod.Days30, now);
+                (facts, ready) = (Facts(d), exact => ReadyAnswers.For(q, exact, d, insights));
+            }
+            if ((english || stop is not null) && ready(stop is null) is { } own) return Results.Ok(new AssistantAnswer(own, [], false));
+            if (stop is not null) return model.On ? stop : Results.Ok(new AssistantAnswer(ReadyAnswers.Menu(outletId is not null), [], false));
             // What needs doing comes first: small models pay most attention to the start.
-            var facts = (outlets.Count == 1 ? Facts(await OutletDashboard.BuildAsync(db, outlets[0], OpsPeriod.Days30, now)) : Facts(await FranchiseOps.BuildAsync(db, OpsPeriod.Days30, now)))
-                + Facts(await Insights.BuildAsync(db, outlets, 28, now));
-            return await RunAsync(db, model, clock, "Ask",
+            facts += Facts(insights);
+            var answer = await RunAsync(db, model, clock, "Ask",
                 $"You help the {(outletId is null ? "owner" : "manager")} of {Brand.Name}, a restaurant business, understand its reports. Answer from the REPORT only. " +
                 "Don't work out new numbers or guess reasons. If the REPORT doesn't have the answer, say only that the reports here don't show it. Answer in at most 4 short sentences. " +
                 $"If asked what to do or what needs attention, answer from the list at the start of the REPORT. Copy numbers exactly, with their currency. {House}",
                 $"REPORT\n{facts}\nQUESTION\n{q}\n\n{In(req.Language)}", 350, text => [.. WrongLanguage(text, req.Language), .. UnknownNumbers(text, facts + " " + q, "reports")], 0, ct);
+            // A model that is down or busy: the reports can still answer the usual questions.
+            return answer is ProblemHttpResult && ready(false) is { } instead ? Results.Ok(new AssistantAnswer(instead, [], false)) : answer;
         });
 
         g.MapPost("/draft", async (AssistantDraft req, AppDb db, Settings settings, LanguageModel model, IConfiguration config, TimeProvider clock, CancellationToken ct) =>

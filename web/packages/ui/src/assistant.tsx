@@ -5,7 +5,7 @@ import { Icon } from "./icon";
 import { PageHead } from "./page-head";
 
 type Status = { on: boolean; model: string | null; usedToday: number; dailyLimit: number };
-type Answer = { text: string; check: string[] };
+type Answer = { text: string; check: string[]; ai: boolean };
 type Use = { day: string; requests: number; failed: number };
 export type DraftKind = "ComplaintReply" | "Campaign" | "Notice" | "Dish";
 const LANGUAGES = ["English", "Nepali", "Hindi"] as const;
@@ -60,8 +60,9 @@ export function DraftButton({ kind, notes, onText }: { kind: DraftKind; notes: s
   );
 }
 
+// The server answers these from the reports, with or without an AI model. Keep in step with ReadyAnswers.cs.
 const ASK_HQ = ["What needs attention at my outlets?", "Which dishes should I push this week?", "How do sales compare with the period before?"];
-const ASK_OUTLET = ["What should I do first today?", "Which stock is low?", "How are sales going today?"];
+const ASK_OUTLET = ["What should I do first today?", "How are sales going today?", "Which stock is low?", "Which dishes sell best?", "What should we prepare for tomorrow?", "Who is working now?"];
 const KINDS: { key: DraftKind; label: string; hint: string }[] = [
   { key: "ComplaintReply", label: "Complaint reply", hint: "What went wrong, and what you did about it" },
   { key: "Campaign", label: "Text offer", hint: "The offer, the dates and the price" },
@@ -97,27 +98,27 @@ export function AssistantPage({ outlet }: { outlet?: boolean }) {
 
   return (
     <>
-      <PageHead title="Assistant" sub={outlet ? "Ask about your outlet, or get help writing a text." : "Ask about your business, or get help writing a text."}
-        help={<>It reads the same reports you can open yourself, and only suggests: it never sends or changes anything. It runs on a free, open AI model on the
-          restaurant&apos;s own server, so answers can take a minute, and it can be wrong. Numbers it didn&apos;t find in your reports are pointed out.</>} />
-      {ai && !ai.on && <section className="o-card"><h2>The assistant is switched off</h2>
-        <p style={{ marginBottom: 0 }}>{ai.dailyLimit === 0 ? "The daily limit is 0. Head office can raise it on the Settings page." : "The server doesn't have an AI model set up yet. Everything else in the app works without it."}</p></section>}
-      {ai?.on && <>
+      <PageHead title="Assistant" sub={`Ask about your ${outlet ? "outlet" : "business"}${ai?.on ? ", or get help writing a text" : ""}.`}
+        help={ai?.on ? <>It reads the same reports you can open yourself, and only suggests: it never sends or changes anything. The usual questions are answered at once from
+          your reports. Others go to a free, open AI model on the restaurant&apos;s own server, so they can take a minute and can be wrong. Numbers the AI didn&apos;t find in your reports are pointed out.</>
+          : <>It answers from the same reports you can open yourself: sales, dishes, stock, staff, complaints and more. It never sends or changes anything.{" "}
+            {ai?.dailyLimit === 0 ? "The AI model is off because head office set its daily limit to 0." : "Free questions and help with writing texts need an AI model, which this server doesn't have yet."}</>} />
+      {ai && <>
         <section className="o-card" aria-labelledby="ask-h">
           <div className="o-card-head"><h2 id="ask-h">Ask about your numbers</h2>
-            <select aria-label="Answer in" value={language} onChange={e => setLanguage(e.target.value)}>{LANGUAGES.map(l => <option key={l}>{l}</option>)}</select></div>
+            {ai.on && <select aria-label="Answer in" value={language} onChange={e => setLanguage(e.target.value)}>{LANGUAGES.map(l => <option key={l}>{l}</option>)}</select>}</div>
           <form className="ai-ask" onSubmit={submit}>
-            <input value={q} onChange={e => setQ(e.target.value)} maxLength={500} placeholder="For example: which day is busiest?" aria-label="Your question" />
+            <input value={q} onChange={e => setQ(e.target.value)} maxLength={500} placeholder="For example: when are we busiest?" aria-label="Your question" />
             <button type="submit" className="o-btn primary" disabled={busy || !q.trim()}>{busy ? "Thinking…" : "Ask"}</button>
           </form>
           <div className="o-choice ai-ideas">{(outlet ? ASK_OUTLET : ASK_HQ).map(x => <button key={x} type="button" disabled={busy} onClick={() => ask(x)}>{x}</button>)}</div>
           <div className="ai-log" aria-live="polite">{log.map((x, i) => (
             <article key={log.length - i}><b>{x.q}</b>
-              {x.a ? <><p>{x.a.text}</p><CheckThis items={x.a.check} /></> : x.error !== undefined ? <p className="err">{x.error}</p> : <p className="sub">Reading your reports. This can take a minute…</p>}
+              {x.a ? <><p>{x.a.text}</p>{ai.on && <p className="sub">{x.a.ai ? "Written by the AI from your reports" : "Straight from your reports"}</p>}<CheckThis items={x.a.check} /></> : x.error !== undefined ? <p className="err">{x.error}</p> : <p className="sub">Reading your reports…{ai.on && " This can take a minute."}</p>}
             </article>
           ))}</div>
         </section>
-        <section className="o-card" aria-labelledby="draft-h">
+        {ai.on && <section className="o-card" aria-labelledby="draft-h">
           <div className="o-card-head"><h2 id="draft-h">Write a text</h2></div>
           <div className="o-form">
             <div className="o-choice">{KINDS.map(k => <button key={k.key} type="button" aria-pressed={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>)}</div>
@@ -126,8 +127,8 @@ export function AssistantPage({ outlet }: { outlet?: boolean }) {
             {text && <><label>Draft<textarea rows={5} value={text} onChange={e => setText(e.target.value)} /></label>
               <div><button type="button" className="o-btn" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => {})}>{copied ? "Copied" : "Copy"}</button></div></>}
           </div>
-        </section>
-        {!outlet && use && use.length > 0 && <section className="o-card" aria-labelledby="use-h">
+        </section>}
+        {ai.on && !outlet && use && use.length > 0 && <section className="o-card" aria-labelledby="use-h">
           <div className="o-card-head"><h2 id="use-h">Use in the last 30 days</h2><p>Limit {ai.dailyLimit.toLocaleString("en-IN")} a day, set on the Settings page</p></div>
           <div className="scroll"><table><thead><tr><th>Day</th><th className="num">Answers</th><th className="num">Failed</th></tr></thead>
             <tbody>{use.map(u => <tr key={u.day}><td>{new Date(u.day).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</td>
