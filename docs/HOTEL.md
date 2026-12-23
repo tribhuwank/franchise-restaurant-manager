@@ -17,7 +17,7 @@ The front desk is a sign-in of its own. A manager adds it on the **Staff** page 
 Switch on **Hotel only, no restaurant** under Rooms & prices. The outlet site and the phone app then show the hotel pages, bills and cash, khata, maintenance, staff and the books. Taking orders, tables, deliveries, the kitchen, the menu, stock, the daily routine, the assistant and customer pages are hidden.
 
 - Finish open orders, tables and table bookings first; the app says so if any are left.
-- Online orders, table QR orders and table bookings stop, because nobody would see them. Switch them on again yourself if the restaurant opens.
+- Online orders, table QR orders and table bookings stop, because nobody would see them. Switching "Hotel only" off brings back the ones that were on.
 - Nothing is deleted, and head office still sees everything. It hides pages; it is not a lock. What each person may do is decided by their role.
 
 ## From booking to bill

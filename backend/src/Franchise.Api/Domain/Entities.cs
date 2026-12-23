@@ -1,5 +1,9 @@
 namespace Franchise.Api.Domain;
 
+/// <summary>The ways customers order or book food by themselves.</summary>
+[Flags]
+public enum CustomerOrders { None = 0, Online = 1, TableQr = 2, TableBookings = 4 }
+
 public class Outlet
 {
     public int Id { get; set; }
@@ -63,6 +67,8 @@ public class Outlet
     public bool Hotel { get; set; }
     /// <summary>It has no restaurant, so the apps hide the restaurant pages. Nothing is deleted, and the server still answers them.</summary>
     public bool HotelOnly { get; set; }
+    /// <summary>What <see cref="HotelOnly"/> stopped, so switching it off brings back exactly that.</summary>
+    public CustomerOrders HotelOnlyStopped { get; set; }
     /// <summary>When guests can come in and must be out, local time, as "14:00" and "12:00".</summary>
     public string? HotelCheckIn { get; set; }
     public string? HotelCheckOut { get; set; }
