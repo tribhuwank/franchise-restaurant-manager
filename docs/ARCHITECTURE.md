@@ -27,6 +27,6 @@ By default the API is one .NET program (one process, one database), which keeps 
 
 One server can also run several separate restaurants, each with its own database: see [RESTAURANTS.md](RESTAURANTS.md).
 
-Two modules have no area of their own. `Hotel` (schema `hotel`) runs rooms, bookings, the guest register and guest bills for outlets that switch it on; its pages are in the outlet site and the phone app: see [HOTEL.md](HOTEL.md). `Assistant` answers questions from the reports, and can use a free AI model once one is set: see [ASSISTANT.md](ASSISTANT.md).
+Two modules have no area of their own. `Hotel` (schema `hotel`) runs rooms, bookings, the guest register and guest bills for outlets that switch it on; its pages are in the hotel site (`/hotel-desk`) and the phone app: see [HOTEL.md](HOTEL.md). `Assistant` answers questions from the reports, and can use a free AI model once one is set: see [ASSISTANT.md](ASSISTANT.md).
 
 Separate services still share one database. Moving a module's schema to its own database means closing its doors first.

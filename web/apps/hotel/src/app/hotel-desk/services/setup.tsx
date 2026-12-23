@@ -4,7 +4,7 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, Pill, Sheet, Toggle, useLoad } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { Choice, useSaving, type T } from "../hotel/kit";
+import { Choice, useSaving, type T } from "../front-desk/kit";
 import { kindIcon, KINDS, lasts, PER, priceText, type Kind, type Online, type Per, type Service } from "./kit";
 
 /** The hotel's list of trips, halls and services. A manager changes it, everyone can book from it. */

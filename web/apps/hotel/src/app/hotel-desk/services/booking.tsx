@@ -4,7 +4,7 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { money, Sheet, useLoad } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { Choice, count, day, useSaving, type StayRow, type T } from "../hotel/kit";
+import { Choice, count, day, useSaving, type StayRow, type T } from "../front-desk/kit";
 import { BookingPill, lasts, priceText, quantity, type Diary, type Row, type Service } from "./kit";
 
 /** Which open bill a service goes on: a guest's room, or a bill of its own. */

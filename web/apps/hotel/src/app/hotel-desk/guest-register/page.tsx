@@ -4,7 +4,7 @@ import { call, download } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, PageHead, Pill, useLoad, useToast, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { Choice, country, useSaving, type Guest } from "../hotel/kit";
+import { Choice, country, useSaving, type Guest } from "../front-desk/kit";
 
 type Register = { from: string; to: string; guests: number; foreign: number; fnmisWaiting: number; rows: { stayId: number; room: string | null; checkedInAt: string; checkedOutAt: string | null; guest: Guest }[] };
 

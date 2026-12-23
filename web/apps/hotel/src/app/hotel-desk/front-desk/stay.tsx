@@ -4,7 +4,7 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Loading, money2, Pill, Sheet, Tabs, useLoad, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { InvoicePart } from "../pos/invoice";
+import { InvoicePart } from "@ng/ui/invoice";
 import { BookingSheet } from "./booking";
 import { GuestForm } from "./guest";
 import { Choice, count, country, day, ID_TYPES, MEALS, methodName, MoneyFields, moneyBody, moneyReady, NO_MONEY, people, printCard, printText, StatusPill, useSaving,

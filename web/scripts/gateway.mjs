@@ -1,6 +1,6 @@
 // Writes the web gateway's Caddyfile: each head office area is a folder of plain files, everything else is the shop.
 import { writeFileSync } from "node:fs";
-import { ZONES } from "./zones.mjs";
+import { MOVED, ZONES } from "./zones.mjs";
 
 export function gatewayCaddyfile() {
   const out = [
@@ -9,6 +9,7 @@ export function gatewayCaddyfile() {
     "\t# /outlet/ and the like: send to the address without the slash, which is how the pages are stored.",
     "\t@trailing path_regexp trailing ^(/.+)/$", "\tredir @trailing {re.trailing.1}{?query} 308",
   ];
+  for (const [from, to] of Object.entries(MOVED)) out.push(`\tredir ${from} ${to}{?query} 308`);
   for (const z of ZONES) {
     out.push(`\t# ${z.label}`,
       `\thandle_path /_z/${z.key}/* {`, `\t\troot * /srv/${z.key}`, `\t\theader Cache-Control "public, max-age=31536000, immutable"`, "\t\tfile_server", "\t}");

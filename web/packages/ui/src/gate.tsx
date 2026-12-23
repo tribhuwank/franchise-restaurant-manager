@@ -1,14 +1,16 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { call, Refused, session, type Session, type User } from "./api";
+import { HOTEL_ROLES } from "./hotel-pages";
 import { TwoStepScreen } from "./two-step";
 
-/** Which site this sign-in is for. Head office and outlets each have their own site, sign-in and saved session. */
-export type Audience = "hq" | "outlet";
-const ROLES: Record<Audience, string[]> = { hq: ["Owner", "HeadOffice"], outlet: ["Manager", "Cashier", "Cook", "TableManager", "Rider", "FrontDesk"] };
+/** Which site this sign-in is for: head office, the restaurant's outlet site or the hotel's desk. Each has its own address and sign-in page. */
+export type Audience = "hq" | "outlet" | "hotel";
+const ROLES: Record<Audience, string[]> = { hq: ["Owner", "HeadOffice"], outlet: ["Manager", "Cashier", "Cook", "TableManager", "Rider", "FrontDesk"], hotel: HOTEL_ROLES };
 const WRONG_SITE: Record<Audience, string> = {
   hq: "Outlet teams have their own site: sign in at /outlet.",
   outlet: "This site is for outlet teams. Head office signs in on the head office site.",
+  hotel: "This is the hotel's sign-in, for the front desk and the manager. The restaurant's team signs in at /outlet.",
 };
 
 type Account = { user: User; signOut: () => void; changePassword: () => void; twoStep: () => void; note: string | null };
@@ -82,7 +84,7 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
         await orAsk(() => { setPassword(next); setNext(""); setAgain(""); setCode(""); setMode("signin"); }, () => post("/api/auth/reset", { username, code, newPassword: next }));
       })}>
         <h1>Reset password</h1>
-        <p className="sub">{audience === "outlet" ? "Ask your manager for a reset code. Managers ask head office." : "Ask the owner or another head office user for a reset code."} It works once, for 30 minutes.</p>
+        <p className="sub">{audience !== "hq" ? "Ask your manager for a reset code. Managers ask head office." : "Ask the owner or another head office user for a reset code."} It works once, for 30 minutes.</p>
         <label>Username<input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         <label>Reset code<input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required /></label>
         {newFields}
@@ -110,6 +112,9 @@ export function Gate({ children, audience = "hq" }: { children: ReactNode; audie
         {audience === "outlet" ? <>
           <h1>Outlet sign in</h1>
           <p className="sub">Managers, cashiers, table managers, cooks, riders and the front desk: everyone lands on their own dashboard.</p>
+        </> : audience === "hotel" ? <>
+          <h1>Hotel sign in</h1>
+          <p className="sub">For the front desk and the manager: rooms, trips, events, services and guests.</p>
         </> : <h1>Sign in</h1>}
         <label>Username<input id="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
         <label>Password<input id="password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>

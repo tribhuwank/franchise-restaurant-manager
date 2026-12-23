@@ -4,11 +4,9 @@ import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money, PageHead, Pill, Sheet, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { Choice, count, useSaving, type Board, type Room, type RoomType, type Settings, type T } from "../hotel/kit";
+import { Choice, count, useSaving, type Board, type Room, type RoomType, type Settings, type T } from "../front-desk/kit";
 
-type Report = { currency: string; occupancy: number; averageRate: number; perRoom: number; revenue: number; foodToRooms: number; services: number };
-
-/** The hotel's set-up: switching it on, room types with prices, rooms, and how full it has been. */
+/** The hotel's set-up: switching it on, room types with prices, and rooms. */
 export default function RoomsPage() {
   const { outletId: id, unlinked } = useOutletScope();
   const url = `/api/outlets/${id}/hotel`;
@@ -27,7 +25,6 @@ export default function RoomsPage() {
       <PageHead title="Rooms & prices" sub="Your room types, their price for a night, and the hotel's rules.">
         {b.settings.on && b.types.length > 0 && <button type="button" className="o-btn primary" onClick={() => setRoom("new")}><Icon name="Plus" size={16} />Add a room</button>}
       </PageHead>
-      {b.settings.on && b.rooms.length > 0 && <HotelReport url={url} />}
       <div className="o-grid two">
         <SettingsCard key={JSON.stringify(b.settings)} url={url} s={b.settings} onSaved={saved} toast={toast} />
         {b.settings.on && <section className="o-card"><div className="o-card-head"><div><h2>Room types</h2><p>Prices are for one night and include 13% VAT.</p></div><button type="button" className="o-btn small" onClick={() => setType("new")}><Icon name="Plus" size={14} />Add a type</button></div>
@@ -46,32 +43,13 @@ export default function RoomsPage() {
   );
 }
 
-function HotelReport({ url }: { url: string }) {
-  const [days, setDays] = useState("30");
-  const { data: r } = useLoad<Report>(`${url}/report?days=${days}`);
-  if (!r) return null;
-  return (
-    <section>
-      <div style={{ marginBottom: 10 }}><Choice of={[["7", "Last 7 nights"], ["30", "Last 30 nights"], ["90", "Last 90 nights"]]} value={days} onChange={setDays} /></div>
-      <div className="o-kpis">
-        <div><span>Rooms filled</span><b>{Math.round(r.occupancy * 100)}%</b><small>of all room nights</small></div>
-        <div><span>Average night</span><b>{money(r.averageRate, r.currency)}</b><small>before VAT</small></div>
-        <div><span>Earned per room</span><b>{money(r.perRoom, r.currency)}</b><small>a night, empty rooms counted</small></div>
-        <div><span>Room income</span><b>{money(r.revenue, r.currency)}</b><small>before VAT</small></div>
-        <div><span>Trips, events &amp; extras</span><b>{money(r.services, r.currency)}</b><small>today included, with VAT</small></div>
-        <div><span>Food put on rooms</span><b>{money(r.foodToRooms, r.currency)}</b><small>today included, counted in restaurant sales</small></div>
-      </div>
-    </section>
-  );
-}
-
 function SettingsCard({ url, s, onSaved, toast }: { url: string; s: Settings; onSaved: (t: string) => void; toast: T }) {
   const [f, setF] = useState(s);
   const { busy, run } = useSaving(toast);
   const save = (x: Settings, text: string) => run(async () => { await call(`${url}/settings`, { method: "PUT", body: JSON.stringify(x) }); onSaved(text); });
   return (
     <section className="o-card"><div className="o-card-head"><h2>Hotel settings</h2></div>
-      <Toggle on={s.on} disabled={busy} label="This outlet has rooms for guests" help="Shows the front desk, the guest register and “Room” as a way to pay at the till." onChange={on => save({ ...f, on }, on ? "Hotel switched on. Reload the page to see it in the menu." : "Hotel switched off")} />
+      <Toggle on={s.on} disabled={busy} label="This outlet has rooms for guests" help="Opens this site to the front desk, and adds “Room” as a way to pay at the restaurant's till." onChange={on => save({ ...f, on }, on ? "Hotel switched on" : "Hotel switched off")} />
       {s.on && <div className="o-form">
         <Toggle on={f.consent} label="Consent form for adults sharing a room" help="A government notice of 26 Mangsir 2083 asks hotels for it. Keep it on unless your local authority or lawyer says otherwise." onChange={consent => setF({ ...f, consent })} />
         <Toggle on={f.only} label="Hotel only, no restaurant" help="Hides taking orders, tables, deliveries, the kitchen, the menu and stock here and in the phone app. Nothing is deleted, and you can switch it back here. Customers can't order food online, order by table QR or book a table while this is on. Switching it off brings back the ones that were on." onChange={only => setF({ ...f, only })} />

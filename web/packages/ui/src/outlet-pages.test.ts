@@ -9,34 +9,34 @@ const all = OUTLET_GROUPS.flatMap(g => g.pages.map(p => p.href));
 test("every page of the outlet site is in somebody's menu", () => {
   const dirs = readdirSync(new URL("../../../apps/outlet/src/app/outlet/", import.meta.url), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `/outlet/${d.name}`);
   const menus = new Set([...all, ...Object.values(JOBS).flatMap(j => j.pages.map(p => p.href))]);
-  assert.deepEqual(dirs.toSorted(), [...menus].filter(h => h !== "/outlet").toSorted());
+  assert.deepEqual(dirs.toSorted(), [...menus].filter(h => h !== "/outlet" && h !== "/hotel-desk").toSorted());
 });
 
-test("a restaurant sees no hotel pages, and one with rooms sees everything", () => {
-  assert.ok(!pages({ role: "Manager", hotel: false, only: false }).includes("/outlet/hotel"));
+test("a restaurant sees no hotel, and one with rooms gets a link to its site", () => {
+  assert.ok(!pages({ role: "Manager", hotel: false, only: false }).includes("/hotel-desk"));
   assert.deepEqual(pages({ role: "Manager", hotel: true, only: false }), all);
   assert.equal(firstPage({ role: "Manager", hotel: true, only: false }), "/outlet");
 });
 
-test("a hotel without a restaurant keeps its rooms, bills, staff and books only", () => {
+test("a hotel without a restaurant keeps its bills, staff and books only, and opens on the hotel's site", () => {
   const site = { role: "Manager", hotel: true, only: true }, p = pages(site);
-  assert.equal(firstPage(site), "/outlet/hotel");
-  for (const h of ["/outlet/rooms", "/outlet/services", "/outlet/pos", "/outlet/khata", "/outlet/maintenance", "/outlet/staff", "/outlet/tax-books", "/outlet/accounts", "/outlet/notices"]) assert.ok(p.includes(h), h);
+  assert.equal(firstPage(site), "/hotel-desk");
+  for (const h of ["/outlet/pos", "/outlet/khata", "/outlet/maintenance", "/outlet/staff", "/outlet/tax-books", "/outlet/accounts", "/outlet/notices"]) assert.ok(p.includes(h), h);
   for (const h of ["/outlet", "/outlet/till", "/outlet/tables", "/outlet/kitchen", "/outlet/menu", "/outlet/deliveries", "/outlet/buying"]) assert.ok(!p.includes(h), h);
 });
 
-test("the front desk sees the desk, the services and the guest register, whatever the outlet has", () => {
-  for (const only of [true, false]) for (const hotel of [true, false]) assert.deepEqual(pages({ role: "FrontDesk", hotel, only }), ["/outlet/hotel", "/outlet/services", "/outlet/guest-register"]);
+test("the outlet site sends the front desk to the hotel's own site, whatever the outlet has", () => {
+  for (const only of [true, false]) for (const hotel of [true, false]) assert.deepEqual(pages({ role: "FrontDesk", hotel, only }), ["/hotel-desk"]);
 });
 
 test("each job opens on its own dashboard", () => {
-  const first = { TableManager: "/outlet/floor", Cook: "/outlet/kitchen", Cashier: "/outlet/counter", Rider: "/outlet/rides", FrontDesk: "/outlet/hotel" };
+  const first = { TableManager: "/outlet/floor", Cook: "/outlet/kitchen", Cashier: "/outlet/counter", Rider: "/outlet/rides", FrontDesk: "/hotel-desk" };
   for (const [role, href] of Object.entries(first)) assert.equal(firstPage({ role, hotel: false, only: false }), href, role);
 });
 
 test("nobody but the manager sees staff, pay, the books or the menu's prices", () => {
   for (const role of Object.keys(JOBS)) for (const hotel of [true, false]) for (const only of [true, false])
-    for (const h of ["/outlet", "/outlet/staff", "/outlet/payroll", "/outlet/accounts", "/outlet/day-close", "/outlet/menu", "/outlet/buying", "/outlet/rooms", "/outlet/tax-books"]) assert.ok(!pages({ role, hotel, only }).includes(h), `${role} ${h}`);
+    for (const h of ["/outlet", "/outlet/staff", "/outlet/payroll", "/outlet/accounts", "/outlet/day-close", "/outlet/menu", "/outlet/buying", "/outlet/tax-books"]) assert.ok(!pages({ role, hotel, only }).includes(h), `${role} ${h}`);
 });
 
 test("the table manager has no page that takes money", () => {
@@ -44,10 +44,10 @@ test("the table manager has no page that takes money", () => {
 });
 
 test("a cashier is also the front desk where there are rooms", () => {
-  assert.ok(!pages({ role: "Cashier", hotel: false, only: false }).includes("/outlet/hotel"));
-  assert.ok(pages({ role: "Cashier", hotel: true, only: false }).includes("/outlet/hotel"));
+  assert.ok(!pages({ role: "Cashier", hotel: false, only: false }).includes("/hotel-desk"));
+  assert.ok(pages({ role: "Cashier", hotel: true, only: false }).includes("/hotel-desk"));
   const only = { role: "Cashier", hotel: true, only: true };
-  assert.equal(firstPage(only), "/outlet/hotel");
+  assert.equal(firstPage(only), "/hotel-desk");
   for (const h of ["/outlet/till", "/outlet/tables", "/outlet/counter"]) assert.ok(!pages(only).includes(h), h);
 });
 

@@ -4,7 +4,7 @@ import "./globals.css";
 import "./outlet.css";
 import "./design.css";
 import NextLink from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { call } from "./api";
 import { ThemeBoot, ThemeScript } from "./brand-boot";
@@ -13,6 +13,7 @@ import { Gate, useAccount } from "./gate";
 import { Icon } from "./icon";
 import { firstPage, outletBar, outletGroups, roleLabel } from "./outlet-pages";
 import { useOutlets } from "./outlets";
+import SiteLink, { useGo } from "./site-link";
 
 /** The page frame of the outlet site: outlet sign-in, a sidebar of the outlet's own pages, and a header with search, notices and a quick "Take orders". */
 export function OutletLayout({ children }: { children: ReactNode }) {
@@ -28,7 +29,7 @@ type Ops = { daily: { run: { completedAt: string | null } | null }[] };
 
 function OutletShell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "/outlet";
-  const router = useRouter();
+  const go = useGo();
   const user = useAccount()?.user;
   const { outlets } = useOutlets();
   const outlet = outlets?.find(o => o.id === user?.outletId);
@@ -37,16 +38,16 @@ function OutletShell({ children }: { children: ReactNode }) {
   const [hotel, setHotel] = useState<{ on: boolean; only: boolean } | null>(null);
   const id = user?.outletId;
   const role = user?.role ?? "Manager", manager = role === "Manager", desk = role === "FrontDesk";
-  const site = { role, hotel: !!hotel?.on || path.startsWith("/outlet/rooms"), only: !!hotel?.only };
+  const site = { role, hotel: !!hotel?.on, only: !!hotel?.only };
   const groups = outletGroups(site);
   const home = firstPage(site);
   const isOn = (href: string) => href === "/outlet" ? path === "/outlet" || path === "/outlet/" : path === href || path.startsWith(href + "/");
   // An old bookmark, or the address without a page: go to the first page this person has. Until the outlet's settings are in, the restaurant's home page would flash up at a hotel.
   const away = !groups.some(g => g.pages.some(p => isOn(p.href)));
   const waiting = away || (manager && hotel === null && isOn("/outlet"));
-  // Not before the settings are in either: a hotel's own pages, opened from a bookmark or refreshed, would be sent away. Only the manager's and cashier's pages depend on them.
+  // Not before the settings are in either: a page that depends on them, opened from a bookmark or refreshed, would be sent away. Only the manager's and cashier's pages depend on them.
   const known = (!manager && role !== "Cashier") || hotel !== null;
-  useEffect(() => { if (away && known) router.replace(home); }, [away, known, home, router]);
+  useEffect(() => { if (away && known) go(home, true); }, [away, known, home]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!id) return;
@@ -66,13 +67,13 @@ function OutletShell({ children }: { children: ReactNode }) {
     const page = /^\d{4,}$/.test(text) ? undefined : findPage(groups, text);
     // Only the manager has the customer list; everyone else's box finds pages.
     if (!page && !guests && !manager) return;
-    router.push(page ? page.href : `/outlet/${guests ? "hotel" : "customers"}?q=${encodeURIComponent(text)}`);
+    go(page ? page.href : `${guests ? "/hotel-desk/front-desk" : "/outlet/customers"}?q=${encodeURIComponent(text)}`);
   };
 
   return (
     <Frame site="Outlet" home={home} place={outlet?.name ?? "Your outlet"} role={roleLabel(role)} groups={groups} bar={outletBar(site)} allOpen
       isOn={isOn}
-      path={path} link={NextLink} onSearch={search} searchHint={guests ? "Find a page or a guest" : !manager ? "Find a page" : "Find a page or a customer's phone"} counts={{ "/outlet/notices": unread }}
+      path={path} link={SiteLink} onSearch={search} searchHint={guests ? "Find a page or a guest" : !manager ? "Find a page" : "Find a page or a customer's phone"} counts={{ "/outlet/notices": unread }}
       actions={<>
         {manager && <NextLink href="/outlet/notices" className="o-icon-btn o-bell" aria-label={`Notices${unread ? `, ${unread} unread` : ""}`}>
           <Icon name="Bell" />{unread > 0 && <em>{unread}</em>}

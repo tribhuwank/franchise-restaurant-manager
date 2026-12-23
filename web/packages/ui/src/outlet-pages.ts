@@ -1,5 +1,8 @@
 import type { FrameGroup, FramePage } from "./frame";
 
+/** The hotel has a site of its own (hotel-pages.ts). The outlet site only leads there. */
+export const HOTEL_DESK: FramePage = { href: "/hotel-desk", label: "Hotel desk", icon: "BedDouble", keywords: "hotel rooms booking front desk check in trips events services guest register" };
+
 /** The outlet manager's site, grouped the way a shift runs. Nothing from head office. */
 export const OUTLET_GROUPS: FrameGroup[] = [
   { key: "today", title: "Today", icon: "LayoutDashboard", pages: [
@@ -16,12 +19,7 @@ export const OUTLET_GROUPS: FrameGroup[] = [
     { href: "/outlet/tables", label: "Tables & bookings", icon: "Armchair", keywords: "floor reservations waitlist qr" },
     { href: "/outlet/deliveries", label: "Deliveries", icon: "Bike", keywords: "riders online orders delivery" },
   ] },
-  { key: "hotel", title: "Hotel", icon: "BedDouble", pages: [
-    { href: "/outlet/hotel", label: "Front desk", icon: "BedDouble", keywords: "hotel rooms booking reservation check in check out guest calendar housekeeping" },
-    { href: "/outlet/services", label: "Trips, events & services", icon: "CalendarCheck", keywords: "hotel booking trip tour trek event hall wedding meeting spa massage airport pickup transfer online requests" },
-    { href: "/outlet/guest-register", label: "Guest register", icon: "ScrollText", keywords: "hotel police fnmis passport citizenship foreign immigration identity" },
-    { href: "/outlet/rooms", label: "Rooms & prices", icon: "Tag", keywords: "hotel room types rate occupancy setup" },
-  ] },
+  { key: "hotel", title: "Hotel", icon: "BedDouble", pages: [HOTEL_DESK] },
   { key: "kitchen", title: "Kitchen", icon: "ChefHat", pages: [
     { href: "/outlet/kitchen", label: "Kitchen & stock", icon: "ChefHat", keywords: "tickets stock waste equipment purchase" },
     { href: "/outlet/menu", label: "Menu & recipes", icon: "BookOpen", keywords: "dishes recipe ingredients cost" },
@@ -50,10 +48,10 @@ const BAR = [
   { href: "/outlet/kitchen", label: "Kitchen", icon: "ChefHat" },
 ];
 const HOTEL_BAR = [
-  { href: "/outlet/hotel", label: "Front desk", icon: "BedDouble" },
-  { href: "/outlet/services", label: "Services", icon: "CalendarCheck" },
-  { href: "/outlet/guest-register", label: "Guests", icon: "ScrollText" },
+  { href: "/hotel-desk", label: "Hotel", icon: "BedDouble" },
   { href: "/outlet/pos", label: "Bills", icon: "Receipt" },
+  { href: "/outlet/khata", label: "Khata", icon: "NotebookPen" },
+  { href: "/outlet/staff", label: "Staff", icon: "Users" },
 ];
 
 /** The jobs people sign in for at an outlet, besides the manager. Each has a dashboard of its own; the server refuses them everything else. */
@@ -61,7 +59,6 @@ export type Job = "TableManager" | "Cook" | "Cashier" | "Rider" | "FrontDesk";
 export type OutletRole = "Manager" | Job;
 type Work = { label: string; icon: string; does: string; pages: FramePage[] };
 
-const DESK: FramePage[] = OUTLET_GROUPS.find(g => g.key === "hotel")!.pages.filter(p => p.href !== "/outlet/rooms");
 const DAILY: FramePage = { href: "/outlet/daily", label: "Checklists", icon: "ListChecks", keywords: "opening closing routine" };
 
 export const JOBS: Record<Job, Work> = {
@@ -87,7 +84,7 @@ export const JOBS: Record<Job, Work> = {
   Rider: { label: "Rider", icon: "Bike", does: "Sees only their own deliveries, the cash to collect and what they earned.", pages: [
     { href: "/outlet/rides", label: "My deliveries", icon: "Bike", keywords: "pick up delivered cash duty dashboard" },
   ] },
-  FrontDesk: { label: "Front desk", icon: "BedDouble", does: "Hotel rooms, check-in, services and the guest register. Nothing of the restaurant.", pages: DESK },
+  FrontDesk: { label: "Front desk", icon: "BedDouble", does: "Hotel rooms, check-in, services and the guest register. Nothing of the restaurant.", pages: [HOTEL_DESK] },
 };
 /** What a role is called on screen. */
 export const roleLabel = (role: string) => role === "Manager" ? "Outlet manager" : JOBS[role as Job]?.label ?? role;
@@ -103,7 +100,7 @@ const jobOf = (role: string): Work | undefined => role === "Manager" ? undefined
 /** The pages of someone's job. A cashier is also the front desk where there are rooms. */
 function jobPages(work: Work, { role, hotel, only }: OutletSite): FramePage[] {
   if (role !== "Cashier" || !hotel) return work.pages;
-  return only ? [...DESK, ...work.pages.filter(p => !RESTAURANT.includes(p.href))] : [...work.pages, ...DESK];
+  return only ? [HOTEL_DESK, ...work.pages.filter(p => !RESTAURANT.includes(p.href))] : [...work.pages, HOTEL_DESK];
 }
 
 /** The menu for one person at one outlet. */
@@ -119,8 +116,7 @@ export function outletGroups(site: OutletSite): FrameGroup[] {
 }
 
 /** Up to four pages for the bar at the bottom of a phone. */
-export const outletBar = (site: OutletSite) => site.role === "FrontDesk" ? HOTEL_BAR.filter(b => DESK.some(d => d.href === b.href))
-  : jobOf(site.role) ? outletGroups(site)[0].pages.slice(0, 4) : site.only ? HOTEL_BAR : BAR;
+export const outletBar = (site: OutletSite) => jobOf(site.role) ? outletGroups(site)[0].pages.slice(0, 4) : site.only ? HOTEL_BAR : BAR;
 
 /** Where signing in lands: a job's own dashboard. */
 export const firstPage = (site: OutletSite) => outletGroups(site)[0].pages[0].href;

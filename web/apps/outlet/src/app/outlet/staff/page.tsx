@@ -356,7 +356,8 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
     .then(r => setCode({ user: u.displayName, ...r })).catch(fail);
   const active = (u: User) => call(`/api/users/${u.id}/active`, { method: "PUT", body: JSON.stringify({ active: !u.active }) }).then(load).catch(fail);
   if (!users) return <p className="sub">Loading…</p>;
-  const address = typeof window === "undefined" ? "" : `${window.location.origin}/outlet`;
+  // The front desk has a site and a sign-in page of its own.
+  const address = typeof window === "undefined" ? "" : `${window.location.origin}${made?.role === "FrontDesk" ? "/hotel-desk" : "/outlet"}`;
   const does = (r: string) => JOBS[r as Job]?.does;
 
   return (
@@ -373,7 +374,7 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
         </Sheet>
       )}
       <section className="panel">
-        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">One address for everyone; each person sees their own job</span></div>
+        <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">Each person sees their own job. The front desk signs in at /hotel-desk</span></div>
         <div className="table-wrap"><table className="plain fo-table">
           <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th /></tr></thead>
           <tbody>{users.map(u => (
