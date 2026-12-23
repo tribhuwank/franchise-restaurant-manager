@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { artFor, Empty, initials, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
@@ -19,19 +20,31 @@ const SORTS = ["Popular", "A to Z", "Price"] as const;
 
 /** Take an order at the counter: pick dishes from the menu, choose takeaway or a table, take the money. Goes straight to the kitchen. */
 export default function TillPage() {
+  return <Suspense><ForTable /></Suspense>;
+}
+
+/** "Add dishes" on a table opens this page with ?table=, so the order goes to that table. */
+function ForTable() {
+  const table = Number(useSearchParams().get("table")) || null;
+  return <Till key={table} start={table} />;
+}
+
+function Till({ start }: { start: number | null }) {
   const scope = useOutletScope();
+  // A table manager takes orders for tables only; the counter sells everything else.
+  const tablesOnly = scope.role === "TableManager";
   const id = scope.outletId;
   const menu = useLoad<MenuItem[]>(id ? `/api/outlets/${id}/menu` : null);
-  const dash = useLoad<Dash>(id ? `/api/outlets/${id}/dashboard?period=Days30` : null);
-  const offers = useLoad<Discount[]>(id ? `/api/outlets/${id}/discounts` : null);
+  const dash = useLoad<Dash>(id && scope.manager ? `/api/outlets/${id}/dashboard?period=Days30` : null);
+  const offers = useLoad<Discount[]>(id && !tablesOnly ? `/api/outlets/${id}/discounts` : null);
   const tables = useLoad<Table[]>(id ? `/api/outlets/${id}/tables` : null);
   const toast = useToast();
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<(typeof SORTS)[number]>("Popular");
   const [lines, setLines] = useState<Line[]>([]);
-  const [type, setType] = useState<"Takeaway" | "DineIn">("Takeaway");
-  const [tableId, setTableId] = useState<number | null>(null);
+  const [type, setType] = useState<"Takeaway" | "DineIn">(tablesOnly || start ? "DineIn" : "Takeaway");
+  const [tableId, setTableId] = useState<number | null>(start);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [paying, setPaying] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
@@ -61,7 +74,7 @@ export default function TillPage() {
       .then(setQuote).catch(() => setQuote(null));
   };
   const add = (m: MenuItem) => {
-    if (!m.available) { toast.show(`${m.name} is switched off. Turn it on under Menu & recipes.`, true); return; }
+    if (!m.available) { toast.show(`${m.name} is switched off for now.`, true); return; }
     const has = lines.find(l => l.item.id === m.id);
     refreshQuote(has ? lines.map(l => l.item.id === m.id ? { ...l, qty: l.qty + 1 } : l) : [...lines, { item: m, qty: 1 }]);
   };
@@ -111,17 +124,17 @@ export default function TillPage() {
       <aside className="o-order" aria-label="Order" ref={setPanel}>
         <h2>Order</h2>
         <p className="cap">Order details</p>
-        <div className="o-order-type">
+        {!tablesOnly && <div className="o-order-type">
           <button type="button" aria-pressed={type === "DineIn"} onClick={() => setType("DineIn")}>Dine in</button>
           <button type="button" aria-pressed={type === "Takeaway"} onClick={() => { setType("Takeaway"); setTableId(null); }}>Takeaway</button>
-        </div>
+        </div>}
         {type === "DineIn" && (
           <div style={{ padding: "10px 18px 0" }}>
             <select className="o-input" value={tableId ?? ""} onChange={e => setTableId(e.target.value ? Number(e.target.value) : null)} aria-label="Table">
-              <option value="">Pay now, no table</option>
+              <option value="">{tablesOnly ? "Choose the table" : "Pay now, no table"}</option>
               {(tables.data ?? []).filter(t => t.active).map(t => <option key={t.id} value={t.id}>Table {t.name}{t.tab ? ` · open, ${money(t.tab.total, cur)}` : " · free"}</option>)}
             </select>
-            {table && <p className="sub" style={{ fontSize: 12.5, margin: "6px 0 0" }}>Goes on table {table.name}&apos;s bill{table.tab ? "" : " (opens it)"}. Guests pay when they leave, under Tables &amp; bookings.</p>}
+            {table && <p className="sub" style={{ fontSize: 12.5, margin: "6px 0 0" }}>Goes on table {table.name}&apos;s bill{table.tab ? "" : " (opens it)"}. Guests pay when they leave.</p>}
           </div>
         )}
         <div className="o-lines">
@@ -149,8 +162,8 @@ export default function TillPage() {
           <div className="total"><span>Total</span><span>{money(quote?.total ?? 0, cur)}</span></div>
         </div>
         <div className="o-order-foot">
-          <button type="button" className="o-btn primary big" disabled={lines.length === 0} onClick={() => setPaying(true)}>
-            {tableId ? "Send to kitchen" : "Proceed order"}
+          <button type="button" className="o-btn primary big" disabled={lines.length === 0 || (tablesOnly && !tableId)} onClick={() => setPaying(true)}>
+            {tableId || tablesOnly ? "Send to kitchen" : "Proceed order"}
           </button>
           {lines.length > 0 && <button type="button" className="o-btn small" onClick={() => refreshQuote([])}>Clear order</button>}
         </div>

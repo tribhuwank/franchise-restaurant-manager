@@ -30,10 +30,18 @@ const STATUS: Record<string, { tone: "ok" | "warn" | "bad" | "info" | "mute"; la
 /** The manager's side of the point of sale: every bill of the day, refunds and voids, the cash drawer from float to count, and the till's switches. */
 export default function PosPage() {
   const scope = useOutletScope();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Today's bills");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(scope.manager ? "Today's bills" : "Cash drawer");
   const toast = useToast();
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
   const id = scope.outletId;
+  // Refunds, voids and the till's settings are the manager's; the cashier has the drawer.
+  if (!scope.manager) return (
+    <>
+      <PageHead title="Cash drawer" sub="From the opening float to the count at closing." />
+      {id && <Drawer outletId={id} toast={toast} />}
+      {toast.node}
+    </>
+  );
   return (
     <>
       <PageHead title="Bills & cash" sub="Every bill today, refunds and voids, and the cash drawer from opening float to the count at closing.">

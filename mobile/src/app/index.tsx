@@ -31,7 +31,9 @@ export default function Pos() {
   // Cooks open on the kitchen display, riders on their deliveries and the front desk on the hotel; the POS tab is hidden for them.
   // Which one it is depends on the outlet too, so wait until that is known.
   const first = barFor(user?.role, outlet)[0];
-  if (first === 'index') return <PosScreen />;
+  // A table manager takes orders here too, but only as a round for a table.
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  if (first === 'index' || (user?.role === 'TableManager' && tab)) return <PosScreen />;
   if (!outlet) return <Screen title={t(SCREENS[first].title)}>{null}</Screen>;
   return <Redirect href={`/${first}` as never} />;
 }
@@ -39,6 +41,7 @@ export default function Pos() {
 function PosScreen() {
   const c = useColors();
   const { outlet } = useOutlet();
+  const roundsOnly = useSession().user?.role === 'TableManager';
   // On a phone the order sits below the menu, so a bar with "View order" shows until it's on screen.
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [cartTop, setCartTop] = useState({ wrap: 0, cart: 0 });
@@ -216,7 +219,7 @@ function PosScreen() {
       {tabId && (
         <View style={[s.outbox, { borderColor: c.ink, backgroundColor: c.card }]}>
           <Text style={{ color: c.ink, fontWeight: '700' }}>{t("Adding a round to table {name}. It goes to the kitchen now and is paid on the table's bill.", { name: params.table ?? '' })}</Text>
-          <Text onPress={leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>{t('Back to a counter order')}</Text>
+          <Text onPress={roundsOnly ? () => router.navigate('/tables') : leaveTable} accessibilityRole="link" style={{ color: c.red, marginTop: 6, fontWeight: '600' }}>{roundsOnly ? t('Back to the tables') : t('Back to a counter order')}</Text>
         </View>
       )}
       {note && <Text style={[s.note, { color: c.ok }]}>{note}</Text>}
@@ -229,9 +232,9 @@ function PosScreen() {
       )}
       {last && invoicing && <InvoiceSheet outletId={last.outletId} orderId={last.id} orderNumber={last.number}
         countryCode={outlet.countryCode} onClose={() => setInvoicing(false)} />}
-      <Text onPress={() => router.push('/printer')} accessibilityRole="link" style={{ color: c.mute, marginBottom: 8 }}>
+      {!roundsOnly && <Text onPress={() => router.push('/printer')} accessibilityRole="link" style={{ color: c.mute, marginBottom: 8 }}>
         {printer ? `${printer.name}${printer.autoPrint ? ` · ${t('prints every order')}` : ''}` : t('No receipt printer · set one up')}
-      </Text>
+      </Text>}
       <OutboxPanel outletId={outlet.id} />
       <View style={wide ? s.split : undefined} onLayout={e => { const wrap = e.nativeEvent.layout.y; setCartTop(p => ({ ...p, wrap })); }}>
       <View style={wide ? { flex: 1.5 } : undefined}>

@@ -8,6 +8,8 @@ namespace Franchise.Api.Modules.Reporting;
 
 public record ForecastDay(DateOnly Date, string Weekday, decimal? Sales, decimal? SalesInr, int? Orders, decimal? Low, decimal? High, int Weeks);
 public record PrepLine(int MenuItemId, string Name, int Quantity);
+/// <summary>What the kitchen gets ready for the next day. No sales figures, so cooks may see it.</summary>
+public record KitchenPrep(DateOnly PrepFor, string? BusiestTime, IReadOnlyList<PrepLine> Prep);
 public record OutletInsight(int OutletId, string Outlet, string CountryCode, string Currency, decimal Sales, decimal SalesInr, int Orders, decimal AverageTicketInr,
     decimal? Change, double? Rating, int Ratings, string? BestDish, string? BusiestTime, IReadOnlyList<ForecastDay> Forecast, decimal? NextWeekInr,
     DateOnly PrepFor, IReadOnlyList<PrepLine> Prep);
@@ -63,6 +65,13 @@ public static class Insights
             if (outletId is not null && outlets.Count == 0) return Results.NotFound();
             return Results.Ok(await BuildAsync(db, outlets, days ?? 28, clock.GetUtcNow()));
         }).WithTags("Reports").RequireAuthorization(p => p.RequireRole([.. Roles.HeadOfficeRoles, Roles.Manager]));
+
+        app.MapGet("/api/outlets/{outletId:int}/prep", async (int outletId, AppDb db, TimeProvider clock) =>
+        {
+            if (await db.Outlets.FindAsync(outletId) is not { } o) return Results.NotFound();
+            var i = (await BuildAsync(db, [o], 28, clock.GetUtcNow())).Outlets[0];
+            return Results.Ok(new KitchenPrep(i.PrepFor, i.BusiestTime, i.Prep));
+        }).WithTags("Reports").ForOutlet(Roles.Manager, Roles.Cook);
     }
 
     /// <summary>The dashboard's numbers for these outlets. Callers check who may see them.</summary>

@@ -24,7 +24,7 @@ export default function DeliveriesPage() {
   const id = scope.outletId;
   const jobs = useLoad<Delivery[]>(id ? `/api/outlets/${id}/deliveries` : null, 15_000);
   const riders = useLoad<Rider[]>(id ? `/api/outlets/${id}/riders` : null, 30_000);
-  const settings = useLoad<Settings>(id ? `/api/outlets/${id}/pos/settings` : null);
+  const settings = useLoad<Settings>(id && scope.manager ? `/api/outlets/${id}/pos/settings` : null);
   const toast = useToast();
   const [assign, setAssign] = useState<Delivery | null>(null);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
@@ -88,7 +88,7 @@ export default function DeliveriesPage() {
                     <span className="o-avatar">{r.name.split(" ").map(w => w[0]).slice(0, 2).join("")}</span>
                     <div><b>{r.name}</b><small>{r.onDuty ? "On duty" : "Off duty"} · {r.active} now · {r.deliveredToday} done today{r.stars ? ` · ${r.stars.toFixed(1)}★` : ""}</small>
                       {r.cashHeld > 0 && <small style={{ color: "var(--warn)" }}>Holding {money(r.cashHeld, cur)} cash</small>}</div>
-                    {r.cashHeld > 0 && <button type="button" className="o-btn small" onClick={() => cashIn(r)}>Take cash in</button>}
+                    {scope.manager && r.cashHeld > 0 && <button type="button" className="o-btn small" onClick={() => cashIn(r)}>Take cash in</button>}
                   </div>
                 ))}
               </div>

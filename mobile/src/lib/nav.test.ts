@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barFor, canSee, moreFor, SCREENS, type Place, type ScreenKey } from './nav.ts';
+import { barFor, canSee, moreFor, rolesToGive, SCREENS, type Place, type ScreenKey } from './nav.ts';
 
-const ROLES = ['Manager', 'Cashier', 'Cook', 'Rider', 'Owner', 'HeadOffice', 'FrontDesk'];
+const ROLES = ['Manager', 'Cashier', 'Cook', 'Rider', 'Owner', 'HeadOffice', 'FrontDesk', 'TableManager'];
 const PLACES: Place[] = [undefined, {}, { hotel: true }, { hotel: true, hotelOnly: true }];
 
 test('the bottom bar never has more than four screens plus More', () => {
@@ -21,6 +21,16 @@ test('riders and cooks only get their own work', () => {
   assert.deepEqual(barFor('Rider'), ['deliveries', 'rota']);
   assert.ok(!canSee('Cook', 'index'));
   assert.ok(!canSee('Rider', 'kitchen'));
+});
+
+test('the table manager gets the tables and their shifts, not the till or the orders list', () => {
+  assert.deepEqual([...barFor('TableManager'), ...moreFor('TableManager')], ['tables', 'rota']);
+});
+
+test('a manager gives out the jobs the outlet has, and never their own', () => {
+  assert.deepEqual(rolesToGive({}), ['TableManager', 'Cashier', 'Cook', 'Rider']);
+  assert.ok(rolesToGive({ hotel: true }).includes('FrontDesk'));
+  assert.deepEqual(rolesToGive({ hotel: true, hotelOnly: true }), ['FrontDesk', 'Cashier']);
 });
 
 test('only an outlet with rooms has the hotel screen', () => {

@@ -13,6 +13,7 @@ public record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User
 public record CreateUser(string Username, string DisplayName, string Password, string Role, int? OutletId, string? Phone = null);
 public record SetPhone(string? Phone);
 public record SetActive(bool Active);
+public record SetRole(string Role);
 public record SetPassword(string Password);
 public record ChangePassword(string CurrentPassword, string NewPassword);
 public record ResetWithCode(string Username, string Code, string NewPassword);
@@ -171,6 +172,27 @@ public static class AuthEndpoints
             return Results.Ok(ToDto(user));
         });
 
+        // Someone moves to another job at the outlet, for example from cashier to table manager. They keep their username and password.
+        users.MapPut("/{id:int}/role", async (int id, SetRole req, HttpContext http, AppDb db) =>
+        {
+            var user = await db.Users.FindAsync(id);
+            if (user is null) return Results.NotFound();
+            if (user.Id == http.User.UserId()) return Results.BadRequest("You can't change your own role.");
+            if (!Roles.OutletStaff.Contains(req.Role) || !Roles.OutletStaff.Contains(user.Role)) return Results.BadRequest($"The role must be one of: {string.Join(", ", Roles.OutletStaff)}.");
+            // Both the job they have and the one they get must be this person's to give.
+            if (!CanManage(http, user.Role, user.OutletId) || !CanManage(http, req.Role, user.OutletId)) return Results.Forbid();
+            if (user.Role == req.Role) return Results.Ok(ToDto(user));
+            // Riders' deliveries, cash and pay are listed by role, so nothing may be left open.
+            if (user.Role == Roles.Rider && await db.DeliveryJobs.AnyAsync(j => j.RiderId == id
+                && (j.Status == DeliveryStatus.Assigned || j.Status == DeliveryStatus.OnTheWay || (j.CashCollected > 0 && j.CashHandedInAt == null) || (j.FinishedAt != null && j.RiderPay + j.Tip > 0 && j.PayoutId == null))))
+                return Results.Conflict("This rider still has a delivery, cash to hand in or pay to collect. Settle that first.");
+            http.AuditNote($"{user.Username}: {user.Role} to {req.Role}");
+            user.Role = req.Role;
+            user.SecurityStamp = Guid.NewGuid(); // open sessions still carry the old role
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(user));
+        });
+
         users.MapPut("/{id:int}/active", async (int id, SetActive req, HttpContext http, AppDb db) =>
         {
             var user = await db.Users.FindAsync(id);
@@ -237,13 +259,13 @@ public static class AuthEndpoints
 
     /// <summary>
     /// The owner manages everyone. Head office manages outlet staff and other head office users, but not the owner.
-    /// A manager manages cashiers, cooks, riders and the front desk at their own outlet.
+    /// A manager manages cashiers, cooks, table managers, riders and the front desk at their own outlet.
     /// </summary>
     static bool CanManage(HttpContext http, string targetRole, int? targetOutlet) => http.User.Role() switch
     {
         Roles.Owner => true,
         Roles.HeadOffice => targetRole != Roles.Owner,
-        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook or Roles.Rider or Roles.FrontDesk && targetOutlet == http.User.OutletId(),
+        Roles.Manager => targetRole is Roles.Cashier or Roles.Cook or Roles.TableManager or Roles.Rider or Roles.FrontDesk && targetOutlet == http.User.OutletId(),
         _ => false,
     };
 }

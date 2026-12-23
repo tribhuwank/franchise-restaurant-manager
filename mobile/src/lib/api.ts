@@ -223,7 +223,7 @@ export type PayRunSummary = { id: number; month: string; status: 'Draft' | 'Fina
 export type Payslip = { id: number; outlet: string; month: string; currency: string; line: PayLine };
 export const PAY_METHODS = ['Cash', 'Bank', 'eSewa', 'Khalti', 'UPI', 'Cheque'] as const;
 
-export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider' | 'FrontDesk';
+export type Role = 'Owner' | 'HeadOffice' | 'Manager' | 'Cashier' | 'Cook' | 'Rider' | 'FrontDesk' | 'TableManager';
 export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; active: boolean; sortOrder: number;
   /** Drawn on the head office website; the phone keeps it as it is. */
   shape?: [number, number][] | null; maxKm?: number | null; feePerKm?: number };
@@ -318,6 +318,7 @@ export const api = {
   resetWithCode: (username: string, code: string, newPassword: string) => post<LoginResponse>('/api/auth/reset', { username, code, newPassword }),
   users: () => call<User[]>('/api/users'),
   addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number; phone?: string }) => post<User>('/api/users', body),
+  setUserRole: (userId: number, role: Role) => call<User>(`/api/users/${userId}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
   setUserPhone: (userId: number, phone: string) => call<User>(`/api/users/${userId}/phone`, { method: 'PUT', body: JSON.stringify({ phone }) }),
   onlineOrdering: (outletId: number) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`),
   setOnlineOrdering: (outletId: number, open: boolean) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`, { method: 'PUT', body: JSON.stringify({ open }) }),

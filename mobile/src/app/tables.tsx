@@ -34,15 +34,19 @@ export default function Tables() {
   const manager = user?.role === 'Manager';
   const [qr, setQr] = useState<boolean | null>(null);
   const [view, setView] = useState<'floor' | 'bookings'>('floor');
+  // Food the kitchen has finished for a table, for whoever carries it out.
+  const [ready, setReady] = useState<Order[]>([]);
 
   const load = useCallback(() => {
     if (!outlet) return;
     api.tables(outlet.id).then(t => { setTables(t); setError(null); }).catch(e => setError(err(e)));
+    api.openOrders(outlet.id).then(o => setReady(o.filter(x => x.kind === 'TabRound' && x.status === 'Ready'))).catch(() => {});
   }, [outlet]);
   useEffect(() => {
     if (outlet && manager) api.qrOrdering(outlet.id).then(x => setQr(x.qrOrdering)).catch(() => setQr(null));
   }, [outlet, manager]);
   const seen = (tableId: number) => { if (outlet) api.callDone(outlet.id, tableId).then(load).catch(e => setError(err(e))); };
+  const served = (o: Order) => { if (outlet) api.advance(outlet.id, o.id).then(load).catch(e => setError(err(e))); };
   const switchQr = (on: boolean) => { if (outlet) api.setQrOrdering(outlet.id, on).then(() => setQr(on)).catch(e => setError(err(e))); };
   useFocusEffect(useCallback(() => {
     load();
@@ -72,6 +76,15 @@ export default function Tables() {
             🔔 {x.call === 'bill' ? t('{name} would like the bill.', { name: x.name }) : t('{name} is asking for staff.', { name: x.name })}
           </Text>
           <Btn label={t('Seen')} small onPress={() => seen(x.id)} />
+        </View>
+      ))}
+      {ready.map(o => (
+        <View key={o.id} style={[s.call, { backgroundColor: c.card, borderColor: c.ok }]} accessibilityLiveRegion="polite">
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>{t('Table {name}', { name: o.tableName ?? '' })} · {t('Ready to serve')}</Text>
+            <Text style={{ color: c.mute }}>{o.lines.map(l => `${l.quantity}× ${l.name}`).join(', ')}</Text>
+          </View>
+          <Btn label={t('Served')} small onPress={() => served(o)} />
         </View>
       ))}
       {manager && qr !== null && (
@@ -142,7 +155,8 @@ function SeatSheet({ table, onClose, onOpened }: { table: TableInfo; onClose: ()
 function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo[]; onClose: () => void }) {
   const c = useColors();
   const { outlet } = useOutlet();
-  const { can } = useSession();
+  const { can, user } = useSession();
+  const takesMoney = user?.role !== 'TableManager'; // the cashier bills the table
   const router = useRouter();
   const [tab, setTab] = useState<Tab | null>(null);
   const [busy, setBusy] = useState(false);
@@ -230,7 +244,8 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
               <Text style={{ color: c.ink }}>{money(l.unitPrice * l.quantity, tab.currency)}</Text>
             </View>
           ))}
-          <View style={{ marginTop: 12 }}><Btn primary label={t('Take the bill')} onPress={() => setBilling(true)} disabled={busy} /></View>
+          {takesMoney ? <View style={{ marginTop: 12 }}><Btn primary label={t('Take the bill')} onPress={() => setBilling(true)} disabled={busy} /></View>
+            : <Text style={{ color: c.mute, marginTop: 12 }}>{t('The cashier takes the payment.')}</Text>}
         </>
       )}
 
@@ -243,9 +258,9 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
               {b.status === 'Served' ? t('Paid') : b.status === 'AwaitingPayment' ? t('Waiting') : t('Cancelled')}
             </Text>
           </View>
-          {b.status === 'Served' && <Text onPress={() => printReceipt(b.outletId, b.id).catch(e => Alert.alert(t('Not printed'), err(e)))}
+          {takesMoney && b.status === 'Served' && <Text onPress={() => printReceipt(b.outletId, b.id).catch(e => Alert.alert(t('Not printed'), err(e)))}
             accessibilityRole="button" style={{ color: c.red, marginTop: 4, fontWeight: '600' }}>{t('Print receipt')}</Text>}
-          {b.status === 'AwaitingPayment' && <Text onPress={() => setPaying(b)} accessibilityRole="button"
+          {takesMoney && b.status === 'AwaitingPayment' && <Text onPress={() => setPaying(b)} accessibilityRole="button"
             style={{ color: c.red, marginTop: 4, fontWeight: '600' }}>{t('Show payment QR')}</Text>}
         </View>
       ))}

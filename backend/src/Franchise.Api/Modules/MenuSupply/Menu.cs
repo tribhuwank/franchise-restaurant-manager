@@ -76,7 +76,7 @@ public static class Menu
             return Results.NoContent();
         });
 
-        var outlet = app.MapGroup("/api/outlets/{outletId:int}/menu").WithTags("Menu").ForOutlet(Roles.OutletRoles);
+        var outlet = app.MapGroup("/api/outlets/{outletId:int}/menu").WithTags("Menu").ForOutlet([.. Roles.OutletRoles, Roles.TableManager]);
 
         outlet.MapGet("/", async (int outletId, AppDb db) =>
         {
@@ -91,6 +91,7 @@ public static class Menu
                 .Select(m => new OutletMenuItemDto(m.Id, m.Name, m.Category, m.Price!.Value, c.Currency, !off.Contains(m.Id), Allergens.Parse(m.Allergens), m.Diet, m.Spice)));
         });
 
+        // The kitchen is the first to know a dish has run out, so cooks switch dishes off and on too.
         outlet.MapPut("/{itemId:int}/availability", async (int outletId, int itemId, SetAvailability req, AppDb db) =>
         {
             if (!await db.Outlets.AnyAsync(o => o.Id == outletId) || !await db.MenuItems.AnyAsync(m => m.Id == itemId))
@@ -100,6 +101,6 @@ public static class Menu
             if (!req.Available && row is null) db.MenuExclusions.Add(new OutletMenuExclusion { OutletId = outletId, MenuItemId = itemId });
             await db.SaveChangesAsync();
             return Results.NoContent();
-        }).ForOutlet(Roles.Manager);
+        }).ForOutlet(Roles.Manager, Roles.Cook);
     }
 }

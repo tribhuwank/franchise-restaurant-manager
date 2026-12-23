@@ -11,7 +11,7 @@ import { ThemeBoot, ThemeScript } from "./brand-boot";
 import { Frame, findPage } from "./frame";
 import { Gate, useAccount } from "./gate";
 import { Icon } from "./icon";
-import { firstPage, outletBar, outletGroups } from "./outlet-pages";
+import { firstPage, outletBar, outletGroups, roleLabel } from "./outlet-pages";
 import { useOutlets } from "./outlets";
 
 /** The page frame of the outlet site: outlet sign-in, a sidebar of the outlet's own pages, and a header with search, notices and a quick "Take orders". */
@@ -36,45 +36,46 @@ function OutletShell({ children }: { children: ReactNode }) {
   const [routine, setRoutine] = useState<{ done: number; total: number } | null>(null);
   const [hotel, setHotel] = useState<{ on: boolean; only: boolean } | null>(null);
   const id = user?.outletId;
-  const desk = user?.role === "FrontDesk";
-  const site = { desk, hotel: !!hotel?.on || path.startsWith("/outlet/rooms"), only: !!hotel?.only };
+  const role = user?.role ?? "Manager", manager = role === "Manager", desk = role === "FrontDesk";
+  const site = { role, hotel: !!hotel?.on || path.startsWith("/outlet/rooms"), only: !!hotel?.only };
   const groups = outletGroups(site);
   const home = firstPage(site);
   const isOn = (href: string) => href === "/outlet" ? path === "/outlet" || path === "/outlet/" : path === href || path.startsWith(href + "/");
   // An old bookmark, or the address without a page: go to the first page this person has. Until the outlet's settings are in, the restaurant's home page would flash up at a hotel.
   const away = !groups.some(g => g.pages.some(p => isOn(p.href)));
-  const waiting = away || (hotel === null && isOn("/outlet"));
+  const waiting = away || (manager && hotel === null && isOn("/outlet"));
   useEffect(() => { if (away) router.replace(home); }, [away, home, router]);
 
   useEffect(() => {
     if (!id) return;
     const load = () => {
-      if (desk) return;
-      call<Notice[]>(`/api/outlets/${id}/notices`).then(n => setUnread(n.filter(x => !x.read).length)).catch(() => {});
-      call<Ops>(`/api/outlets/${id}/ops`).then(o => setRoutine({ done: o.daily.filter(d => d.run?.completedAt).length, total: o.daily.length })).catch(() => {});
+      if (manager) call<Notice[]>(`/api/outlets/${id}/notices`).then(n => setUnread(n.filter(x => !x.read).length)).catch(() => {});
+      if (manager || role === "Cashier" || role === "Cook") call<Ops>(`/api/outlets/${id}/ops`).then(o => setRoutine({ done: o.daily.filter(d => d.run?.completedAt).length, total: o.daily.length })).catch(() => {});
     };
     load();
     call<{ on: boolean; only: boolean }>(`/api/outlets/${id}/hotel/settings`).then(setHotel).catch(() => setHotel(h => h ?? { on: false, only: false }));
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
-  }, [id, path, desk]);
+  }, [id, path, role, manager]);
 
   const guests = desk || site.only;
   // Search finds a page by name, or a customer (at a hotel, a guest's booking) by phone or name.
   const search = (text: string) => {
     const page = /^\d{4,}$/.test(text) ? undefined : findPage(groups, text);
+    // Only the manager has the customer list; everyone else's box finds pages.
+    if (!page && !guests && !manager) return;
     router.push(page ? page.href : `/outlet/${guests ? "hotel" : "customers"}?q=${encodeURIComponent(text)}`);
   };
 
   return (
-    <Frame site="Outlet" home={home} place={outlet?.name ?? "Your outlet"} role={desk ? "Front desk" : "Outlet manager"} groups={groups} bar={outletBar(site)} allOpen
+    <Frame site="Outlet" home={home} place={outlet?.name ?? "Your outlet"} role={roleLabel(role)} groups={groups} bar={outletBar(site)} allOpen
       isOn={isOn}
-      path={path} link={NextLink} onSearch={search} searchHint={guests ? "Find a page or a guest" : "Find a page or a customer's phone"} counts={{ "/outlet/notices": unread }}
+      path={path} link={NextLink} onSearch={search} searchHint={guests ? "Find a page or a guest" : !manager ? "Find a page" : "Find a page or a customer's phone"} counts={{ "/outlet/notices": unread }}
       actions={<>
-        {!desk && <NextLink href="/outlet/notices" className="o-icon-btn o-bell" aria-label={`Notices${unread ? `, ${unread} unread` : ""}`}>
+        {manager && <NextLink href="/outlet/notices" className="o-icon-btn o-bell" aria-label={`Notices${unread ? `, ${unread} unread` : ""}`}>
           <Icon name="Bell" />{unread > 0 && <em>{unread}</em>}
         </NextLink>}
-        {!guests && !waiting && <NextLink href="/outlet/till" className="o-btn primary o-cta"><Icon name="Plus" size={18} />Take orders</NextLink>}
+        {!guests && !waiting && groups.some(g => g.pages.some(p => p.href === "/outlet/till")) && <NextLink href="/outlet/till" className="o-btn primary o-cta"><Icon name="Plus" size={18} />Take orders</NextLink>}
       </>}
       sideTop={<div className="o-store">
         <i><Icon name="Store" size={18} /></i>

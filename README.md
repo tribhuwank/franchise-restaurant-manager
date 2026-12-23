@@ -48,13 +48,14 @@ Everyone signs in with a username and password and gets a token that lasts 12 ho
 | --- | --- | --- |
 | Owner | Every outlet | Everything, including adding head office users |
 | HeadOffice | Every outlet | Everything except managing the owner's account |
-| Manager | Own outlet | Orders, kitchen, stock and reordering, staff, menu on/off, add cashiers and cooks |
-| Cashier | Own outlet | Take orders, move tickets on the kitchen display |
-| Cook | Own outlet | Kitchen display, view stock |
+| Manager | Own outlet | Orders, kitchen, stock and reordering, staff, menu on/off, create sign-ins for the outlet and give each person a role |
+| TableManager | Own outlet | Seat guests, send rounds to the kitchen, mark food served, bookings and waitlist. Takes no payments |
+| Cashier | Own outlet | Take orders and payments, the cash drawer, table bills, hand deliveries to riders |
+| Cook | Own outlet | Kitchen display, prep list, view stock, log waste, switch dishes off, food safety |
 | Rider | Own outlet | Their own deliveries |
 | FrontDesk | Own outlet, hotel only | Book, check in and out, the guest register and guest bills ([docs/HOTEL.md](docs/HOTEL.md)) |
 
-The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. The outlet web site lets Manager and FrontDesk in. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
+The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. The outlet web site (`/outlet`) is one sign-in for everyone at an outlet: each role lands on its own dashboard and sees only its own pages (`web/packages/ui/src/outlet-pages.ts`), and the server refuses the rest. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
 
 In Development the API seeds demo accounts, all with the password `ChangeMe123!`: `owner`, `hq`, and for each outlet `<outlet>.manager`, `<outlet>.cashier`, `<outlet>.cook` (for example `thamel.cashier`, `connaughtplace.manager`). These are never created outside Development.
 

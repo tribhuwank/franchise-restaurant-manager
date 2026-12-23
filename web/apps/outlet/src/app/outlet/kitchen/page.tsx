@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { beep } from "@ng/ui/beep";
 import { Icon } from "@ng/ui/icon";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
@@ -17,6 +18,8 @@ type Equipment = { items: Equip[]; open: Job[]; broken: number; serviceDue: numb
 
 const TABS = ["Live kitchen display", "Prep & insights", "Stations & staff", "Stock & orders", "Waste", "Equipment", "Menu on/off"] as const;
 type Tab = (typeof TABS)[number];
+/** Cooks don't see sales or who is on shift, which the stations page needs. */
+const COOK_TABS = TABS.filter(t => t !== "Stations & staff");
 const REASONS = ["Expired", "Spoiled", "Dropped", "Overproduced", "Returned", "Other"];
 const amount = (n: number, cur: string) => `${cur === "NPR" ? "Rs" : "₹"} ${Math.round(n).toLocaleString("en-IN")}`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -35,15 +38,15 @@ export default function KitchenPage() {
       <div className="dash-head">
         <div>
           <h1>Smart kitchen</h1>
-          <p className="sub">Live tickets with timers, stock and prep, waste and equipment at {scope.outlet?.name ?? "your outlet"}. Put this page on a kitchen screen, or cooks can use the staff app.</p>
+          <p className="sub">Live tickets with timers, stock and prep, waste and equipment at {scope.outlet?.name ?? "your outlet"}.{scope.manager && " Put this page on a kitchen screen; cooks land here when they sign in."}</p>
         </div>
         <div className="seg compact" role="tablist" aria-label="Kitchen pages">
-          {TABS.map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}
+          {(scope.manager ? TABS : COOK_TABS).map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}
         </div>
       </div>
       {msg && <p className="err" role="alert">{msg}</p>}
       {id && tab === "Live kitchen display" && <Tickets outletId={id} fail={fail} />}
-      {id && tab === "Prep & insights" && <PrepInsights outletId={id} fail={fail} />}
+      {id && tab === "Prep & insights" && (scope.manager ? <PrepInsights outletId={id} fail={fail} /> : <CookPrep outletId={id} fail={fail} />)}
       {id && tab === "Stations & staff" && <Stations outletId={id} fail={fail} />}
       {id && tab === "Menu on/off" && <Menu outletId={id} fail={fail} />}
       {id && tab === "Stock & orders" && <StockView outletId={id} fail={fail} />}
@@ -66,15 +69,6 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}m ${
 const timerTone = (s: number) => s < 8 * 60 ? "g" : s < 14 * 60 ? "a" : "r";
 const where = (o: Order) => o.tableName ? `Table ${o.tableName}` : o.channel ? o.channel : o.online ? "Website" : o.type === "Delivery" ? "Delivery" : o.type === "DineIn" ? "Dine in" : "Takeaway";
 const kind = (o: Order) => o.tableName || o.type === "DineIn" ? "Dine in" : o.type === "Delivery" || o.channel || o.online ? "Delivery" : "Takeaway";
-
-/** Beeps through the browser when a new ticket arrives. No sound files, nothing to install. */
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.18].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.15;
-      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.12); });
-  } catch { /* no sound on this device */ }
-}
 
 /** The kitchen display: tickets from the till, tables, website and delivery apps, oldest first, with live timers that turn amber then red. */
 function Tickets({ outletId, fail }: Props) {
@@ -177,12 +171,13 @@ function Menu({ outletId, fail }: Props) {
 }
 
 function StockView({ outletId, fail }: Props) {
+  const { manager } = useOutletScope(); // only the manager orders and receives
   const [stock, setStock] = useState<Stock[] | null>(null);
   const [pos, setPos] = useState<Po[]>([]);
   const load = useCallback(() => {
     call<Stock[]>(`/api/outlets/${outletId}/stock`).then(setStock).catch(fail);
-    call<Po[]>(`/api/outlets/${outletId}/purchase-orders`).then(setPos).catch(fail);
-  }, [outletId, fail]);
+    if (manager) call<Po[]>(`/api/outlets/${outletId}/purchase-orders`).then(setPos).catch(fail);
+  }, [outletId, manager, fail]);
   useEffect(load, [load]);
   const order = (s: Stock) => call(`/api/outlets/${outletId}/purchase-orders`, { method: "POST", body: JSON.stringify({ ingredientId: s.ingredientId }) }).then(load).catch(fail);
   const receive = (p: Po) => call(`/api/outlets/${outletId}/purchase-orders/${p.id}/receive`, { method: "POST" }).then(load).catch(fail);
@@ -202,13 +197,13 @@ function StockView({ outletId, fail }: Props) {
               <td className={`num ${s.quantity <= 0 ? "down" : s.low ? "warn-text" : ""}`}>{s.quantity} {s.unit}</td>
               <td className="num muted">{s.parLevel}</td>
               <td className="num">{s.onOrder ? `${s.onOrder} ${s.unit}` : "—"}</td>
-              <td className="num">{s.low && !s.onOrder && <button type="button" className="small" onClick={() => order(s)}>Order to par</button>}</td>
+              <td className="num">{manager && s.low && !s.onOrder && <button type="button" className="small" onClick={() => order(s)}>Order to par</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>
         <p className="fo-foot">Stock goes down by itself as dishes sell, from each dish&apos;s recipe. Counts and par levels can be changed in the phone app&apos;s Stock screen.</p>
       </section>
-      <aside className="fo-rail">
+      {manager && <aside className="fo-rail">
         <section className="panel">
           <div className="panel-head"><h2 className="fo-cap">Deliveries due</h2><span className="fo-note">{open.length}</span></div>
           {open.length === 0 ? <p className="fo-foot">Nothing on order.</p> : (
@@ -219,12 +214,13 @@ function StockView({ outletId, fail }: Props) {
           )}
           <p className="fo-foot">Mark a delivery received when it arrives: it adds to stock and to your accounts.</p>
         </section>
-      </aside>
+      </aside>}
     </div>
   );
 }
 
 function WasteView({ outletId, fail }: Props) {
+  const { manager } = useOutletScope();
   const [list, setList] = useState<WasteList | null>(null);
   const [stock, setStock] = useState<Stock[]>([]);
   const [add, setAdd] = useState({ ingredientId: "", quantity: "", reason: "Spoiled", note: "" });
@@ -257,7 +253,7 @@ function WasteView({ outletId, fail }: Props) {
                 <td>{w.reason}{w.undone && <small>Undone</small>}</td>
                 <td className="num">{w.cost !== null ? amount(w.cost, list.currency) : "—"}</td>
                 <td className="nowrap">{when(w.at)}<small>{w.loggedBy}</small></td>
-                <td className="num">{!w.undone && <button type="button" className="small" onClick={() => undo(w)}>Undo</button>}</td>
+                <td className="num">{manager && !w.undone && <button type="button" className="small" onClick={() => undo(w)}>Undo</button>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -281,6 +277,7 @@ function WasteView({ outletId, fail }: Props) {
 }
 
 function EquipmentView({ outletId, fail }: Props) {
+  const { manager } = useOutletScope();
   const [eq, setEq] = useState<Equipment | null>(null);
   const [report, setReport] = useState<{ id: number; description: string; urgent: boolean } | null>(null);
   const load = useCallback(() => { call<Equipment>(`/api/outlets/${outletId}/equipment`).then(setEq).catch(fail); }, [outletId, fail]);
@@ -307,9 +304,9 @@ function EquipmentView({ outletId, fail }: Props) {
           <div className="panel-head"><h2 className="fo-cap">Open problems</h2></div>
           <ul className="fo-work">{eq.open.map(j => (
             <li key={j.id} className={j.urgent ? "bad" : "warn"}><Icon name="Wrench" size={16} />
-              <span><b>{j.equipment}</b>: {j.description} · {j.hoursDown} h down{j.reportedBy ? ` · ${j.reportedBy}` : ""} <button type="button" className="linkish" onClick={() => fix(j)}>Mark fixed</button></span></li>
+              <span><b>{j.equipment}</b>: {j.description} · {j.hoursDown} h down{j.reportedBy ? ` · ${j.reportedBy}` : ""} {manager && <button type="button" className="linkish" onClick={() => fix(j)}>Mark fixed</button>}</span></li>
           ))}</ul>
-          <p className="fo-foot">To record the repair cost and who fixed it, use Equipment in the phone app.</p>
+          {manager && <p className="fo-foot">To record the repair cost and who fixed it, use Equipment in the phone app.</p>}
         </section>
       )}
       {report && (
@@ -340,12 +337,63 @@ function EquipmentView({ outletId, fail }: Props) {
   );
 }
 
-type Insight = { outlets: { currency: string; prepFor: string; prep: { menuItemId: number; name: string; quantity: number }[]; busiestTime: string | null; bestDish: string | null }[];
+type PrepLine = { menuItemId: number; name: string; quantity: number };
+type Insight = { outlets: { currency: string; prepFor: string; prep: PrepLine[]; busiestTime: string | null; bestDish: string | null }[];
   lowMargin: { name: string; foodShare: number | null }[]; worst: { name: string; quantity: number }[] };
 type DashK = { currency: string; live: { waiting: number; preparing: number; ready: number }; stock: { ingredient: string; unit: string; quantity: number; reorderAt: number; par: number; out: boolean }[];
   onShift: { name: string; role: string; since: string }[]; notClockedIn: { name: string; role: string; start: string }[]; equipmentFaults: number; urgentFaults: number;
   hours: { name: string; count: number; amount: number }[] };
 type Card = { tone: "bad" | "warn" | "ok" | "info"; icon: string; title: string; text: string };
+
+/** Tomorrow's prep with a tick for each dish, kept on this device for the day. */
+function PrepList({ outletId, prepFor, prep }: { outletId: number; prepFor?: string; prep: PrepLine[] }) {
+  const key = `prep.${outletId}.${new Date().toLocaleDateString("en-CA")}`;
+  const [done, setDone] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } });
+  const toggle = (id: number) => { const next = done.includes(id) ? done.filter(x => x !== id) : [...done, id]; setDone(next); localStorage.setItem(key, JSON.stringify(next)); };
+  return (
+    <section className="o-card">
+      <div className="o-card-head"><div><h2>Smart prep list</h2><p>For {prepFor ? new Date(prepFor + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" }) : "tomorrow"}, from the same weekday over the last 8 weeks. Tick each one as it&apos;s done.</p></div>
+        <span className="o-pill info">{done.length} / {prep.length}</span></div>
+      {prep.length === 0 ? <p className="sub">Needs a few weeks of sales before it can suggest amounts.</p> : (
+        <div className="o-list">{prep.map(p => (
+          <label key={p.menuItemId} className="o-item" style={{ cursor: "pointer", opacity: done.includes(p.menuItemId) ? .55 : 1 }}>
+            <input type="checkbox" checked={done.includes(p.menuItemId)} onChange={() => toggle(p.menuItemId)} style={{ width: 22, height: 22, accentColor: "var(--red)" }} />
+            <div><b style={{ textDecoration: done.includes(p.menuItemId) ? "line-through" : undefined }}>{p.name}</b><small>Expected to sell</small></div>
+            <b style={{ fontSize: 20 }}>{p.quantity}</b>
+          </label>
+        ))}</div>
+      )}
+    </section>
+  );
+}
+
+/** The cook's prep page: what to make for tomorrow and what is running out now. No sales figures. */
+function CookPrep({ outletId, fail }: Props) {
+  const [plan, setPlan] = useState<{ prepFor: string; busiestTime: string | null; prep: PrepLine[] } | null>(null);
+  const [stock, setStock] = useState<Stock[]>([]);
+  useEffect(() => {
+    call<typeof plan>(`/api/outlets/${outletId}/prep`).then(setPlan).catch(fail);
+    call<Stock[]>(`/api/outlets/${outletId}/stock`).then(setStock).catch(fail);
+  }, [outletId, fail]);
+  if (!plan) return <p className="sub">Working it out…</p>;
+  const low = stock.filter(s => s.low);
+  return (
+    <div className="o-grid two">
+      <PrepList outletId={outletId} prepFor={plan.prepFor} prep={plan.prep} />
+      <section className="o-card">
+        <div className="o-card-head"><div><h2>Running low</h2><p>{plan.busiestTime ? `Busiest time: ${plan.busiestTime}. Have prep finished half an hour before.` : "Tell your manager what to order."}</p></div></div>
+        {low.length === 0 ? <p className="sub">Nothing is running low.</p> : (
+          <div className="o-list">{low.map(s => (
+            <div key={s.ingredientId} className={`o-item${s.quantity <= 0 ? " urgent" : ""}`}>
+              <div><b>{s.name}</b><small>{s.onOrder ? `${s.onOrder} ${s.unit} on order` : "Not ordered yet"}</small></div>
+              <b className={s.quantity <= 0 ? "down" : "warn-text"}>{s.quantity <= 0 ? "Out" : `${s.quantity} ${s.unit}`}</b>
+            </div>
+          ))}</div>
+        )}
+      </section>
+    </div>
+  );
+}
 
 /** What to prep for tomorrow from the last 8 weeks of sales, low stock to top up now, and plain-language tips worked out from the kitchen's own numbers. */
 function PrepInsights({ outletId, fail }: Props) {
@@ -353,15 +401,12 @@ function PrepInsights({ outletId, fail }: Props) {
   const [dash, setDash] = useState<DashK | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [waste, setWaste] = useState<WasteList | null>(null);
-  const key = `prep.${outletId}.${new Date().toLocaleDateString("en-CA")}`;
-  const [done, setDone] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } });
   useEffect(() => {
     call<Insight>(`/api/insights?outletId=${outletId}&days=28`).then(setIns).catch(fail);
     call<DashK>(`/api/outlets/${outletId}/dashboard?period=Week`).then(setDash).catch(fail);
     call<Order[]>(`/api/outlets/${outletId}/orders?open=true`).then(setOrders).catch(fail);
     call<WasteList>(`/api/outlets/${outletId}/waste`).then(setWaste).catch(() => {});
   }, [outletId, fail]);
-  const toggle = (id: number) => { const next = done.includes(id) ? done.filter(x => x !== id) : [...done, id]; setDone(next); localStorage.setItem(key, JSON.stringify(next)); };
   if (!ins || !dash) return <p className="sub">Working it out…</p>;
   const o = ins.outlets[0];
   const cur = dash.currency;
@@ -384,19 +429,7 @@ function PrepInsights({ outletId, fail }: Props) {
 
   return (
     <div className="o-grid two">
-      <section className="o-card">
-        <div className="o-card-head"><div><h2>Smart prep list</h2><p>For {o?.prepFor ?? "tomorrow"}, from the same weekday over the last 8 weeks. Tick each one as it&apos;s done.</p></div>
-          <span className="o-pill info">{done.length} / {o?.prep.length ?? 0}</span></div>
-        {!o || o.prep.length === 0 ? <p className="sub">Needs a few weeks of sales before it can suggest amounts.</p> : (
-          <div className="o-list">{o.prep.map(p => (
-            <label key={p.menuItemId} className="o-item" style={{ cursor: "pointer", opacity: done.includes(p.menuItemId) ? .55 : 1 }}>
-              <input type="checkbox" checked={done.includes(p.menuItemId)} onChange={() => toggle(p.menuItemId)} style={{ width: 22, height: 22, accentColor: "var(--red)" }} />
-              <div><b style={{ textDecoration: done.includes(p.menuItemId) ? "line-through" : undefined }}>{p.name}</b><small>Expected to sell</small></div>
-              <b style={{ fontSize: 20 }}>{p.quantity}</b>
-            </label>
-          ))}</div>
-        )}
-      </section>
+      <PrepList outletId={outletId} prepFor={o?.prepFor} prep={o?.prep ?? []} />
       <section className="o-card">
         <div className="o-card-head"><div><h2>Kitchen tips</h2><p>Worked out from your live tickets, stock, waste and sales. Nothing leaves the app.</p></div></div>
         <div className="o-list">{cards.map(c => (

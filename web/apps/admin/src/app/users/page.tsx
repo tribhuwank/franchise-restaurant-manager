@@ -4,8 +4,8 @@ import { call, session, SignedOut, type User } from "@ng/ui/api";
 import { useOutlets } from "@ng/ui/outlets";
 import { PageHead } from "@ng/ui/page-head";
 
-const ROLES = ["Manager", "Cashier", "Cook", "Rider", "FrontDesk", "HeadOffice"] as const;
-const LABEL: Record<string, string> = { HeadOffice: "Head office", FrontDesk: "Front desk" };
+const ROLES = ["Manager", "TableManager", "Cashier", "Cook", "Rider", "FrontDesk", "HeadOffice"] as const;
+const LABEL: Record<string, string> = { HeadOffice: "Head office", FrontDesk: "Front desk", TableManager: "Table manager" };
 
 type Code = { userId: number; code: string; expiresAt: string };
 

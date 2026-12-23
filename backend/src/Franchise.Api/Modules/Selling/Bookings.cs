@@ -140,7 +140,7 @@ public static class Bookings
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var s = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Bookings").ForOutlet(Roles.Manager, Roles.Cashier);
+        var s = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Bookings").ForOutlet(Roles.TableRoles);
 
         // One day's bookings (local date) and everyone on the waitlist now.
         s.MapGet("/bookings", async (int outletId, string? date, AppDb db, IConfiguration cfg, TimeProvider clock) =>

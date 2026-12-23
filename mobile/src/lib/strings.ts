@@ -33,7 +33,7 @@ export const DYNAMIC_KEYS = [
   'Waiting for a rider', 'Getting ready to leave', 'On the way', 'Done today',
   'Nobody answered', 'Wrong address', 'Customer refused it', 'Customer cancelled',
   'On time', 'Late', 'No-show', 'Not in yet', 'On shift',
-  'Cashier', 'Cook', 'Rider', 'FrontDesk', 'Manager', 'Owner', 'HeadOffice', 'Cancelled', 'Awaiting payment', '7 days', '30 days',
+  'Cashier', 'Cook', 'Rider', 'FrontDesk', 'TableManager', 'Manager', 'Owner', 'HeadOffice', 'Cancelled', 'Awaiting payment', '7 days', '30 days',
   'Hours a day before overtime', 'Hours a week before overtime', 'Overtime rate (×)', 'Clock-in distance (m, 0 = off)',
   'Bank', 'Cheque', 'by manager', 'own phone', 'fixed by manager', 'Pending', 'Processed', 'Failed', 'Name', 'Username', 'Password',
 ];
@@ -907,6 +907,12 @@ const T: Record<string, [string, string]> = {
   'Out of range. Say what you did: moved food, threw it away, called for repair.': ['सीमाबाहिर छ। के गर्नुभयो लेख्नुहोस्: खाना सार्नुभयो, फाल्नुभयो, मर्मत बोलाउनुभयो।', 'सीमा से बाहर है। बताएँ आपने क्या किया: खाना हटाया, फेंका, मरम्मत बुलाई।'],
   'What did you do about it?': ['यसबारे के गर्नुभयो?', 'इसके बारे में क्या किया?'],
   // Hotel
+  'TableManager': ['टेबल म्यानेजर', 'टेबल मैनेजर'],
+  'Back to the tables': ['टेबलहरूमा फर्कनुहोस्', 'टेबलों पर वापस जाएँ'],
+  'The cashier takes the payment.': ['भुक्तानी क्यासियरले लिन्छ।', 'भुगतान कैशियर लेता है।'],
+  'Change role': ['भूमिका बदल्नुहोस्', 'भूमिका बदलें'],
+  'Role changed': ['भूमिका बदलियो', 'भूमिका बदल गई'],
+  '{name} is now {role} and has to sign in again.': ['{name} अब {role} हुनुहुन्छ र फेरि साइन-इन गर्नुपर्छ।', '{name} अब {role} हैं और उन्हें फिर से साइन-इन करना होगा।'],
   'FrontDesk': ['फ्रन्ट डेस्क', 'फ़्रंट डेस्क'],
   'Hotel': ['होटल', 'होटल'],
   'Rooms, bookings, check-in and guest bills': ['कोठा, बुकिङ, चेक-इन र पाहुनाको बिल', 'कमरे, बुकिंग, चेक-इन और मेहमानों के बिल'],
