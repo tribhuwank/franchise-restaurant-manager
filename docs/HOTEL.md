@@ -1,20 +1,30 @@
 # Hotels
 
-For a hotel, lodge or guest house in Nepal, with a restaurant or without one. It is off until a manager switches it on for an outlet: outlet site, **Rooms & prices**.
+For a hotel, lodge or guest house in Nepal, with a restaurant or without one. It is off until a manager switches it on for an outlet: sign in at `/hotel-desk`, then **Rooms & prices**.
+
+## The hotel's own site
+
+The hotel has its own address, `/hotel-desk`, with its own sign-in page, dashboard and menu, apart from the restaurant's outlet site at `/outlet`.
+
+- **Today** is where everyone lands: website requests waiting for an answer, guests staying, arriving and leaving, money to collect, and the day's trips, events and services. A manager also sees how full the hotel has been and what it earned.
+- The other pages are **Front desk** (rooms, calendar, bookings), **Trips, events & services**, **Guest register** and, for a manager, **Rooms & prices**.
+- The front desk, the manager and cashiers can sign in. Cooks, riders and table managers can't.
+- A manager or cashier moves between the two sites from the menu without signing in again.
+- Guests book at `/hotel` on the customer website, not here.
 
 ## Who does what
 
-| | Phone app | Outlet site |
+| | Phone app | Hotel site |
 |---|---|---|
 | Front desk | Book rooms, trips, halls and services, answer website requests, register guests, check in and out, take payments, add extras, move rooms, mark rooms clean, see their own rota and clock in | the same (not the rota), and the guest register |
-| Cashier | the same, plus the restaurant's till | no sign-in |
+| Cashier | the same, plus the restaurant's till | the same as the front desk |
 | Manager | the same | the same, plus room types and prices, the list of services, online booking, discounts, giving money back, cancelling a paid booking, refunds after check-out, full document numbers, the register download and the hotel report |
 
 The front desk is a sign-in of its own. A manager adds it on the **Staff** page or in the phone app, or head office on **Users**. The server refuses it everything outside the hotel: orders, the till, the menu, stock, staff records, reports and the accounts. It can print the tax invoice of a guest's bill, not of a restaurant sale. Putting a bill on khata needs a manager or a cashier.
 
 ## A hotel without a restaurant
 
-Switch on **Hotel only, no restaurant** under Rooms & prices. The outlet site and the phone app then show the hotel pages, bills and cash, khata, maintenance, staff and the books. Taking orders, tables, deliveries, the kitchen, the menu, stock, the daily routine, the assistant and customer pages are hidden.
+Switch on **Hotel only, no restaurant** under Rooms & prices. The hotel site then also lists bills and cash, khata, maintenance, staff and the books, and signing in at `/outlet` opens the hotel site. The phone app shows the same pages. Taking orders, tables, deliveries, the kitchen, the menu, stock, the daily routine, the assistant and customer pages are hidden.
 
 - Finish open orders, tables and table bookings first; the app says so if any are left.
 - Online orders, table QR orders and table bookings stop, because nobody would see them. Switching "Hotel only" off brings back the ones that were on.

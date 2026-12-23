@@ -23,8 +23,9 @@ export type SalesReport = {
 };
 export type User = { id: number; username: string; displayName: string; role: string; outletId: number | null; active?: boolean; mustChangePassword?: boolean; twoStep?: boolean };
 export type Session = { token: string; expiresAt: string; user: User };
-// Head office and the outlet site keep separate sessions, so signing in to one never signs you in to the other.
-const KEY = process.env.NEXT_PUBLIC_ZONE === "outlet" ? "outlet.session" : "franchise.session";
+// Head office keeps its own session, so signing in there never signs you in to an outlet, or the other way round.
+// The outlet site and the hotel's desk share one: a manager moves between them without signing in twice, and each site still checks the role.
+const KEY = ["outlet", "hotel"].includes(process.env.NEXT_PUBLIC_ZONE ?? "") ? "outlet.session" : "franchise.session";
 
 /** The session lives for this browser tab only. */
 export const session = {

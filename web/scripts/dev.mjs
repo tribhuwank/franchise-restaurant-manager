@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
-import { SHOP, ZONES, zoneFor } from "./zones.mjs";
+import { MOVED, SHOP, ZONES, zoneFor } from "./zones.mjs";
 
 const only = process.argv.slice(2);
 const apps = [SHOP, ...ZONES.filter(z => !only.length || only.includes(z.key))];
@@ -14,6 +14,8 @@ process.on("SIGINT", stop); process.on("SIGTERM", stop);
 
 const portFor = path => (zoneFor(path) ?? SHOP).port;
 const server = http.createServer((req, res) => {
+  const [path, query] = (req.url ?? "/").split("?");
+  if (MOVED[path]) { res.writeHead(308, { location: MOVED[path] + (query ? `?${query}` : "") }); res.end(); return; }
   const port = portFor(req.url ?? "/");
   const up = http.request({ host: "127.0.0.1", port, path: req.url, method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
   up.on("error", () => { res.writeHead(502, { "content-type": "text/plain" }); res.end(`That app isn't running (port ${port}). Start it with npm run dev.`); });

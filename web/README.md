@@ -11,7 +11,8 @@ The web side is split into separate apps, one per area of the business, so each 
 | `apps/people` | `/payroll`, `/training`, `/operations`, `/equipment` | People and outlet operations |
 | `apps/growth` | `/offers`, `/campaigns`, `/ratings`, `/complaints`, `/franchise-sales` | Growth |
 | `apps/admin` | `/outlets`, `/users`, `/settings`, `/audit` | Admin |
-| `apps/outlet` | `/outlet`, `/outlet/kitchen`, `/outlet/staff`, `/outlet/payroll`, `/outlet/accounts` | The outlet managers' own site: its own sign-in (managers only), menu and saved session, apart from head office. It shares the frame and styles below, not the content |
+| `apps/outlet` | `/outlet`, `/outlet/kitchen`, `/outlet/staff`, `/outlet/payroll`, `/outlet/accounts` | The outlet managers' own site: its own sign-in , menu and saved session, apart from head office. It shares the frame and styles below, not the content |
+| `apps/hotel` | `/hotel-desk`, `/hotel-desk/front-desk`, `/hotel-desk/services`, `/hotel-desk/guest-register`, `/hotel-desk/rooms` | The hotel's own site: its own sign-in page and dashboard. It shares the saved session with the outlet site, so a manager moves between them. Customers book at `/hotel`, in the shop |
 | `apps/shop` | everything else (`/order`, `/track`, `/book`, ...) | Customer website |
 | `packages/ui` | | Shared: theme (`globals.css`), sign-in (`gate`), top pills and sidebar (`shell`), `areas.ts` (which page lives where), API client |
 

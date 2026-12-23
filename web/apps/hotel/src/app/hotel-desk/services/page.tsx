@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import { Icon } from "@ng/ui/icon";
-import { Empty, Loading, money, PageHead, Tabs, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { Empty, Loading, PageHead, Tabs, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import NextLink from "next/link";
-import { addDays, count, day, type Board } from "../hotel/kit";
-import { StaySheet } from "../hotel/stay";
+import { addDays, day, type Board } from "../front-desk/kit";
+import { StaySheet } from "../front-desk/stay";
 import { BookServiceSheet, ServiceBookingSheet } from "./booking";
-import { BookingPill, kindIcon, type Diary, type Row, type Service } from "./kit";
+import { type Diary, type Row, type Service } from "./kit";
+import { List } from "./list";
 import { Offers, Website } from "./setup";
 
 const TABS = ["Requests", "Diary", "What we offer", "Website"] as const;
@@ -31,7 +32,7 @@ export default function ServicesPage() {
   if (!b.settings.on) return (
     <>
       <PageHead title="Trips, events & services" sub="Book halls, trips, airport cars and more for your guests." />
-      <Empty icon="CalendarCheck" title="The hotel is switched off">{manager ? <NextLink href="/outlet/rooms">Switch it on</NextLink> : "Your manager does this under Rooms & prices."}</Empty>
+      <Empty icon="CalendarCheck" title="The hotel is switched off">{manager ? <NextLink href="/hotel-desk/rooms">Switch it on</NextLink> : "Your manager does this under Rooms & prices."}</Empty>
     </>);
   const changed = (text?: string) => { board.reload(); diary.reload(); if (text) toast.show(text); };
   const shown: Tab = tab ?? (d.requests.length > 0 ? "Requests" : d.services.length > 0 ? "Diary" : "What we offer");
@@ -71,14 +72,4 @@ function Days({ d, onOpen }: { d: Diary; onOpen: (r: Row) => void }) {
   const on = (r: Row) => r.date < d.from ? d.from : r.date;
   return [...new Set(d.bookings.map(on))].map(date => (
     <div key={date} style={{ marginBottom: 14 }}><h3 style={{ margin: "0 0 8px" }}>{date === d.today ? "Today" : day(date, true)}</h3><List rows={d.bookings.filter(r => on(r) === date)} onOpen={onOpen} /></div>));
-}
-
-function List({ rows, onOpen, dated }: { rows: Row[]; onOpen: (r: Row) => void; dated?: boolean }) {
-  const time = (r: Row) => r.nights ? `${day(r.date)}, ${count(r.nights, "night")}` : `${dated || r.date !== r.endDate ? `${day(r.date)}, ` : ""}${r.time}${r.date === r.endDate ? ` to ${r.endTime}` : `, until ${day(r.endDate)}`}`;
-  return <div className="o-list">{rows.map(r => (
-    <button key={r.id} type="button" className="o-item hotel-row" onClick={() => onOpen(r)} style={["Cancelled", "NoShow", "Declined"].includes(r.status) ? { opacity: .6 } : undefined}>
-      <span className="o-avatar"><Icon name={kindIcon(r.kind)} size={18} /></span>
-      <div><b>{r.what}</b><small>{time(r)} · {count(r.people + r.children, "person", "people")}</small><small>{r.name}{r.bill && r.bill !== "Own bill" ? ` · on ${r.bill}` : ""}</small></div>
-      <div style={{ flex: "none", textAlign: "right" }}><b>{r.amount === 0 ? "Free" : money(r.amount, r.currency)}</b><BookingPill s={r.status} /></div>
-    </button>))}</div>;
 }

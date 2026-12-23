@@ -30,7 +30,11 @@
     "./outlet-pages": "./src/outlet-pages.ts",
     "./outlet-scope": "./src/outlet-scope.tsx",
     "./outlet-layout": "./src/outlet-layout.tsx",
+    "./hotel-pages": "./src/hotel-pages.ts",
+    "./hotel-layout": "./src/hotel-layout.tsx",
+    "./site-link": "./src/site-link.tsx",
     "./outlet-kit": "./src/outlet-kit.tsx",
+    "./invoice": "./src/invoice.tsx",
     "./pay-method": "./src/pay-method.tsx",
     "./two-step": "./src/two-step.tsx"
   }

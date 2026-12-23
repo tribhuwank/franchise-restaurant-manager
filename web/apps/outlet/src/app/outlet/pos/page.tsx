@@ -1,12 +1,11 @@
 "use client";
 import { BrandName } from "@ng/ui/brand-boot";
-import NextLink from "next/link";
 import { useRef, useState } from "react";
 import { API_URL, call, upload } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money, money2, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
-import { InvoicePart } from "./invoice";
+import { InvoicePart } from "@ng/ui/invoice";
 
 type Bill = { id: number; number: number; at: string; kind: string; type: string; status: string; method: string; table: string | null; channel: string | null;
   subtotal: number; discount: number; discountLabel: string | null; tax: number; total: number; refunded: number; items: number; online: boolean };
@@ -330,7 +329,7 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
       <PayQrCard outletId={outletId} toast={toast} />
       {scope.outlet?.countryCode === "NP" && <section className="o-card">
         <div className="o-card-head"><div><h2>Hotel rooms</h2><p>Does this restaurant belong to a hotel or guest house? Take bookings, keep the guest register, and put dinners on the guest&apos;s room.</p></div></div>
-        <NextLink className="o-btn" href="/outlet/rooms"><Icon name="BedDouble" size={16} />Rooms &amp; prices</NextLink>
+        <a className="o-btn" href="/hotel-desk/rooms"><Icon name="BedDouble" size={16} />Rooms &amp; prices</a>
       </section>}
       <section className="o-card">
         <div className="o-card-head"><h2>Devices</h2></div>

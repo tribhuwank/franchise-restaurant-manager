@@ -55,7 +55,7 @@ Everyone signs in with a username and password and gets a token that lasts 12 ho
 | Rider | Own outlet | Their own deliveries |
 | FrontDesk | Own outlet, hotel only | Book, check in and out, the guest register and guest bills ([docs/HOTEL.md](docs/HOTEL.md)) |
 
-The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. The outlet web site (`/outlet`) is one sign-in for everyone at an outlet: each role lands on its own dashboard and sees only its own pages (`web/packages/ui/src/outlet-pages.ts`), and the server refuses the rest. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
+The mobile app shows only the tabs a role can use. The head office web site only lets Owner and HeadOffice in. The outlet web site (`/outlet`) is one sign-in for everyone at an outlet: each role lands on its own dashboard and sees only its own pages (`web/packages/ui/src/outlet-pages.ts`), and the server refuses the rest. The hotel has a site and sign-in page of its own at `/hotel-desk`. Disabling an account stops its token working straight away. Sign-in allows 10 attempts a minute from one address.
 
 In Development the API seeds demo accounts, all with the password `ChangeMe123!`: `owner`, `hq`, and for each outlet `<outlet>.manager`, `<outlet>.cashier`, `<outlet>.cook` (for example `thamel.cashier`, `connaughtplace.manager`). These are never created outside Development.
 

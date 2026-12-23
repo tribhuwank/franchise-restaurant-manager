@@ -1,5 +1,5 @@
 "use client";
-import NextLink from "next/link";
+import SiteLink from "./site-link";
 import { useState } from "react";
 import { API_URL } from "./api";
 import { Icon } from "./icon";
@@ -36,7 +36,7 @@ export function PayMethod({ outletId, total, cur, value, onChange }: { outletId:
         {WAYS.filter(([m]) => m !== "Room" || hotel.data?.on).map(([m, label, icon]) => <button key={m} type="button" aria-pressed={value.method === m} onClick={() => onChange({ ...CASH, method: m })}><Icon name={icon} size={16} /> {label}</button>)}
       </div>
       {value.method === "QR" && (!qr.data ? qr.error && <span className="hint">{qr.error}</span> : !qr.data.url
-        ? <span className="hint">No payment QR yet. Add the picture of your bank or wallet QR under <NextLink href="/outlet/pos">Bills &amp; cash</NextLink>, Settings.</span>
+        ? <span className="hint">No payment QR yet. Add the picture of your bank or wallet QR under <SiteLink href="/outlet/pos">Bills &amp; cash</SiteLink>, Settings.</span>
         : <div className="pay-qr">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={API_URL + qr.data.url} alt="The outlet's payment QR" />
@@ -46,7 +46,7 @@ export function PayMethod({ outletId, total, cur, value, onChange }: { outletId:
             </div>
           </div>)}
       {value.method === "Credit" && (!khata.data ? khata.error && <span className="hint">{khata.error}</span> : open.length === 0
-        ? <span className="hint">Nobody has a khata yet. Open one on the <NextLink href="/outlet/khata">Khata</NextLink> page.</span>
+        ? <span className="hint">Nobody has a khata yet. Open one on the <SiteLink href="/outlet/khata">Khata</SiteLink> page.</span>
         : <div className="o-form">
             {open.length > 6 && <input value={find} onChange={e => setFind(e.target.value)} placeholder="Name or phone" aria-label="Find a khata" />}
             <div className="o-choice pay-khata">
@@ -57,7 +57,7 @@ export function PayMethod({ outletId, total, cur, value, onChange }: { outletId:
             </div>
           </div>)}
       {value.method === "Room" && (!rooms.data ? rooms.error && <span className="hint">{rooms.error}</span> : rooms.data.length === 0
-        ? <span className="hint">No guests are checked in. Check them in on the <NextLink href="/outlet/hotel">Front desk</NextLink> page.</span>
+        ? <span className="hint">No guests are checked in. Check them in on the <SiteLink href="/hotel-desk/front-desk">Front desk</SiteLink> page.</span>
         : <div className="o-form">
             <div className="o-choice pay-khata">{rooms.data.map(r => (
               <button key={r.stayId} type="button" aria-pressed={value.stayId === r.stayId} onClick={() => onChange({ ...value, stayId: r.stayId })}><b>{r.room}: {r.guestName}</b><small>{MEALS[r.meals] ? `Careful: ${MEALS[r.meals]}` : "Room only"}</small></button>))}</div>

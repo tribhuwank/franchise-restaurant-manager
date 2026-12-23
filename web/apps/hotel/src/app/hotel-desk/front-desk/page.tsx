@@ -2,7 +2,7 @@
 import { Suspense, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
-import { Empty, Loading, money, PageHead, Pill, Tabs, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { Empty, Loading, money, PageHead, Tabs, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -10,9 +10,9 @@ import { BookingSheet } from "./booking";
 import { addDays, count, day, people, StatusPill, type Board, type Room, type RoomState, type StayRow, type T } from "./kit";
 import { StaySheet } from "./stay";
 
-const TABS = ["Today", "Calendar", "Bookings"] as const;
+const TABS = ["Rooms", "Calendar", "Bookings"] as const;
 
-/** The front desk: who arrives and leaves today, every room at a glance, the coming days, and all bookings. */
+/** The front desk: every room at a glance, the coming days, and all bookings. */
 export default function HotelPage() {
   return <Suspense><FromSearch /></Suspense>;
 }
@@ -27,7 +27,7 @@ function Desk({ find }: { find: string }) {
   const { outletId: id, unlinked, manager } = useOutletScope();
   const url = `/api/outlets/${id}/hotel`;
   const board = useLoad<Board>(id ? url : null, 30_000);
-  const [tab, setTab] = useState<(typeof TABS)[number]>(find ? "Bookings" : "Today");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(find ? "Bookings" : "Rooms");
   const [open, setOpen] = useState<number | null>(null);
   const [booking, setBooking] = useState<{ roomId?: number; typeId?: number; arrive?: string } | null>(null);
   const [changes, setChanges] = useState(0);
@@ -37,8 +37,8 @@ function Desk({ find }: { find: string }) {
   if (!id || !b) return board.error ? <p className="err">{board.error}</p> : <Loading what="Loading the front desk" />;
   if (!b.settings.on || b.rooms.length === 0) return (
     <>
-      <PageHead title="Front desk" sub="Rooms, bookings and check-in for a hotel." />
-      <Empty icon="BedDouble" title={b.settings.on ? "Add your rooms first" : "The hotel is switched off"}>{manager ? <NextLink href="/outlet/rooms">{b.settings.on ? "Add room types and rooms" : "Switch it on"}</NextLink> : "Your manager does this under Rooms & prices."}</Empty>
+      <PageHead title="Front desk" sub="Rooms, bookings and check-in." />
+      <Empty icon="BedDouble" title={b.settings.on ? "Add your rooms first" : "The hotel is switched off"}>{manager ? <NextLink href="/hotel-desk/rooms">{b.settings.on ? "Add room types and rooms" : "Switch it on"}</NextLink> : "Your manager does this under Rooms & prices."}</Empty>
     </>);
   const changed = () => { board.reload(); setChanges(n => n + 1); };
 
@@ -47,9 +47,8 @@ function Desk({ find }: { find: string }) {
       <PageHead title="Front desk" sub={`${day(b.today, true)}. Check-in from ${b.settings.checkIn}, check-out by ${b.settings.checkOut}.`}>
         <button type="button" className="o-btn primary" onClick={() => setBooking({})}><Icon name="Plus" size={16} />Book a room</button>
       </PageHead>
-      {b.requests > 0 && <p className="notice" style={{ margin: 0 }}>{count(b.requests, "request")} from the website {b.requests === 1 ? "is" : "are"} waiting. <NextLink href="/outlet/services">Answer {b.requests === 1 ? "it" : "them"}</NextLink></p>}
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Front desk" />
-      {tab === "Today" && <Today url={url} b={b} onOpen={setOpen} onBook={r => setBooking({ roomId: r.id, typeId: r.typeId })} onChanged={changed} toast={toast} />}
+      {tab === "Rooms" && <Rooms url={url} b={b} onOpen={setOpen} onBook={r => setBooking({ roomId: r.id, typeId: r.typeId })} onChanged={changed} toast={toast} />}
       {tab === "Calendar" && <Calendar key={changes} url={url} today={b.today} onOpen={setOpen} onBook={(r, arrive) => setBooking({ roomId: r.id, typeId: r.typeId, arrive })} />}
       {tab === "Bookings" && <Bookings key={changes} url={url} find={find} onOpen={setOpen} />}
       {booking && <BookingSheet url={url} board={b} start={booking} onClose={() => setBooking(null)} onDone={s => { setBooking(null); toast.show("Booked"); changed(); if (s.stay.arrive <= b.today) setOpen(s.stay.id); }} toast={toast} />}
@@ -59,41 +58,21 @@ function Desk({ find }: { find: string }) {
   );
 }
 
-function Today({ url, b, onOpen, onBook, onChanged, toast }: { url: string; b: Board; onOpen: (id: number) => void; onBook: (r: Room) => void; onChanged: () => void; toast: T }) {
+function Rooms({ url, b, onOpen, onBook, onChanged, toast }: { url: string; b: Board; onOpen: (id: number) => void; onBook: (r: Room) => void; onChanged: () => void; toast: T }) {
   const rooms = b.rooms.filter(r => r.active);
   const mark = (r: Room, state: RoomState) => call(`${url}/rooms/${r.id}/state`, { method: "PUT", body: JSON.stringify({ state }) }).then(() => { toast.show(`Room ${r.name} is clean`); onChanged(); }).catch(toast.fail);
-  const line = (s: StayRow, action: string) => (
-    <button key={s.id} type="button" className="o-item hotel-row" onClick={() => onOpen(s.id)}>
-      <span className="o-avatar">{s.roomName ?? <Icon name="BedDouble" size={18} />}</span>
-      <div><b>{s.guestName}</b><small>{s.typeName} · {people(s)} · {s.depart < b.today && s.status === "InHouse" ? `should have left ${day(s.depart)}` : s.arrive < b.today && s.status === "Booked" ? `expected ${day(s.arrive)}` : count(s.nights, "night")}</small></div>
-      <Pill tone="info">{action}</Pill>
-    </button>);
   return (
-    <>
-      <div className="o-kpis">
-        <div><span>Guests staying</span><b>{b.guests}</b><small>in {count(b.inHouse, "room")}</small></div>
-        <div className={b.free ? "good" : ""}><span>Free tonight</span><b>{b.free}</b><small>of {count(rooms.length, "room")}</small></div>
-        <div className={b.toClean ? "bad" : ""}><span>To clean</span><b>{b.toClean}</b><small>before the next guests</small></div>
-        <div className={b.fnmisWaiting ? "bad" : ""}><span>FNMIS waiting</span><b>{b.fnmisWaiting}</b><small><NextLink href="/outlet/guest-register">foreign guests to enter</NextLink></small></div>
-      </div>
-      <div className="o-grid two">
-        <section className="o-card"><div className="o-card-head"><h2>Arriving</h2></div>
-          {b.arrivals.length === 0 ? <Empty icon="KeyRound" title="Nobody else today" /> : <div className="o-list">{b.arrivals.map(s => line(s, "Check in"))}</div>}</section>
-        <section className="o-card"><div className="o-card-head"><h2>Leaving</h2></div>
-          {b.leaving.length === 0 ? <Empty icon="LogOut" title="Nobody leaves today" /> : <div className="o-list">{b.leaving.map(s => line(s, "Check out"))}</div>}</section>
-      </div>
-      <section className="o-card"><div className="o-card-head"><div><h2>Rooms</h2><p>Tap a room to open its guests or to book it.</p></div></div>
-        <div className="o-floor">{rooms.map(r => (
-          <div key={r.id} className={`o-tablecard${r.stay ? " busy" : ""}${r.state === "OutOfOrder" ? " off" : ""} hotel-room`}>
-            <button type="button" onClick={() => r.stay ? onOpen(r.stay.id) : onBook(r)} disabled={r.state === "OutOfOrder"} aria-label={`Room ${r.name}`}>
-              <b>{r.name}</b><small>{r.typeName}</small>
-              {r.stay ? <span><strong>{r.stay.guestName}</strong><small>until {day(r.stay.depart)}{r.stay.due > 0 ? ` · owes ${money(r.stay.due, b.currency)}` : ""}</small></span>
-                : <span><small>{r.state === "OutOfOrder" ? r.stateNote ?? "Out of order" : r.nextArrive ? `Kept for ${day(r.nextArrive)}` : "Free"}</small></span>}
-            </button>
-            {r.state === "Dirty" && <button type="button" className="o-btn small" onClick={() => mark(r, "Clean")}><Icon name="Sparkles" size={14} />Mark clean</button>}
-          </div>))}</div>
-      </section>
-    </>
+    <section className="o-card"><div className="o-card-head"><div><h2>Rooms</h2><p>Tap a room to open its guests or to book it.</p></div></div>
+      <div className="o-floor">{rooms.map(r => (
+        <div key={r.id} className={`o-tablecard${r.stay ? " busy" : ""}${r.state === "OutOfOrder" ? " off" : ""} hotel-room`}>
+          <button type="button" onClick={() => r.stay ? onOpen(r.stay.id) : onBook(r)} disabled={r.state === "OutOfOrder"} aria-label={`Room ${r.name}`}>
+            <b>{r.name}</b><small>{r.typeName}</small>
+            {r.stay ? <span><strong>{r.stay.guestName}</strong><small>until {day(r.stay.depart)}{r.stay.due > 0 ? ` · owes ${money(r.stay.due, b.currency)}` : ""}</small></span>
+              : <span><small>{r.state === "OutOfOrder" ? r.stateNote ?? "Out of order" : r.nextArrive ? `Kept for ${day(r.nextArrive)}` : "Free"}</small></span>}
+          </button>
+          {r.state === "Dirty" && <button type="button" className="o-btn small" onClick={() => mark(r, "Clean")}><Icon name="Sparkles" size={14} />Mark clean</button>}
+        </div>))}</div>
+    </section>
   );
 }
 

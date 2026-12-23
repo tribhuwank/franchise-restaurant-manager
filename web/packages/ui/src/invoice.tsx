@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { call, Refused } from "@ng/ui/api";
-import { Icon } from "@ng/ui/icon";
-import { Pill, Toggle, type useToast } from "@ng/ui/outlet-kit";
-import { useOutletScope } from "@ng/ui/outlet-scope";
+import { call, Refused } from "./api";
+import { Icon } from "./icon";
+import { Pill, Toggle, type useToast } from "./outlet-kit";
+import { useOutletScope } from "./outlet-scope";
 
 type Invoice = { number: string; status: string; title: string; text: string; qr: string | null; printCount: number; buyerName: string | null; cancelReason: string | null };
 
