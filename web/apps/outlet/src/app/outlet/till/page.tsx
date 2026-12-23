@@ -154,7 +154,7 @@ function Till({ start }: { start: number | null }) {
             </div>
           ))}
         </div>
-        <p className="cap">Payment details</p>
+        <p className="cap">{tablesOnly ? "This round" : "Payment details"}</p>
         <div className="o-sums">
           <div><span>Items</span><span>{items}</span></div>
           <div><span>Sub total</span><span>{money(quote?.subtotal ?? 0, cur)}</span></div>
@@ -189,6 +189,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
   outletId: number; lines: Line[]; type: string; table: Table | null; total: number; cur: string; offers: Discount[];
   onClose: () => void; onDone: (p: Placed) => void; fail: (e: unknown) => void;
 }) {
+  const { role } = useOutletScope();
   const [pay, setPay] = useState<Pay>(CASH);
   const [given, setGiven] = useState("");
   const [discountId, setDiscountId] = useState<number | null>(null);
@@ -229,7 +230,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
       </div>
       <label className="o-form" style={{ margin: "10px 0" }}><span className="o-field">Note for the kitchen (optional)
         <input value={note} maxLength={180} onChange={e => setNote(e.target.value)} placeholder="Allergy, no onion, extra spicy…" /></span></label>
-      {toTable ? <p className="sub">The dishes go to the kitchen now and onto the table&apos;s bill. Take payment when the guests ask for the bill.</p> : (
+      {toTable ? <p className="sub">The dishes go to the kitchen now and onto the table&apos;s bill. {role === "TableManager" ? "The cashier takes the payment" : "Take payment"} when the guests ask for the bill.</p> : (
         <div className="o-form">
           <PayMethod outletId={outletId} total={total} cur={cur} value={pay} onChange={setPay} />
           <span className="hint">Payments that confirm themselves (eSewa, Khalti, Fonepay, UPI) and the loyalty wallet are taken on the till app.</span>

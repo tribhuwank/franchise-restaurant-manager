@@ -44,7 +44,7 @@ export default function DailyPage() {
         <span className="o-pill info">{done} of {d.daily.length} done today</span>
       </PageHead>
       <div className="o-progress"><em style={{ width: `${d.daily.length ? Math.round(100 * done / d.daily.length) : 0}%` }} /></div>
-      <div className="o-grid split">
+      <div className={`o-grid${scope.manager ? " split" : ""}`}>
         <div className="o-grid">
           <section className="o-card">
             <div className="o-card-head"><h2>Today&apos;s checklists</h2></div>
@@ -76,7 +76,7 @@ export default function DailyPage() {
             )}
           </section>
         </div>
-        {id && <DayClose outletId={id} checklistsLeft={d.daily.length - done} />}
+        {id && scope.manager && <DayClose outletId={id} checklistsLeft={d.daily.length - done} />}
       </div>
       {run && id && <RunSheet outletId={id} run={run} onClose={() => { setRun(null); ops.reload(); }} toast={toast} />}
       {toast.node}

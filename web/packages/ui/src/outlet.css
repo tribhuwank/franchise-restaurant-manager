@@ -99,6 +99,8 @@
 .o-list { display: grid; gap: 8px; }
 .o-item { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--o-line); border-radius: 12px; background: var(--bg); }
 .o-item > div { flex: 1; min-width: 0; } .o-item b { display: block; } .o-item small { color: var(--mute); font-size: 12.5px; }
+.o-job small { display: block; } .o-job .o-head-actions { flex: none; flex-direction: column; align-items: flex-end; }
+@media (max-width: 700px) { .o-job { flex-wrap: wrap; } .o-job > div { flex-basis: 60%; } .o-job .o-head-actions { flex: 1 0 100%; flex-direction: row; align-items: center; flex-wrap: wrap; } }
 .o-item.urgent { border-color: var(--red); background: var(--tint); }
 .o-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; color: var(--deep); background: var(--tint); flex: none; }
 

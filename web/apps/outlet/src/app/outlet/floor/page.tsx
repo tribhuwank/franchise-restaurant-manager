@@ -88,7 +88,7 @@ export default function FloorDashboard() {
       <Floor outletId={id} tables={tables} cur={scope.outlet?.countryCode === "IN" ? "INR" : "NPR"} toast={toast} />
       {next.length > 0 && (
         <section className="o-card">
-          <div className="o-card-head"><h2>Coming next</h2><NextLink href="/outlet/tables">All bookings</NextLink></div>
+          <div className="o-card-head"><h2>Coming next</h2><NextLink className="o-btn small" href="/outlet/tables">All bookings</NextLink></div>
           <div className="o-list">{next.slice(0, 4).map(b => (
             <div key={b.id} className="o-item"><span className="o-avatar">{time(b.at)}</span><div><b>{b.name} · {b.partySize} guests</b><small>{b.table ? `Table ${b.table}` : "No table picked yet"}</small></div></div>
           ))}</div>

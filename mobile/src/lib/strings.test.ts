@@ -27,4 +27,5 @@ test('fills gaps and falls back to English', () => {
   assert.equal(translate('hi', '{n} guests', { n: 3 }), '3 मेहमान');
   assert.equal(translate('en', 'Table {name}', { name: 'T4' }), 'Table T4');
   assert.equal(translate('ne', 'eSewa'), 'eSewa');
+  assert.equal(translate('en', 'TableManager'), 'Table manager');
 });

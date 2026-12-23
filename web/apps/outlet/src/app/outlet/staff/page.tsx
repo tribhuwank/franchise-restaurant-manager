@@ -363,15 +363,14 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
     <>
       {code && <p className="notice">Reset code for {code.user}: <b className="code">{code.code}</b>. It works once, until {time(code.expiresAt)}. Give it to them in person.</p>}
       {made && (
-        <section className="panel" role="status">
-          <div className="panel-head"><h2 className="fo-cap">Give this to {made.name}</h2><button type="button" className="small" onClick={() => setMade(null)}>Done</button></div>
+        <Sheet title={`Give this to ${made.name}`} onClose={() => setMade(null)}>
           <div className="o-kv">
-            <div><span>Address</span><b>{address}</b></div><div><span>Username</span><b>{made.username}</b></div>
+            <div style={{ gridColumn: "1 / -1" }}><span>Address</span><b style={{ overflowWrap: "anywhere" }}>{address}</b></div><div><span>Username</span><b>{made.username}</b></div>
             <div><span>First password</span><b className="code">{made.password}</b></div><div><span>Opens on</span><b>{JOBS[made.role as Job].pages[0].label}</b></div>
           </div>
-          <div className="op-actions" style={{ marginTop: 12 }}><button type="button" className="small" onClick={() => navigator.clipboard.writeText(`${address}\nUsername: ${made.username}\nFirst password: ${made.password}`).then(() => setCopied(true)).catch(fail)}>{copied ? "Copied" : "Copy"}</button></div>
+          <button type="button" className="o-btn primary big" onClick={() => navigator.clipboard.writeText(`${address}\nUsername: ${made.username}\nFirst password: ${made.password}`).then(() => setCopied(true)).catch(fail)}><Icon name={copied ? "Check" : "ClipboardCheck"} size={18} />{copied ? "Copied" : "Copy"}</button>
           <p className="fo-foot">The password is shown only now. They choose their own the first time they sign in, on this website or in the phone app.</p>
-        </section>
+        </Sheet>
       )}
       <section className="panel">
         <div className="panel-head"><h2 className="fo-cap">Sign-ins at this outlet</h2><span className="fo-note">One address for everyone; each person sees their own job</span></div>
@@ -410,7 +409,7 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
         <label>First password<input value={add.password} onChange={e => setAdd({ ...add, password: e.target.value })} required minLength={8} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
         <label>Mobile (optional)<input type="tel" value={add.phone} onChange={e => setAdd({ ...add, phone: e.target.value })} /></label>
         <p className="fo-foot"><b>{roleLabel(role)}:</b> {does(role)}</p>
-        <div className="op-actions"><button type="submit" className="pri small" disabled={busy}>Create sign-in</button><button type="button" className="small" onClick={() => setAdd({ ...add, password: makePassword() })}>Make a password</button></div>
+        <div className="op-actions wide"><button type="submit" className="pri small" disabled={busy}>Create sign-in</button><button type="button" className="small" onClick={() => setAdd({ ...add, password: makePassword() })}>Make a password</button></div>
         <p className="fo-foot">Another manager&apos;s sign-in is made by head office.</p>
       </form>
     </>

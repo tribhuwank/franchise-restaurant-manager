@@ -71,7 +71,7 @@ public class RoleTests(ApiFactory factory) : IClassFixture<ApiFactory>
     /// <summary>All a table manager may ask the server for, apart from the pages that need no sign-in.</summary>
     static readonly string[] TableManagerMay =
     [
-        "/api/auth/*", "/api/me", "/api/me/*", "/api/devices", "/api/devices/*", "/api/assistant", "/api/outlets", "/api/outlets/{id:int}", "/api/outlets/{outletId:int}/rota", "/api/outlets/{outletId:int}/hotel/settings",
+        "/api/auth/*", "/api/me", "/api/me/*", "/api/devices", "/api/devices/*", "/api/assistant", "/api/outlets", "/api/outlets/{id:int}", "/api/outlets/{outletId:int}/rota", "/api/outlets/{outletId:int}/kitchen-link", "/api/outlets/{outletId:int}/hotel/settings",
         "/api/outlets/{outletId:int}/menu", "/api/outlets/{outletId:int}/tables", "/api/outlets/{outletId:int}/tables/{tableId:int}/tabs", "/api/outlets/{outletId:int}/tables/{tableId:int}/call/done",
         "/api/outlets/{outletId:int}/tabs/{tabId:int}", "/api/outlets/{outletId:int}/tabs/{tabId:int}/close", "/api/outlets/{outletId:int}/orders", "/api/outlets/{outletId:int}/orders/{orderId:int}/advance",
         "/api/outlets/{outletId:int}/bookings", "/api/outlets/{outletId:int}/bookings/*", "/api/outlets/{outletId:int}/waitlist", "/api/outlets/{outletId:int}/waitlist/*", "/api/outlets/{outletId:int}/booking-settings",

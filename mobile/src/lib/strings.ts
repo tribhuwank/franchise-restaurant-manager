@@ -1062,9 +1062,12 @@ export const brandText = (text: string, name: string) =>
   name === 'Nepali Grains' ? text : ['Nepali Grains', 'नेपाली ग्रेन्स'].reduce((s, n) => s.split(n).join(name), text);
 
 export function translate(lang: Lang, key: string, vars?: Vars): string {
-  const text = lang === 'en' ? key : DICTS[lang][key] ?? key;
+  const text = lang === 'en' ? ENGLISH[key] ?? key : DICTS[lang][key] ?? key;
   return vars ? text.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m)) : text;
 }
+
+/** Role names come from the server as one word. */
+const ENGLISH: Record<string, string> = { TableManager: 'Table manager', FrontDesk: 'Front desk', HeadOffice: 'Head office' };
 
 /** For the completeness test: every key with its gaps per language. */
 export const ENTRIES = T;

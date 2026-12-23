@@ -41,7 +41,7 @@ export function Floor({ outletId, tables, cur, toast }: { outletId: number; tabl
             {list.filter(t => (t.area ?? "Dining room") === a).map(t => (
               <button key={t.id} type="button" className={`o-tablecard${t.tab ? " busy" : ""}${t.call ? " call" : ""}`} onClick={() => t.tab ? setOpen(t) : setSeat(t)}>
                 <small>Table</small><b>{t.name}</b>
-                {t.tab ? <><span>{t.tab.covers} guests · {minsAgo(t.tab.openedAt)} min</span><span><b style={{ fontSize: 15 }}>{money(t.tab.total, cur)}</b> · {t.tab.rounds} rounds</span></>
+                {t.tab ? <><span>{t.tab.covers} guests · {minsAgo(t.tab.openedAt)} min</span><span><b style={{ fontSize: 15 }}>{money(t.tab.total, cur)}</b> · {t.tab.rounds} {t.tab.rounds === 1 ? "round" : "rounds"}</span></>
                   : <span style={{ color: "var(--ok)" }}>Free · {t.seats} seats</span>}
                 {t.call && <Pill tone="bad">{t.call === "bill" ? "Wants the bill" : "Calling staff"}</Pill>}
                 {t.tab?.billing && <Pill tone="info">Being billed</Pill>}
@@ -89,7 +89,7 @@ export function TabSheet({ outletId, table, free, onClose, onDone, onCall, toast
     <Sheet title={`Table ${table.name}`} onClose={onClose}>
       {!t ? <Loading /> : (
         <>
-          <p className="sub">{t.covers} guests since {time(t.openedAt)} · {t.rounds.length} rounds sent to the kitchen</p>
+          <p className="sub">{t.covers} guests since {time(t.openedAt)} · {t.rounds.length} {t.rounds.length === 1 ? "round" : "rounds"} sent to the kitchen</p>
           {table.call && <button type="button" className="o-btn" onClick={() => onCall(table)}><Icon name="Check" size={16} />Seen the call</button>}
           <div className="o-head-actions">
             <NextLink href={`/outlet/till?table=${table.id}`} className="o-btn primary"><Icon name="Plus" size={16} />Add dishes</NextLink>

@@ -48,7 +48,7 @@ public static class KitchenLink
             if (o is null) return Results.NotFound();
             if (o.KitchenKey is null) { o.KitchenKey = NewKey(); await db.SaveChangesAsync(); }
             return Results.Ok(new KitchenLinkDto(o.KitchenAddress, o.KitchenAddressAt, o.KitchenKey));
-        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Cook);
+        }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Cook, Roles.TableManager);
 
         g.MapPut("/kitchen-link", async (int outletId, SaveKitchenLink req, AppDb db, TimeProvider clock) =>
         {
