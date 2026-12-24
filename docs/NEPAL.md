@@ -11,7 +11,7 @@ The app is **not on the Inland Revenue Department's (IRD) list of approved billi
 | The rule | In the app |
 |---|---|
 | Issued bills can't be edited or deleted, by users or in the database | Yes. The API has no way to, and the database itself refuses changes to issued invoices, their items and amounts, and credit notes |
-| Cancelling leaves the bill and adds the reverse entry | Yes: a reason is required, the number is never used again, and it shows in the Cancelled book |
+| Cancelling leaves the bill and adds the reverse entry | Yes: a reason is required, the number is never used again, and it shows in the Cancelled book. If a credit note already took part of it back, only the rest is cancelled, and a new invoice for the sale is for the rest |
 | Reprints say they are copies | Yes: "COPY OF ORIGINAL - n" |
 | QR code with seller PAN, bill number, date, buyer PAN, total and VAT | Yes, on the phone app's and the outlet site's printouts |
 | Who issued it, and when | Yes, with the Nepali date (miti) |
@@ -30,7 +30,7 @@ Who must connect to CBMS depends on yearly turnover. Different advisers quote di
 Two things in `Modules/Selling/Cbms.cs` are our reading of the department's guide. Check them with the department on its test account:
 
 1. `total_sales` is sent including VAT.
-2. A cancelled bill is sent as a sales return for the full amount, with the credit note number `<bill number>-R`.
+2. A cancelled bill is sent as a sales return for the full amount, less any credit notes already sent for it, with the credit note number `<bill number>-R`.
 
 ### Nepali dates
 

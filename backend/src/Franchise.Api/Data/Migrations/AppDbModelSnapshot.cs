@@ -2084,6 +2084,14 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int?>("CancelledByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("CancelledTax")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal?>("CancelledTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)

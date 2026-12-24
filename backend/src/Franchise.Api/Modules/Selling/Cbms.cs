@@ -61,8 +61,8 @@ public static class Cbms
     public static Payload Build(Invoice i, TaxSync s, Refund? r, string user, string password, DateTimeOffset now)
     {
         var bill = s.Kind == TaxSyncKind.Bill;
-        var total = r is null ? i.Total : r.CreditNoteTotal ?? Math.Min(r.Amount, i.Total);
-        var vat = r is null ? i.Tax : r.CreditNoteTax ?? 0;
+        var total = bill ? i.Total : r is null ? i.CancelledTotal ?? i.Total : r.CreditNoteTotal ?? Math.Min(r.Amount, i.Total);
+        var vat = bill ? i.Tax : r is null ? i.CancelledTax ?? i.Tax : r.CreditNoteTax ?? 0;
         var returnedAt = r?.CreditNoteAt ?? r?.CreatedAt ?? i.CancelledAt ?? now;
         return new Payload(user, password, i.SellerTaxId, i.BuyerTaxId ?? "", FiscalYear(i.FiscalYear), i.BuyerName ?? "",
             bill ? i.Number : null, bill ? Miti(i.IssuedAt) : null,
@@ -141,7 +141,7 @@ public static class Cbms
             .OrderBy(i => i.Id).Select(i => i.Id).Take(1000).ToListAsync(ct);
         db.TaxSyncs.AddRange(bills.Select(id => new TaxSync { OutletId = o.Id, Kind = TaxSyncKind.Bill, InvoiceId = id, CreatedAt = now, NextAt = now }));
         await db.SaveChangesAsync(ct);
-        var cancelled = await db.Invoices.Where(i => i.OutletId == o.Id && i.Status == InvoiceStatus.Cancelled && db.TaxSyncs.Any(s => s.InvoiceId == i.Id && s.Kind == TaxSyncKind.Bill)
+        var cancelled = await db.Invoices.Where(i => i.OutletId == o.Id && i.Status == InvoiceStatus.Cancelled && i.CancelledTotal != 0 && db.TaxSyncs.Any(s => s.InvoiceId == i.Id && s.Kind == TaxSyncKind.Bill)
             && !db.TaxSyncs.Any(s => s.InvoiceId == i.Id && s.Kind == TaxSyncKind.Cancel)).Select(i => i.Id).ToListAsync(ct);
         db.TaxSyncs.AddRange(cancelled.Select(id => new TaxSync { OutletId = o.Id, Kind = TaxSyncKind.Cancel, InvoiceId = id, CreatedAt = now, NextAt = now }));
         var returns = await (from r in db.Refunds join i in db.Invoices on new { r.OutletId, Number = r.CreditNoteFor! } equals new { i.OutletId, i.Number }

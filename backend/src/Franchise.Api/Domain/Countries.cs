@@ -71,6 +71,16 @@ public static class Billing
         return new CreditAmounts(total, Math.Clamp(taxSoFar - taxBefore, 0, total));
     }
 
+    /// <summary>
+    /// What is left of an invoice after its credit notes. Cancelling the invoice takes back this much, since the credit notes took the rest,
+    /// and a new invoice for the same sale is for this much.
+    /// </summary>
+    public static CreditAmounts Remaining(decimal invoiceTotal, decimal invoiceTax, decimal credited, decimal taxCredited)
+    {
+        var total = Math.Max(invoiceTotal - credited, 0);
+        return new CreditAmounts(total, Math.Clamp(invoiceTax - taxCredited, 0, total));
+    }
+
     /// <summary>Converts an amount in a country's currency to the head office reporting currency (INR).</summary>
     public static decimal ToInr(CountryRules country, decimal amount) =>
         Math.Round(amount * country.RateToInr, 2, MidpointRounding.AwayFromZero);

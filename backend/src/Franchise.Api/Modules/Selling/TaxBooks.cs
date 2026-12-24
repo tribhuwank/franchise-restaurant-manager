@@ -17,7 +17,7 @@ public record TaxBook(string Book, string Outlet, string? SellerTaxId, string Cu
 /// <summary>
 /// The registers an accountant files VAT or GST from: tax invoices issued, sales returned (credit notes) and invoices cancelled
 /// (reverse entries), plus Nepal's "standard view" of every bill (Electronic Billing Procedure 2082, annex 5).
-/// A cancelled invoice stays in the sales book and is taken off again in the cancelled book, so no number ever goes missing.
+/// A cancelled invoice stays in the sales book and is taken off again in the cancelled book, less what its credit notes took off, so no number ever goes missing.
 /// </summary>
 public static class TaxBooks
 {
@@ -62,7 +62,9 @@ public static class TaxBooks
             rows = list.Select(i =>
             {
                 var at = cancelled ? i.CancelledAt!.Value : i.IssuedAt;
-                return new TaxBookRow(Day(at), Miti(at), i.Number, null, i.BuyerName, i.BuyerTaxId, i.Total, i.Taxable, i.Tax, i.CancelReason, i.Status == InvoiceStatus.Cancelled,
+                // Cancelling takes back only what the credit notes hadn't.
+                var (total, tax) = cancelled ? (i.CancelledTotal ?? i.Total, i.CancelledTax ?? i.Tax) : (i.Total, i.Tax);
+                return new TaxBookRow(Day(at), Miti(at), i.Number, null, i.BuyerName, i.BuyerTaxId, total, total - tax, tax, i.CancelReason, i.Status == InvoiceStatus.Cancelled,
                     SyncText(sync.FirstOrDefault(s => s.InvoiceId == i.Id)));
             }).ToList();
         }

@@ -309,6 +309,37 @@ module Money {
     }
   }
 
+  // What is left of an invoice after its credit notes: cancelling it takes back this much, and a new invoice for the same sale is for this much.
+  function Remaining(total: nat, tax: nat, credited: Credit): Credit
+  {
+    var left := if total <= credited.total then 0 else total - credited.total;
+    Credit(left, if tax <= credited.tax then 0 else Min(tax - credited.tax, left))
+  }
+
+  // Refund part of an invoice, cancel it, invoice the sale again and refund the rest. After the cancellation the tax books are at exactly zero,
+  // the new invoice is a sound one, and once the rest has gone back too, both invoices together have credited exactly what the sale was.
+  lemma CancelAndInvoiceAgainHolds(total: nat, tax: nat, refunds: seq<nat>, later: seq<nat>)
+    requires tax <= total
+    ensures var credited := AllCredited(total, tax, Credit(0, 0), refunds);
+            var left := Remaining(total, tax, credited);
+            && credited.total + left.total == total && credited.tax + left.tax == tax
+            && left.tax <= left.total
+            && (Sum(later) >= left.total ==>
+                  var rest := AllCredited(left.total, left.tax, Credit(0, 0), later);
+                  credited.total + rest.total == total && credited.tax + rest.tax == tax)
+  {
+    if total > 0 { NearestWhole(0, total); }
+    PiecesFrom(total, tax, Credit(0, 0), refunds);
+    var credited := AllCredited(total, tax, Credit(0, 0), refunds);
+    if total > 0 {
+      ShareGrowsNoFaster(total, tax, credited.total, total);
+      assert total * tax == tax * total;
+      NearestWhole(tax, total);
+    }
+    var left := Remaining(total, tax, credited);
+    if Sum(later) >= left.total { RefundsInPiecesHolds(left.total, left.tax, later); }
+  }
+
   // ---------- Khata ----------
 
   datatype Entry = Charge(amount: nat) | Payment(amount: nat) | WriteOff(amount: nat) | Refund(amount: nat)

@@ -17,6 +17,7 @@ VAT and GST, bill totals, split bills, offers, points, refunds and khata are che
 - India: each part is rounded on its own, so the parts can differ from the whole bill, by at most half a paisa for each part plus another half. Five parts can be 3 paisa out, no more. This comes from adding GST on top of the menu price; it isn't a mistake.
 - Dividing dishes between bills never loses or invents any.
 - Refunds, however many pieces they come in, never credit more than the invoice or its tax. Once the whole invoice is refunded, all of its tax has been credited, to the paisa.
+- Cancelling an invoice that has credit notes takes back exactly what they left, so the tax books end at zero. The new invoice for that sale is for the same amount, and its tax still adds up to the paisa.
 - A khata balance is always what was charged less what was paid, and a new bill never takes it over the limit.
 - Points never take off more than the bill.
 
@@ -25,7 +26,6 @@ VAT and GST, bill totals, split bills, offers, points, refunds and khata are che
 - **The proof is about the rules, not the server's own C#.** Dafny also turns the rules into C#, and the tests compare the two on 10,000 random cases each. That is strong evidence, not proof, that the server follows them.
 - **It doesn't show that a rule is the right one in law.** The rates and invoice rules come from [NEPAL.md](NEPAL.md) and the tax guides. An accountant should confirm them.
 - **Not covered:** screens, printing, live payment services, payroll and stock.
-- **A known gap.** If an invoice that already has a credit note is cancelled and no new invoice is made for the bill, the cancelled book takes off the whole invoice and the returns book takes off the refund as well. Making the new invoice puts it right.
 
 ## Running them
 

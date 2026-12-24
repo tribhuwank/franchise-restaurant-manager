@@ -333,6 +333,34 @@ module Money {
     }
   }
 
+  function Remaining(total: nat, tax: nat, credited: Credit): Credit
+    decreases total, tax, credited
+  {
+    var left: int := if total <= credited.total then 0 else total - credited.total;
+    Credit(left, if tax <= credited.tax then 0 else Min(tax - credited.tax, left))
+  }
+
+  lemma /*{:_inductionTrigger Sum(later), Remaining(total, tax, AllCredited(total, tax, Credit.Credit(0, 0), refunds))}*/ /*{:_induction total, tax, refunds, later}*/ CancelAndInvoiceAgainHolds(total: nat, tax: nat, refunds: seq<nat>, later: seq<nat>)
+    requires tax <= total
+    ensures ghost var credited: Credit := AllCredited(total, tax, Credit(0, 0), refunds); ghost var left: Credit := Remaining(total, tax, credited); credited.total + left.total == total && credited.tax + left.tax == tax && left.tax <= left.total && (Sum(later) >= left.total ==> ghost var rest: Credit := AllCredited(left.total, left.tax, Credit(0, 0), later); credited.total + rest.total == total && credited.tax + rest.tax == tax)
+    decreases total, tax, refunds, later
+  {
+    if total > 0 {
+      NearestWhole(0, total);
+    }
+    PiecesFrom(total, tax, Credit(0, 0), refunds);
+    ghost var credited := AllCredited(total, tax, Credit(0, 0), refunds);
+    if total > 0 {
+      ShareGrowsNoFaster(total, tax, credited.total, total);
+      assert total * tax == tax * total;
+      NearestWhole(tax, total);
+    }
+    ghost var left := Remaining(total, tax, credited);
+    if Sum(later) >= left.total {
+      RefundsInPiecesHolds(left.total, left.tax, later);
+    }
+  }
+
   function Signed(e: Entry): int
     decreases e
   {
@@ -559,6 +587,11 @@ namespace Money {
         refunds = _in3;
         goto TAIL_CALL_START;
       }
+    }
+    public static Money._ICredit Remaining(BigInteger total, BigInteger tax, Money._ICredit credited)
+    {
+      BigInteger _0_left = (((total) <= ((credited).dtor_total)) ? (BigInteger.Zero) : ((total) - ((credited).dtor_total)));
+      return Money.Credit.create(_0_left, (((tax) <= ((credited).dtor_tax)) ? (BigInteger.Zero) : (Money.__default.Min((tax) - ((credited).dtor_tax), _0_left))));
     }
     public static BigInteger Signed(Money._IEntry e) {
       if ((e).is_Charge) {

@@ -79,12 +79,13 @@ public class WorkforceSafetyTests(ApiFactory factory) : IClassFixture<ApiFactory
         (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/swaps/{openId}/approve", new { staffId = cashierStaff.Id }, Json)).EnsureSuccessStatusCode();
         _ = s2;
 
-        // The labour plan for that week counts both shifts.
-        var plan = (await manager.GetFromJsonAsync<LabourPlanDto>($"/api/outlets/{outlet}/labour-plan?week={day:yyyy-MM-dd}", Json))!;
+        // The labour plan counts both shifts. On a Thursday the second one is in the week after, so each day is read from its own week.
+        async Task<LabourPlanDto> Plan(DateOnly week) => (await manager.GetFromJsonAsync<LabourPlanDto>($"/api/outlets/{outlet}/labour-plan?week={week:yyyy-MM-dd}", Json))!;
+        var plan = await Plan(day);
         Assert.Equal(7, plan.Days.Count);
         Assert.Equal(7.5m, plan.Days.Single(d => d.Date == day).Hours);
         Assert.Equal(1500m, plan.Days.Single(d => d.Date == day).Cost);
-        Assert.Equal(4m, plan.Days.Single(d => d.Date == day.AddDays(1)).Hours);
+        Assert.Equal(4m, (await Plan(day.AddDays(1))).Days.Single(d => d.Date == day.AddDays(1)).Hours);
         Assert.Equal(HttpStatusCode.Forbidden, (await cook.GetAsync($"/api/outlets/{outlet}/labour-plan")).StatusCode);
     }
 
