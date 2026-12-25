@@ -110,7 +110,7 @@ public class OwnDeliveryTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("Served", out_.OrderStatus);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await rider.PostAsJsonAsync($"{url}/delivered", new { }, Json)).StatusCode);
-        var done = (await (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = order.Total }, Json)).Content.ReadFromJsonAsync<DeliveryDto>(Json))!;
+        var done = (await (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = order.Total, reason = "Handed over" }, Json)).Content.ReadFromJsonAsync<DeliveryDto>(Json))!;
         Assert.Equal("Delivered", done.Status);
 
         var (manager, _) = await As("thamel.manager");

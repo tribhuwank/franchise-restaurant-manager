@@ -85,7 +85,7 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
         var url = $"/api/outlets/{o.Id}/deliveries/{job.Id}";
         (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
 
         Assert.True((await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!.CanRate);
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 6 }, Json)).StatusCode);

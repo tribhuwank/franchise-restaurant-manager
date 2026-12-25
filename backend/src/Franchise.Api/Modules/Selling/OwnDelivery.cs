@@ -15,9 +15,11 @@ public record DeliveryDto(int Id, int OrderId, int OrderNumber, string OrderStat
     string? Zone, string? CustomerName, string Phone, string Address, string? Note, string Status, int? RiderId, string? RiderName,
     decimal CashToCollect, decimal? CashCollected, bool CashHandedIn, int PromisedMinutes,
     DateTimeOffset CreatedAt, DateTimeOffset? AssignedAt, DateTimeOffset? PickedUpAt, DateTimeOffset? FinishedAt, string? FailReason, string? TrackingCode = null, double? Latitude = null, double? Longitude = null, bool AutoAssigned = false,
-    decimal Tip = 0, decimal RiderPay = 0, double? Km = null);
+    decimal Tip = 0, decimal RiderPay = 0, double? Km = null,
+    int DeliverWithin = 0, int? AwayMeters = null, string? AwayReason = null);
 public record AssignDelivery(int? RiderId);
-public record FinishDelivery(decimal? CashCollected);
+/// <summary>Where the rider's phone is, and why they finish it away from the customer's place on the map, when they do.</summary>
+public record FinishDelivery(decimal? CashCollected, double? Latitude = null, double? Longitude = null, string? Reason = null);
 public record FailDelivery(string Reason);
 public record RiderDto(int UserId, string Name, int Active, int DeliveredToday, decimal CashHeld,
     double? Latitude = null, double? Longitude = null, DateTimeOffset? SeenAt = null, bool OnDuty = false, double? Stars = null);
@@ -41,7 +43,7 @@ public static class OwnDelivery
         string.Join(", ", j.Order.Lines.Select(l => $"{l.Quantity}× {l.Name}")), j.Order.Total, j.Order.Currency, j.Order.PaymentMethod,
         j.ZoneName, j.CustomerName, j.Phone, j.Address, j.Note, j.Status.ToString(), j.RiderId, j.RiderName,
         j.CashToCollect, j.CashCollected, j.CashHandedInAt is not null, j.PromisedMinutes, j.CreatedAt, j.AssignedAt, j.PickedUpAt, j.FinishedAt, j.FailReason, j.Order.TrackingCode, j.Latitude, j.Longitude, j.AutoAssigned,
-        j.Tip, j.RiderPay, j.Km);
+        j.Tip, j.RiderPay, j.Km, 0, j.AwayMeters, j.AwayReason);
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["delivery"] = [message] });
 
@@ -71,6 +73,24 @@ public static class OwnDelivery
         return (job, null);
     }
 
+    /// <summary>
+    /// A rider finishes a delivery at the customer's place on the map. Further away, or when the pin or the phone's position is missing,
+    /// they say why; the manager sees it on the deliveries page. Returns what to tell the rider when it can't be finished yet.
+    /// </summary>
+    static string? Arrive(DeliveryJob job, FinishDelivery req, int within)
+    {
+        var pinned = Geo.Valid(job.Latitude, job.Longitude);
+        job.AwayMeters = pinned && Geo.Valid(req.Latitude, req.Longitude)
+            ? (int)Math.Round(Geo.Km(req.Latitude!.Value, req.Longitude!.Value, job.Latitude!.Value, job.Longitude!.Value) * 1000) : null;
+        if (within <= 0 || job.AwayMeters <= within) return null;
+        var reason = req.Reason?.Trim() ?? "";
+        if (reason.Length > 200) return "Keep the reason under 200 characters.";
+        if (reason.Length > 0) { job.AwayReason = reason; return null; }
+        return !pinned ? "This order has no place on the map. Say how you handed it over."
+            : job.AwayMeters is not int m ? "Your phone's position is needed to mark this delivered. Turn on location, or say why it can't be used."
+            : $"You are {(m < 1000 ? $"{m} m" : $"{m / 1000.0:0.0} km")} from the customer. Go to the address, or say why you are marking it here.";
+    }
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Own delivery");
@@ -92,7 +112,7 @@ public static class OwnDelivery
         }).ForOutlet(Roles.Manager, Roles.Cashier);
 
         // Open deliveries plus today's finished ones. A rider sees the ones waiting for a rider and their own.
-        g.MapGet("/deliveries", async (int outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        g.MapGet("/deliveries", async (int outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock, Settings settings) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -106,7 +126,8 @@ public static class OwnDelivery
                 .Where(j => Open.Contains(j.Status) || j.FinishedAt >= since)
                 .Where(j => rider == null || j.RiderId == rider || (j.Status == DeliveryStatus.Waiting))
                 .OrderBy(j => j.CreatedAt).ToListAsync();
-            return Results.Ok(list.Where(j => Open.Contains(j.Status) || LocalDate(c, j.FinishedAt!.Value) == today).Select(ToDto));
+            var within = settings.Int(SettingKeys.DeliverWithin);
+            return Results.Ok(list.Where(j => Open.Contains(j.Status) || LocalDate(c, j.FinishedAt!.Value) == today).Select(j => ToDto(j) with { DeliverWithin = within }));
         }).ForOutlet(Roles.Manager, Roles.Cashier, Roles.Rider);
 
         // A manager or cashier gives it to a rider; a rider takes a waiting one for themselves.
@@ -176,12 +197,14 @@ public static class OwnDelivery
             var (job, error) = await FindAsync(db, outletId, id, user);
             if (error is not null) return error;
             if (job!.Status != DeliveryStatus.OnTheWay) return Results.Conflict("Mark it picked up first.");
+            if (user.Role() == Roles.Rider && Arrive(job, req, http.RequestServices.GetRequiredService<Settings>().Int(SettingKeys.DeliverWithin)) is string away) return Invalid(away);
             if (job.CashToCollect > 0)
             {
                 if (req.CashCollected is not decimal cash || cash < 0 || cash > job.CashToCollect * 10) return Invalid("Enter the cash you collected.");
                 job.CashCollected = cash;
                 if (cash != job.CashToCollect) http.AuditNote($"#{job.Order!.Number} collected {cash} of {job.CashToCollect}");
             }
+            if (job.AwayReason is not null) http.AuditNote($"#{job.Order!.Number} finished {(job.AwayMeters is int m ? $"{m} m away" : "without a position")}: {job.AwayReason}");
             job.Status = DeliveryStatus.Delivered;
             job.FinishedAt = clock.GetUtcNow();
             RiderPay.Settle(http.RequestServices.GetRequiredService<Settings>(), job, (await db.Outlets.FindAsync(outletId))!);

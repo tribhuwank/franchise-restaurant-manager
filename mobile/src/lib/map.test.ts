@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { directionsUrl, fit, roadKm, tilesFor, toPixels, toPoint } from './map.ts';
+import { awayFrom, directionsUrl, fit, roadKm, tilesFor, toPixels, toPoint } from './map.ts';
 
 const thamel = { lat: 27.7154, lng: 85.3123 }, patan = { lat: 27.6766, lng: 85.3240 };
 
@@ -31,4 +31,15 @@ test('directions go to the pin, or to the written address in the outlet\'s city'
   assert.match(directionsUrl({ latitude: 27.7, longitude: 85.3, address: 'x' }, 'Kathmandu'), /destination=27\.7%2C85\.3&/);
   assert.match(directionsUrl({ latitude: null, longitude: null, address: 'House 4 & 5, Thamel' }, 'Kathmandu'), /destination=House%204%20%26%205%2C%20Thamel%2C%20Kathmandu&/);
   assert.match(directionsUrl({ latitude: null, longitude: null, address: 'Thamel, kathmandu' }, 'Kathmandu'), /destination=Thamel%2C%20kathmandu&/);
+});
+
+test('a rider needs a reason away from the customer, without a pin, or without a position', () => {
+  const job = { latitude: thamel.lat, longitude: thamel.lng, deliverWithin: 100 };
+  const north = (m: number) => ({ lat: thamel.lat + m / 111_195, lng: thamel.lng });
+  assert.equal(awayFrom(job, north(80)), null);
+  assert.deepEqual(awayFrom(job, north(600)), { why: 'far', meters: 600 });
+  assert.deepEqual(awayFrom(job, null), { why: 'position' });
+  assert.deepEqual(awayFrom({ ...job, latitude: null }, thamel), { why: 'pin' });
+  assert.equal(awayFrom({ ...job, deliverWithin: 0 }, null), null); // switched off
+  assert.equal(awayFrom({ ...job, deliverWithin: undefined }, null), null); // a server that doesn't check yet
 });

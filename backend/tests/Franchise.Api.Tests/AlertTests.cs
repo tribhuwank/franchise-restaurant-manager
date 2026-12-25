@@ -65,7 +65,7 @@ public class AlertTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         // A browser that unsubscribed is dropped; the delivered alert is logged as failed for it.
         factory.Alerts.Gone.Add(browser);
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         var log = (await manager.GetFromJsonAsync<List<AlertLogDto>>($"/api/outlets/{outlet}/alerts", Json))!;
         Assert.Contains(log, l => l.Channel == "web" && !l.Sent && l.Text.Contains("delivered"));
         Assert.Contains(log, l => l.Channel == "sms" && l.Sent && l.OrderId == job.OrderId);

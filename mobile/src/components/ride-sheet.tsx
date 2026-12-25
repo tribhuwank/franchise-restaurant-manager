@@ -10,8 +10,8 @@ import { directionsUrl, roadKm, type Point } from '@/lib/map';
 import { fonts, radius, useColors } from '@/lib/theme';
 
 /** The delivery a rider is on: the map, the customer, the dishes and the cash, with directions, a call and the ways to finish it. */
-export function RideSheet({ job, here, city, onClose, onDelivered, onFailed }: {
-  job: Delivery; here: Point | null; city: string; onClose: () => void; onDelivered: () => void; onFailed: () => void;
+export function RideSheet({ job, here, city, checking, onClose, onDelivered, onFailed }: {
+  job: Delivery; here: Point | null; city: string; checking: boolean; onClose: () => void; onDelivered: () => void; onFailed: () => void;
 }) {
   const c = useColors();
   const { t } = useT();
@@ -57,7 +57,7 @@ export function RideSheet({ job, here, city, onClose, onDelivered, onFailed }: {
         </ScrollView>
         <View style={[s.foot, { backgroundColor: c.card, borderColor: c.line }]}>
           <View style={{ flex: 1 }}><Btn primary={!going} label={t('Start directions')} onPress={() => { setGoing(true); open(directionsUrl(job, city)); }} /></View>
-          <View style={{ flex: 1 }}><Btn primary={going} label={t('Delivered')} onPress={onDelivered} /></View>
+          <View style={{ flex: 1 }}><Btn primary={going} label={checking ? t('Checking…') : t('Delivered')} disabled={checking} onPress={onDelivered} /></View>
         </View>
       </SafeAreaView>
     </Modal>

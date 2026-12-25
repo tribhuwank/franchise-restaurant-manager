@@ -125,7 +125,7 @@ public class ComplaintsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var url = $"/api/outlets/{lakeside}/deliveries/{job.Id}";
         (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 1, rider = 5, comment = "Cold and soggy" }, Json)).EnsureSuccessStatusCode();
 
         var open = (await manager.GetFromJsonAsync<OutletComplaints>($"/api/outlets/{lakeside}/complaints", Json))!.Open;

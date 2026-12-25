@@ -43,11 +43,24 @@ export function tilesFor(view: View, width: number, height: number) {
   return out;
 }
 
-/** Roughly the distance by road: the straight line times 1.4, as the server works out rider pay. */
-export function roadKm(a: Point, b: Point) {
+function straightKm(a: Point, b: Point) {
   const rad = (d: number) => (d * Math.PI) / 180;
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.4;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Roughly the distance by road: the straight line times 1.4, as the server works out rider pay. */
+export const roadKm = (a: Point, b: Point) => straightKm(a, b) * 1.4;
+
+export type Away = { why: 'far'; meters: number } | { why: 'pin' } | { why: 'position' };
+
+/** Why the rider must give a reason to mark this delivered from here, or null at the customer's address. The server checks it again. */
+export function awayFrom(job: { latitude: number | null; longitude: number | null; deliverWithin?: number }, here: Point | null): Away | null {
+  if (!job.deliverWithin) return null;
+  if (job.latitude === null || job.longitude === null) return { why: 'pin' };
+  if (!here) return { why: 'position' };
+  const meters = Math.round(straightKm(here, { lat: job.latitude, lng: job.longitude }) * 1000);
+  return meters > job.deliverWithin ? { why: 'far', meters } : null;
 }
 
 /** Turn-by-turn directions in the phone's map app, free and without a key. Without a pin it looks up the written address. */

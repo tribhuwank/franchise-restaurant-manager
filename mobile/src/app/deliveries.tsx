@@ -7,8 +7,8 @@ import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { api, money, type AlertLog, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type SmsGateway, type Zone, trackingLink } from '@/lib/api';
 import { RideSheet } from '@/components/ride-sheet';
 import { useT } from '@/lib/i18n';
-import { directionsUrl } from '@/lib/map';
-import { useShareLocation } from '@/lib/share-location';
+import { awayFrom, directionsUrl, type Away, type Point } from '@/lib/map';
+import { useShareLocation, whereAmI } from '@/lib/share-location';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
@@ -18,6 +18,10 @@ const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const SECTIONS: [DeliveryStatus[], string][] = [
   [['Waiting'], 'Waiting for a rider'], [['Assigned'], 'Getting ready to leave'], [['OnTheWay'], 'On the way'], [['Delivered', 'Failed'], 'Done today'],
 ];
+
+/** Sent with Delivered: where the phone is, and the reason when it isn't at the address. */
+type Proof = { latitude?: number; longitude?: number; reason?: string };
+const at = (p: Point | null): Proof => (p ? { latitude: p.lat, longitude: p.lng } : {});
 
 /** The outlet's own deliveries. Riders take and finish them; managers and cashiers hand them out and see the cash riders hold. */
 export default function Deliveries() {
@@ -32,7 +36,10 @@ export default function Deliveries() {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [finishing, setFinishing] = useState<Delivery | null>(null);
+  const [finishing, setFinishing] = useState<{ job: Delivery; proof: Proof } | null>(null);
+  /** Marking delivered away from the address: the rider says why first. */
+  const [away, setAway] = useState<{ job: Delivery; here: Point | null; why: Away } | null>(null);
+  const [checking, setChecking] = useState(false);
   const [failing, setFailing] = useState<Delivery | null>(null);
   /** The delivery whose map and details are open. */
   const [rideId, setRideId] = useState<number | null>(null);
@@ -73,7 +80,19 @@ export default function Deliveries() {
     { text: t('Yes, received'), onPress: () => act(api.cashIn(outlet.id, r.userId)) },
   ]);
   const mine = (d: Delivery) => d.riderId === user?.id;
-  const deliver = (d: Delivery) => (d.cashToCollect > 0 ? setFinishing(d) : act(api.delivered(outlet.id, d.id)));
+  const finish = (d: Delivery, proof: Proof) => {
+    setAway(null);
+    if (d.cashToCollect > 0) setFinishing({ job: d, proof }); else act(api.delivered(outlet.id, d.id, proof));
+  };
+  // At the customer's address a rider goes straight on; anywhere else they first say why.
+  const deliver = async (d: Delivery) => {
+    if (!rider || !d.deliverWithin) return finish(d, {});
+    setChecking(true);
+    const spot = d.latitude !== null ? await whereAmI() : null;
+    setChecking(false);
+    const why = awayFrom(d, spot);
+    if (why) setAway({ job: d, here: spot, why }); else finish(d, at(spot));
+  };
   // It closes by itself when the delivery is finished.
   const ride = list.find(d => d.id === rideId && d.status === 'OnTheWay');
   const owedTo = (id: number) => pay?.riders.find(r => r.riderId === id);
@@ -192,6 +211,8 @@ export default function Deliveries() {
                   {d.riderName && <Text style={{ color: c.mute }}>{t('Rider')}: {d.riderName}</Text>}
                   {d.status === 'Delivered' && d.cashCollected !== null && <Text style={{ color: c.mute }}>
                     {t('Collected {amount}', { amount: money(d.cashCollected, d.currency) })}{d.cashHandedIn ? ` · ${t('handed in')}` : ''}</Text>}
+                  {d.awayReason && <Text style={{ color: c.bad }}>{d.awayMeters != null ? t('Marked delivered {n} m from the address: {reason}', { n: d.awayMeters, reason: d.awayReason })
+                    : t('Marked delivered without checking the place: {reason}', { reason: d.awayReason })}</Text>}
                   {d.status === 'Failed' && <Text style={{ color: c.bad }}>{t('Not delivered')}: {d.failReason}</Text>}
                   {d.tip > 0 && d.status !== 'Delivered' && d.status !== 'Failed' && <Text style={{ color: c.ok, fontWeight: '600' }}>{t('Tip {amount} for the rider', { amount: money(d.tip, d.currency) })}</Text>}
                   {(d.status === 'Delivered' || d.status === 'Failed') && (d.riderPay > 0 || d.tip > 0) && (mine(d) || manager) && <Text style={{ color: c.ok, fontWeight: '600' }}>
@@ -206,7 +227,7 @@ export default function Deliveries() {
                     {d.status === 'Assigned' && canDrive && <Btn primary small label={ready ? t('Picked up') : t('Waiting for the kitchen')} disabled={!ready}
                       onPress={() => act(api.pickup(outlet.id, d.id).then(() => { if (mine(d)) setRideId(d.id); }))} />}
                     {d.status === 'OnTheWay' && mine(d) && <Btn primary small label={t('Map and details')} onPress={() => setRideId(d.id)} />}
-                    {d.status === 'OnTheWay' && canDrive && <Btn primary={!mine(d)} small label={t('Delivered')}
+                    {d.status === 'OnTheWay' && canDrive && <Btn primary={!mine(d)} small label={checking ? t('Checking…') : t('Delivered')} disabled={checking}
                       onPress={() => deliver(d)} />}
                     {(d.status === 'Assigned' || d.status === 'OnTheWay') && canDrive && <Btn small label={t("Couldn't deliver")} onPress={() => setFailing(d)} />}
                     {d.status === 'Assigned' && rider && mine(d) && <Btn small label={t("Can't take it")} onPress={() => act(api.decline(outlet.id, d.id))} />}
@@ -287,10 +308,12 @@ export default function Deliveries() {
         );
       })()}
 
-      {ride && !finishing && !failing && <RideSheet job={ride} here={here} city={outlet.city} onClose={() => setRideId(null)}
+      {ride && !finishing && !failing && !away && <RideSheet job={ride} here={here} city={outlet.city} checking={checking} onClose={() => setRideId(null)}
         onDelivered={() => deliver(ride)} onFailed={() => setFailing(ride)} />}
-      {finishing && <CashSheet job={finishing} onClose={() => setFinishing(null)}
-        onSave={cash => { const j = finishing; setFinishing(null); act(api.delivered(outlet.id, j.id, cash)); }} />}
+      {finishing && <CashSheet job={finishing.job} onClose={() => setFinishing(null)}
+        onSave={cash => { const { job, proof } = finishing; setFinishing(null); act(api.delivered(outlet.id, job.id, { ...proof, cashCollected: cash })); }} />}
+      {away && <AwaySheet key={away.job.id} job={away.job} why={away.why} checking={checking} onClose={() => setAway(null)} onAgain={() => deliver(away.job)}
+        onSave={reason => finish(away.job, { ...at(away.here), reason })} />}
       {failing && <ReasonSheet job={failing} onClose={() => setFailing(null)}
         onSave={reason => { const j = failing; setFailing(null); act(api.failed(outlet.id, j.id, reason)); }} />}
       {editing && <ZoneSheet zone={editing} currency={outlet.currency} onClose={() => setEditing(null)}
@@ -312,6 +335,33 @@ function CashSheet({ job, onClose, onSave }: { job: Delivery; onClose: () => voi
         style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
       {n !== job.cashToCollect && cash.trim() !== '' && <Text style={{ color: c.bad }}>{t("That's not the bill amount. Your manager will see the difference.")}</Text>}
       <Btn primary label={t('Save')} disabled={cash.trim() === '' || !(n >= 0)} onPress={() => onSave(n)} />
+    </Sheet>
+  );
+}
+
+const NO_PIN_REASONS = ['Handed over at the address', 'Customer met me somewhere else'];
+const AWAY_REASONS = ['Customer met me somewhere else', 'Map place is wrong', "Phone location isn't working"];
+
+function AwaySheet({ job, why, checking, onClose, onAgain, onSave }: {
+  job: Delivery; why: Away; checking: boolean; onClose: () => void; onAgain: () => void; onSave: (reason: string) => void;
+}) {
+  const c = useColors();
+  const { t } = useT();
+  const [reason, setReason] = useState('');
+  return (
+    <Sheet title={why.why === 'pin' ? t('Delivered #{n}', { n: job.orderNumber }) : t('Not at the address for #{n}?', { n: job.orderNumber })} onClose={onClose}>
+      <Text style={{ color: c.ink, fontWeight: '700' }}>{why.why === 'pin' ? t('This order has no place on the map.')
+        : why.why === 'position' ? t("Your phone didn't give its position. Turn on location and check again.")
+        : why.meters < 1000 ? t('You are {n} m from the customer.', { n: why.meters }) : t('You are {n} km from the customer.', { n: (why.meters / 1000).toFixed(1) })}</Text>
+      <Text style={{ color: c.mute }}>{why.why === 'pin' ? t('Say how you handed it over. Your manager sees it.')
+        : t("Mark it delivered at the customer's address, or say why you can't. Your manager sees the reason.")}</Text>
+      <View style={[s.actions]}>
+        {(why.why === 'pin' ? NO_PIN_REASONS : AWAY_REASONS).map(r => <Choice key={r} on={reason === t(r)} label={t(r)} onPress={() => setReason(t(r))} />)}
+      </View>
+      <TextInput value={reason} onChangeText={setReason} maxLength={200} placeholder={t('What happened?')} placeholderTextColor={c.mute}
+        accessibilityLabel={t('What happened?')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      <Btn primary label={t('Continue')} disabled={!reason.trim()} onPress={() => onSave(reason.trim())} />
+      {why.why !== 'pin' && <Btn label={checking ? t('Checking…') : t('Check my position again')} disabled={checking} onPress={onAgain} />}
     </Sheet>
   );
 }

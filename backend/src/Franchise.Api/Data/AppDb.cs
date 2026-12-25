@@ -271,6 +271,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.RiderName).HasMaxLength(100);
             e.Property(x => x.FailReason).HasMaxLength(200);
+            e.Property(x => x.AwayReason).HasMaxLength(200);
             e.Property(x => x.CashToCollect).HasPrecision(12, 2);
             e.Property(x => x.CashCollected).HasPrecision(12, 2);
         });

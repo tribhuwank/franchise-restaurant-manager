@@ -8,6 +8,7 @@
     "./globals.css": "./src/globals.css",
     "./design.css": "./src/design.css",
     "./frame": "./src/frame.tsx",
+    "./arrival": "./src/arrival.ts",
     "./page-head": "./src/page-head.tsx",
     "./table-cards": "./src/table-cards.ts",
     "./assistant": "./src/assistant.tsx",

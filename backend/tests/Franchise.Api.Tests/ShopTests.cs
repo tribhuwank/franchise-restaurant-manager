@@ -184,7 +184,7 @@ public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
         var onTheWay = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
         Assert.Equal(3, onTheWay.Step);
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         var done = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!;
         Assert.Equal(4, done.Step);
         Assert.All(done.Steps, s => Assert.NotNull(s.At));

@@ -8,6 +8,19 @@ const EVERY_MS = 30_000;
 
 export type Sharing = 'off' | 'on' | 'denied' | 'unavailable';
 
+/** Where the phone is right now, or null when location is off, refused or takes over ten seconds. */
+export async function whereAmI(): Promise<Point | null> {
+  try {
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (perm.status !== 'granted') return null;
+    const p = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<null>(done => setTimeout(() => done(null), 10_000)),
+    ]);
+    return p && { lat: p.coords.latitude, lng: p.coords.longitude };
+  } catch { return null; }
+}
+
 /**
  * While `active` (the rider has an order assigned or on the way), sends the phone's position to the server
  * so the customer and the manager can see it. Works while the app is open; it stops when the rider closes it.

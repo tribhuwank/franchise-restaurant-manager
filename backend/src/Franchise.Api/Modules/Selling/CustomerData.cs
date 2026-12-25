@@ -86,7 +86,7 @@ public static class CustomerData
         var orders = await db.Orders.Where(o => ids.Contains(o.OutletId) && (o.CustomerId == memberId || o.AccountId == accountId || o.ContactPhone != null && EF.Functions.Like(o.ContactPhone, like)))
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.ContactName, (string?)null).SetProperty(o => o.ContactPhone, (string?)null).SetProperty(o => o.AccountId, (int?)null).SetProperty(o => o.Note, (string?)null));
         var deliveries = await db.DeliveryJobs.Where(j => ids.Contains(j.OutletId) && EF.Functions.Like(j.Phone, like))
-            .ExecuteUpdateAsync(s => s.SetProperty(j => j.CustomerName, (string?)null).SetProperty(j => j.Phone, "").SetProperty(j => j.Address, Gone).SetProperty(j => j.Note, (string?)null)
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.CustomerName, (string?)null).SetProperty(j => j.Phone, "").SetProperty(j => j.Address, Gone).SetProperty(j => j.Note, (string?)null).SetProperty(j => j.AwayReason, (string?)null)
                 .SetProperty(j => j.Latitude, (double?)null).SetProperty(j => j.Longitude, (double?)null));
         var bookings = await db.Reservations.Where(r => ids.Contains(r.OutletId) && EF.Functions.Like(r.Phone, like))
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Name, Gone).SetProperty(r => r.Phone, "").SetProperty(r => r.Note, (string?)null));
