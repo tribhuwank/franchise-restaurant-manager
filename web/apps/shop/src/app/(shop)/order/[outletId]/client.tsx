@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@ng/ui/live-map";
@@ -8,6 +9,8 @@ import { OrdersUnderWay } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
 import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type ShopWallet, type Track } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
+import { useAbout } from "@/lib/about";
+import { AllergyNote, DishFacts } from "../../dish-facts";
 import { DishPhoto, PhotoNote } from "../../dish-photo";
 
 type Basket = Record<number, number>;
@@ -37,6 +40,7 @@ export default function OrderPage() {
   const [tip, setTip] = useState(0);
   const [viewing, setViewing] = useState<ShopItem | null>(null);
   const [label, setLabel] = useState("Home");
+  const { refundDays } = useAbout();
   function locate() {
     if (!navigator.geolocation) { setLocating(outlet?.needsPin ? t("This browser can't share a location. Tap the map instead.") : t("This browser can't share a location. The address is enough.")); return; }
     setLocating(t("Finding you…"));
@@ -159,11 +163,12 @@ export default function OrderPage() {
         {cats.map(c => <button key={c} role="tab" aria-selected={c === cat} className={`chip ${c === cat ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}
       </div>
       <PhotoNote dishes={outlet.menu.filter(m => m.category === cat)} />
+      <AllergyNote phone={outlet.seller?.phone} />
       <div className="items">
         {outlet.menu.filter(m => m.category === cat).map(m => (
           <div key={m.id} className="card item">
             <DishPhoto dish={m} />
-            <span className="what"><b>{m.name}</b><span className="muted">{money(m.price)}</span>
+            <span className="what"><b>{m.name}</b><span className="muted">{money(m.price)}</span><DishFacts dish={m} />
               {m.ar && <button className="chip ar-chip" onClick={() => setViewing(m)} aria-label={t("See {name} in 3D and on your table", { name: m.name })}>{t("🍽 View in 3D")}</button>}</span>
             {basket[m.id] ? (
               <span className="qty">
@@ -317,6 +322,8 @@ export default function OrderPage() {
           {quote.problem && <span className="err">{quote.problem}</span>}
         </> : <span className="muted">{t("Working out your bill…")}</span>}
       </div>
+      {outlet.seller && <p className="muted before-pay">{t("Sold by {name}.", { name: [outlet.seller.name, outlet.seller.address].filter(Boolean).join(", ") })}</p>}
+      <p className="muted before-pay">{pay === "Cash" ? t("You can cancel free on your order page until cooking starts.") : t("You can cancel free until you pay. After that, call the restaurant.")} {t("Refunds are sent within {n} days.", { n: refundDays })} <Link href="/terms">{t("Terms")}</Link> · <Link href="/privacy">{t("How we use your details")}</Link></p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="cta"><div>
         <button className="go" disabled={!ready} onClick={place}>

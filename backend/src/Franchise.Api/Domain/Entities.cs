@@ -17,6 +17,8 @@ public class Outlet
     /// <summary>GSTIN in India, PAN/VAT number in Nepal.</summary>
     public string? TaxRegistration { get; set; }
     public string? ReceiptFooter { get; set; }
+    /// <summary>The kitchen's food licence: FSSAI number in India, the food office's licence in Nepal. On bills and shown to customers.</summary>
+    public string? FoodLicence { get; set; }
     /// <summary>State (India) or province (Nepal). In India this is the place of supply on tax invoices.</summary>
     public string? Region { get; set; }
     /// <summary>Customers can order from this outlet on the website. A manager can pause it when the kitchen is too busy.</summary>
@@ -106,7 +108,7 @@ public class MenuItem
     public string? Portion { get; set; }
     /// <summary>Allergens in the dish, comma separated from <see cref="Allergens.All"/>, set by head office.</summary>
     public string? Allergens { get; set; }
-    /// <summary>"Vegan", "Vegetarian" or null for dishes with meat, fish or egg.</summary>
+    /// <summary>One of <see cref="Domain.Allergens.Diets"/>, or null when nobody has said yet.</summary>
     public string? Diet { get; set; }
 }
 

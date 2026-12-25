@@ -13,7 +13,9 @@ public enum SettingKind { Number, Money, Percent, Hours, Days, Text, MoneyList }
 /// until someone saves a value, the page marks the setting as a placeholder. A per-country setting has a default for each country.
 /// </summary>
 public sealed record SettingDef(string Key, string Group, string Label, string Help, SettingKind Kind, bool PerCountry,
-    string? Np, string? In, string? Global = null, decimal? Min = null, decimal? Max = null, string? ConfigKey = null, bool Required = false)
+    string? Np, string? In, string? Global = null, decimal? Min = null, decimal? Max = null, string? ConfigKey = null, bool Required = false,
+    /// <summary>A per-country setting that only one country has.</summary>
+    string? OnlyIn = null)
 {
     public string? Default(string? country) => PerCountry ? country switch { "NP" => Np, "IN" => In, _ => null } : Global;
 }
@@ -31,6 +33,12 @@ public static class SettingKeys
     public const string LoyaltyEarnPer = "loyalty.earnPer", LoyaltyPointValue = "loyalty.pointValue", LoyaltyMinRedeem = "loyalty.minRedeem";
     public const string AssistantLimit = "assistant.dailyLimit";
     public const string FoodLicence = "business.packagedFoodLicence", CompanyName = "business.companyName", CompanyTaxId = "business.companyTaxId";
+    public const string CompanyAddress = "business.address", CompanyRegistration = "business.registration", EcommerceListing = "business.ecommerceListing",
+        SupportPhone = "business.supportPhone", SupportEmail = "business.supportEmail",
+        GrievanceName = "business.grievanceName", GrievancePhone = "business.grievancePhone", GrievanceEmail = "business.grievanceEmail";
+    public const string KeepSpotsDays = "privacy.keepSpotsDays", KeepMessagesDays = "privacy.keepMessagesDays", KeepContactYears = "privacy.keepContactYears";
+
+    const string WhoRunsIt = "Shown to customers";
 
     public static readonly IReadOnlyList<SettingDef> All =
     [
@@ -39,6 +47,22 @@ public static class SettingKeys
         new(CompanyTaxId, "Business and tax", "Head office PAN / GSTIN", "Nepal: 9-digit PAN/VAT number. India: 15-character GSTIN.", SettingKind.Text, true, null, null, Required: true),
         new(FoodLicence, "Business and tax", "Packaged food licence", "Printed on Ready to Cook pack labels. India: FSSAI licence number of the kitchen that packs them. Nepal: DFTQC registration.",
             SettingKind.Text, true, null, null, Required: true),
+
+        // Nepal's E-Commerce Act 2081 (section 4) and India's E-Commerce Rules 2020 (rule 4) say what a website that sells has to show about its owner.
+        new(CompanyAddress, WhoRunsIt, "Registered office", "The company's address in each country.", SettingKind.Text, true, null, null, Required: true),
+        new(CompanyRegistration, WhoRunsIt, "Registering office and number", "Nepal: for example Office of the Company Registrar, and the number on the certificate. India: the CIN.", SettingKind.Text, true, null, null, Required: true),
+        new(EcommerceListing, WhoRunsIt, "E-commerce listing number", "From the Department of Commerce, Supplies and Consumer Protection's portal. Selling online in Nepal needs it.", SettingKind.Text, true, null, null, Required: true, OnlyIn: "NP"),
+        new(SupportPhone, WhoRunsIt, "Customer care phone", "For questions the outlet can't answer.", SettingKind.Text, true, null, null, Required: true),
+        new(SupportEmail, WhoRunsIt, "Customer care email", "", SettingKind.Text, true, null, null, Required: true),
+        new(GrievanceName, WhoRunsIt, "Who handles complaints", "Name and job title. India's rules call this person the grievance officer. The same person answers questions about personal data.", SettingKind.Text, true, null, null, Required: true),
+        new(GrievancePhone, WhoRunsIt, "Their phone", "", SettingKind.Text, true, null, null, Required: true),
+        new(GrievanceEmail, WhoRunsIt, "Their email", "", SettingKind.Text, true, null, null, Required: true),
+
+        new(KeepSpotsDays, "Personal data", "Keep map spots and directions", "Days after a delivery. Then the customer's map spot and directions are removed; the written address stays with the bill.",
+            SettingKind.Days, false, null, null, "90", 30, 3650),
+        new(KeepMessagesDays, "Personal data", "Keep messages, bookings and waiting lists", "Days before the names, numbers and texts in them are removed.", SettingKind.Days, false, null, null, "365", 90, 3650),
+        new(KeepContactYears, "Personal data", "Keep names on old orders", "Years before a customer's name, number and address are removed from an order or complaint. Nepal's e-commerce directive asks for at least 5 years. Tax invoices are never changed.",
+            SettingKind.Number, false, null, null, "6", 5, 20),
 
         new(TipChoices, "Online orders and riders", "Tip choices", "Amounts offered at checkout, separated by commas.", SettingKind.MoneyList, true, "20,50,100", "10,20,50"),
         new(TipMax, "Online orders and riders", "Largest tip", "Most a customer can add as a tip.", SettingKind.Money, true, "1000", "500", Min: 0, Max: 100000),

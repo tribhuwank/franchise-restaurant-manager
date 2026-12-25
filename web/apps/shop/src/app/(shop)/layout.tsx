@@ -20,6 +20,12 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
         </header>
         <OfflineNote />
         <div className="shop-body">{children}</div>
+        <footer className="shop-foot">
+          <Link href="/about"><Tr>Who we are</Tr></Link>
+          <Link href="/terms"><Tr>Terms</Tr></Link>
+          <Link href="/privacy"><Tr>Privacy</Tr></Link>
+          <Link href="/help"><Tr>Complaints</Tr></Link>
+        </footer>
       </div>
     </ShopLangProvider>
   );

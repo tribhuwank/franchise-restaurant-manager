@@ -9,7 +9,7 @@ public record CentralMenuItemDto(int Id, string Name, string Category, decimal F
     string[]? Allergens = null, string? Diet = null, string? PhotoUrl = null, bool PhotoIsSample = false);
 public record OutletMenuItemDto(int Id, string Name, string Category, decimal Price, string Currency, bool Available,
     string[]? Allergens = null, string? Diet = null, int? Spice = null, string? PhotoUrl = null);
-/// <summary>Allergens from the fixed list, and "Vegan", "Vegetarian" or null.</summary>
+/// <summary>Allergens from the fixed list, and a diet from the fixed list or null.</summary>
 public record SetDishTags(string[]? Allergens, string? Diet);
 /// <summary>A price is needed for each country the restaurant has outlets in. The food cost comes from the recipe once there is one.</summary>
 public record CreateMenuItem(string Name, string Category, Dictionary<string, decimal>? Prices, decimal FoodCostInr = 0, string[]? Allergens = null, string? Diet = null);
@@ -44,7 +44,7 @@ public static class Menu
         var joined = Allergens.Join(allergens, out var unknown);
         if (unknown.Length > 0) return Invalid("allergens", $"Not on the list: {string.Join(", ", unknown)}.");
         var known = Allergens.Diet(diet);
-        if (!string.IsNullOrWhiteSpace(diet) && known is null) return Invalid("diet", "Diet is Vegan, Vegetarian or empty.");
+        if (!string.IsNullOrWhiteSpace(diet) && known is null) return Invalid("diet", "Diet is Vegan, Vegetarian, Non-vegetarian or empty.");
         (item.Allergens, item.Diet) = (joined, known);
         return null;
     }

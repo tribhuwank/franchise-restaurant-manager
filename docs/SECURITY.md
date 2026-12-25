@@ -41,6 +41,7 @@ This round read the code that changed and the lists of routes. It was not a seco
 
 ## Left for you
 
+- Turn on disk encryption on the computer that runs the server: customers' phone numbers and addresses are readable in the database. What to do after a leak is in [CUSTOMER-RULES.md](CUSTOMER-RULES.md).
 - Switch on two-step sign-in for the owner and head office accounts first: they can see everything.
 - Use long random values for `JWT_KEY`, `POSTGRES_PASSWORD` and the payment secrets in `deploy/.env` (DEPLOY.md shows how), and keep that file off shared drives.
 - Give head office and owner accounts strong passwords. Turn off accounts of staff who leave (Staff page).
