@@ -24,7 +24,7 @@ export KEYSTORE_PASSWORD
 # shellcheck disable=SC2086
 docker run --rm ${DOCKER_ARGS:-} --env-file /tmp/apk.env -e KEYSTORE_PASSWORD -e NODE_ENV=production \
   -v "$(cd .. && pwd):$(cd .. && pwd)" -w "$PWD/android" \
-  -v "$(realpath "$KEYSTORE"):/key.jks:ro" -v nepali-grains-gradle:/root/.gradle \
+  -v "$(realpath "$KEYSTORE"):/key.jks:ro" -v nepali-grains-gradle:/opt/gradle-home \
   --entrypoint bash "$IMAGE" -c "./gradlew assembleRelease --no-daemon --console=plain \
     -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g' \
     -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
