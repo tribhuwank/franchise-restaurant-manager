@@ -245,6 +245,7 @@ The phone app can be used in English, Nepali or Hindi. The EN · नेपाल
 - **Suppliers** (HQ web, Suppliers page): each supplier serves one country, with a price per ingredient unit in that country's currency and how many days it takes to deliver. A supplier can't move country, because its prices are in that currency. The demo data has two suppliers per country with made-up prices.
 - **Ordering:** on the phone's Stock tab, a manager's **Order to par** lists the suppliers that sell that ingredient, cheapest first, with the cost of the order, or the central kitchen. The purchase order keeps the supplier and the price at the time it was placed.
 - **Waste:** cooks and managers tap **Thrown away** on an ingredient, enter how much, and pick a reason (past its date, spoiled, dropped, made too much, sent back, or other with a note). The amount comes off stock and is costed at the lowest active supplier price in that country. Entries with no supplier price are logged but not costed. A manager can take back a mistaken entry, which puts the stock back. Entries can't be edited or deleted, and the audit log records each one.
+- **Stock counts:** when the shelf doesn't match the app, a manager presses **Count** (phone Stock tab, or Kitchen & stock on the outlet site), types what is there and picks a reason: regular count, first count, delivery not entered, stolen or missing, or other with a note. The old count, new count, reason, name and time are kept, and a mistyped count can be undone. The difference is reported as missing or found stock at the lowest supplier price: on the outlet's Kitchen & stock page, in Prime cost (as a cost of its own) and on the HQ Waste page. It never changes sales or the accounts, where the stock was already a cost when it was bought. First counts and unentered deliveries only add stock the app didn't know about, so they can't lower a count and are left out of the difference.
 - **Report:** `GET /api/reports/waste` and the HQ web Waste page show cost by outlet (local currency and INR), by reason, and the 10 most wasted ingredients. Managers see their own outlet.
 
 ## Our own delivery (riders)
@@ -263,7 +264,7 @@ The phone app can be used in English, Nepali or Hindi. The EN · नेपाल
 | Sign-in | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/password`, `POST /api/auth/reset` |
 | Users | `GET /api/users`, `POST /api/users`, `PUT /api/users/{id}/active`, `PUT /api/users/{id}/password`, `POST /api/users/{id}/reset-code` |
 | Outlets | `GET /api/outlets`, `GET /api/outlets/{id}` |
-| Central menu (head office) | `GET /api/menu`, `POST /api/menu`, `PUT /api/menu/{id}/prices/{country}` |
+| Central menu (head office) | `GET /api/menu`, `POST /api/menu`, `PUT /api/menu/{id}` (name, category), `PUT /api/menu/{id}/active` (off the menu or back on), `PUT /api/menu/{id}/tags`, `PUT /api/menu/{id}/prices/{country}`. A new dish needs a price only for countries with an outlet |
 | Outlet menu | `GET /api/outlets/{id}/menu`, `PUT /api/outlets/{id}/menu/{itemId}/availability` |
 | Orders | `GET /api/outlets/{id}/orders?open=true`, `POST /api/outlets/{id}/orders`, `POST /api/outlets/{id}/orders/{orderId}/advance`, `.../cancel`, `.../receipt` |
 | Refunds | `GET/POST /api/outlets/{id}/orders/{orderId}/refunds`. Razorpay webhook at `POST /webhooks/razorpay` |
@@ -273,7 +274,7 @@ The phone app can be used in English, Nepali or Hindi. The EN · नेपाल
 | Offers and loyalty | `GET/POST /api/discounts`, `PUT /api/discounts/{id}`, `GET /api/customers` (head office). `GET /api/outlets/{id}/discounts`, `GET .../customers/lookup?phone=`, `GET .../customers/{customerId}/history`. Orders and table bills take `discountId`, `customerPhone`, `customerName`, `redeemPoints` |
 | Royalties | `GET /api/agreements`, `PUT /api/outlets/{id}/agreement`, `POST /api/royalties/generate`, `GET /api/royalties?month=`, `POST /api/royalties/{id}/issue`, `.../paid`, `GET /api/outlets/{id}/royalties` (manager) |
 | Delivery apps | `GET /api/outlets/{id}/channels`, `GET /api/channels`, `PUT /api/channels/{id}` (head office), `GET /api/reports/delivery?from=&to=&outletId=`. Orders take `channel` and `channelOrderId` with `paymentMethod` set to the app's code |
-| Inventory | `GET /api/outlets/{id}/stock`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
+| Inventory | `GET /api/outlets/{id}/stock`, `POST /api/outlets/{id}/stock/{ingredientId}/count`, `GET /api/outlets/{id}/stock-counts`, `POST .../stock-counts/{countId}/undo`, `GET /api/reports/stock-counts`, `GET/POST /api/outlets/{id}/purchase-orders`, `POST /api/outlets/{id}/purchase-orders/{poId}/receive` |
 | Rota | `GET /api/outlets/{id}/rota?week=`, `POST/PUT/DELETE .../rota/shifts`, `POST .../rota/copy`, `POST .../rota/publish` |
 | Staff | `GET/POST /api/outlets/{id}/staff`, `POST /api/outlets/{id}/staff/{staffId}/clock-in`, `.../clock-out` |
 | Reports | `GET /api/reports/today` (each outlet's day uses its local time zone), `GET /api/reports/sales`, `GET /api/reports/sales.csv` |

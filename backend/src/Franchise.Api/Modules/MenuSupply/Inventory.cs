@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.MenuSupply;
 
-public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder, decimal ReorderAt = 0, decimal Drafted = 0);
+/// <param name="Counted">A manager has counted it before, so "first count" no longer explains a change.</param>
+public record StockDto(int IngredientId, string Name, string Unit, decimal Quantity, decimal ParLevel, bool Low, decimal OnOrder, decimal ReorderAt = 0, decimal Drafted = 0, bool Counted = false);
 /// <summary>SupplierId null orders from the central kitchen.</summary>
 public record CreatePurchaseOrder(int IngredientId, decimal? Quantity, int? SupplierId = null);
 public record PurchaseOrderDto(int Id, int IngredientId, string Ingredient, decimal Quantity, string Status, DateTimeOffset OrderedAt, DateTimeOffset? ReceivedAt,
@@ -29,9 +30,10 @@ public static class Inventory
                 .GroupBy(p => p.IngredientId).Select(x => new { x.Key, Qty = x.Sum(p => p.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
             var drafted = await db.PurchaseOrders.Where(p => p.OutletId == outletId && p.Status == PurchaseOrderStatus.Draft)
                 .GroupBy(p => p.IngredientId).Select(x => new { x.Key, Qty = x.Sum(p => p.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+            var counted = (await db.StockCounts.Where(x => x.OutletId == outletId && x.UndoneAt == null).Select(x => x.IngredientId).Distinct().ToListAsync()).ToHashSet();
             return (await db.StockLevels.Include(s => s.Ingredient).Where(s => s.OutletId == outletId).OrderBy(s => s.Ingredient!.Name).ToListAsync())
                 .Select(s => new StockDto(s.IngredientId, s.Ingredient!.Name, s.Ingredient.Unit, s.Quantity, s.ParLevel, s.IsLow, onOrder.GetValueOrDefault(s.IngredientId),
-                    s.ReorderPoint, drafted.GetValueOrDefault(s.IngredientId)));
+                    s.ReorderPoint, drafted.GetValueOrDefault(s.IngredientId), counted.Contains(s.IngredientId)));
         });
 
         g.MapGet("/purchase-orders", async (int outletId, AppDb db) =>

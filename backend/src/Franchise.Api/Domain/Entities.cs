@@ -422,6 +422,33 @@ public class RiderPayout
     public int PaidById { get; set; }
 }
 
+/// <summary>
+/// Why a manager changed a stock count. Opening (the first count) and Delivery (goods that were never entered) explain stock the app didn't know about,
+/// so they only raise a count and are not a difference to look into. Everything else is.
+/// </summary>
+public enum CountReason { Routine, Opening, Delivery, Missing, Other }
+
+/// <summary>Stock corrected to what a manager counted. The old and new counts stay, so a loss is never quietly written over.</summary>
+public class StockCount
+{
+    public int Id { get; set; }
+    public int OutletId { get; set; }
+    public int IngredientId { get; set; }
+    public Ingredient? Ingredient { get; set; }
+    public decimal OldQuantity { get; set; }
+    public decimal NewQuantity { get; set; }
+    public CountReason Reason { get; set; }
+    public string? Note { get; set; }
+    /// <summary>Lowest supplier price when counted; null when no supplier lists the ingredient.</summary>
+    public decimal? UnitCost { get; set; }
+    public required string Currency { get; set; }
+    public int? UserId { get; set; }
+    public required string CountedBy { get; set; }
+    public DateTimeOffset At { get; set; }
+    /// <summary>Set when a manager takes a mistyped count back; the difference goes back on stock too.</summary>
+    public DateTimeOffset? UndoneAt { get; set; }
+}
+
 public enum WasteReason { Expired, Spoiled, Dropped, Overproduced, Returned, Other }
 
 /// <summary>Stock thrown away. Takes the quantity off stock and keeps what it cost.</summary>

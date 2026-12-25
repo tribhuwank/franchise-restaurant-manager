@@ -3,12 +3,15 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { call, SignedOut } from "@ng/ui/api";
 import { beep } from "@ng/ui/beep";
 import { Icon } from "@ng/ui/icon";
+import { Sheet } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Order = { id: number; number: number; type: string; status: "New" | "Preparing" | "Ready"; createdAt: string; kind: string; tableName: string | null;
   channel: string | null; online: boolean; note: string | null; lines: { name: string; quantity: number }[] };
 type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
-type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number };
+type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number; counted: boolean };
+type Count = { id: number; ingredient: string; unit: string; oldQuantity: number; newQuantity: number; difference: number; reason: string; note: string | null; cost: number | null; countedBy: string; at: string; undone: boolean };
+type CountList = { currency: string; missing: number; found: number; unpriced: number; entries: Count[] };
 type Po = { id: number; ingredient: string; quantity: number; status: string; orderedAt: string; receivedAt: string | null; supplier: string; cost: number | null };
 type Waste = { id: number; ingredient: string; unit: string; quantity: number; reason: string; note: string | null; cost: number | null; loggedBy: string; at: string; undone: boolean };
 type WasteList = { currency: string; cost: number; entries: Waste[] };
@@ -21,6 +24,8 @@ type Tab = (typeof TABS)[number];
 /** Cooks don't see sales or who is on shift, which the stations page needs. */
 const COOK_TABS = TABS.filter(t => t !== "Stations & staff");
 const REASONS = ["Expired", "Spoiled", "Dropped", "Overproduced", "Returned", "Other"];
+const COUNT_REASONS: Record<string, string> = { Opening: "First count", Routine: "Regular count", Delivery: "Delivery not entered", Missing: "Stolen or missing", Other: "Other" };
+const exact = (n: number) => +n.toFixed(3);
 const amount = (n: number, cur: string) => `${cur === "NPR" ? "Rs" : "₹"} ${Math.round(n).toLocaleString("en-IN")}`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -174,13 +179,18 @@ function StockView({ outletId, fail }: Props) {
   const { manager } = useOutletScope(); // only the manager orders and receives
   const [stock, setStock] = useState<Stock[] | null>(null);
   const [pos, setPos] = useState<Po[]>([]);
+  const [counts, setCounts] = useState<CountList | null>(null);
+  const [counting, setCounting] = useState<Stock | null>(null);
   const load = useCallback(() => {
     call<Stock[]>(`/api/outlets/${outletId}/stock`).then(setStock).catch(fail);
-    if (manager) call<Po[]>(`/api/outlets/${outletId}/purchase-orders`).then(setPos).catch(fail);
+    if (!manager) return;
+    call<Po[]>(`/api/outlets/${outletId}/purchase-orders`).then(setPos).catch(fail);
+    call<CountList>(`/api/outlets/${outletId}/stock-counts`).then(setCounts).catch(fail);
   }, [outletId, manager, fail]);
   useEffect(load, [load]);
   const order = (s: Stock) => call(`/api/outlets/${outletId}/purchase-orders`, { method: "POST", body: JSON.stringify({ ingredientId: s.ingredientId }) }).then(load).catch(fail);
   const receive = (p: Po) => call(`/api/outlets/${outletId}/purchase-orders/${p.id}/receive`, { method: "POST" }).then(load).catch(fail);
+  const undoCount = (c: Count) => call(`/api/outlets/${outletId}/stock-counts/${c.id}/undo`, { method: "POST" }).then(load).catch(fail);
   if (!stock) return <p className="sub">Loading…</p>;
   const open = pos.filter(p => p.status === "Ordered");
   const rows = [...stock].sort((a, b) => Number(b.low) - Number(a.low) || a.name.localeCompare(b.name));
@@ -197,11 +207,13 @@ function StockView({ outletId, fail }: Props) {
               <td className={`num ${s.quantity <= 0 ? "down" : s.low ? "warn-text" : ""}`}>{s.quantity} {s.unit}</td>
               <td className="num muted">{s.parLevel}</td>
               <td className="num">{s.onOrder ? `${s.onOrder} ${s.unit}` : "—"}</td>
-              <td className="num">{manager && s.low && !s.onOrder && <button type="button" className="small" onClick={() => order(s)}>Order to par</button>}</td>
+              <td className="num">{manager && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+                {s.low && !s.onOrder && <button type="button" className="small" onClick={() => order(s)}>Order to par</button>}
+                <button type="button" className="small" onClick={() => setCounting(s)} aria-label={`Correct the count of ${s.name}`}>Count</button></div>}</td>
             </tr>
           ))}</tbody>
         </table></div>
-        <p className="fo-foot">Stock goes down by itself as dishes sell, from each dish&apos;s recipe. Counts and par levels can be changed in the phone app&apos;s Stock screen.</p>
+        <p className="fo-foot">Stock goes down by itself as dishes sell, from each dish&apos;s recipe.{manager && <> If the shelf says something else, press Count and enter what is there. Par levels are set in the phone app&apos;s Stock screen.</>}</p>
       </section>
       {manager && <aside className="fo-rail">
         <section className="panel">
@@ -214,8 +226,55 @@ function StockView({ outletId, fail }: Props) {
           )}
           <p className="fo-foot">Mark a delivery received when it arrives: it adds to stock and to your accounts.</p>
         </section>
+        <section className="panel">
+          <div className="panel-head"><h2 className="fo-cap">Stock counts</h2><span className="fo-note">Last 30 days</span></div>
+          {counts && counts.entries.length > 0 && <p style={{ margin: "0 0 8px" }}>Missing <b className={counts.missing ? "down" : ""}>{amount(counts.missing, counts.currency)}</b> · Found <b>{amount(counts.found, counts.currency)}</b>
+            {counts.unpriced > 0 && <small className="muted"> · {counts.unpriced} without a supplier price</small>}</p>}
+          {!counts || counts.entries.length === 0 ? <p className="fo-foot">No counts yet. Count each item when you start, then every week.</p> : (
+            <ul className="od-list">{counts.entries.slice(0, 30).map(c => (
+              <li key={c.id} className={c.undone ? "muted" : undefined}><b>{c.ingredient}: {exact(c.oldQuantity)} → {exact(c.newQuantity)} {c.unit}</b>
+                <small>{COUNT_REASONS[c.reason] ?? c.reason}{c.note ? `: ${c.note}` : ""}{c.cost ? ` · ${c.cost < 0 ? "−" : "+"}${amount(Math.abs(c.cost), counts.currency)}` : ""}<br />{c.countedBy} · {when(c.at)}{c.undone ? " · Undone" : ""}</small>
+                {!c.undone && <button type="button" className="small" onClick={() => undoCount(c)} aria-label={`Undo the count of ${c.ingredient}`}>Undo</button>}</li>
+            ))}</ul>
+          )}
+          <p className="fo-foot">Missing stock counts as a cost in Prime cost. It never changes your sales.</p>
+        </section>
       </aside>}
+      {counting && <CountSheet item={counting} outletId={outletId} onClose={() => setCounting(null)} onSaved={() => { setCounting(null); load(); }} />}
     </div>
+  );
+}
+
+/** Corrects one item to what is really on the shelf. The old count, the reason and the name are kept. */
+function CountSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletId: number; onClose: () => void; onSaved: () => void }) {
+  const [counted, setCounted] = useState("");
+  const [reason, setReason] = useState(!item.counted && item.quantity === 0 ? "Opening" : "Routine");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const diff = counted === "" ? 0 : exact(Number(counted) - item.quantity);
+  const setup = reason === "Opening" || reason === "Delivery";
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError(null);
+    try { await call(`/api/outlets/${outletId}/stock/${item.ingredientId}/count`, { method: "POST", body: JSON.stringify({ quantity: +counted, reason, note: note || null }) }); onSaved(); }
+    catch (err) { setError(err instanceof Error ? err.message : String(err)); setBusy(false); }
+  }
+  return (
+    <Sheet title={`Count ${item.name}`} onClose={onClose}>
+      <form className="o-form" onSubmit={save}>
+        <p style={{ margin: 0 }}>The app expects <b>{exact(item.quantity)} {item.unit}</b>.</p>
+        <label>You counted ({item.unit})<input type="number" inputMode="decimal" min={0} max={100000} step="any" value={counted} onChange={e => setCounted(e.target.value)} required autoFocus /></label>
+        <div className="o-field"><span>Why it changed</span>
+          <div className="o-choice">{Object.entries(COUNT_REASONS).filter(([k]) => k !== "Opening" || !item.counted).map(([k, label]) =>
+            <button key={k} type="button" aria-pressed={reason === k} onClick={() => setReason(k)}>{label}</button>)}</div></div>
+        <label>{reason === "Other" ? "What happened?" : "Note (optional)"}<input value={note} onChange={e => setNote(e.target.value)} maxLength={200} required={reason === "Other"} /></label>
+        {diff !== 0 && <p className="notice" style={{ margin: 0 }}>{Math.abs(diff)} {item.unit} {diff < 0 ? "less" : "more"} than expected. {diff < 0 ? "It will show as missing stock, not as sales."
+          : setup ? "It is added to stock and not counted as found." : "It will show as found stock."}</p>}
+        {error && <p className="err" role="alert">{error}</p>}
+        <button type="submit" className="pri" disabled={busy}>{busy ? "Saving…" : "Save count"}</button>
+      </form>
+    </Sheet>
   );
 }
 
