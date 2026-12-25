@@ -23,9 +23,37 @@ public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
     static object Delivery(ShopOutlet o, int qty, string phone, string pay = "Cash", Guid? clientId = null) => new
     {
         type = "Delivery", name = "Asha Shrestha", phone, paymentMethod = pay, zoneId = o.Zones.Single(z => z.Name == "Within 3 km").Id,
-        address = "House 12, Jyatha Marg", note = "Blue gate", clientOrderId = clientId,
+        address = "House 12, Jyatha Marg", note = "Blue gate", clientOrderId = clientId, latitude = o.Latitude + 0.01, longitude = o.Longitude,
         lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = qty } },
     };
+
+    [Fact]
+    public async Task A_delivery_order_needs_a_place_on_the_map_unless_head_office_switches_that_off()
+    {
+        var anon = factory.CreateClient();
+        var o = await Outlet(anon, "Koramangala");
+        Assert.True(o.NeedsPin);
+        object Body(string type, string phone) => new
+        {
+            type, name = "Asha Shrestha", phone, paymentMethod = "Cash", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 4 } },
+            zoneId = type == "Delivery" ? o.Zones[0].Id : (int?)null, address = type == "Delivery" ? "House 12, 4th Block" : null,
+        };
+        var refused = await Order(anon, o, Body("Delivery", "9876500001"));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("on the map", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Created, (await Order(anon, o, Body("Pickup", "9876500002"))).StatusCode);
+
+        var hq = await factory.As("hq");
+        async Task Set(string value) =>
+            (await hq.PutAsJsonAsync("/api/settings", new { values = new[] { new { key = "orders.needsPin", scope = "", value } } }, Json)).EnsureSuccessStatusCode();
+        try
+        {
+            await Set("0");
+            Assert.False((await Outlet(anon, "Koramangala")).NeedsPin);
+            Assert.Equal(HttpStatusCode.Created, (await Order(anon, o, Body("Delivery", "9876500003"))).StatusCode);
+        }
+        finally { await Set("1"); }
+    }
 
     [Fact]
     public async Task Customers_see_the_menu_areas_and_a_quote_without_signing_in()

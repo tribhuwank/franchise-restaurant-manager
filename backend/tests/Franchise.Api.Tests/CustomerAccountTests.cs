@@ -71,7 +71,7 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
         var t = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/orders", new
         {
             type = "Delivery", name = "Hari", phone = "9846000111", paymentMethod = "Cash", zoneId = o.Zones.Single(z => z.Name == "Within 3 km").Id,
-            address = "Lakeside Road 6", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
+            address = "Lakeside Road 6", latitude = o.Latitude, longitude = o.Longitude, lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
         }, Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 5 }, Json)).StatusCode);
 

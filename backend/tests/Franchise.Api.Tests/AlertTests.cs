@@ -36,7 +36,7 @@ public class AlertTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var shop = (await anon.GetFromJsonAsync<ShopOutlet>($"/api/shop/outlets/{outlet}", Json))!;
         var t = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{outlet}/orders", new
         {
-            type = "Delivery", name = "Asha Shrestha", phone = "9846000111", paymentMethod = "Cash", zoneId = shop.Zones[0].Id, address = "Lakeside Road 6",
+            type = "Delivery", name = "Asha Shrestha", phone = "9846000111", paymentMethod = "Cash", zoneId = shop.Zones[0].Id, address = "Lakeside Road 6", latitude = shop.Latitude, longitude = shop.Longitude,
             lines = new[] { new { menuItemId = shop.Menu.MaxBy(m => m.Price)!.Id, quantity = 3 } },
         }, Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         Assert.Contains(factory.Alerts.To(kitchenPhone), s => s.Text.StartsWith($"New website order #{t.Number}"));

@@ -10,6 +10,8 @@ export type ShopOutlet = ShopOutletSummary & {
   currency: string; taxMode: "Inclusive" | "Exclusive"; taxRate: number; taxName: string;
   menu: ShopItem[]; zones: ShopZone[]; paymentMethods: string[]; tipChoices: number[] | null;
   latitude: number | null; longitude: number | null;
+  /** Delivery orders are refused without a place on the map. */
+  needsPin?: boolean;
 };
 export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null;
   zoneId: number | null; km: number | null };
