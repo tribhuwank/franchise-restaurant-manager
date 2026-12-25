@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Linking, Platform, View } from 'react-native';
 import { Text } from '@/components/text';
 import { Btn, Card, Chips, Choice, Field, H2, Loading, Mute, Page, Problem, Row } from '@/components/ui';
+import { alertsState, askForAlerts, type AlertsState } from '@/lib/alerts';
 import { ApiError, message, shop, type Account, type Wallet } from '@/lib/api';
 import { rupees } from '@/lib/checkout';
 import { dateLocale, useT } from '@/lib/i18n';
@@ -29,12 +30,32 @@ function useAction() {
   return { busy, error, run };
 }
 
-/** Language and the privacy notice, signed in or not. */
+/** Whether order alerts are on, and the way to turn them on after saying no. */
+function OrderAlerts() {
+  const { t } = useT();
+  const [state, setState] = useState<AlertsState | null>(null);
+  useEffect(() => {
+    const look = () => { alertsState().then(setState, () => {}); };
+    look();
+    // They may come back from the phone's settings.
+    const sub = AppState.addEventListener('change', s => { if (s === 'active') look(); });
+    return () => sub.remove();
+  }, []);
+  if (state === null) return null;
+  return <>
+    <H2>{t('Order alerts')}</H2>
+    <Mute>{t(state === 'on' ? 'On. We tell you when your order moves on.' : 'Off. Turn them on to hear when your order moves on.')}</Mute>
+    {state !== 'on' && <Btn small icon="Bell" label={t('Turn on order alerts')} onPress={() => (state === 'blocked' ? Linking.openSettings() : askForAlerts().then(setState)).catch(() => {})} />}
+  </>;
+}
+
+/** Language, order alerts and the privacy notice, signed in or not. */
 function ForEveryone() {
   const { t, lang, setLang } = useT();
   return <>
     <H2>{t('Language')}</H2>
     <Chips>{LANGS.map(l => <Choice key={l.code} label={l.label} on={l.code === lang} onPress={() => setLang(l.code)} />)}</Chips>
+    {Platform.OS !== 'web' && <OrderAlerts />}
     <Btn small icon="ShieldCheck" label={t('Privacy')} onPress={() => openSite('/privacy')} />
   </>;
 }

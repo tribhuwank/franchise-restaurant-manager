@@ -162,6 +162,7 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
           <OrderMap pins={pins} outlet={outlet} onPick={p => { setSpot(p); setPlaceNote(null); }} />
         </>}
         <Btn small icon="LocateFixed" busy={finding} label={finding ? t('Finding you…') : spot ? t('Location shared with the rider') : t('Share my location with the rider')} onPress={locate} />
+        {!spot && <Mute small>{t('We send this spot to the restaurant and rider so they can find you.')}</Mute>}
         {placeNote && <Mute small>{t(placeNote)}</Mute>}
         <Mute>{mapped ? t('Or pick your area:') : t('How far are you from {name}?', { name: outlet.name })}</Mute>
         {outlet.zones.map(z => (
