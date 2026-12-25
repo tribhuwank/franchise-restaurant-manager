@@ -5,7 +5,9 @@ import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
 import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { api, money, type AlertLog, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type SmsGateway, type Zone, trackingLink } from '@/lib/api';
+import { RideSheet } from '@/components/ride-sheet';
 import { useT } from '@/lib/i18n';
+import { directionsUrl } from '@/lib/map';
 import { useShareLocation } from '@/lib/share-location';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -32,6 +34,8 @@ export default function Deliveries() {
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<Delivery | null>(null);
   const [failing, setFailing] = useState<Delivery | null>(null);
+  /** The delivery whose map and details are open. */
+  const [rideId, setRideId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Partial<Zone> | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const [auto, setAuto] = useState<boolean | null>(null);
@@ -42,7 +46,7 @@ export default function Deliveries() {
   const [smsForm, setSmsForm] = useState<{ enabled: boolean; url: string; user: string; password: string } | null>(null);
   const [testPhone, setTestPhone] = useState('');
   const [alerts, setAlerts] = useState<AlertLog[]>([]);
-  const sharing = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
+  const { sharing, here } = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
 
   const load = useCallback(() => {
     if (!outlet) return;
@@ -69,6 +73,9 @@ export default function Deliveries() {
     { text: t('Yes, received'), onPress: () => act(api.cashIn(outlet.id, r.userId)) },
   ]);
   const mine = (d: Delivery) => d.riderId === user?.id;
+  const deliver = (d: Delivery) => (d.cashToCollect > 0 ? setFinishing(d) : act(api.delivered(outlet.id, d.id)));
+  // It closes by itself when the delivery is finished.
+  const ride = list.find(d => d.id === rideId && d.status === 'OnTheWay');
   const owedTo = (id: number) => pay?.riders.find(r => r.riderId === id);
   const payOut = (r: Rider) => {
     const o = owedTo(r.userId);
@@ -170,10 +177,8 @@ export default function Deliveries() {
                   {d.note && <Text style={{ color: c.mute }}>{d.note}</Text>}
                   <View style={[s.between, { justifyContent: 'flex-start', gap: 16 }]}>
                     <Text onPress={() => Linking.openURL(`tel:${d.phone}`)} accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>📞 {d.phone}</Text>
-                    <Text onPress={() => Linking.openURL(d.latitude !== null && d.longitude !== null
-                        ? `https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}&travelmode=two-wheeler`
-                        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}
-                      accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {d.latitude !== null ? t('Directions') : t('Map')}</Text>
+                    <Text onPress={() => Linking.openURL(directionsUrl(d, outlet.city))}
+                      accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🗺 {t('Directions')}</Text>
                     {desk && d.trackingCode && d.status !== 'Delivered' && d.status !== 'Failed' && (
                       <Text onPress={() => Share.share({ message: t('Follow your Nepali Grains order: {link}', { link: trackingLink(d.trackingCode!) }) })}
                         accessibilityRole="link" style={{ color: c.red, fontWeight: '600' }}>🔗 {t('Send link')}</Text>
@@ -199,9 +204,10 @@ export default function Deliveries() {
                       <Btn key={r.userId} small label={t('Give to {name}', { name: r.name })} onPress={() => act(api.assign(outlet.id, d.id, r.userId))} />
                     ))}
                     {d.status === 'Assigned' && canDrive && <Btn primary small label={ready ? t('Picked up') : t('Waiting for the kitchen')} disabled={!ready}
-                      onPress={() => act(api.pickup(outlet.id, d.id))} />}
-                    {d.status === 'OnTheWay' && canDrive && <Btn primary small label={t('Delivered')}
-                      onPress={() => (d.cashToCollect > 0 ? setFinishing(d) : act(api.delivered(outlet.id, d.id)))} />}
+                      onPress={() => act(api.pickup(outlet.id, d.id).then(() => { if (mine(d)) setRideId(d.id); }))} />}
+                    {d.status === 'OnTheWay' && mine(d) && <Btn primary small label={t('Map and details')} onPress={() => setRideId(d.id)} />}
+                    {d.status === 'OnTheWay' && canDrive && <Btn primary={!mine(d)} small label={t('Delivered')}
+                      onPress={() => deliver(d)} />}
                     {(d.status === 'Assigned' || d.status === 'OnTheWay') && canDrive && <Btn small label={t("Couldn't deliver")} onPress={() => setFailing(d)} />}
                     {d.status === 'Assigned' && rider && mine(d) && <Btn small label={t("Can't take it")} onPress={() => act(api.decline(outlet.id, d.id))} />}
                   </View>
@@ -281,6 +287,8 @@ export default function Deliveries() {
         );
       })()}
 
+      {ride && !finishing && !failing && <RideSheet job={ride} here={here} city={outlet.city} onClose={() => setRideId(null)}
+        onDelivered={() => deliver(ride)} onFailed={() => setFailing(ride)} />}
       {finishing && <CashSheet job={finishing} onClose={() => setFinishing(null)}
         onSave={cash => { const j = finishing; setFinishing(null); act(api.delivered(outlet.id, j.id, cash)); }} />}
       {failing && <ReasonSheet job={failing} onClose={() => setFailing(null)}
