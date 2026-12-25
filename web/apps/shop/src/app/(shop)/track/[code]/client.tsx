@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { OrderReceipt } from "./receipt";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
 import { InstallCard } from "../../app-parts";
+import { CookCartoon } from "../../cook-cartoon";
 import { useOnReturn } from "@/lib/app-mode";
 import { canNotify, notifyMe, rupees, shop, type Track } from "@/lib/shop";
 import { callNumbers, refundPlace, refundWords } from "@/lib/refund";
@@ -134,6 +135,7 @@ export default function TrackPage() {
         : done ? (t.type === "Delivery" ? tr("Delivered. Enjoy your meal!") : tr("Collected. Enjoy your meal!")) : `${t.name ? tr("Thanks, {name}!", { name: t.name }) : tr("Thanks!")} ${tr(steps[now].label)}`}</h1>
       {!cancelled && !failed && !waitingPay && !done && due && <p className="big">{t.type === "Delivery" ? tr("Arriving by {time}", { time: time(due) }) : tr("Ready by {time}", { time: time(due) })}</p>}
       {t.late && !done && <p className="muted">{tr("Running a little late. Sorry! You can call the restaurant below.")}</p>}
+      <CookCartoon order={t} />
       {failed && t.delivery?.failReason !== "Cancelled by the customer" && <p>{tr("The restaurant will call you.")}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {pushKey && !done && !cancelled && !failed && (notify === "on"

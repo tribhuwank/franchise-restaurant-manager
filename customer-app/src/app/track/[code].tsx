@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, AppState, Linking, Platform, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
+import { CookCartoon } from '@/components/cook-cartoon';
 import { Icon } from '@/components/icon';
 import { OrderMap, type Pin } from '@/components/map';
 import { Text } from '@/components/text';
@@ -72,6 +73,7 @@ export default function TrackScreen() {
         {going && t.late && <Mute>{tr('Running a little late. Sorry! You can call the restaurant below.')}</Mute>}
         {stage === 'failed' && <Mute>{tr(t.refunds ? 'The restaurant will call you.' : 'The restaurant will call you. If you paid online, the money will be returned.')}</Mute>}
       </View>
+      <CookCartoon order={t} />
       {error && <Problem>{tr(error)}</Problem>}
 
       <Refunds t={t} />

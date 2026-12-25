@@ -31,6 +31,7 @@ KEYSTORE=/path/customer-app.jks KEYSTORE_PASSWORD=... ./scripts/build-apk.sh nep
 - **An order is placed once.** Pressing the button again after the connection drops sends the same order id (`lib/checkout.ts`).
 - **Paying by wallet** opens the provider's page over the app. The order screen keeps asking the server until the payment is confirmed.
 - **Photos.** A dish shows the restaurant's own photo, or a stock photo with a line saying it is for illustration (`docs/DISH-PHOTOS.md`).
+- **Cartoons on the order screen** show the step the order is at. They are drawn once in the website's `web/apps/shop/src/lib/cook-scenes.ts` and stand still when the phone has motion turned off.
 - **Location** is read only when the customer taps to share it.
 - **Deleting the account** is on the Account tab, and on the website at `/account#delete`. Google Play requires both.
 - **Texts** come from the website's `shop-strings.ts`, with the app's own in `lib/strings.ts`. The Nepali and Hindi still need a native speaker's check.
