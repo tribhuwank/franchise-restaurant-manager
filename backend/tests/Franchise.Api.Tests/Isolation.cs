@@ -30,7 +30,8 @@ static class Isolation
             await db.SaveChangesAsync();
         }
         var ingredient = await db.Ingredients.OrderBy(i => i.Id).FirstAsync();
-        (o.LegalName, o.Address, o.TaxRegistration, o.Region) = ($"{word} Foods", "Main Road", c.Code == "NP" ? "123456789" : "29ABCDE1234F1Z5", "Karnataka");
+        // The registered name is not marked: customers have to be shown who sells to them, so it is public.
+        (o.LegalName, o.Address, o.TaxRegistration, o.Region) = ("Test Foods", "Main Road", c.Code == "NP" ? "123456789" : "29ABCDE1234F1Z5", "Karnataka");
         var table = new DiningTable { OutletId = outletId, Name = $"T {word}", Seats = 4, QrToken = $"qr{word}{outletId}" };
         db.AddRange(table,
             new Staff { OutletId = outletId, Name = $"Staff {word}", Role = StaffRole.Cook, HourlyRate = 200 },

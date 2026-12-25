@@ -6,7 +6,11 @@ export type ShopOutletSummary = { id: number; name: string; city: string; countr
 export type ShopAr = { modelUrl: string; sizeCm: number | null; aroma: string | null; taste: string | null; spice: number | null; portion: string | null };
 export type ShopItem = { id: number; name: string; category: string; price: number; ar: ShopAr | null;
   /** A photo of the dish. photoIsSample: a stock photo, not the restaurant's own, so the page must say so. */
-  photoUrl?: string | null; photoIsSample?: boolean };
+  photoUrl?: string | null; photoIsSample?: boolean;
+  /** As the restaurant marked them. An empty list is not a promise that there are none. */
+  allergens?: string[] | null; diet?: string | null };
+/** Who a customer is buying from, as the law wants it shown. */
+export type Seller = { name: string; address: string | null; taxLabel: string; taxNumber: string | null; foodLicence: string | null; phone: string | null };
 export type ShopZone = { id: number; name: string; fee: number; minOrder: number; minutes: number;
   shape: [number, number][] | null; maxKm: number | null; feePerKm: number };
 export type ShopOutlet = ShopOutletSummary & {
@@ -15,6 +19,7 @@ export type ShopOutlet = ShopOutletSummary & {
   latitude: number | null; longitude: number | null;
   /** Delivery orders are refused without a place on the map. */
   needsPin?: boolean;
+  seller?: Seller | null;
 };
 export type Quote = { items: number; deliveryFee: number; subtotal: number; tax: number; total: number; currency: string; problem: string | null;
   zoneId: number | null; km: number | null };
@@ -22,7 +27,10 @@ export type Track = {
   code: string; outletId: number; outletName: string; outletCity: string; outletPhone: string | null; number: number; type: "Delivery" | "Pickup"; status: string;
   currency: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[];
   deliveryFee: number; subtotal: number; tax: number; total: number; paymentMethod: string;
-  payment: { method: string; status: string; checkoutUrl: string | null; qrImageUrl: string | null; error: string | null } | null;
+  payment: { method: string; status: string; checkoutUrl: string | null; qrImageUrl: string | null; error: string | null;
+    /** The payment service's number for it, once paid. */
+    reference?: string | null; paidAt?: string | null } | null;
+  seller?: Seller | null;
   createdAt: string; name: string;
   delivery: { status: string; zone: string; address: string; promisedMinutes: number; riderName: string | null; riderPhone: string | null; failReason: string | null } | null;
   /** Progress, with the time each step happened; step is the one the order is at now. */
