@@ -103,7 +103,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         asked.EnsureSuccessStatusCode();
         var code = (await asked.Content.ReadFromJsonAsync<PhoneCodeDto>())!.Needed
             ? System.Text.RegularExpressions.Regex.Match(Alerts.To((countryCode == "NP" ? "+977" : "+91") + phone).Last().Text, @"\b\d{6}\b").Value : null;
-        var res = await http.PostAsJsonAsync("/api/shop/account/register", new { countryCode, phone, name, password, code });
+        if (code is not null)
+            return (await (await http.PostAsJsonAsync("/api/shop/account/sign-in", new { countryCode, phone, code, name })).EnsureSuccessStatusCode().Content.ReadFromJsonAsync<SignInDto>())!.Session!;
+        var res = await http.PostAsJsonAsync("/api/shop/account/register", new { countryCode, phone, name, password });
         res.EnsureSuccessStatusCode();
         return (await res.Content.ReadFromJsonAsync<CustomerSessionDto>())!;
     }

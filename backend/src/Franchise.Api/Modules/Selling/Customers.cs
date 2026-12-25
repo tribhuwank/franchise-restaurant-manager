@@ -10,16 +10,21 @@ using Npgsql;
 
 namespace Franchise.Api.Modules.Selling;
 
-public record RegisterCustomer(string CountryCode, string Phone, string Name, string Password, string? Code = null);
+public record RegisterCustomer(string CountryCode, string Phone, string Name, string Password);
+/// <param name="Password">Only to keep an account made on this number before numbers were checked.</param>
+/// <param name="StartFresh">Replace that older account with a new one instead.</param>
+public record SignInWithCode(string CountryCode, string Phone, string Code, string? Name = null, string? Password = null, bool StartFresh = false);
+/// <param name="Need">What to ask before the sign-in can finish: "name" for a new customer, "password" for an older account that never proved this number.</param>
+public record SignInDto(string? Need, CustomerSessionDto? Session);
 public record VerifyPhone(string Code);
 public record CustomerLogin(string CountryCode, string Phone, string Password);
 public record AddressDto(int Id, string Label, string Address, string? Note, double? Latitude, double? Longitude);
 public record SaveAddress(string Label, string Address, string? Note, double? Latitude, double? Longitude);
-public record AccountDto(int Id, string CountryCode, string Phone, string Name, IReadOnlyList<AddressDto> Addresses, bool PhoneVerified);
+public record AccountDto(int Id, string CountryCode, string Phone, string Name, IReadOnlyList<AddressDto> Addresses, bool PhoneVerified, bool HasPassword);
 public record CustomerSessionDto(string Token, DateTimeOffset ExpiresAt, AccountDto Account);
 public record PastOrder(string Code, int OutletId, string OutletName, int Number, string Type, string Status, decimal Total, string Currency,
     DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, int? Food, bool Delivered);
-public record DeleteAccount(string Password);
+public record DeleteAccount(string? Password = null, string? Code = null);
 public record ClaimOrder(string Code);
 public record RateOrder(int Food, int? Rider, string? Comment);
 public record RatingDto(int Food, int? Rider, string? Comment);
@@ -29,9 +34,9 @@ public record RatingComment(DateTimeOffset At, string Outlet, int OrderNumber, i
 public record RatingsReport(DateOnly From, DateOnly To, IReadOnlyList<OutletRating> Outlets, IReadOnlyList<RiderRating> Riders, IReadOnlyList<RatingComment> Comments);
 
 /// <summary>
-/// Customer accounts on the ordering website: sign in with mobile number and password, saved addresses, past orders and ratings.
-/// Signing up takes a code texted to the number (PhoneCheck), but an account can be unchecked: made before that, or while no text
-/// could be sent. So an account only ever shows orders placed while signed in, or claimed with the order's own tracking link, and
+/// Customer accounts on the ordering website and in the customer app: saved addresses, past orders and ratings. Customers sign in with
+/// their mobile number and a code texted to it (PhoneCheck). A password is only for when no text can be sent, so nobody is locked out.
+/// An account made that way, or before codes, is unchecked. So an account only ever shows orders placed while signed in, or claimed with the order's own tracking link, and
 /// an unchecked one has no wallet: knowing a phone number doesn't reveal anyone's orders, addresses or money.
 /// </summary>
 public static class Customers
@@ -53,7 +58,7 @@ public static class Customers
     }
 
     static AccountDto ToDto(CustomerAccount a) => new(a.Id, a.CountryCode, a.Phone, a.Name,
-        a.Addresses.OrderBy(x => x.Id).Select(x => new AddressDto(x.Id, x.Label, x.Address, x.Note, x.Latitude, x.Longitude)).ToList(), a.PhoneVerifiedAt is not null);
+        a.Addresses.OrderBy(x => x.Id).Select(x => new AddressDto(x.Id, x.Label, x.Address, x.Note, x.Latitude, x.Longitude)).ToList(), a.PhoneVerifiedAt is not null, a.PasswordHash != "");
 
     static async Task<CustomerSessionDto> StartAsync(AppDb db, CustomerAccount a, DateTimeOffset now)
     {
@@ -69,25 +74,82 @@ public static class Customers
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
 
+    /// <summary>Refuses a wrong password for a known account and counts it towards the lock; null when it's right.</summary>
+    static async Task<IResult?> WrongPasswordAsync(AppDb db, IPasswordHasher<CustomerAccount> hasher, CustomerAccount a, string? password, DateTimeOffset now)
+    {
+        if (a.LockedUntil > now) return Results.Problem("Too many wrong passwords. Try again in 15 minutes.", statusCode: StatusCodes.Status429TooManyRequests);
+        if (hasher.VerifyHashedPassword(a, a.PasswordHash, password ?? "") != PasswordVerificationResult.Failed) return null;
+        int failed = a.FailedLogins; DateTimeOffset? until = a.LockedUntil;
+        Passwords.Failed(ref failed, ref until, now);
+        (a.FailedLogins, a.LockedUntil) = (failed, until);
+        await db.SaveChangesAsync();
+        return Problem("password", "That password isn't right.");
+    }
+
     const string Taken = "This number already has an account. Sign in instead.";
+    const string UseCode = "Sign in with the code we text to your number.";
     const string WrongCode = "That code is wrong or has run out. Check it, or ask for a new one.";
 
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/shop/account").WithTags("Shop accounts").AllowAnonymous();
 
-        // Texts a code to the number: to sign up, or for a signed-in customer whose number isn't checked yet.
-        g.MapPost("/code", async (AskPhoneCode req, AppDb db, ISmsSender sms, TimeProvider clock) =>
+        // Texts a code to the number, to sign in or up. It never says whether the number has an account.
+        g.MapPost("/code", async (AskPhoneCode req, AppDb db, ISmsSender sms, IConfiguration cfg, TimeProvider clock) =>
         {
             if (!Countries.All.ContainsKey(req.CountryCode ?? "")) return Problem("country", "Choose Nepal or India.");
             var c = Countries.Get(req.CountryCode!);
             var phone = Loyalty.NormalizePhone(c.Code, req.Phone);
             if (phone is null) return Problem("phone", $"Enter a {c.Name} mobile number.");
-            if (await db.CustomerAccounts.AnyAsync(a => a.CountryCode == c.Code && a.Phone == phone && a.PhoneVerifiedAt != null)) return Results.Conflict(Taken);
-            var (answer, error) = await PhoneCheck.SendAsync(db, sms, c.Code, phone, clock.GetUtcNow());
-            return error is not null ? Results.Problem(error, statusCode: StatusCodes.Status429TooManyRequests)
-                : Results.Ok(answer);
+            return Results.Ok(await PhoneCheck.SendAsync(db, sms, cfg, c.Code, phone, req.App, clock.GetUtcNow()));
         }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
+
+        // Signs in or up with the texted code. The code is used up only once nothing more has to be asked. A code allows five guesses, so this
+        // has the shop's wider limit: many phones share one address on mobile data or a restaurant's wifi.
+        g.MapPost("/sign-in", async (SignInWithCode req, AppDb db, IPasswordHasher<CustomerAccount> hasher, TimeProvider clock) =>
+        {
+            if (!Countries.All.ContainsKey(req.CountryCode ?? "")) return Problem("country", "Choose Nepal or India.");
+            var c = Countries.Get(req.CountryCode!);
+            var phone = Loyalty.NormalizePhone(c.Code, req.Phone);
+            if (phone is null) return Problem("phone", $"Enter a {c.Name} mobile number.");
+            var now = clock.GetUtcNow();
+            if (!await PhoneCheck.MatchesAsync(db, c.Code, phone, req.Code, now)) return Problem("code", WrongCode);
+            var a = await db.CustomerAccounts.Include(x => x.Addresses).SingleOrDefaultAsync(x => x.CountryCode == c.Code && x.Phone == phone);
+
+            // An account that never proved this number may be a stranger's. Its password shows it's the same person; otherwise they start clean.
+            var older = a is { PhoneVerifiedAt: null } ? a : null;
+            if (older is not null && !req.StartFresh)
+            {
+                if (string.IsNullOrEmpty(req.Password)) return Results.Ok(new SignInDto("password", null));
+                if (await WrongPasswordAsync(db, hasher, older, req.Password, now) is { } refused) return refused;
+            }
+            var name = Clean(req.Name, 80);
+            var isNew = a is null || older is not null && req.StartFresh;
+            if (isNew && name is null) return Results.Ok(new SignInDto("name", null));
+            if (isNew && name!.Length < 2) return Problem("name", "Enter your name.");
+            if (!await PhoneCheck.UseAsync(db, c.Code, phone, req.Code, now)) return Problem("code", WrongCode);
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            if (isNew)
+            {
+                if (older is not null)
+                {
+                    await db.Orders.Where(o => o.AccountId == older.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.AccountId, (int?)null));
+                    await db.CustomerSessions.Where(s => s.AccountId == older.Id).ExecuteDeleteAsync();
+                    db.CustomerAccounts.Remove(older);
+                    await db.SaveChangesAsync();
+                }
+                a = new CustomerAccount { CountryCode = c.Code, Phone = phone, Name = name!, PasswordHash = "", CreatedAt = now };
+                db.CustomerAccounts.Add(a);
+            }
+            a!.PhoneVerifiedAt ??= now;
+            (a.FailedLogins, a.LockedUntil) = (0, null);
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Results.Conflict(Taken); }
+            var session = await StartAsync(db, a, now);
+            await tx.CommitAsync();
+            return Results.Ok(new SignInDto(null, session));
+        }).RequireRateLimiting(Shop.RateLimit);
 
         g.MapPost("/verify", async (VerifyPhone req, HttpContext http, AppDb db, TimeProvider clock) =>
         {
@@ -101,6 +163,7 @@ public static class Customers
             return Results.Ok(ToDto(a));
         }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
 
+        // Only while no text can be sent: signing up with a password. The account stays unchecked.
         g.MapPost("/register", async (RegisterCustomer req, AppDb db, IPasswordHasher<CustomerAccount> hasher, TimeProvider clock) =>
         {
             if (!Countries.All.ContainsKey(req.CountryCode ?? "")) return Problem("country", "Choose Nepal or India.");
@@ -111,38 +174,23 @@ public static class Customers
             if (name is null || name.Length < 2) return Problem("name", "Enter your name.");
             if ((req.Password ?? "").Length < 8) return Problem("password", "Choose a password of 8 or more characters.");
             var now = clock.GetUtcNow();
-            var old = await db.CustomerAccounts.SingleOrDefaultAsync(a => a.CountryCode == c.Code && a.Phone == phone);
-            if (old?.PhoneVerifiedAt is not null) return Results.Conflict(Taken);
-            var coded = !string.IsNullOrWhiteSpace(req.Code);
-            if (coded && !await PhoneCheck.UseAsync(db, c.Code, phone, req.Code, now)) return Problem("code", WrongCode);
-            if (!coded && old is not null) return Results.Conflict(Taken);
-            if (!coded && await PhoneCheck.NeededAsync(db, c.Code, phone, now)) return Problem("code", "Enter the code we texted to your number.");
-
-            await using var tx = await db.Database.BeginTransactionAsync();
-            if (old is not null)
-            {
-                // The code proves the number is theirs, and the older account never did. They start clean: its addresses and orders may be a stranger's.
-                await db.Orders.Where(o => o.AccountId == old.Id).ExecuteUpdateAsync(s => s.SetProperty(o => o.AccountId, (int?)null));
-                await db.CustomerSessions.Where(s => s.AccountId == old.Id).ExecuteDeleteAsync();
-                db.CustomerAccounts.Remove(old);
-                await db.SaveChangesAsync();
-            }
-            var a = new CustomerAccount { CountryCode = c.Code, Phone = phone, Name = name, PasswordHash = "", CreatedAt = now, PhoneVerifiedAt = coded ? now : null };
+            if (await db.CustomerAccounts.AnyAsync(a => a.CountryCode == c.Code && a.Phone == phone)) return Results.Conflict(Taken);
+            if (await PhoneCheck.NeededAsync(db, c.Code, phone, now)) return Problem("code", UseCode);
+            var a = new CustomerAccount { CountryCode = c.Code, Phone = phone, Name = name, PasswordHash = "", CreatedAt = now };
             a.PasswordHash = hasher.HashPassword(a, req.Password!);
             db.CustomerAccounts.Add(a);
             // The same number can sign up on another device after the check above.
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Results.Conflict(Taken); }
-            var session = await StartAsync(db, a, now);
-            await tx.CommitAsync();
-            return Results.Ok(session);
+            return Results.Ok(await StartAsync(db, a, now));
         }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
 
         g.MapPost("/login", async (CustomerLogin req, AppDb db, IPasswordHasher<CustomerAccount> hasher, TimeProvider clock) =>
         {
-            var phone = Countries.All.ContainsKey(req.CountryCode ?? "") ? Loyalty.NormalizePhone(req.CountryCode!, req.Phone) : null;
-            var a = phone is null ? null : await db.CustomerAccounts.Include(x => x.Addresses).SingleOrDefaultAsync(x => x.CountryCode == req.CountryCode && x.Phone == phone);
             var now = clock.GetUtcNow();
+            var phone = Countries.All.ContainsKey(req.CountryCode ?? "") ? Loyalty.NormalizePhone(req.CountryCode!, req.Phone) : null;
+            if (phone is not null && await PhoneCheck.NeededAsync(db, req.CountryCode!, phone, now)) return Problem("code", UseCode);
+            var a = phone is null ? null : await db.CustomerAccounts.Include(x => x.Addresses).SingleOrDefaultAsync(x => x.CountryCode == req.CountryCode && x.Phone == phone);
             var wrong = Results.Problem("That number and password don't match.", statusCode: StatusCodes.Status401Unauthorized);
             if (a is null)
             {
@@ -177,16 +225,12 @@ public static class Customers
             var now = clock.GetUtcNow();
             var a = await CurrentAsync(http, db, now);
             if (a is null) return Results.Unauthorized();
-            if (a.LockedUntil > now)
-                return Results.Problem("Too many wrong passwords. Try again in 15 minutes.", statusCode: StatusCodes.Status429TooManyRequests);
-            if (hasher.VerifyHashedPassword(a, a.PasswordHash, req.Password ?? "") == PasswordVerificationResult.Failed)
+            // An account made with a code has no password, so a new code confirms it.
+            if (!string.IsNullOrWhiteSpace(req.Code))
             {
-                int failed = a.FailedLogins; DateTimeOffset? until = a.LockedUntil;
-                Passwords.Failed(ref failed, ref until, now);
-                (a.FailedLogins, a.LockedUntil) = (failed, until);
-                await db.SaveChangesAsync();
-                return Problem("password", "That password isn't right.");
+                if (!await PhoneCheck.UseAsync(db, a.CountryCode, a.Phone, req.Code, now)) return Problem("code", WrongCode);
             }
+            else if (await WrongPasswordAsync(db, hasher, a, req.Password, now) is { } refused) return refused;
             var since = now.AddDays(-1);
             if (await db.Orders.AnyAsync(o => o.AccountId == a.Id && o.CreatedAt >= since && o.Status != OrderStatus.Cancelled && (o.Status != OrderStatus.Served
                     || db.DeliveryJobs.Any(j => j.OrderId == o.Id && j.Status != DeliveryStatus.Delivered && j.Status != DeliveryStatus.Failed))))
