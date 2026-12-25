@@ -57,8 +57,7 @@ public class DishPhotoTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var (hq, cashier, anyone) = (await factory.As("hq"), await factory.As("thamel.cashier"), factory.CreateClient());
         var id = (await Dish(hq, "Cold coffee")).Id;
-        // Customers never see the stock photo, only the restaurant's own.
-        Assert.Null(await OnShop(anyone, "Cold coffee"));
+        Assert.Equal((await Dish(hq, "Cold coffee")).PhotoUrl, await OnShop(anyone, "Cold coffee"));
 
         (await hq.PostAsync($"/api/menu/{id}/photo", File(Jpeg))).EnsureSuccessStatusCode();
         var first = await Dish(hq, "Cold coffee");
@@ -76,7 +75,29 @@ public class DishPhotoTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Removed means no photo at all: the stock one doesn't come back.
         (await hq.DeleteAsync($"/api/menu/{id}/photo")).EnsureSuccessStatusCode();
         Assert.Null(await OnTill(cashier, "Cold coffee"));
+        Assert.Null(await OnShop(anyone, "Cold coffee"));
         Assert.Equal(HttpStatusCode.NotFound, (await anyone.GetAsync(second.PhotoUrl)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Customers_are_told_which_photos_are_stock_photos()
+    {
+        var (hq, anyone) = (await factory.As("hq"), factory.CreateClient());
+        var outlet = (await hq.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.First(o => o.CountryCode == "NP").Id;
+        async Task<ShopMenuItem> Seen(string name) =>
+            (await anyone.GetFromJsonAsync<JsonElement>($"/api/shop/outlets/{outlet}", Json)).GetProperty("menu").Deserialize<List<ShopMenuItem>>(Json)!.Single(m => m.Name == name);
+
+        var stock = await Seen("Peri peri fries");
+        Assert.NotNull(stock.PhotoUrl);
+        Assert.True(stock.PhotoIsSample);
+
+        (await hq.PostAsync($"/api/menu/{stock.Id}/photo", File(Jpeg))).EnsureSuccessStatusCode();
+        var own = await Seen("Peri peri fries");
+        Assert.NotEqual(stock.PhotoUrl, own.PhotoUrl);
+        Assert.False(own.PhotoIsSample);
+
+        (await hq.DeleteAsync($"/api/menu/{stock.Id}/photo")).EnsureSuccessStatusCode();
+        Assert.Null((await Seen("Peri peri fries")).PhotoUrl);
     }
 
     [Fact]

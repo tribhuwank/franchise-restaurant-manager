@@ -2,7 +2,7 @@
 
 Dish cards on the order screens show a photo. Head office adds its own in **Menu & supply, Central menu, Edit**. Until then, these common dishes show a stock photo, matched by the dish's exact name. Any other dish shows its initials until it gets a photo.
 
-- Stock photos are for staff screens only. The customer website doesn't show them, because a customer could take one for the dish they will get. The customer app shows a dish's photo only once head office has added the restaurant's own.
+- Customers see the photos too, on the website, the table QR menu and the customer app. While any dish on the page has a stock photo, a line says that photos are for illustration, because a customer could take one for the dish they will get. The line goes once every dish shown has your own photo.
 - **Remove** takes the photo away for good: the stock one doesn't come back.
 - The browser makes a photo smaller before sending it, and drops the location a phone saves inside it.
 - Uploaded photos sit with the other uploads, so the nightly backup covers them.

@@ -8,6 +8,7 @@ import { OrdersUnderWay } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
 import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type ShopWallet, type Track } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
+import { DishPhoto, PhotoNote } from "../../dish-photo";
 
 type Basket = Record<number, number>;
 type Contact = { name: string; phone: string; address: string; note: string };
@@ -157,10 +158,12 @@ export default function OrderPage() {
       <div className="chips" role="tablist">
         {cats.map(c => <button key={c} role="tab" aria-selected={c === cat} className={`chip ${c === cat ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}
       </div>
+      <PhotoNote dishes={outlet.menu.filter(m => m.category === cat)} />
       <div className="items">
         {outlet.menu.filter(m => m.category === cat).map(m => (
           <div key={m.id} className="card item">
-            <span><b>{m.name}</b><span className="muted">{money(m.price)}</span>
+            <DishPhoto dish={m} />
+            <span className="what"><b>{m.name}</b><span className="muted">{money(m.price)}</span>
               {m.ar && <button className="chip ar-chip" onClick={() => setViewing(m)} aria-label={t("See {name} in 3D and on your table", { name: m.name })}>{t("🍽 View in 3D")}</button>}</span>
             {basket[m.id] ? (
               <span className="qty">
