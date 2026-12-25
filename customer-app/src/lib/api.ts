@@ -44,9 +44,12 @@ export type Track = {
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
 export type Account = { id: number; countryCode: 'NP' | 'IN'; phone: string; name: string; addresses: Address[];
   /** False: the wallet on the number stays closed until it's confirmed. Older servers don't say. */
-  phoneVerified?: boolean };
-/** needed is false when no text can be sent right now: the account is made without a code. */
+  phoneVerified?: boolean; hasPassword?: boolean };
+/** needed is false when no text can be sent right now: then a password signs in or up instead. */
 export type PhoneCode = { needed: boolean; validMinutes: number; resendSeconds: number };
+export type CustomerSession = { token: string; account: Account };
+/** need: what else to ask first. 'name' for a new customer, 'password' for an older account that never proved this number. */
+export type SignInAnswer = { need: 'name' | 'password' | null; session: CustomerSession | null };
 export type PastOrder = { code: string; outletId: number; outletName: string; number: number; type: string; status: string; total: number; currency: string; createdAt: string;
   lines: BoughtLine[]; food: number | null; delivered: boolean };
 export type Wallet = { currency: string; balance: number; entries: { kind: string; amount: number; outlet: string | null; orderNumber: number | null; at: string }[] };

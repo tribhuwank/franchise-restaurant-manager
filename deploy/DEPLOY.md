@@ -117,7 +117,7 @@ The Android package name is `com.nepaligrains.staff`. It can't be changed once t
 ## 8. Before real customers
 
 - Payments: put the live merchant keys in `.env`, then run `docker compose up -d`.
-- Each outlet's SMS gateway phone: set it up on that outlet's phone, on the **Deliveries** tab. One phone per country is enough for the sign-up codes on the website and in the customer app. Until there is one, customers sign up without a code and can't use their wallet online.
+- Each outlet's SMS gateway phone: set it up on that outlet's phone, on the **Deliveries** tab. One phone in Nepal is enough for the sign-in codes on the website and in the customer app. Until there is one, customers sign in with a password and new ones can't use their wallet online. Share a customer app file that knows sign-in codes before switching it on. Indian numbers get no codes (see the README).
 - Browser notifications: run `docker compose run --rm api vapid-keys` and put the keys in `.env`.
 - Replace the placeholder fees, rates and limits.
 - Have the privacy page and the tax settings checked by your accountant or lawyer.

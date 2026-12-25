@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/text';
-import { CodeField, ConfirmNumber } from '@/components/phone-code';
+import { DeleteAccount } from '@/components/delete-account';
+import { ConfirmNumber } from '@/components/phone-code';
+import { SignIn } from '@/components/sign-in';
 import { Btn, Card, Chips, Choice, Field, H2, Loading, Mute, Page, Problem, Row } from '@/components/ui';
-import { ApiError, message, shop, type Account, type PhoneCode, type Wallet } from '@/lib/api';
+import { message, shop, type Account, type Wallet } from '@/lib/api';
 import { rupees } from '@/lib/checkout';
 import { dateLocale, useT } from '@/lib/i18n';
 import { openSite } from '@/lib/open-site';
@@ -16,7 +18,7 @@ export default function AccountScreen() {
   const { t } = useT();
   const { account } = useSession();
   if (account === undefined) return <Page title={t('Account')}><Loading /></Page>;
-  return account ? <Mine key={account.id} account={account} /> : <SignIn />;
+  return account ? <Mine key={account.id} account={account} /> : <Page title={t('Sign in')}><SignIn /><ForEveryone /></Page>;
 }
 
 function useAction() {
@@ -42,75 +44,18 @@ function ForEveryone() {
   </>;
 }
 
-function SignIn() {
-  const { t } = useT();
-  const { signIn, register } = useSession();
-  const [fresh, setFresh] = useState(false);
-  const [f, setF] = useState({ countryCode: 'NP' as 'NP' | 'IN', phone: '', name: '', password: '' });
-  // The code texted at sign-up, once it's on its way.
-  const [sent, setSent] = useState<PhoneCode | null>(null);
-  const [code, setCode] = useState('');
-  const { busy, error, run } = useAction();
-  const set = (k: 'phone' | 'name' | 'password') => (v: string) => { setF(x => ({ ...x, [k]: v })); if (k === 'phone') setSent(null); };
-  const country = (countryCode: 'NP' | 'IN') => { setF({ ...f, countryCode }); setSent(null); };
-  const switchTo = (isNew: boolean) => { setFresh(isNew); setSent(null); };
-  const textCode = async () => {
-    const c = await shop<PhoneCode>('/account/code', { countryCode: f.countryCode, phone: f.phone });
-    setCode(''); setSent(c.needed ? c : null);
-    return c.needed;
-  };
-  const create = async () => {
-    if (!sent && await textCode()) return; // now the code is asked for
-    await register(sent ? { ...f, code } : f);
-  };
-  const { name, ...login } = f;
-  const ready = f.phone.replace(/\D/g, '').length >= 10 && (fresh ? name.trim().length >= 2 && f.password.length >= 8 : f.password.length > 0) && (!sent || code.length === 6);
-  return (
-    <Page title={fresh ? t('Create an account') : t('Sign in')}>
-      <Mute>{t('Keep your addresses, see past orders and order again in two taps.')}</Mute>
-      <Chips>
-        <Choice label={t('Sign in')} on={!fresh} onPress={() => switchTo(false)} />
-        <Choice label={t('New here')} on={fresh} onPress={() => switchTo(true)} />
-      </Chips>
-      <Card>
-        <Chips>
-          <Choice label={t('Nepal')} on={f.countryCode === 'NP'} onPress={() => country('NP')} />
-          <Choice label={t('India')} on={f.countryCode === 'IN'} onPress={() => country('IN')} />
-        </Chips>
-        <Field label={t('Mobile number')} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" maxLength={16} />
-        {fresh && <Field label={t('Name')} value={f.name} onChangeText={set('name')} autoComplete="name" maxLength={80} />}
-        <Field label={t('Password')} value={f.password} onChangeText={set('password')} secureTextEntry autoCapitalize="none" autoComplete={fresh ? 'new-password' : 'current-password'}
-          placeholder={fresh ? t('8 or more characters') : undefined} />
-        {sent && <CodeField phone={f.phone} sent={sent} code={code} onCode={setCode} onResend={() => run('code', textCode)} />}
-        {fresh && <Mute small>{t('We use your name and number for your orders and account. You must be 18 or older.')}</Mute>}
-        {error && <Problem>{t(error)}</Problem>}
-        <Btn primary busy={busy !== null} disabled={!ready} label={fresh ? t('Create account') : t('Sign in')} onPress={() => run('in', () => (fresh ? create() : signIn(login)))} />
-      </Card>
-      {!fresh && <Mute small>{t('Forgot your password? Call your Nepali Grains restaurant and order as a guest for now.')}</Mute>}
-      <ForEveryone />
-    </Page>
-  );
-}
-
 const getWallet = () => shop<Wallet>('/account/wallet');
 const MOVES: Record<string, string> = { TopUp: 'Top-up', Spent: 'Paid', Refund: 'Refund', Cashback: 'Cashback', Adjustment: 'Adjustment' };
 
 function Mine({ account }: { account: Account }) {
   const c = useColors();
   const { t, lang } = useT();
-  const { signOut, setAccount, deleteAccount } = useSession();
+  const { signOut, setAccount } = useSession();
   const { data: wallet, load } = useLoad(getWallet);
   const [adding, setAdding] = useState(false);
-  const [leaving, setLeaving] = useState<string | null>(null);
   const [a, setA] = useState({ label: 'Home', address: '', note: '' });
   const { busy, error, run } = useAction();
   const refresh = useCallback(() => Promise.all([load(), shop<Account>('/account').then(setAccount, () => {})]), [load, setAccount]);
-  const leave = async () => {
-    try { await deleteAccount(leaving!); } catch (e) {
-      // An older server doesn't know this request yet.
-      throw e instanceof ApiError && e.status === 404 ? new Error("This isn't switched on yet. Please ask the restaurant to delete your account.") : e;
-    }
-  };
   return (
     <Page title={account.name} sub={account.phone} onRefresh={refresh}>
       {error && <Problem>{t(error)}</Problem>}
@@ -156,16 +101,7 @@ function Mine({ account }: { account: Account }) {
       <ForEveryone />
       <Btn label={t('Sign out')} busy={busy === 'out'} onPress={() => run('out', signOut)} />
 
-      {leaving === null ? <Text onPress={() => setLeaving('')} accessibilityRole="button" style={{ color: c.mute, textAlign: 'center', padding: 12, textDecorationLine: 'underline' }}>{t('Delete my account')}</Text> : (
-        <Card>
-          <Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 17 }}>{t('Delete my account')}</Text>
-          <Mute>{t("This removes your account, saved addresses, and your name, number and address from its orders. Bills we must keep for tax stay. It can't be undone.")}</Mute>
-          <Field label={t('Your password, to confirm')} value={leaving} onChangeText={setLeaving} secureTextEntry autoCapitalize="none" autoComplete="current-password" />
-          {error && <Problem>{t(error)}</Problem>}
-          <Btn label={t('Delete for good')} disabled={!leaving} busy={busy === 'delete'} onPress={() => run('delete', leave)} />
-          <Btn primary label={t('Keep my account')} onPress={() => setLeaving(null)} />
-        </Card>
-      )}
+      <DeleteAccount account={account} />
     </Page>
   );
 }

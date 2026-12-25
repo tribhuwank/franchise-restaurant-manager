@@ -43,3 +43,4 @@ example
 /android
 play-service-account.json
 *.apk
+/modules/*/android/build/
