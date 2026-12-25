@@ -56,7 +56,7 @@ public class OutletIsolationTests(ApiFactory factory) : IClassFixture<ApiFactory
                 if (res.IsSuccessStatusCode && p.Request.Method != HttpMethod.Get) Interlocked.Increment(ref worked);
             });
 
-        Assert.True(problems.IsEmpty, $"seed {Isolation.Seed}\n" + string.Join("\n", problems.Distinct().Order().Take(40)));
+        Assert.True(problems.IsEmpty, $"seed {Isolation.Seed}\n" + string.Join("\n", problems.Distinct().Order().Take(40).Concat(factory.Crashes.All.Take(3))));
         // The test itself has to be able to see records and make changes, or passing would mean nothing.
         Assert.True(sawOurs > 100 && worked > 50, $"saw our own records {sawOurs} times and changed something {worked} times");
         var after = await Isolation.FingerprintAsync(db, lakeside);
