@@ -3,6 +3,7 @@ using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Franchise.Api.Modules.Finance;
 
@@ -126,6 +127,7 @@ public static class CreditAccounts
             Reminder(o, a, c.Currency), o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl));
     }
 
+    const string Taken = "That number already has a khata here.";
     static IResult Bad(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["khata"] = [message] });
     static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
 
@@ -164,7 +166,7 @@ public static class CreditAccounts
             if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 80) return "Enter a name of up to 80 characters.";
             if (Loyalty.NormalizePhone(o.CountryCode, phone) is not { } p) return "Enter a valid mobile number.";
             if (limit is < 0 or > MaxLimit) return "Enter a credit limit from 0 to 1 crore.";
-            return await db.CreditAccounts.AnyAsync(a => a.OutletId == o.Id && a.Phone == p && a.Id != self) ? "That number already has a khata here." : null;
+            return await db.CreditAccounts.AnyAsync(a => a.OutletId == o.Id && a.Phone == p && a.Id != self) ? Taken : null;
         }
 
         manager.MapPost("/", async (int outletId, OpenCredit req, AppDb db, ClaimsPrincipal user, HttpContext http, TimeProvider clock) =>
@@ -179,7 +181,9 @@ public static class CreditAccounts
             var a = new CreditAccount { OutletId = outletId, Name = req.Name.Trim(), Phone = Loyalty.NormalizePhone(o.CountryCode, req.Phone)!, Limit = Math.Round(req.Limit, 2),
                 Note = Clean(req.Note, 200), CreatedAt = now };
             db.CreditAccounts.Add(a);
-            await db.SaveChangesAsync();
+            // Another device can open one for the same number after the check above.
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Bad(Taken); }
             if (opening > 0)
             {
                 Add(db, a, CreditEntryKind.Opening, opening, Countries.Get(o.CountryCode).Currency, user.UserId(), now).Note = "Owed before this khata was opened";
@@ -200,6 +204,7 @@ public static class CreditAccounts
             (a.Name, a.Phone, a.Limit, a.Note, a.Active) = (req.Name.Trim(), Loyalty.NormalizePhone(o.CountryCode, req.Phone)!, Math.Round(req.Limit, 2), Clean(req.Note, 200), req.Active);
             try { await db.SaveChangesAsync(); }
             catch (DbUpdateConcurrencyException) { return Results.Conflict("This khata changed at the same moment. Try again."); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Bad(Taken); }
             return Results.Ok(await StatementAsync(db, o, a, clock.GetUtcNow()));
         });
 
