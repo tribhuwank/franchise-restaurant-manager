@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Franchise.Api.Data;
@@ -8,6 +9,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Franchise.Api.Tests;
 
@@ -46,6 +49,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Khalti and UPI are stood in for by fakes the tests control; eSewa and Fonepay run for real (no network needed).
         builder.ConfigureTestServices(services =>
         {
+            services.AddSingleton<ILoggerProvider>(Crashes);
             foreach (var d in services.Where(d => d.ServiceType == typeof(IPaymentGateway)).ToList()) services.Remove(d);
             services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<EsewaGateway>());
             services.AddTransient<IPaymentGateway>(sp => sp.GetRequiredService<FonepayGateway>());
@@ -71,6 +75,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public FakeGateway Khalti { get; } = new("Khalti");
     public FakeGateway Upi { get; } = new("UPI") { Configured = false };
     public FakeAlerts Alerts { get; } = new();
+    public CrashLog Crashes { get; } = new();
 
     readonly Dictionary<string, string> tokens = [];
 
@@ -90,6 +95,17 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
+}
+
+/// <summary>Keeps the errors behind the server's 500 answers, so a test that only fails now and then can say what went wrong.</summary>
+public sealed class CrashLog : ILoggerProvider, ILogger
+{
+    public ConcurrentQueue<string> All { get; } = new();
+    public ILogger CreateLogger(string category) => category.EndsWith("ExceptionHandlerMiddleware") ? this : NullLogger.Instance;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel level) => level >= LogLevel.Error;
+    public void Log<TState>(LogLevel level, EventId id, TState state, Exception? e, Func<TState, Exception?, string> text) { if (e is not null) All.Enqueue(e.ToString()); }
+    public void Dispose() { }
 }
 
 /// <summary>A payment provider the test decides the answers of.</summary>
