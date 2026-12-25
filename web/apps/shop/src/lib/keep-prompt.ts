@@ -1,0 +1,2 @@
+/** Puts Chrome's "you can install this" event aside until the page is ready to offer it (see app-mode.ts). Runs before React starts. */
+export const KEEP_PROMPT = `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.ngInstall=e;window.dispatchEvent(new Event("ng-install"))});window.addEventListener("appinstalled",function(){window.ngInstall=null;window.dispatchEvent(new Event("ng-install"))});`;

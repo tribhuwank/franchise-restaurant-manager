@@ -1,9 +1,11 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_COLORS, LiveMap, type MapArea, type MapPin } from "@ng/ui/live-map";
 import { Dish3D } from "@ng/ui/dish-3d";
 import { API_URL } from "@ng/ui/api";
+import { OrdersUnderWay } from "../../app-parts";
+import { useOnReturn } from "@/lib/app-mode";
 import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type ShopWallet, type Track } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
 
@@ -62,6 +64,20 @@ export default function OrderPage() {
       }).catch(() => {});
     }).catch(e => setError(e.message));
   }, [outletId]);
+
+  // Coming back to the page: ask again for prices, dishes and whether the restaurant is open, and keep the basket.
+  const paying = useRef<string | null>(null);
+  useOnReturn(() => {
+    // They left to pay and came back without the payment page sending them on: the order is on its tracking page.
+    if (paying.current) { router.replace(`/track/${paying.current}`); return; }
+    shop<ShopOutlet>(`/outlets/${outletId}`).then(o => {
+      setOutlet(o);
+      setCat(c => o.menu.some(m => m.category === c) ? c : o.menu[0]?.category ?? null);
+      setBasket(b => Object.fromEntries(Object.entries(b).filter(([id]) => o.menu.some(m => m.id === Number(id)))));
+      setViewing(v => v && (o.menu.find(m => m.id === v.id) ?? null));
+      setError(null);
+    }).catch(() => {});
+  });
 
   useEffect(() => { if (outlet) remembered.set(`basket.${outlet.id}`, basket); }, [outlet, basket]);
 
@@ -122,7 +138,7 @@ export default function OrderPage() {
         label, address: contact.address, note: contact.note || null, latitude: spot?.lat ?? null, longitude: spot?.lng ?? null } }).catch(() => {});
       const orders = remembered.get<string[]>("orders", []);
       remembered.set("orders", [t.code, ...orders.filter(c => c !== t.code)].slice(0, 20));
-      if (t.payment?.status === "Pending" && t.payment.checkoutUrl) window.location.href = t.payment.checkoutUrl;
+      if (t.payment?.status === "Pending" && t.payment.checkoutUrl) { paying.current = t.code; window.location.href = t.payment.checkoutUrl; }
       else router.push(`/track/${t.code}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -133,6 +149,7 @@ export default function OrderPage() {
 
   if (step === "menu") return (
     <>
+      <OrdersUnderWay />
       <h1>{outlet.name}</h1>
       <p className="muted">{outlet.address ?? outlet.city} · {taxNote}</p>
       {!outlet.open && <p className="card err">{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</p>}
