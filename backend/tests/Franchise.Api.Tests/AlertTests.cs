@@ -36,7 +36,7 @@ public class AlertTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var shop = (await anon.GetFromJsonAsync<ShopOutlet>($"/api/shop/outlets/{outlet}", Json))!;
         var t = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{outlet}/orders", new
         {
-            type = "Delivery", name = "Asha Shrestha", phone = "9846000111", paymentMethod = "Cash", zoneId = shop.Zones[0].Id, address = "Lakeside Road 6",
+            type = "Delivery", name = "Asha Shrestha", phone = "9846000111", paymentMethod = "Cash", zoneId = shop.Zones[0].Id, address = "Lakeside Road 6", latitude = shop.Latitude, longitude = shop.Longitude,
             lines = new[] { new { menuItemId = shop.Menu.MaxBy(m => m.Price)!.Id, quantity = 3 } },
         }, Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         Assert.Contains(factory.Alerts.To(kitchenPhone), s => s.Text.StartsWith($"New website order #{t.Number}"));
@@ -65,7 +65,7 @@ public class AlertTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         // A browser that unsubscribed is dropped; the delivered alert is logged as failed for it.
         factory.Alerts.Gone.Add(browser);
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         var log = (await manager.GetFromJsonAsync<List<AlertLogDto>>($"/api/outlets/{outlet}/alerts", Json))!;
         Assert.Contains(log, l => l.Channel == "web" && !l.Sent && l.Text.Contains("delivered"));
         Assert.Contains(log, l => l.Channel == "sms" && l.Sent && l.OrderId == job.OrderId);

@@ -347,6 +347,10 @@ public class DeliveryJob
     public DateTimeOffset? PickedUpAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
     public string? FailReason { get; set; }
+    /// <summary>How far the rider's phone was from the drop-off point when they marked it delivered, when both were known.</summary>
+    public int? AwayMeters { get; set; }
+    /// <summary>What the rider said when they marked it delivered away from the drop-off point, or without a position.</summary>
+    public string? AwayReason { get; set; }
     /// <summary>Road distance used for the rider's pay, when both ends have a position.</summary>
     public double? Km { get; set; }
     /// <summary>The rider's pay for this job, worked out when it finished, and the customer's tip, which goes to the rider in full.</summary>

@@ -26,7 +26,7 @@ export default function StaffScreen() {
   const loadAccounts = useCallback(() => { api.users().then(u => setOutletAccounts(u.filter(x => x.outletId === outlet?.id))).catch(() => {}); }, [outlet]);
   useEffect(loadAccounts, [loadAccounts]);
   // A new sign-in for someone at the outlet. They choose their own password the first time they sign in.
-  const [adding, setAdding] = useState<{ displayName: string; username: string; password: string; phone: string; role: Role } | null>(null);
+  const [adding, setAdding] = useState<{ displayName: string; username: string; password: string; phone: string; role: Role | null } | null>(null);
   const [phoneFor, setPhoneFor] = useState<{ id: number; value: string } | null>(null);
   const [roleFor, setRoleFor] = useState<number | null>(null);
   const changeRole = async (u: User, role: Role) => {
@@ -41,9 +41,9 @@ export default function StaffScreen() {
     catch (e) { Alert.alert(t('Not saved'), e instanceof Error ? e.message : String(e)); }
   }
   const add = async () => {
-    if (!adding || !outlet) return;
+    if (!adding?.role || !outlet) return;
     try {
-      await api.addUser({ ...adding, username: adding.username.trim().toLowerCase(), displayName: adding.displayName.trim(), outletId: outlet.id });
+      await api.addUser({ ...adding, role: adding.role, username: adding.username.trim().toLowerCase(), displayName: adding.displayName.trim(), outletId: outlet.id });
       Alert.alert(t('Sign-in added'), t('{name} signs in as {username} with the password you set, then picks their own.', { name: adding.displayName.trim(), username: adding.username.trim().toLowerCase() }));
       setAdding(null);
       loadAccounts();
@@ -109,10 +109,11 @@ export default function StaffScreen() {
           {roleFor === u.id && <View style={s.roles}>{rolesToGive(outlet).map(r => <Choice key={r} on={u.role === r} label={t(r)} onPress={() => changeRole(u, r)} />)}</View>}
         </View>
       ))}
-      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: rolesToGive(outlet)[0] })} /></View>}
+      {!adding && <View style={{ marginTop: 16 }}><Btn label={t('Add a sign-in')} onPress={() => setAdding({ displayName: '', username: '', password: '', phone: '', role: null })} /></View>}
       {adding && (
         <View style={{ marginTop: 16, gap: 8 }}>
           <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700' }}>{t('Add a sign-in')}</Text>
+          <Text style={{ color: c.mute }}>{t('What is their job? The app opens on it.')}</Text>
           <View style={s.roles}>
             {rolesToGive(outlet).map(r => (
               <Choice key={r} on={adding.role === r} label={t(r)} onPress={() => setAdding({ ...adding, role: r })} />
@@ -127,7 +128,7 @@ export default function StaffScreen() {
           ))}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Btn label={t('Cancel')} onPress={() => setAdding(null)} />
-            <View style={{ flex: 1 }}><Btn primary label={t('Add')} onPress={add} disabled={!adding.displayName.trim() || adding.username.trim().length < 3 || adding.password.length < 8} /></View>
+            <View style={{ flex: 1 }}><Btn primary label={t('Add')} onPress={add} disabled={!adding.role || !adding.displayName.trim() || adding.username.trim().length < 3 || adding.password.length < 8} /></View>
           </View>
         </View>
       )}

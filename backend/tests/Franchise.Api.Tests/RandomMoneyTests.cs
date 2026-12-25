@@ -293,7 +293,7 @@ public class RandomMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         async Task<OrderDto> Place(string phone)
         {
             var track = await Read<Track>(await anon.PostAsJsonAsync($"/api/shop/outlets/{t.Outlet}/orders", new { type = "Delivery", name = "Asha", phone, paymentMethod = "Cash", tip = 100,
-                zoneId = shop.Zones[0].Id, address = "Lakeside Road 6, Pokhara", lines = new[] { new { menuItemId = shop.Menu.MaxBy(m => m.Price)!.Id, quantity = 2 } } }, Json));
+                zoneId = shop.Zones[0].Id, address = "Lakeside Road 6, Pokhara", latitude = shop.Latitude, longitude = shop.Longitude, lines = new[] { new { menuItemId = shop.Menu.MaxBy(m => m.Price)!.Id, quantity = 2 } } }, Json));
             var order = (await t.Cashier.GetFromJsonAsync<List<OrderDto>>($"/api/outlets/{t.Outlet}/orders", Json))!.Single(o => o.Number == track.Number);
             await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
             return order;

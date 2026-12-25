@@ -71,7 +71,7 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
         var t = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/orders", new
         {
             type = "Delivery", name = "Hari", phone = "9846000111", paymentMethod = "Cash", zoneId = o.Zones.Single(z => z.Name == "Within 3 km").Id,
-            address = "Lakeside Road 6", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
+            address = "Lakeside Road 6", latitude = o.Latitude, longitude = o.Longitude, lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 3 } },
         }, Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 5 }, Json)).StatusCode);
 
@@ -85,7 +85,7 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
         var url = $"/api/outlets/{o.Id}/deliveries/{job.Id}";
         (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
 
         Assert.True((await anon.GetFromJsonAsync<Track>($"/api/shop/track/{t.Code}", Json))!.CanRate);
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 6 }, Json)).StatusCode);

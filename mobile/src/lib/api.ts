@@ -247,6 +247,10 @@ export type Delivery = {
   autoAssigned: boolean;
   /** The customer's tip (all the rider's), and the rider's pay, set when the job finishes. */
   tip: number; riderPay: number; km: number | null;
+  /** How close in metres the rider must be to mark it delivered without a reason; 0 or missing when the server doesn't check. */
+  deliverWithin?: number;
+  /** How far away the rider was, and their reason, when they marked it delivered somewhere else. */
+  awayMeters?: number | null; awayReason?: string | null;
 };
 export type SmsGateway = { enabled: boolean; url: string | null; user: string | null; hasPassword: boolean };
 export type AlertLog = { at: string; channel: 'push' | 'web' | 'sms'; to: string; text: string; sent: boolean; error: string | null; orderId: number | null };
@@ -337,7 +341,7 @@ export const api = {
   deliveries: (outletId: number) => call<Delivery[]>(`/api/outlets/${outletId}/deliveries`),
   assign: (outletId: number, id: number, riderId?: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/assign`, { riderId }),
   pickup: (outletId: number, id: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/pickup`),
-  delivered: (outletId: number, id: number, cashCollected?: number) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/delivered`, { cashCollected }),
+  delivered: (outletId: number, id: number, body: { cashCollected?: number; latitude?: number; longitude?: number; reason?: string }) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/delivered`, body),
   failed: (outletId: number, id: number, reason: string) => post<Delivery>(`/api/outlets/${outletId}/deliveries/${id}/failed`, { reason }),
   riderLocation: (outletId: number, latitude: number, longitude: number, accuracy: number | null) =>
     post<void>(`/api/outlets/${outletId}/rider-location`, { latitude, longitude, accuracy }),

@@ -68,7 +68,7 @@ public class DispatchTests(ApiFactory factory) : IClassFixture<ApiFactory>
             (await r1.PostAsync($"/api/outlets/{outlet}/deliveries/{j.Id}/pickup", null)).EnsureSuccessStatusCode();
         Assert.Equal(0, (await (await cashier.PostAsync($"/api/outlets/{outlet}/deliveries/auto-assign", null)).Content.ReadFromJsonAsync<AssignedCount>(Json))!.Assigned); // on the road
         foreach (var j in (await Jobs()).Where(j => j.OrderId == a.Id || j.OrderId == b.Id))
-            (await r1.PostAsJsonAsync($"/api/outlets/{outlet}/deliveries/{j.Id}/delivered", new { cashCollected = j.CashToCollect }, Json)).EnsureSuccessStatusCode();
+            (await r1.PostAsJsonAsync($"/api/outlets/{outlet}/deliveries/{j.Id}/delivered", new { cashCollected = j.CashToCollect, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         Assert.Equal("Thamel rider", (await Jobs()).Single(j => j.OrderId == c.Id).RiderName);
 
         // With automatic assignment off, deliveries wait for a person.

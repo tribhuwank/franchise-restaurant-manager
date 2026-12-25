@@ -105,6 +105,7 @@ Internal testing lets up to 100 people you invite by email install the app from 
    ```
 2. **Point the app at your server:** in `mobile/eas.json`, change `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_SHOP_URL` (in both `preview` and `production`) to your two addresses.
 3. **Quick test without Play:** `npx eas-cli build -p android --profile preview` makes an APK you can install directly on a phone.
+   Without an Expo account, `KEYSTORE=... KEYSTORE_PASSWORD=... ./scripts/build-apk.sh` makes the same kind of file on any computer with Docker and Node. Keep the signing key safe and use the same one each time, or phones refuse the update. Push alerts stay off until the app is linked to Expo (step 1).
 4. **Google Play Console:** register at [play.google.com/console](https://play.google.com/console) (USD 25 once). Use an organisation account if the business is registered: personal accounts must run a closed test with 12 testers for 14 days before they can publish publicly, though internal testing works straight away.
 5. **Create the app** in Play Console: name "Nepali Grains", app (not game), free. Under **App content**, give the privacy policy link `https://<SHOP_DOMAIN>/privacy` (a draft is included; have it checked), and fill in the data safety form. The app uses location (clock-in and rider tracking), camera (hygiene photos) and Bluetooth (receipt printers).
 6. **Build for Play:** `npx eas-cli build -p android --profile production` makes an `.aab` file. Expo keeps the signing key safe for you.

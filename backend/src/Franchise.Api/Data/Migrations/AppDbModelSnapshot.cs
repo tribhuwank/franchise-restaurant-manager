@@ -1044,6 +1044,13 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("AutoAssigned")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("AwayMeters")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AwayReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<decimal?>("CashCollected")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
