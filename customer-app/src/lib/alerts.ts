@@ -39,14 +39,27 @@ function update(change: (f: Following) => Promise<void>): Promise<void> {
   return next;
 }
 
-/** Follow an order just placed. Asks to show alerts the first time, when it is clear what they are for. */
+export type AlertsState = 'on' | 'off' | 'blocked';
+/** Whether alerts can show. 'blocked' means Android won't ask again, so only its settings can turn them on. */
+export async function alertsState(): Promise<AlertsState> {
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? 'on' : p.canAskAgain ? 'off' : 'blocked';
+}
+
+/** Asks to show order alerts. Allowing them is all it takes: there is no second switch. Only for the customer's own orders, never for offers. */
+export async function askForAlerts(): Promise<AlertsState> {
+  // Android 13 only shows the question once a channel exists.
+  await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Your orders', importance: Notifications.AndroidImportance.HIGH, sound: 'default' });
+  if ((await alertsState()) === 'off') await Notifications.requestPermissionsAsync();
+  return alertsState();
+}
+
+/** Follow an order just placed. The first order asks to show alerts, when it is clear what they are for; after a no, only the Account tab asks again. */
 export async function follow(t: Track) {
   await update(async f => { f[t.code] = { stage: stageOf(t), since: Date.now() }; });
   if (!phone) return;
   try {
-    // Android 13 only shows the question once a channel exists.
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Your orders', importance: Notifications.AndroidImportance.HIGH, sound: 'default' });
-    if ((await Notifications.getPermissionsAsync()).status !== 'granted') await Notifications.requestPermissionsAsync();
+    if (!(await store.get<boolean>('askedAlerts'))) { await store.set('askedAlerts', true); await askForAlerts(); }
     await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
   } catch { /* the order screen still updates by itself */ }
 }

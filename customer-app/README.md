@@ -38,6 +38,8 @@ KEYSTORE=/path/customer-app.jks KEYSTORE_PASSWORD=... ./scripts/build-apk.sh nep
 
 ## Alerts
 
+The first order asks for permission; allowing it is the only switch. After a no, the Account tab can turn alerts on. This permission is only for the customer's own orders: offers would need a separate yes and their own channel.
+
 The phone asks the server for news itself and shows the alert, so no push account is needed (`lib/alerts.ts`):
 
 - App open: every 20 seconds.
