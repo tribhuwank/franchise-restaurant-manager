@@ -43,7 +43,7 @@ export function SignIn() {
     setStep(texted ? 'code' : 'password');
   });
   const go: Record<Step, { label: string; ready: boolean; press: () => void }> = {
-    number: { label: t('Text me a code'), ready: f.phone.replace(/\D/g, '').length >= 10, press: textCode },
+    number: { label: t('Continue'), ready: f.phone.replace(/\D/g, '').length >= 10, press: textCode },
     code: { label: t('Sign in'), ready: code.length === 6, press: () => enter(code) },
     name: { label: t('Create account'), ready: f.name.trim().length >= 2, press: () => enter(code, { name: f.name, startFresh }) },
     older: { label: t('Sign in'), ready: f.password.length > 0, press: () => enter(code, { password: f.password }) },
@@ -63,12 +63,12 @@ export function SignIn() {
         <Choice label={t('India')} on={f.countryCode === 'IN'} onPress={() => number({ countryCode: 'IN' })} />
       </Chips>
       <Field label={t('Mobile number')} value={f.phone} onChangeText={phone => number({ phone })} keyboardType="phone-pad" autoComplete="tel" maxLength={16} />
-      {step === 'number' && <Mute>{t('New here or coming back, we text a code to this number. No password needed.')}</Mute>}
+      {step === 'number' && <Mute>{t("We text a code to this number. If we can't, you use a password instead.")}</Mute>}
       {step === 'code' && sent && <CodeField phone={f.phone} sent={sent} code={code} onCode={setCode} onResend={textCode} />}
       {step === 'name' && <Mute>{t('Your number is confirmed. What should we call you?')}</Mute>}
       {step === 'older' && <Mute>{t('This number has an older account. Enter its password once to keep its addresses and orders. After that, a code is enough.')}</Mute>}
       {step === 'password' && <>
-        <Mute>{t("We can't text a code right now, so please use a password.")}</Mute>
+        <Mute>{t("We can't text a code to this number right now, so please use a password.")}</Mute>
         <Chips>
           <Choice label={t('I have an account')} on={!isNew} onPress={() => setIsNew(false)} />
           <Choice label={t('New here')} on={isNew} onPress={() => setIsNew(true)} />
@@ -77,7 +77,7 @@ export function SignIn() {
       {(step === 'name' || signsUp) && <Field label={t('Name')} value={f.name} onChangeText={name => setF(x => ({ ...x, name }))} autoComplete="name" maxLength={80} />}
       {(step === 'older' || step === 'password') && <Field label={t('Password')} value={f.password} onChangeText={password => setF(x => ({ ...x, password }))} secureTextEntry autoCapitalize="none"
         autoComplete={signsUp ? 'new-password' : 'current-password'} placeholder={signsUp ? t('8 or more characters') : undefined} />}
-      <Mute small>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Text onPress={() => openSite('/privacy')} accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }}>{t('Privacy')}</Text></Mute>
+      {step === 'number' && <Mute small>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Text onPress={() => openSite('/privacy')} accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }}>{t('Privacy')}</Text></Mute>}
       {error && <Problem>{t(error)}</Problem>}
       <Btn primary busy={busy} disabled={!ready} label={label} onPress={press} />
       {step === 'older' && <Btn small label={t("I don't know it. Start a new account")} onPress={() => { setStartFresh(true); enter(code, { startFresh: true }); }} />}

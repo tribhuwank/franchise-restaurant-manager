@@ -34,7 +34,7 @@ export function DeleteAccount({ me, onDone }: { me: Account; onDone: () => void 
             : <p className="muted">{t("We text you a code to make sure it's you.")}</p>}
           {off && <p className="muted" role="status">{t("We can't send texts right now. Please try again later.")}</p>}
           {error && <p className="err" role="alert">{error}</p>}
-          <div className="chips">
+          <div className="chips" style={{ flexWrap: "wrap" }}>
             {(sent || me.hasPassword) && <button className="chip on" disabled={sent ? code.length !== 6 : !password}>{t("Delete for good")}</button>}
             {!sent && <button type="button" className="chip" onClick={ask}>{t("Text me a code")}</button>}
             <button type="button" className="chip" onClick={keep}>{t("Keep my account")}</button>

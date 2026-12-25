@@ -54,7 +54,7 @@ export function SignIn({ onDone }: { onDone: (s: CustomerSession) => void }) {
     <label className="field">{t("Password")}<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
       autoComplete={isNew && step === "password" ? "new-password" : "current-password"} placeholder={isNew && step === "password" ? t("8 or more characters") : ""} required minLength={isNew && step === "password" ? 8 : undefined} /></label>
   );
-  const go = step === "number" ? t("Text me a code") : step === "name" || (step === "password" && isNew) ? t("Create account") : t("Sign in");
+  const go = step === "number" ? t("Continue") : step === "name" || (step === "password" && isNew) ? t("Create account") : t("Sign in");
   return (
     <>
       <h1>{t("Sign in")}</h1>
@@ -66,8 +66,8 @@ export function SignIn({ onDone }: { onDone: (s: CustomerSession) => void }) {
           ))}
         </div>
         <label className="field">{t("Mobile number")}<input value={form.phone} onChange={e => number({ phone: e.target.value })} inputMode="tel" autoComplete="tel" required /></label>
-        {step === "number" && <p className="muted">{t("New here or coming back, we text a code to this number. No password needed.")}</p>}
-        <p className="muted" style={{ fontSize: 13 }}>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Link href="/privacy">{t("Privacy")}</Link></p>
+        {step === "number" && <p className="muted">{t("We text a code to this number. If we can't, you use a password instead.")}</p>}
+        {step === "number" && <p className="muted" style={{ fontSize: 13 }}>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Link href="/privacy">{t("Privacy")}</Link></p>}
         {step === "code" && sent && <CodeField phone={form.phone} sent={sent} code={code} onCode={setCode} onResend={textCode} />}
         {step === "name" && <>
           <p className="muted" role="status">{t("Your number is confirmed. What should we call you?")}</p>
@@ -78,7 +78,7 @@ export function SignIn({ onDone }: { onDone: (s: CustomerSession) => void }) {
           {password}
         </>}
         {step === "password" && <>
-          <p className="muted" role="status">{t("We can't text a code right now, so please use a password.")}</p>
+          <p className="muted" role="status">{t("We can't text a code to this number right now, so please use a password.")}</p>
           <div className="chips">
             <button type="button" className={`chip ${isNew ? "" : "on"}`} onClick={() => setIsNew(false)}>{t("I have an account")}</button>
             <button type="button" className={`chip ${isNew ? "on" : ""}`} onClick={() => setIsNew(true)}>{t("New here")}</button>
@@ -88,8 +88,8 @@ export function SignIn({ onDone }: { onDone: (s: CustomerSession) => void }) {
         </>}
         {error && <p className="err" role="alert">{error}</p>}
         <button className="go" style={{ width: "100%" }} disabled={busy || (step === "code" && code.length !== 6)}><span>{go}</span><span>→</span></button>
-        {step === "older" && <button type="button" className="chip" disabled={busy} onClick={fresh}>{t("I don't know it. Start a new account")}</button>}
-        {error && (step === "name" || step === "older") && <button type="button" className="chip" disabled={busy} onClick={textCode}>{t("Text me a new code")}</button>}
+        {step === "older" && <button type="button" className="chip" style={{ marginTop: 12 }} disabled={busy} onClick={fresh}>{t("I don't know it. Start a new account")}</button>}
+        {error && (step === "name" || step === "older") && <button type="button" className="chip" style={{ marginTop: 12 }} disabled={busy} onClick={textCode}>{t("Text me a new code")}</button>}
       </form>
       <p className="muted">{t("Text not arriving? You can always order without an account.")}</p>
       <InstallCard always />
