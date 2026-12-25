@@ -74,7 +74,7 @@ export async function shop<T>(path: string, body?: unknown, method = body === un
 }
 
 async function reason(res: Response): Promise<string> {
-  const fallback = res.status === 429 ? 'Too many tries. Please wait a minute.' : res.status === 404 ? 'Not found.' : 'Something went wrong. Please try again.';
+  const fallback = res.status === 429 ? 'Too many tries. Please wait a minute.' : res.status === 401 ? 'Please sign in again.' : res.status === 404 ? 'Not found.' : 'Something went wrong. Please try again.';
   try {
     const b = await res.json();
     if (typeof b === 'string') return b;

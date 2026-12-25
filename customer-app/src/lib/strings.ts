@@ -16,6 +16,7 @@ export const APP_STRINGS: Record<string, [string, string]> = {
   "Privacy": ["गोपनीयता", "निजता"],
   "Can't reach the restaurant. Check your internet and try again.": ["रेस्टुरेन्टसँग जोडिन सकिएन। इन्टरनेट हेर्नुहोस् र फेरि प्रयास गर्नुहोस्।", "रेस्टोरेंट से जुड़ नहीं पाए। इंटरनेट देखें और फिर कोशिश करें।"],
   "Too many tries. Please wait a minute.": ["धेरै पटक प्रयास भयो। एक मिनेट पर्खनुहोस्।", "बहुत बार कोशिश हुई। एक मिनट रुकें।"],
+  "Please sign in again.": ["फेरि साइन इन गर्नुहोस्।", "फिर से साइन इन करें।"],
   "Not found.": ["भेटिएन।", "नहीं मिला।"],
   "Something went wrong. Please try again.": ["केही गडबड भयो। फेरि प्रयास गर्नुहोस्।", "कुछ गड़बड़ हुई। फिर कोशिश करें।"],
   "This isn't switched on yet. Please ask the restaurant to delete your account.": ["यो सुविधा अझै सुरु भएको छैन। खाता मेटाउन रेस्टुरेन्टलाई भन्नुहोस्।", "यह सुविधा अभी चालू नहीं है। खाता हटाने के लिए रेस्टोरेंट से कहें।"],
