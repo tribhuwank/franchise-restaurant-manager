@@ -35,6 +35,7 @@
     "./site-link": "./src/site-link.tsx",
     "./outlet-kit": "./src/outlet-kit.tsx",
     "./invoice": "./src/invoice.tsx",
+    "./photo": "./src/photo.ts",
     "./pay-method": "./src/pay-method.tsx",
     "./two-step": "./src/two-step.tsx"
   }

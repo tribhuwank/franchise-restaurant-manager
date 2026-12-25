@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text, TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { Btn, Choice, Screen } from '@/components/screen';
@@ -10,7 +10,7 @@ import { GiftCardSheet } from '@/components/gift-card-sheet';
 import { WalletSheet } from '@/components/wallet-sheet';
 import { EXTRA_METHODS, extraFields, extraReady, noExtra, PayExtra, type Extra } from '@/components/pay-extra';
 import { emptyOffer, OfferPanel, priceOffer, useDiscounts, type OfferState } from '@/components/offer-panel';
-import { api, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
+import { api, API_URL, billPreview, IMMEDIATE, money, type Channel, type MenuItem, type Order, type OrderType, type Zone } from '@/lib/api';
 import { refreshKitchenLink, shortCode, useOutbox } from '@/lib/outbox';
 import { store } from '@/lib/store';
 import { printReceipt } from '@/lib/print';
@@ -19,6 +19,7 @@ import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
 import { barFor, SCREENS } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
+import { withRestaurant } from '@/lib/restaurant';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
 
@@ -261,7 +262,10 @@ function PosScreen() {
             accessibilityLabel={`${m.name}, ${money(m.price, m.currency)}`}
             style={({ pressed }) => [s.item, wide && s.itemWide, { backgroundColor: c.card, borderColor: cart[m.id] ? c.red : c.line,
               opacity: !m.available ? 0.4 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-            <View style={[s.plate, { backgroundColor: c.tint }]}><Text style={{ color: c.red, fontSize: 20, fontFamily: fonts.bold }}>{m.name.slice(0, 1)}</Text></View>
+            <View style={[s.plate, { backgroundColor: c.tint }]}>
+              <Text style={{ color: c.red, fontSize: 20, fontFamily: fonts.bold }}>{m.name.slice(0, 1)}</Text>
+              {m.photoUrl ? <Image source={{ uri: withRestaurant(API_URL + m.photoUrl) }} style={StyleSheet.absoluteFill} resizeMode="cover" accessible={false} /> : null}
+            </View>
             <Text style={{ color: c.ink, fontSize: 16, fontFamily: fonts.semi }} numberOfLines={2}>{m.name}</Text>
             <View style={s.itemFoot}>
               <Text style={{ color: m.available ? c.red : c.mute, fontFamily: fonts.bold, fontSize: 15 }}>{m.available ? money(m.price, m.currency) : t('Not sold here')}</Text>
@@ -427,7 +431,7 @@ const s = StyleSheet.create({
   pillCount: { fontSize: 12, fontFamily: fonts.semi },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 14, marginBottom: 10 },
   split: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
-  plate: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  plate: { alignSelf: 'stretch', height: 92, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   itemFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   plus: { minWidth: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   itemWide: { width: '31.5%' },

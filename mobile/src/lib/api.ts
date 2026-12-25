@@ -12,7 +12,7 @@ export type Outlet = {
   /** It has no restaurant: hide the restaurant screens. */
   hotelOnly?: boolean;
 };
-export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
+export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean; photoUrl?: string | null };
 /** Where tills find the kitchen tablet on the outlet's Wi-Fi, and the key they sign local tickets with. */
 export type KitchenLinkInfo = { address: string | null; updatedAt: string | null; key: string };
 export type OrderType = 'DineIn' | 'Takeaway' | 'Delivery';

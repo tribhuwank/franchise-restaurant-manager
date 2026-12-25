@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Modules.MenuSupply;
 
 public record CentralMenuItemDto(int Id, string Name, string Category, decimal FoodCostInr, bool Active, IReadOnlyDictionary<string, decimal> Prices,
-    string[]? Allergens = null, string? Diet = null);
+    string[]? Allergens = null, string? Diet = null, string? PhotoUrl = null, bool PhotoIsSample = false);
 public record OutletMenuItemDto(int Id, string Name, string Category, decimal Price, string Currency, bool Available,
-    string[]? Allergens = null, string? Diet = null, int? Spice = null);
+    string[]? Allergens = null, string? Diet = null, int? Spice = null, string? PhotoUrl = null);
 /// <summary>Allergens from the fixed list, and "Vegan", "Vegetarian" or null.</summary>
 public record SetDishTags(string[]? Allergens, string? Diet);
 /// <summary>A price is needed for each country the restaurant has outlets in. The food cost comes from the recipe once there is one.</summary>
@@ -55,8 +55,12 @@ public static class Menu
 
         hq.MapGet("/", async (AppDb db) =>
             (await db.MenuItems.Include(m => m.Prices).OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync())
-            .Select(m => new CentralMenuItemDto(m.Id, m.Name, m.Category, m.FoodCostInr, m.Active,
-                m.Prices.ToDictionary(p => p.CountryCode, p => p.Price), Allergens.Parse(m.Allergens), m.Diet)));
+            .Select(m =>
+            {
+                var photo = DishPhotos.For(m.Name, m.Photo);
+                return new CentralMenuItemDto(m.Id, m.Name, m.Category, m.FoodCostInr, m.Active,
+                    m.Prices.ToDictionary(p => p.CountryCode, p => p.Price), Allergens.Parse(m.Allergens), m.Diet, photo.PhotoUrl, photo.PhotoIsSample);
+            }));
 
         hq.MapGet("/allergens", () => new { Allergens = Allergens.All, Diets = Allergens.Diets });
 
@@ -139,10 +143,11 @@ public static class Menu
             var c = Countries.Get(o.CountryCode);
             var off = await db.MenuExclusions.Where(x => x.OutletId == outletId).Select(x => x.MenuItemId).ToListAsync();
             var items = await db.MenuItems.Where(m => m.Active)
-                .Select(m => new { m.Id, m.Name, m.Category, m.Allergens, m.Diet, m.Spice, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
+                .Select(m => new { m.Id, m.Name, m.Category, m.Allergens, m.Diet, m.Spice, m.Photo, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
                 .OrderBy(m => m.Category).ThenBy(m => m.Name).ToListAsync();
             return Results.Ok(items.Where(m => m.Price is not null)
-                .Select(m => new OutletMenuItemDto(m.Id, m.Name, m.Category, m.Price!.Value, c.Currency, !off.Contains(m.Id), Allergens.Parse(m.Allergens), m.Diet, m.Spice)));
+                .Select(m => new OutletMenuItemDto(m.Id, m.Name, m.Category, m.Price!.Value, c.Currency, !off.Contains(m.Id), Allergens.Parse(m.Allergens), m.Diet, m.Spice,
+                    DishPhotos.For(m.Name, m.Photo).PhotoUrl)));
         });
 
         // The kitchen is the first to know a dish has run out, so cooks switch dishes off and on too.

@@ -9,7 +9,7 @@ export type OutletDay = {
 };
 export type FranchiseDay = { date: string; reportingCurrency: string; salesInr: number; targetInr: number; orders: number; outlets: OutletDay[] };
 export type CentralMenuItem = { id: number; name: string; category: string; foodCostInr: number; active: boolean; prices: Record<string, number>;
-  allergens?: string[] | null; diet?: string | null };
+  allergens?: string[] | null; diet?: string | null; photoUrl?: string | null; photoIsSample?: boolean };
 
 export type SalesOutlet = { outletId: number; outlet: string; countryCode: "NP" | "IN"; currency: string; gross: number; refunds: number; net: number;
   tax: number; orders: number; averageTicket: number; netInr: number; target: number; ofTarget: number };

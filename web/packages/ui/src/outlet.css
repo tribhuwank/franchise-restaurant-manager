@@ -119,6 +119,13 @@
 .o-dish .info b { display: block; font-size: 17px; margin-top: 6px; }
 .o-dish .info u { text-decoration: none; border: 1px solid var(--o-line); border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
 .o-dish.off { opacity: .45; cursor: not-allowed; }
+.dish-art { position: relative; overflow: hidden; } .dish-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dish-name { display: inline-flex; align-items: center; gap: 10px; }
+@media (min-width: 961px) and (max-width: 1399px) { .dish-name .o-avatar { display: none; } } /* the menu table needs the width */
+.dish-photo { display: flex; align-items: center; gap: 14px; } .dish-photo .o-avatar { width: 96px; height: 96px; border-radius: 16px; font-size: 28px; }
+.dish-photo > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.dish-photo .filebtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--tint); color: var(--deep); font-weight: 600; cursor: pointer; }
+.dish-photo .filebtn:focus-within { outline: 2px solid var(--red); outline-offset: 2px; } .dish-photo .filebtn.busy { opacity: .6; cursor: default; }
 .art-1 { background: var(--grad); } .art-2 { background: linear-gradient(135deg, #34d399, #15803d); } .art-3 { background: linear-gradient(135deg, #fbbf24, #d97706); }
 .art-4 { background: linear-gradient(135deg, #fb7185, #e11d48); } .art-5 { background: linear-gradient(135deg, #a78bfa, #6d28d9); } .art-6 { background: linear-gradient(135deg, #38bdf8, #0369a1); }
 .o-order { position: sticky; top: 84px; background: var(--bg); border: 1px solid var(--o-line); border-radius: var(--o-r); display: flex; flex-direction: column; max-height: calc(100vh - 100px); }

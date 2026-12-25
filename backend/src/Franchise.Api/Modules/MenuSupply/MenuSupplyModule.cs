@@ -13,6 +13,7 @@ public static class MenuSupplyModule
     public static void Map(IEndpointRouteBuilder app)
     {
         Menu.Map(app);
+        DishPhotos.Map(app);
         Inventory.Map(app);
         Suppliers.Map(app);
         StockCounts.Map(app);

@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { call, SignedOut } from "./api";
+import { API_URL, call, SignedOut } from "./api";
 import { Icon } from "./icon";
 
 /** Small shared pieces for the outlet site's pages: money, times, loading, empty states, sheets and toasts. */
@@ -17,6 +17,18 @@ export const minsAgo = (iso: string) => Math.max(0, Math.round((Date.now() - Dat
 /** The same colour for a dish everywhere, from its category. */
 export const artFor = (category: string) => `art-${(Array.from(category).reduce((a, c) => a + c.charCodeAt(0), 0) % 6) + 1}`;
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+/** A dish's photo filling its card or thumbnail, or its initials on the category's colour when there's no photo (or it can't load). */
+export function DishArt({ dish, className, style, children }: { dish: { name: string; category: string; photoUrl?: string | null }; className: string; style?: CSSProperties; children?: ReactNode }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const src = dish.photoUrl && dish.photoUrl !== broken ? dish.photoUrl : null;
+  return (
+    <span className={`${className} dish-art ${artFor(dish.category)}`} style={{ color: "#fff", ...style }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by the API, and the outlet site is a static export */}
+      {src ? <img src={API_URL + src} alt="" loading="lazy" decoding="async" onError={() => setBroken(src)} /> : initials(dish.name)}
+      {children}
+    </span>
+  );
+}
 export const errText = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 /** Loads a path, keeps it fresh every `every` ms if given, and hands back the data, a reload and any error. */

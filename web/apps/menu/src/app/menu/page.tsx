@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { call, money, pct, SignedOut, type CentralMenuItem } from "@ng/ui/api";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { call, money, pct, SignedOut, upload, type CentralMenuItem } from "@ng/ui/api";
 import Link from "@ng/ui/link";
-import { Sheet, Tabs } from "@ng/ui/outlet-kit";
+import { DishArt, Sheet, Tabs } from "@ng/ui/outlet-kit";
 import { useOutlets } from "@ng/ui/outlets";
 import { PageHead } from "@ng/ui/page-head";
+import { shrinkPhoto } from "@ng/ui/photo";
 
 const ALLERGENS = ["Gluten", "Dairy", "Egg", "Nuts", "Peanuts", "Soy", "Sesame", "Fish", "Shellfish", "Mustard"];
 /** Packaged products have a label and stock of their own, so their page looks after them. */
@@ -79,7 +80,7 @@ export default function MenuPage() {
           <tbody>
             {shown.map(m => (
               <tr key={m.id}>
-                <td>{m.name}</td><td>{m.category}</td>
+                <td><span className="dish-name"><DishArt dish={m} className="o-avatar" />{m.name}</span></td><td>{m.category}</td>
                 {here.map(cc => (
                   <td key={cc}><input type="number" min={1} step="any" defaultValue={m.prices[cc]} aria-label={`${m.name} price ${cc}`} onBlur={e => save(m, cc, e.target.value)} /></td>
                 ))}
@@ -95,7 +96,7 @@ export default function MenuPage() {
         </table>
       </div>
       {adding && <AddDish countries={here} categories={categories} onClose={() => setAdding(false)} onSaved={load} />}
-      {editing && <EditDish dish={editing} categories={categories} onClose={() => setEditing(null)} onOff={() => setActive(editing, false)}
+      {editing && <EditDish dish={editing} categories={categories} onClose={() => setEditing(null)} onOff={() => setActive(editing, false)} onPhoto={load}
         onSaved={name => { setEditing(null); say(`${name} saved. Outlets see its allergens on the front-of-house menu guard.`); load(); }} />}
     </>
   );
@@ -157,7 +158,7 @@ function AddDish({ countries, categories, onClose, onSaved }: { countries: Count
 
   if (added) return (
     <Sheet title={`${added.name} is on the menu`} onClose={onClose}>
-      <p>Outlets can sell it now. Add its recipe next, so stock goes down as it sells and you see what it costs to make.</p>
+      <p>Outlets can sell it now. To give it a photo, press Edit next to it in the list. Add its recipe next, so stock goes down as it sells and you see what it costs to make.</p>
       <Link className="pri" href={recipeLink(added.id, countries[0])}>Add its recipe</Link>
       <button type="button" onClick={another}>Add another dish</button>
     </Sheet>
@@ -182,7 +183,39 @@ function AddDish({ countries, categories, onClose, onSaved }: { countries: Count
   );
 }
 
-function EditDish({ dish, categories, onClose, onSaved, onOff }: { dish: CentralMenuItem; categories: string[]; onClose: () => void; onSaved: (name: string) => void; onOff: () => void }) {
+/** The dish's photo on the order screens. It saves as soon as one is picked. */
+function Photo({ dish, onChanged }: { dish: CentralMenuItem; onChanged: () => void }) {
+  const [photo, setPhoto] = useState({ photoUrl: dish.photoUrl, photoIsSample: dish.photoIsSample });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function change(work: () => Promise<typeof photo>) {
+    setBusy(true); setError(null);
+    try { setPhoto(await work()); onChanged(); }
+    catch (e) { setError(errText(e)); }
+    finally { setBusy(false); }
+  }
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) change(async () => upload(`/api/menu/${dish.id}/photo`, await shrinkPhoto(file)));
+  };
+  return (
+    <div className="o-field"><span>Photo</span>
+      <div className="dish-photo">
+        <DishArt dish={{ ...dish, photoUrl: photo.photoUrl }} className="o-avatar" />
+        <div>
+          <label className={`filebtn${busy ? " busy" : ""}`}>{busy ? "Saving…" : photo.photoUrl && !photo.photoIsSample ? "Change photo" : "Add your photo"}
+            <input type="file" accept="image/*" className="sr-only" onChange={pick} disabled={busy} /></label>
+          {photo.photoUrl && <button type="button" onClick={() => change(() => call(`/api/menu/${dish.id}/photo`, { method: "DELETE" }))} disabled={busy}>Remove</button>}
+        </div>
+      </div>
+      <span className="hint">{photo.photoIsSample ? "This is a stock photo, seen by staff only. Add one of your own dish." : "Staff see it when they take orders."}</span>
+      {error && <p className="err" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function EditDish({ dish, categories, onClose, onSaved, onOff, onPhoto }: { dish: CentralMenuItem; categories: string[]; onClose: () => void; onSaved: (name: string) => void; onOff: () => void; onPhoto: () => void }) {
   const [name, setName] = useState(dish.name);
   const [category, setCategory] = useState(dish.category);
   const [diet, setDiet] = useState(dish.diet ?? "");
@@ -201,6 +234,7 @@ function EditDish({ dish, categories, onClose, onSaved, onOff }: { dish: Central
   return (
     <Sheet title={`Edit ${dish.name}`} onClose={onClose}>
       <form className="o-form" onSubmit={submit}>
+        <Photo dish={dish} onChanged={onPhoto} />
         {packaged ? <p style={{ margin: 0 }}>This is a packaged product. Change its name, or take it off sale, on the <Link href="/ready-to-cook">Ready to Cook page</Link>.</p> : <>
           <label>Name<input value={name} onChange={e => setName(e.target.value)} maxLength={80} required />
             <span className="hint">Past bills keep the name it was sold under.</span></label>

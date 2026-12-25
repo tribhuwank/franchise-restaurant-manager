@@ -91,6 +91,8 @@ public class MenuItem
     public bool Active { get; set; } = true;
     public List<MenuPrice> Prices { get; set; } = [];
     public List<RecipeLine> Recipe { get; set; } = [];
+    /// <summary>The uploaded photo's file name. Null shows the stock photo for the dish's name, if there is one; empty shows none.</summary>
+    public string? Photo { get; set; }
     /// <summary>AR menu: the stored 3D model (.glb) file name, null when none is uploaded.</summary>
     public string? ArModel { get; set; }
     /// <summary>Largest side of the model in centimetres, as read from the file, so customers see it life-size.</summary>
