@@ -6,6 +6,7 @@ using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Franchise.Api.Modules.Selling;
 
@@ -129,7 +130,9 @@ public static class Customers
             var a = new CustomerAccount { CountryCode = c.Code, Phone = phone, Name = name, PasswordHash = "", CreatedAt = now, PhoneVerifiedAt = coded ? now : null };
             a.PasswordHash = hasher.HashPassword(a, req.Password!);
             db.CustomerAccounts.Add(a);
-            await db.SaveChangesAsync();
+            // The same number can sign up on another device after the check above.
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }) { return Results.Conflict(Taken); }
             var session = await StartAsync(db, a, now);
             await tx.CommitAsync();
             return Results.Ok(session);

@@ -246,6 +246,17 @@ public class PhoneCheckTests(ApiFactory factory) : IClassFixture<ApiFactory>, IA
     }
 
     [Fact]
+    public async Task Signing_up_twice_at_the_same_moment_makes_one_account()
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            var phone = $"984150010{i}";
+            var both = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Register(phone, null)));
+            Assert.Equal([200, 409, 409, 409], both.Select(r => (int)r.StatusCode).Order());
+        }
+    }
+
+    [Fact]
     public async Task A_guest_orders_without_an_account_or_a_code()
     {
         await SmsOn();

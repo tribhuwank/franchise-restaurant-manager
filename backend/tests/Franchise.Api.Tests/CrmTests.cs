@@ -16,6 +16,18 @@ public class CrmTests(ApiFactory factory) : IClassFixture<ApiFactory>
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Fact]
+    public async Task Two_devices_adding_the_same_guest_add_one()
+    {
+        var cashier = await factory.As("thamel.cashier");
+        var outlet = (await cashier.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single().Id;
+        for (var i = 0; i < 8; i++)
+        {
+            var added = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => cashier.PostAsJsonAsync($"/api/outlets/{outlet}/guests", new { phone = $"984177710{i}", name = "Sita" }, Json)));
+            Assert.All(added, r => Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode));
+        }
+    }
+
+    [Fact]
     public async Task Front_of_house_knows_the_guest_guards_allergies_and_tracks_the_order()
     {
         int thamel, delhi;
