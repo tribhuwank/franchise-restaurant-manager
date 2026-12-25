@@ -23,7 +23,8 @@ function Resend({ sent, onResend }: { sent: PhoneCode; onResend: () => void }) {
     const wait = setTimeout(() => setReady(true), sent.resendSeconds * 1000);
     return () => clearTimeout(wait);
   }, [sent]);
-  return <button type="button" className="chip" disabled={!ready} onClick={() => { setReady(false); onResend(); }}>{ready ? t("Text me a new code") : t("No text yet? You can ask again in a minute.")}</button>;
+  if (!ready) return <p className="muted">{t("No text yet? You can ask again in a minute.")}</p>;
+  return <button type="button" className="chip" onClick={() => { setReady(false); onResend(); }}>{t("Text me a new code")}</button>;
 }
 
 /** For an account whose number was never checked: until it is, the wallet on that number stays closed. */

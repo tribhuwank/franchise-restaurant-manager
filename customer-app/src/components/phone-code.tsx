@@ -16,7 +16,7 @@ export function CodeField({ phone, sent, code, onCode, onResend }: { phone: stri
     <View style={{ gap: 10 }}>
       <Mute>{t('We texted a code to {phone}. It works for {n} minutes.', { phone, n: sent.validMinutes })}</Mute>
       <Field label={t('Code from the text')} value={code} onChangeText={v => onCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" autoFocus />
-      <Btn small disabled={!ready} label={ready ? t('Text me a new code') : t('No text yet? You can ask again in a minute.')} onPress={() => { setReady(false); onResend(); }} />
+      {ready ? <Btn small label={t('Text me a new code')} onPress={() => { setReady(false); onResend(); }} /> : <Mute small>{t('No text yet? You can ask again in a minute.')}</Mute>}
     </View>
   );
 }
