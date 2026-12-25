@@ -10,8 +10,8 @@ namespace Franchise.Api.Modules.MenuSupply;
 public record DishPhotoDto(string? PhotoUrl, bool PhotoIsSample);
 
 /// <summary>
-/// Photos on the dish cards staff order from. Head office uploads its own; common dishes start with a stock photo, matched by name
-/// (sources and licences are in docs/DISH-PHOTOS.md). Stock photos are for staff screens only: customers must not take one for the real dish.
+/// Photos on the dish cards staff and customers order from. Head office uploads its own; common dishes start with a stock photo, matched by name
+/// (sources and licences are in docs/DISH-PHOTOS.md). Customers see a note with stock photos that they are for illustration.
 /// </summary>
 public static partial class DishPhotos
 {

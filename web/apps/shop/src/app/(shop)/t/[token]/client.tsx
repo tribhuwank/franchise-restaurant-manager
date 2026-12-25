@@ -3,6 +3,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { methodLabel, rupees, shop, type ShopItem } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
+import { DishPhoto, PhotoNote } from "../../dish-photo";
 
 type Line = { menuItemId: number; name: string; quantity: number; unitPrice: number };
 type Payment = { method: string; status: string; checkoutUrl: string | null; qrImageUrl: string | null; error: string | null };
@@ -94,10 +95,12 @@ export default function TablePage() {
         <div className="chips" role="tablist">
           {cats.map(c => <button key={c} role="tab" aria-selected={c === current} className={`chip ${c === current ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}
         </div>
+        <PhotoNote dishes={t.menu.filter(m => m.category === current)} />
         <div className="items">
           {t.menu.filter(m => m.category === current).map(m => (
             <div key={m.id} className="card item">
-              <span><b>{m.name}</b><span className="muted">{money(m.price)}</span></span>
+              <DishPhoto dish={m} />
+              <span className="what"><b>{m.name}</b><span className="muted">{money(m.price)}</span></span>
               {!t.ordering ? null : basket[m.id] ? (
                 <span className="qty">
                   <button aria-label={tr("One less {name}", { name: m.name })} onClick={() => add(m.id, -1)}>−</button>

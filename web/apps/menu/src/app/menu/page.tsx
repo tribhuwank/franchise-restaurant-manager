@@ -209,7 +209,7 @@ function Photo({ dish, onChanged }: { dish: CentralMenuItem; onChanged: () => vo
           {photo.photoUrl && <button type="button" onClick={() => change(() => call(`/api/menu/${dish.id}/photo`, { method: "DELETE" }))} disabled={busy}>Remove</button>}
         </div>
       </div>
-      <span className="hint">{photo.photoIsSample ? "This is a stock photo, seen by staff only. Add one of your own dish." : "Staff see it when they take orders."}</span>
+      <span className="hint">{photo.photoIsSample ? "This is a stock photo. Customers see a note that it is for illustration. Add one of your own dish." : "Staff and customers see it when they order."}</span>
       {error && <p className="err" role="alert">{error}</p>}
     </div>
   );

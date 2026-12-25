@@ -7,7 +7,7 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080
 export const SHOP_URL = process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000';
 
 export type OutletSummary = { id: number; name: string; city: string; countryCode: 'NP' | 'IN'; address: string | null; open: boolean };
-export type Dish = { id: number; name: string; category: string; price: number; photoUrl?: string | null };
+export type Dish = { id: number; name: string; category: string; price: number; photoUrl?: string | null; photoIsSample?: boolean };
 export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; shape: [number, number][] | null; maxKm: number | null; feePerKm: number };
 export type Outlet = OutletSummary & {
   currency: string; taxMode: 'Inclusive' | 'Exclusive'; taxRate: number; taxName: string;

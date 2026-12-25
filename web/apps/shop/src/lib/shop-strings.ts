@@ -519,6 +519,8 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "Install": ["राख्नुहोस्", "इंस्टॉल करें"],
   "Show me how": ["कसरी गर्ने हेर्नुहोस्", "तरीका देखें"],
   "Not now": ["अहिले होइन", "अभी नहीं"],
+  "Photos are for illustration. Your dish may look different.": ["फोटोहरू नमुनाका लागि मात्र हुन्। तपाईंको परिकार फरक देखिन सक्छ।", "तस्वीरें केवल नमूने के लिए हैं। आपका व्यंजन अलग दिख सकता है।"],
+  "Some photos are for illustration. Your dish may look different.": ["केही फोटोहरू नमुनाका लागि मात्र हुन्। तपाईंको परिकार फरक देखिन सक्छ।", "कुछ तस्वीरें केवल नमूने के लिए हैं। आपका व्यंजन अलग दिख सकता है।"],
 };
 
 /** Words that reach t() through a variable (server step labels, pay methods, map values), so the key test can't find them in the code. */
