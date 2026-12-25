@@ -34,6 +34,8 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "8 or more characters": ["८ वा बढी अक्षर", "8 या ज़्यादा अक्षर"],
   "Text not arriving? You can always order without an account.": ["SMS आएन? खाता बिना पनि जहिले अर्डर गर्न सकिन्छ।", "SMS नहीं आ रहा? बिना खाते के भी कभी भी ऑर्डर कर सकते हैं।"],
   "We text you a code to make sure it's you.": ["तपाईं नै हो भनी पक्का गर्न हामी कोड SMS गर्छौँ।", "यह आप ही हैं, यह पक्का करने के लिए हम कोड SMS करते हैं।"],
+  "We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.": ["तपाईंको नम्बर साइन इन गर्न र अर्डरबारे सम्पर्क गर्न प्रयोग हुन्छ। अगाडि बढेर तपाईं १८ वर्ष वा माथिको भएको, वा अभिभावकको अनुमति भएको पुष्टि गर्नुहुन्छ।", "आपका नंबर साइन इन और ऑर्डर के बारे में संपर्क के लिए इस्तेमाल होता है। आगे बढ़कर आप पुष्टि करते हैं कि आप 18 साल या उससे बड़े हैं, या माता-पिता की अनुमति है।"],
+  "Privacy": ["गोपनीयता", "निजता"],
   "Create account": ["खाता बनाउनुहोस्", "खाता बनाएँ"],
   "Namaste, {name}": ["नमस्ते, {name}", "नमस्ते, {name}"],
   "Sign out": ["बाहिर निस्कनुहोस्", "साइन आउट"],

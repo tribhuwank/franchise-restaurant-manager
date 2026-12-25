@@ -150,6 +150,27 @@ public class PhoneCheckTests(ApiFactory factory) : IClassFixture<ApiFactory>, IA
     }
 
     [Fact]
+    public async Task Indian_numbers_get_no_code_from_an_ordinary_sim()
+    {
+        await Db(db => db.Outlets.ExecuteUpdateAsync(s => s.SetProperty(o => o.SmsAlerts, true).SetProperty(o => o.SmsGatewayUrl, "http://sms.test")));
+        var res = await anon.PostAsJsonAsync("/api/shop/account/code", new { countryCode = "IN", phone = "9810500001" }, Json);
+        Assert.False((await res.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PhoneCodeDto>(Json))!.Needed);
+        Assert.Empty(factory.Alerts.To("+919810500001"));
+        await factory.RegisterCustomer("IN", "9810500001", "Ravi Kumar", Password); // a password does
+    }
+
+    [Fact]
+    public async Task Codes_are_forgotten_a_day_after_they_were_sent()
+    {
+        await SmsOn();
+        await Ask("9841500029");
+        await Ask("9841500030");
+        await Age("9841500029", TimeSpan.FromHours(25));
+        await Db(db => PhoneCheck.ForgetOldAsync(db, DateTimeOffset.UtcNow));
+        await Db(async db => Assert.Equal(["9841500030"], await db.PhoneCodes.Select(c => c.Phone).ToListAsync()));
+    }
+
+    [Fact]
     public async Task An_account_made_with_a_code_is_deleted_with_a_code()
     {
         await SmsOn();

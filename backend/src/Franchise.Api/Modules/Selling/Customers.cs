@@ -104,7 +104,8 @@ public static class Customers
             return Results.Ok(await PhoneCheck.SendAsync(db, sms, cfg, c.Code, phone, req.App, clock.GetUtcNow()));
         }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
 
-        // Signs in or up with the texted code. The code is used up only once nothing more has to be asked.
+        // Signs in or up with the texted code. The code is used up only once nothing more has to be asked. A code allows five guesses, so this
+        // has the shop's wider limit: many phones share one address on mobile data or a restaurant's wifi.
         g.MapPost("/sign-in", async (SignInWithCode req, AppDb db, IPasswordHasher<CustomerAccount> hasher, TimeProvider clock) =>
         {
             if (!Countries.All.ContainsKey(req.CountryCode ?? "")) return Problem("country", "Choose Nepal or India.");
@@ -148,7 +149,7 @@ public static class Customers
             var session = await StartAsync(db, a, now);
             await tx.CommitAsync();
             return Results.Ok(new SignInDto(null, session));
-        }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
+        }).RequireRateLimiting(Shop.RateLimit);
 
         g.MapPost("/verify", async (VerifyPhone req, HttpContext http, AppDb db, TimeProvider clock) =>
         {

@@ -13,7 +13,6 @@ export const APP_STRINGS: Record<string, [string, string]> = {
   "Order": ["अर्डर", "ऑर्डर"],
   "Back": ["पछाडि", "वापस"],
   "Language": ["भाषा", "भाषा"],
-  "Privacy": ["गोपनीयता", "निजता"],
   "Can't reach the restaurant. Check your internet and try again.": ["रेस्टुरेन्टसँग जोडिन सकिएन। इन्टरनेट हेर्नुहोस् र फेरि प्रयास गर्नुहोस्।", "रेस्टोरेंट से जुड़ नहीं पाए। इंटरनेट देखें और फिर कोशिश करें।"],
   "Too many tries. Please wait a minute.": ["धेरै पटक प्रयास भयो। एक मिनेट पर्खनुहोस्।", "बहुत बार कोशिश हुई। एक मिनट रुकें।"],
   "Please sign in again.": ["फेरि साइन इन गर्नुहोस्।", "फिर से साइन इन करें।"],

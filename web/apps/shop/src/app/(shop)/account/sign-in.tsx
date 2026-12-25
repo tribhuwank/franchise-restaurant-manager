@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { InstallCard } from "../app-parts";
 import { CodeField, useTextedCode } from "./phone-code";
@@ -66,6 +67,7 @@ export function SignIn({ onDone }: { onDone: (s: CustomerSession) => void }) {
         </div>
         <label className="field">{t("Mobile number")}<input value={form.phone} onChange={e => number({ phone: e.target.value })} inputMode="tel" autoComplete="tel" required /></label>
         {step === "number" && <p className="muted">{t("New here or coming back, we text a code to this number. No password needed.")}</p>}
+        <p className="muted" style={{ fontSize: 13 }}>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Link href="/privacy">{t("Privacy")}</Link></p>
         {step === "code" && sent && <CodeField phone={form.phone} sent={sent} code={code} onCode={setCode} onResend={textCode} />}
         {step === "name" && <>
           <p className="muted" role="status">{t("Your number is confirmed. What should we call you?")}</p>

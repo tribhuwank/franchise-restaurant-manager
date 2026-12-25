@@ -27,8 +27,17 @@ public static class PhoneCheck
 
     static string Hash(string country, string phone, string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{country}:{phone}:{code}")));
 
-    static Task<List<Outlet>> SmsPhonesAsync(AppDb db, string country) =>
-        db.Outlets.Where(o => o.CountryCode == country && o.SmsAlerts && o.SmsGatewayUrl != null && o.SmsGatewayUrl != "").OrderBy(o => o.Id).ToListAsync();
+    /// <summary>
+    /// Countries where a code may go out from an ordinary SIM. Not India: TRAI's rules (TCCCPR 2018) want business texts sent from a registered
+    /// header, and ordinary numbers that send them can be cut off. Customers there use a password.
+    /// </summary>
+    static readonly string[] Allowed = ["NP"];
+
+    static async Task<List<Outlet>> SmsPhonesAsync(AppDb db, string country) =>
+        !Allowed.Contains(country) ? [] : await db.Outlets.Where(o => o.CountryCode == country && o.SmsAlerts && o.SmsGatewayUrl != null && o.SmsGatewayUrl != "").OrderBy(o => o.Id).ToListAsync();
+
+    /// <summary>Old codes, used or not. The day is what the limits count.</summary>
+    public static Task ForgetOldAsync(AppDb db, DateTimeOffset now) => db.PhoneCodes.Where(c => c.SentAt < now.AddDays(-1)).ExecuteDeleteAsync();
 
     static async Task<bool> DayUsedUpAsync(AppDb db, DateTimeOffset now) => await db.PhoneCodes.CountAsync(c => c.SentAt > now.AddDays(-1)) >= TextsPerDay;
 
