@@ -496,6 +496,17 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "It's booked": ["बुक भयो", "बुक हो गया"],
   "Thank you for coming": ["आउनुभएकोमा धन्यवाद", "आने के लिए धन्यवाद"],
   "Sorry, this can't be booked": ["माफ गर्नुहोस्, यो बुक हुन सकेन", "माफ़ करें, यह बुक नहीं हो सका"],
+  "No internet. Prices and orders on this page may have changed.": ["इन्टरनेट छैन। यस पृष्ठका मूल्य र अर्डर बदलिएका हुन सक्छन्।", "इंटरनेट नहीं है। इस पेज की कीमतें और ऑर्डर बदल गए हो सकते हैं।"],
+  "Get the Nepali Grains app": ["नेपाली ग्रेन्स एप राख्नुहोस्", "नेपाली ग्रेन्स ऐप लगाएँ"],
+  "Free, with nothing to download. It opens from an icon on your home screen.": ["निःशुल्क, केही डाउनलोड गर्नु पर्दैन। होम स्क्रिनको आइकनबाट खुल्छ।", "मुफ़्त, कुछ डाउनलोड नहीं करना। होम स्क्रीन के आइकन से खुलता है।"],
+  "Tap Share. If you don't see it, tap ••• first.": ["Share थिच्नुहोस्। नदेखिए पहिले ••• थिच्नुहोस्।", "Share दबाएँ। न दिखे तो पहले ••• दबाएँ।"],
+  "Scroll down and tap Add to Home Screen, then Add.": ["तल सार्नुहोस्, Add to Home Screen थिच्नुहोस्, अनि Add।", "नीचे जाएँ, Add to Home Screen दबाएँ, फिर Add।"],
+  "If you have an account, sign in again in the app.": ["खाता छ भने एपमा फेरि साइन इन गर्नुहोस्।", "खाता है तो ऐप में फिर से साइन इन करें।"],
+  "Open your browser's menu.": ["ब्राउजरको मेनु खोल्नुहोस्।", "ब्राउज़र का मेन्यू खोलें।"],
+  "Tap Install app or Add to Home screen.": ["Install app वा Add to Home screen थिच्नुहोस्।", "Install app या Add to Home screen दबाएँ।"],
+  "Install": ["राख्नुहोस्", "इंस्टॉल करें"],
+  "Show me how": ["कसरी गर्ने हेर्नुहोस्", "तरीका देखें"],
+  "Not now": ["अहिले होइन", "अभी नहीं"],
 };
 
 /** Words that reach t() through a variable (server step labels, pay methods, map values), so the key test can't find them in the code. */

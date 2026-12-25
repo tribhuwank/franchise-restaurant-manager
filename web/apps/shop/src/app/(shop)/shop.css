@@ -1,5 +1,5 @@
 .shop { --cream: #ffffff; --brown: var(--red); min-height: 100vh; background: var(--page); }
-.shop-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--top-h); padding: 8px max(16px, calc(50vw - 480px)); background: var(--bg); border-bottom: 1px solid var(--line); }
+.shop-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--top-h); padding: calc(8px + env(safe-area-inset-top)) max(16px, calc(50vw - 480px)) 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .shop-head-right { display: flex; align-items: center; gap: 8px; }
 .shop-lang { min-height: var(--tap); width: auto; font-size: 15px; font-weight: 600; }
 .shop-account { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
@@ -81,3 +81,9 @@
 .shop .msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; background: var(--soft); justify-self: start; }
 .shop .msg.mine { justify-self: end; background: var(--tint); }
 .shop .msg p { margin: 2px 0 0; } .shop .msg small { color: var(--mute); }
+
+.shop-offline { position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); z-index: 19; margin: 0; padding: 10px 16px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; text-align: center; }
+.shop .install { display: flex; gap: 14px; margin: 0 0 16px; } .shop .install > img { flex: none; width: 48px; height: 48px; object-fit: contain; border-radius: 12px; background: #fff; }
+.shop .install > div { flex: 1; min-width: 0; } .shop .install b, .shop .install .muted { display: block; } .shop .install ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
+.shop .install .chips { margin: 12px 0 0; } .shop .install .chips:empty { display: none; }
+.shop .under-way.under-way { margin: 0 0 12px; border-color: var(--red); }

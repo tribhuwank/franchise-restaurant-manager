@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No internet</title>
+<style>
+  :root { color-scheme: light dark; --red: #f2621c; --page: light-dark(#f4f4f2, #131110); --bg: light-dark(#fff, #1c1917); --ink: light-dark(#1c1917, #f5f5f4); --mute: light-dark(#57534e, #a8a29e); }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(100% - 32px, 420px); padding: 28px 20px; border-radius: 18px; background: var(--bg); text-align: center; }
+  svg { color: var(--red); } h1 { margin: 12px 0 6px; font-size: 24px; line-height: 1.25; } p { margin: 0 0 20px; color: var(--mute); }
+  button { width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: var(--red); color: light-dark(#fff, #1c1917); font: inherit; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.7M2 2l20 20"/></svg>
+  <h1 id="title">No internet</h1>
+  <p id="text">Menus, prices and orders need a connection. Any order you already placed is safe with the restaurant.</p>
+  <button id="again">Try again</button>
+</main>
+<script>
+  // Self-contained: this page has to work with nothing else loaded. Colours and language are the ones this phone remembers.
+  try {
+    var t = JSON.parse(localStorage.getItem("ng.theme") || "null");
+    if (t && t.vars) ["--red", "color-scheme"].forEach(function (k) { if (t.vars[k]) document.documentElement.style.setProperty(k, t.vars[k]); });
+    var words = {
+      ne: ["इन्टरनेट छैन", "मेनु, मूल्य र अर्डरका लागि इन्टरनेट चाहिन्छ। तपाईंले पहिले नै गरेको अर्डर रेस्टुरेन्टमा सुरक्षित छ।", "फेरि प्रयास गर्नुहोस्"],
+      hi: ["इंटरनेट नहीं है", "मेन्यू, कीमत और ऑर्डर के लिए इंटरनेट चाहिए। आपका पहले किया हुआ ऑर्डर रेस्टोरेंट के पास सुरक्षित है।", "फिर कोशिश करें"]
+    };
+    var lang = localStorage.getItem("ng.lang"), w = words[lang];
+    if (w) { document.documentElement.lang = lang; document.title = w[0]; ["title", "text", "again"].forEach(function (id, i) { document.getElementById(id).textContent = w[i]; }); }
+  } catch (e) { /* private mode */ }
+  var go = function () { location.reload(); };
+  // Open the page again once the website really answers: "online" only means a network was found.
+  var look = function () { if (document.visibilityState === "visible") fetch("/offline.html", { method: "HEAD", cache: "no-store" }).then(function (r) { if (r.ok) go(); }).catch(function () {}); };
+  document.getElementById("again").addEventListener("click", go);
+  window.addEventListener("online", look);
+  document.addEventListener("visibilitychange", look);
+  setInterval(look, 5000);
+</script>
+</body>
+</html>

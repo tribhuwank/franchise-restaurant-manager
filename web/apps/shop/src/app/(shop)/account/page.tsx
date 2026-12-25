@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { InstallCard } from "../app-parts";
 import { customerToken, remembered, rupees, shop, type Account, type PastOrder, type ShopWallet } from "@/lib/shop";
 import { dateLocale, useShopT } from "@/lib/shop-i18n";
 
@@ -80,6 +81,7 @@ export default function AccountPage() {
         <button className="go" style={{ width: "100%" }}><span>{mode === "signin" ? t("Sign in") : t("Create account")}</span><span>→</span></button>
       </form>
       <p className="muted">{t("Forgot your password? Call your Nepali Grains restaurant and order as a guest for now.")}</p>
+      <InstallCard always />
     </>
   );
 
@@ -146,6 +148,7 @@ export default function AccountPage() {
         <label className="field">{t("Directions for the rider")}<input value={addr.note} onChange={e => setAddr({ ...addr, note: e.target.value })} maxLength={200} /></label>
         <button className="chip on" disabled={addr.address.trim().length < 5}>{t("Save address")}</button>
       </form>
+      <InstallCard always />
 
       <h2 id="delete">{t("Delete my account")}</h2>
       <p className="muted">{t("This removes your account, saved addresses, and your name, number and address from its orders. Bills we must keep for tax stay. It can't be undone.")}</p>

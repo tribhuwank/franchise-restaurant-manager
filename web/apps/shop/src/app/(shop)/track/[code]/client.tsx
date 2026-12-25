@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
+import { InstallCard } from "../../app-parts";
+import { useOnReturn } from "@/lib/app-mode";
 import { canNotify, notifyMe, rupees, shop, type Track } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
 
@@ -65,6 +67,8 @@ export default function TrackPage() {
     try { setNotify(await notifyMe(code, pushKey)); } catch { setNotify("off"); setError(tr("Couldn't turn on notifications in this browser.")); }
   }
 
+  const refresh = useRef(() => {});
+  useOnReturn(() => refresh.current());
   useEffect(() => {
     let stop = false;
     let current: Track | null = null;
@@ -76,6 +80,7 @@ export default function TrackPage() {
         if (!stop) { current = next; setT(next); setError(null); }
       } catch (e) { if (!stop) setError(e instanceof Error ? e.message : String(e)); }
     };
+    refresh.current = load;
     load();
     const id = setInterval(load, 10_000);
     return () => { stop = true; clearInterval(id); };
@@ -165,6 +170,8 @@ export default function TrackPage() {
         <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? tr("Pay the rider") : tr("Pay at the counter")) : tr("Total")}</span><span>{money(t.total + t.tip)}</span></div>
         <span className="muted">{tr(t.paymentMethod)}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? ` · ${tr("paid")}` : ""}</span>
       </div>
+      {/* Only where there's an install button: an iPhone app starts empty, so it couldn't show this order. */}
+      <InstallCard steps={false} />
       {t.canRate && <RateOrder t={t} onDone={setT} />}
       <p className="muted">{tr("Something wrong with this order?")} <Link href={`/help?order=${t.code}`}>{tr("Tell us")}</Link> {tr("and we'll put it right.")}</p>
       {t.rating && <div className="card rows">

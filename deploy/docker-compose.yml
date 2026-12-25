@@ -79,6 +79,9 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://${API_DOMAIN}
     restart: unless-stopped
+    environment:
+      # Where the website's own server asks for the restaurant's name, colours and logo (the home screen icon).
+      API_INTERNAL_URL: http://api:8080
     depends_on: [api]
 
   # Free automatic HTTPS (Let's Encrypt) for both addresses.
