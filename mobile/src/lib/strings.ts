@@ -602,6 +602,7 @@ const T: Record<string, [string, string]> = {
   'Sign-in accounts': ['साइन-इन खाताहरू', 'साइन-इन खाते'],
   'disabled': ['बन्द', 'बंद'],
   'Reset code': ['रिसेट कोड', 'रीसेट कोड'],
+  'What is their job? The app opens on it.': ['उहाँको काम के हो? एप त्यही कामबाट खुल्छ।', 'उनका काम क्या है? ऐप उसी काम पर खुलता है।'],
   'Add a sign-in': ['साइन-इन थप्ने', 'साइन-इन जोड़ें'],
   'Add': ['थप्ने', 'जोड़ें'],
   'Guests can order from the table QR code': ['पाहुनाले टेबलको QR कोडबाट अर्डर गर्न सक्छन्', 'मेहमान टेबल के QR कोड से ऑर्डर कर सकते हैं'],
