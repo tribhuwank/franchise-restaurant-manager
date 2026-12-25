@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '@/components/text';
+import { CodeField, ConfirmNumber } from '@/components/phone-code';
 import { Btn, Card, Chips, Choice, Field, H2, Loading, Mute, Page, Problem, Row } from '@/components/ui';
-import { ApiError, message, shop, type Account, type Wallet } from '@/lib/api';
+import { ApiError, message, shop, type Account, type PhoneCode, type Wallet } from '@/lib/api';
 import { rupees } from '@/lib/checkout';
 import { dateLocale, useT } from '@/lib/i18n';
 import { openSite } from '@/lib/open-site';
@@ -44,28 +45,43 @@ function SignIn() {
   const { signIn, register } = useSession();
   const [fresh, setFresh] = useState(false);
   const [f, setF] = useState({ countryCode: 'NP' as 'NP' | 'IN', phone: '', name: '', password: '' });
+  // The code texted at sign-up, once it's on its way.
+  const [sent, setSent] = useState<PhoneCode | null>(null);
+  const [code, setCode] = useState('');
   const { busy, error, run } = useAction();
-  const set = (k: 'phone' | 'name' | 'password') => (v: string) => setF(x => ({ ...x, [k]: v }));
+  const set = (k: 'phone' | 'name' | 'password') => (v: string) => { setF(x => ({ ...x, [k]: v })); if (k === 'phone') setSent(null); };
+  const country = (countryCode: 'NP' | 'IN') => { setF({ ...f, countryCode }); setSent(null); };
+  const switchTo = (isNew: boolean) => { setFresh(isNew); setSent(null); };
+  const textCode = async () => {
+    const c = await shop<PhoneCode>('/account/code', { countryCode: f.countryCode, phone: f.phone });
+    setCode(''); setSent(c.needed ? c : null);
+    return c.needed;
+  };
+  const create = async () => {
+    if (!sent && await textCode()) return; // now the code is asked for
+    await register(sent ? { ...f, code } : f);
+  };
   const { name, ...login } = f;
-  const ready = f.phone.replace(/\D/g, '').length >= 10 && (fresh ? name.trim().length >= 2 && f.password.length >= 8 : f.password.length > 0);
+  const ready = f.phone.replace(/\D/g, '').length >= 10 && (fresh ? name.trim().length >= 2 && f.password.length >= 8 : f.password.length > 0) && (!sent || code.length === 6);
   return (
     <Page title={fresh ? t('Create an account') : t('Sign in')}>
       <Mute>{t('Keep your addresses, see past orders and order again in two taps.')}</Mute>
       <Chips>
-        <Choice label={t('Sign in')} on={!fresh} onPress={() => setFresh(false)} />
-        <Choice label={t('New here')} on={fresh} onPress={() => setFresh(true)} />
+        <Choice label={t('Sign in')} on={!fresh} onPress={() => switchTo(false)} />
+        <Choice label={t('New here')} on={fresh} onPress={() => switchTo(true)} />
       </Chips>
       <Card>
         <Chips>
-          <Choice label={t('Nepal')} on={f.countryCode === 'NP'} onPress={() => setF({ ...f, countryCode: 'NP' })} />
-          <Choice label={t('India')} on={f.countryCode === 'IN'} onPress={() => setF({ ...f, countryCode: 'IN' })} />
+          <Choice label={t('Nepal')} on={f.countryCode === 'NP'} onPress={() => country('NP')} />
+          <Choice label={t('India')} on={f.countryCode === 'IN'} onPress={() => country('IN')} />
         </Chips>
         <Field label={t('Mobile number')} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" maxLength={16} />
         {fresh && <Field label={t('Name')} value={f.name} onChangeText={set('name')} autoComplete="name" maxLength={80} />}
         <Field label={t('Password')} value={f.password} onChangeText={set('password')} secureTextEntry autoCapitalize="none" autoComplete={fresh ? 'new-password' : 'current-password'}
           placeholder={fresh ? t('8 or more characters') : undefined} />
+        {sent && <CodeField phone={f.phone} sent={sent} code={code} onCode={setCode} onResend={() => run('code', textCode)} />}
         {error && <Problem>{t(error)}</Problem>}
-        <Btn primary busy={busy !== null} disabled={!ready} label={fresh ? t('Create account') : t('Sign in')} onPress={() => run('in', () => (fresh ? register(f) : signIn(login)))} />
+        <Btn primary busy={busy !== null} disabled={!ready} label={fresh ? t('Create account') : t('Sign in')} onPress={() => run('in', () => (fresh ? create() : signIn(login)))} />
       </Card>
       {!fresh && <Mute small>{t('Forgot your password? Call your Nepali Grains restaurant and order as a guest for now.')}</Mute>}
       <ForEveryone />
@@ -95,6 +111,7 @@ function Mine({ account }: { account: Account }) {
   return (
     <Page title={account.name} sub={account.phone} onRefresh={refresh}>
       {error && <Problem>{t(error)}</Problem>}
+      {account.phoneVerified === false && <ConfirmNumber account={account} onDone={a => { setAccount(a); load(); }} />}
       {wallet && (
         <View style={{ borderRadius: 16, padding: 18, gap: 4, backgroundColor: c.red }}>
           <Text style={{ color: c.on, fontFamily: fonts.semi }}>{t('Nepali Grains wallet')}</Text>

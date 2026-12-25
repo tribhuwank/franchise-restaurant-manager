@@ -257,7 +257,24 @@ public class CustomerAccount
     public DateTimeOffset CreatedAt { get; set; }
     public int FailedLogins { get; set; }
     public DateTimeOffset? LockedUntil { get; set; }
+    /// <summary>When a code texted to the number proved the person has that phone. Null: unchecked, so the wallet on the number stays closed to this account.</summary>
+    public DateTimeOffset? PhoneVerifiedAt { get; set; }
     public List<SavedAddress> Addresses { get; set; } = [];
+}
+
+/// <summary>A code texted to a mobile number to check it. Kept two days, to count texts and guesses. Only a hash of the code is kept.</summary>
+public class PhoneCode
+{
+    public int Id { get; set; }
+    public required string CountryCode { get; set; }
+    public required string Phone { get; set; }
+    public required string CodeHash { get; set; }
+    public DateTimeOffset SentAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public int Tries { get; set; }
+    public bool Used { get; set; }
+    /// <summary>No SMS phone could send it.</summary>
+    public bool Failed { get; set; }
 }
 
 public class SavedAddress

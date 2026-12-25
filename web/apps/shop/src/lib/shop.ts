@@ -39,7 +39,9 @@ export type ShopHotelPage = ShopHotel & { legalName: string; address: string; ph
 /** Rules head office sets on the Settings page. */
 export type ShopRules = { cateringMinGuests: number; cateringLeadDays: number; cateringDepositPercent: number; complaintUrgentHours: number; complaintNormalHours: number };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
-export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[] };
+export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[]; phoneVerified: boolean };
+/** needed is false when no text can be sent right now: the account is made without a code, and its wallet stays closed. */
+export type PhoneCode = { needed: boolean; validMinutes: number; resendSeconds: number };
 export type PastOrder = { code: string; outletId: number; outletName: string; number: number; type: string; status: string; total: number; currency: string;
   createdAt: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[]; food: number | null; delivered: boolean };
 
