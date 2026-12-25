@@ -114,6 +114,7 @@ public static class CustomerData
             (a.Name, a.Phone, a.Note, a.Active) = (Gone, $"x{a.Id}", null, false);
             other++;
         }
+        await db.PhoneCodes.Where(c => c.CountryCode == country && c.Phone == phone).ExecuteDeleteAsync();
         if (account is not null)
         {
             await db.CustomerSessions.Where(s => s.AccountId == account.Id).ExecuteDeleteAsync();

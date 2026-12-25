@@ -334,8 +334,11 @@ when both positions are known.
 ### Customer accounts and ratings
 
 - Customers sign up on the website (`/account`) with country, mobile number, name and a password. Sessions are separate from staff sign-in (`X-Customer-Token` header, 90 days, only a hash is stored), so a customer token can never reach staff endpoints.
+- **Checking the number** (`PhoneCheck.cs`): signing up takes a 6-digit code texted to the number (10 minutes, 5 tries, one text a minute and five a day per number, 100 a day in all). It goes out from any outlet's SMS phone in the number's country.
+  - With no SMS phone set up, or when the text can't be sent, people still sign up without a code. Their account is **unchecked**, and so are accounts from before this check: everything works except the wallet, which they can't see or spend from until they confirm the number on the account page.
+  - Signing up with the right code takes the number back from an unchecked account. The new account starts clean, without the old one's addresses and orders. A checked account can't be taken over.
 - Signed-in checkout fills in name and number, offers saved addresses (up to 10, labelled Home/Work/Other) and can save a new one.
-- Past orders show only orders placed while signed in, or orders claimed with their tracking link when the order's phone matches the account. There is no SMS check of the number yet (needs an SMS provider), so loyalty points are not shown in the account.
+- Past orders show only orders placed while signed in, or orders claimed with their tracking link when the order's phone matches the account. Loyalty points are not shown in the account.
 - "Order again" refills the basket from a past order.
 - After an order is delivered or collected, the tracking page asks for 1–5 stars for the food and, for deliveries, the rider, plus an optional comment. One rating per order.
 - HQ and managers see averages per outlet and rider plus the latest comments on the HQ web **Ratings** page (`GET /api/reports/ratings`). The mobile Deliveries tab shows each rider's average over 30 days.
@@ -440,7 +443,7 @@ A closed-loop balance on a loyalty member's phone number. It can only be spent a
 - **Pay from it** on a bill it fully covers:
   - at the till: "Text code" sends a 6-digit code to the member's phone (10 minutes, 5 tries); the cashier types it in. Needs the outlet's SMS gateway.
   - at the table (QR page): the guest enters their number, gets the code and pays the whole bill.
-  - online: signed in to their own account with the same number.
+  - online: signed in to their own account with the same number, once the number is checked (see Customer accounts).
   Wallets need the till to be online.
 - **Refunds** on a wallet bill go back into the wallet. A manager can also refund any member's bill into their wallet instead of cash ("Put it in the member's wallet instead").
 - **Cashback**: `Wallet:CashbackPercent` (0 by default, at most 20) pays a share of each wallet bill back in.

@@ -31,7 +31,7 @@ public static class ModuleMap
         ["Order"] = "Selling", ["OrderLine"] = "Selling", ["Payment"] = "Selling", ["Invoice"] = "Selling", ["InvoiceSeries"] = "Selling", ["Refund"] = "Selling",
         ["DiningTable"] = "Selling", ["TableTab"] = "Selling", ["Reservation"] = "Selling", ["WaitEntry"] = "Selling", ["DeliveryChannel"] = "Selling", ["DeliveryZone"] = "Selling",
         ["DeliveryJob"] = "Selling", ["RiderPosition"] = "Selling", ["RiderDuty"] = "Selling", ["RiderPayout"] = "Selling", ["OrderRating"] = "Selling", ["CateringOrder"] = "Selling",
-        ["CateringPayment"] = "Selling", ["CateringLine"] = "Selling", ["Customer"] = "Selling", ["CustomerAccount"] = "Selling", ["SavedAddress"] = "Selling", ["CustomerSession"] = "Selling",
+        ["CateringPayment"] = "Selling", ["CateringLine"] = "Selling", ["Customer"] = "Selling", ["CustomerAccount"] = "Selling", ["SavedAddress"] = "Selling", ["CustomerSession"] = "Selling", ["PhoneCode"] = "Selling",
         ["TaxSync"] = "Selling", ["TillSession"] = "Selling", ["TillMovement"] = "Selling",
         ["MenuItem"] = "MenuSupply", ["MenuPrice"] = "MenuSupply", ["OutletMenuExclusion"] = "MenuSupply", ["Ingredient"] = "MenuSupply", ["RecipeLine"] = "MenuSupply", ["StockLevel"] = "MenuSupply",
         ["PurchaseOrder"] = "MenuSupply", ["Supplier"] = "MenuSupply", ["SupplierPrice"] = "MenuSupply", ["WasteEntry"] = "MenuSupply", ["StockCount"] = "MenuSupply", ["Kitchen"] = "MenuSupply", ["KitchenStock"] = "MenuSupply",
