@@ -13,16 +13,19 @@ public static class CreditNotes
 
     /// <summary>
     /// Gives every refund on the invoice's order its credit note, if it hasn't one: the refund just made, and any made before the invoice was.
-    /// The tax share is worked out from the invoice and the credit notes the order already has, also those on an invoice that was cancelled and made again.
+    /// The tax share is worked out from the invoice and the credit notes it already has.
     /// A refund of only the tip takes nothing off the invoice, so it gets none. Call it inside a transaction, after <see cref="LockAsync"/>.
     /// </summary>
     /// <param name="refundId">The refund being made now. Others still on their way to the provider are left to their own call.</param>
     public static async Task GiveAsync(AppDb db, Invoice invoice, CountryRules country, DateTimeOffset now, int? refundId = null, CancellationToken ct = default)
     {
         var refunds = await db.Refunds.Where(r => r.OrderId == invoice.OrderId && r.Status != RefundStatus.Failed).OrderBy(r => r.Id).ToListAsync(ct);
-        var given = refunds.Where(r => r.CreditNoteNumber is not null).ToList();
-        var total = given.Sum(r => r.CreditNoteTotal ?? Math.Min(r.Amount, invoice.Total));
-        var tax = given.Sum(r => r.CreditNoteTax ?? 0);
+        var (total, tax) = Sum(refunds.Where(r => r.CreditNoteFor == invoice.Number), invoice.Total);
+        // Credit notes on an earlier, cancelled invoice for the sale were left out of this one. Not so for invoices cancelled before the app
+        // kept how much was cancelled: this one is for the whole sale then, so those credit notes count against it.
+        var before = Sum(refunds.Where(r => r.CreditNoteNumber is not null && r.CreditNoteFor != invoice.Number), invoice.Total);
+        var leftOut = await LeftOutAsync(db, invoice.OrderId, ct);
+        (total, tax) = (total + Math.Max(before.Total - leftOut.Total, 0), tax + Math.Max(before.Tax - leftOut.Tax, 0));
         var waiting = refunds.Where(r => r.CreditNoteNumber is null && (r.Id == refundId || r.Status == RefundStatus.Processed || r.ProviderRefundId is not null));
         foreach (var refund in waiting)
         {
@@ -39,5 +42,28 @@ public static class CreditNotes
             (refund.CreditNoteTotal, refund.CreditNoteTax) = (credit.Total, credit.Tax);
         }
         await db.SaveChangesAsync(ct);
+    }
+
+    static CreditAmounts Sum(IEnumerable<Refund> notes, decimal invoiceTotal)
+    {
+        var list = notes.ToList();
+        return new(list.Sum(r => r.CreditNoteTotal ?? Math.Min(r.Amount, invoiceTotal)), list.Sum(r => r.CreditNoteTax ?? 0));
+    }
+
+    /// <summary>What an invoice comes to after its credit notes. Call it after <see cref="LockAsync"/>.</summary>
+    public static async Task<CreditAmounts> RemainingAsync(AppDb db, Invoice invoice, CancellationToken ct = default)
+    {
+        var notes = Sum(await db.Refunds.Where(r => r.OrderId == invoice.OrderId && r.CreditNoteFor == invoice.Number && r.Status != RefundStatus.Failed).ToListAsync(ct), invoice.Total);
+        return Billing.Remaining(invoice.Total, invoice.Tax, notes.Total, notes.Tax);
+    }
+
+    /// <summary>
+    /// What a new invoice for a sale leaves out: the part of its cancelled invoices that wasn't cancelled, because credit notes had already taken it back.
+    /// </summary>
+    public static async Task<CreditAmounts> LeftOutAsync(AppDb db, int orderId, CancellationToken ct = default)
+    {
+        var cancelled = await db.Invoices.Where(i => i.OrderId == orderId && i.Status == InvoiceStatus.Cancelled && i.CancelledTotal != null)
+            .Select(i => new { Total = i.Total - i.CancelledTotal!.Value, Tax = i.Tax - (i.CancelledTax ?? 0) }).ToListAsync(ct);
+        return new(cancelled.Sum(i => i.Total), cancelled.Sum(i => i.Tax));
     }
 }

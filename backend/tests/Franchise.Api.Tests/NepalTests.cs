@@ -355,6 +355,23 @@ public class NepalTests(ApiFactory factory) : IClassFixture<ApiFactory>
         (path, body) = office.Got[^1];
         Assert.Equal(("/api/billreturn", inv.Number, 100m), (path, body.GetProperty("ref_invoice_number").GetString(), body.GetProperty("total_sales").GetDecimal()));
         Assert.Equal("Sent", (await manager.GetFromJsonAsync<TaxBook>($"/api/outlets/{outlet}/tax-books/returns", Json))!.Rows.Single(r => r.AgainstNumber == inv.Number).Sync);
+
+        // Cancelling it returns only the rest, and the new invoice is for the rest.
+        var bill = $"/api/outlets/{outlet}/orders/{inv.OrderId}";
+        (await manager.PostAsJsonAsync($"{bill}/invoice/cancel", new { reason = "Wrong buyer" })).EnsureSuccessStatusCode();
+        Assert.Equal(1, await Send());
+        (path, body) = office.Got[^1];
+        Assert.Equal(("/api/billreturn", $"{inv.Number}-R", inv.Total - 100), (path, body.GetProperty("credit_note_number").GetString(), body.GetProperty("total_sales").GetDecimal()));
+        Assert.Equal(inv.Total - 100, body.GetProperty("taxable_sales_vat").GetDecimal() + body.GetProperty("vat").GetDecimal());
+        await Read<InvoiceDto>(await cashier.PostAsJsonAsync($"{bill}/invoice", new { }, Json));
+        Assert.Equal(1, await Send());
+        Assert.Equal(inv.Total - 100, office.Got[^1].Body.GetProperty("total_sales").GetDecimal());
+
+        // Nothing is left to return once it has all been refunded.
+        (await manager.PostAsJsonAsync($"{bill}/refunds", new { reason = "All of it" })).EnsureSuccessStatusCode();
+        (await manager.PostAsJsonAsync($"{bill}/invoice/cancel", new { reason = "Wrong buyer" })).EnsureSuccessStatusCode();
+        Assert.Equal(1, await Send()); // the refund only
+        Assert.Equal(inv.Total - 100, office.Got[^1].Body.GetProperty("total_sales").GetDecimal());
     }
 
     static byte[] FromBase32(string s)

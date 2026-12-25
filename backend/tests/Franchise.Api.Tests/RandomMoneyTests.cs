@@ -128,9 +128,10 @@ public class RandomMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Invoice(); // asking again changes nothing
         Assert.Single(await Notes(invoice.Number));
 
-        // A new invoice for the same bill doesn't credit the same money twice, and the rest still comes out to the paisa.
+        // A new invoice for the same bill leaves out what was credited, and the rest still comes out to the paisa.
         await Do<InvoiceDto>(t.Manager.PostAsJsonAsync($"{url}/invoice/cancel", new { reason = "Wrong buyer" }));
         var second = await Invoice();
+        Assert.Equal(order.Total - 33.33m, second.Total);
         Assert.Empty(await Notes(second.Number));
         await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { reason = "All of it" }, Json));
         var all = await Notes(invoice.Number, second.Number);
@@ -156,6 +157,130 @@ public class RandomMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.Equal((order.Total, order.Tax), (notes.Sum(r => r.CreditNoteTotal), notes.Sum(r => r.CreditNoteTax)));
             Assert.Equal(notes.Count, notes.Select(r => r.CreditNoteNumber).Distinct().Count());
         }
+    }
+
+    sealed record Booked(decimal Total, decimal Tax);
+
+    /// <summary>What the three tax books say together about these invoices: sales, less credit notes, less cancellations.</summary>
+    static async Task<Booked> InTheBooks(Till t, IReadOnlyCollection<string> numbers)
+    {
+        async Task<Booked> Sum(string book)
+        {
+            var rows = (await t.Manager.GetFromJsonAsync<TaxBook>($"/api/outlets/{t.Outlet}/tax-books/{book}", Json))!.Rows.Where(r => numbers.Contains(book == "returns" ? r.AgainstNumber! : r.Number)).ToList();
+            Assert.All(rows, r => Assert.Equal(r.Total, r.Taxable + r.Tax));
+            return new(rows.Sum(r => r.Total), rows.Sum(r => r.Tax));
+        }
+        var (sales, returns, cancelled) = (await Sum("sales"), await Sum("returns"), await Sum("cancelled"));
+        return new(sales.Total - returns.Total - cancelled.Total, sales.Tax - returns.Tax - cancelled.Tax);
+    }
+
+    [Theory]
+    [InlineData("thamel", "123456789")]
+    [InlineData("koramangala", "29ABCDE1234F1Z5")]
+    public async Task However_a_bill_is_refunded_cancelled_and_invoiced_again_the_tax_books_show_what_was_kept(string slug, string taxId)
+    {
+        await OddPrices();
+        var t = await At(slug);
+        (await (await factory.As("hq")).PutAsJsonAsync($"/api/outlets/{t.Outlet}/details", new { legalName = "Sample Foods Pvt Ltd", taxRegistration = taxId })).EnsureSuccessStatusCode();
+        for (var i = 0; i < 20; i++)
+        {
+            var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
+            await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
+            var url = $"/api/outlets/{t.Outlet}/orders/{order.Id}";
+            var numbers = new List<string>();
+            var (kept, live) = (order.Total, false);
+            var did = "";
+            async Task Invoice()
+            {
+                var res = await t.Cashier.PostAsJsonAsync($"{url}/invoice", new { buyerName = "A", buyerAddress = "B", full = random.Next(2) == 0 }, Json);
+                if (res.StatusCode == HttpStatusCode.Conflict) { Assert.True(kept == 0 && numbers.Count > 0); return; } // nothing left to invoice
+                numbers.Add((await Read<InvoiceDto>(res)).Number);
+                live = true;
+            }
+            foreach (var amount in Pieces(order.Total))
+            {
+                for (var step = random.Next(3); step > 0; step--)
+                {
+                    if (!live) await Invoice();
+                    else { await Do<InvoiceDto>(t.Manager.PostAsJsonAsync($"{url}/invoice/cancel", new { reason = "Wrong buyer" })); live = false; }
+                    did += live ? " invoice" : " cancel";
+                    await Check();
+                }
+                await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { amount, reason = "Random" }, Json));
+                kept -= amount;
+                did += $" refund {amount}";
+                await Check();
+            }
+            if (!live && random.Next(2) == 0) { await Invoice(); await Check(); }
+
+            async Task Check()
+            {
+                var books = await InTheBooks(t, numbers);
+                var why = $"seed {Isolation.Seed}: a bill of {order.Total} with {order.Tax} tax,{did}: the books say {books}, kept {kept}";
+                if (!live) Assert.True(books == new Booked(0, 0), why); // no invoice stands, so nothing is declared
+                else
+                {
+                    Assert.True(books.Total == kept, why);
+                    var fair = kept * order.Tax / order.Total;
+                    Assert.True(Math.Abs(books.Tax - fair) <= 0.01m && (kept > 0 || books.Tax == 0), why);
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("thamel", "123456789", true)]
+    [InlineData("thamel", "123456789", false)]
+    [InlineData("koramangala", "29ABCDE1234F1Z5", true)]
+    public async Task An_invoice_made_again_shows_what_was_refunded_before_and_adds_up(string slug, string taxId, bool full)
+    {
+        var t = await At(slug);
+        (await (await factory.As("hq")).PutAsJsonAsync($"/api/outlets/{t.Outlet}/details", new { legalName = "Sample Foods Pvt Ltd", taxRegistration = taxId })).EnsureSuccessStatusCode();
+        var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
+        await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
+        var url = $"/api/outlets/{t.Outlet}/orders/{order.Id}";
+        Task<InvoiceDto> Invoice() => Do<InvoiceDto>(t.Cashier.PostAsJsonAsync($"{url}/invoice", new { buyerName = full ? "A" : null, buyerAddress = full ? "B" : null, full }, Json));
+        void AddsUp(InvoiceDto i) => Assert.Equal(i.PricesIncludeTax ? i.Total : i.Taxable, i.Lines.Sum(l => l.Amount) - i.Discount - i.RefundedBefore);
+
+        var first = await Invoice();
+        Assert.Equal(0, first.RefundedBefore);
+        AddsUp(first);
+        await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { amount = 30, reason = "Cold" }, Json));
+        var cancelled = await Do<InvoiceDto>(t.Manager.PostAsJsonAsync($"{url}/invoice/cancel", new { reason = "Wrong buyer" }));
+        Assert.Equal((order.Total, order.Total - 30), (cancelled.Total, cancelled.CancelledTotal)); // the invoice itself never changes
+        Assert.Contains("Amount cancelled", cancelled.Text);
+        AddsUp(cancelled);
+
+        var second = await Invoice();
+        Assert.Equal((order.Total - 30, second.Total), (second.Total, second.Taxable + second.Taxes.Sum(x => x.Amount)));
+        AddsUp(second);
+        Assert.Contains("Less refunded before", second.Text);
+        Assert.All(second.Text.Split('\n').Concat(cancelled.Text.Split('\n')), l => Assert.True(l.TrimEnd('\r').Length <= Receipts.Width, $"Too wide: '{l}'"));
+
+        // The amount cancelled is a tax record too.
+        var e = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InDb(db => db.Database.ExecuteSqlAsync($"""UPDATE selling."Invoices" SET "CancelledTotal" = 1 WHERE "Id" = {first.Id}""")));
+        Assert.Contains("cannot be", e.MessageText);
+        e = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => InDb(db => db.Database.ExecuteSqlAsync($"""UPDATE selling."Invoices" SET "CancelledTax" = 1 WHERE "Id" = {second.Id}""")));
+        Assert.Contains("cannot be", e.MessageText); // nor can it be set on an invoice that stands
+    }
+
+    [Fact]
+    public async Task An_invoice_cancelled_before_this_was_kept_is_made_again_for_the_whole_bill_and_the_books_still_agree()
+    {
+        var t = await At("thamel");
+        (await (await factory.As("hq")).PutAsJsonAsync($"/api/outlets/{t.Outlet}/details", new { legalName = "Sample Foods Pvt Ltd", taxRegistration = "123456789" })).EnsureSuccessStatusCode();
+        var order = await Read<OrderDto>(await t.Cashier.PostAsJsonAsync($"/api/outlets/{t.Outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = SomeFood(t) }, Json));
+        await t.Cashier.PostAsync($"/api/outlets/{t.Outlet}/orders/{order.Id}/advance", null);
+        var url = $"/api/outlets/{t.Outlet}/orders/{order.Id}";
+        var first = await Do<InvoiceDto>(t.Cashier.PostAsJsonAsync($"{url}/invoice", new { }, Json));
+        await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { amount = 30, reason = "Cold" }, Json));
+        // As the app cancelled it then: the whole invoice, and no amount written down.
+        await InDb(db => db.Invoices.Where(i => i.Id == first.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, InvoiceStatus.Cancelled).SetProperty(i => i.CancelReason, "Old").SetProperty(i => i.CancelledAt, DateTimeOffset.UtcNow)));
+        var second = await Do<InvoiceDto>(t.Cashier.PostAsJsonAsync($"{url}/invoice", new { }, Json));
+        Assert.Equal(order.Total, second.Total);
+        Assert.Equal(order.Total - 30, (await InTheBooks(t, [first.Number, second.Number])).Total);
+        await Do<RefundDto>(t.Manager.PostAsJsonAsync($"{url}/refunds", new { reason = "The rest" }, Json));
+        Assert.Equal(new Booked(0, 0), await InTheBooks(t, [first.Number, second.Number]));
     }
 
     [Fact]

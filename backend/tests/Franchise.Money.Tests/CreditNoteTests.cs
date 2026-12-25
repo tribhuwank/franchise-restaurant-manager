@@ -48,6 +48,25 @@ public class CreditNoteTests
         }, iter: Cases);
 
     [Fact]
+    public void Cancelling_and_invoicing_again_after_every_refund_still_takes_back_exactly_the_bill_and_its_tax() =>
+        Refunded.Sample(x =>
+        {
+            decimal credited = 0, tax = 0;
+            var invoice = new CreditAmounts(x.Bill.Total, x.Bill.Tax);
+            foreach (var refund in x.Refunds)
+            {
+                var note = Billing.CreditNote(invoice.Total, invoice.Tax, 0, 0, refund);
+                (credited, tax) = (credited + note.Total, tax + note.Tax);
+                var left = Billing.Remaining(invoice.Total, invoice.Tax, note.Total, note.Tax);
+                Assert.Equal(invoice, new CreditAmounts(note.Total + left.Total, note.Tax + left.Tax)); // the books for this invoice are at zero
+                Assert.True(left.Tax >= 0 && left.Tax <= left.Total);
+                invoice = left;
+            }
+            Assert.Equal((x.Bill.Total, x.Bill.Tax), (credited, tax));
+            Assert.Equal(new CreditAmounts(0, 0), invoice);
+        }, iter: Cases);
+
+    [Fact]
     public void A_tip_given_back_after_the_bill_carries_no_tax() =>
         Assert.Equal(new CreditAmounts(0, 0), Billing.CreditNote(113, 13, 113, 13, 50));
 

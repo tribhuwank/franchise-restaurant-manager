@@ -27,7 +27,11 @@ public record InvoiceDto(
     /// <summary>Nepal: the bill's date in the Bikram Sambat calendar, who issued it and how it was paid.</summary>
     string? Miti = null, string? IssuedBy = null, string? PaymentMethod = null,
     /// <summary>Nepal: what the QR code on the bill says (seller, bill number and date, buyer's PAN, total and VAT).</summary>
-    string? Qr = null);
+    string? Qr = null,
+    /// <summary>Refunds left out of this invoice, because a cancelled invoice for the same sale already has their credit notes. On the same basis as the lines.</summary>
+    decimal RefundedBefore = 0,
+    /// <summary>How much of the invoice cancelling it took back.</summary>
+    decimal? CancelledTotal = null);
 
 public static class Invoices
 {
@@ -48,11 +52,11 @@ public static class Invoices
         {
             // A full Nepal invoice shows each line's value before VAT, then any discount, then VAT on what's left.
             var gross = items.Sum(l => l.UnitPrice * l.Quantity);
-            var grossTaxable = discount == 0 ? inv.Taxable : Math.Round(gross / (1 + c.TaxRate), 2, MidpointRounding.AwayFromZero);
+            var grossTaxable = discount == 0 ? order.Subtotal : Math.Round(gross / (1 + c.TaxRate), 2, MidpointRounding.AwayFromZero);
             var taxable = Invoicing.TaxableLines(items.Select(l => l.UnitPrice * l.Quantity).ToList(), c.TaxRate, grossTaxable);
             lines = items.Select((l, i) => new InvoiceLine(l.Name, l.Quantity,
                 Math.Round(taxable[i] / l.Quantity, 2, MidpointRounding.AwayFromZero), taxable[i])).ToList();
-            discount = grossTaxable - inv.Taxable;
+            discount = grossTaxable - order.Subtotal;
         }
         else lines = items.Select(l => new InvoiceLine(l.Name, l.Quantity, l.UnitPrice, l.UnitPrice * l.Quantity)).ToList();
 
@@ -72,7 +76,8 @@ public static class Invoices
             inv.BuyerName, inv.BuyerAddress, inv.BuyerTaxId, inv.BuyerState,
             lines, inv.Currency, discount, order.DiscountLabel, inv.Taxable, taxes, inv.Total, c.TaxMode == TaxMode.Inclusive && abbreviated,
             Invoicing.InWords(inv.Total, inv.Currency), inv.PrintCount, inv.CancelReason, "",
-            BikramSambat.Miti(c, inv.IssuedAt), inv.IssuedByName, inv.PaymentMethod);
+            BikramSambat.Miti(c, inv.IssuedAt), inv.IssuedByName, inv.PaymentMethod,
+            RefundedBefore: abbreviated ? order.Total - inv.Total : order.Subtotal - inv.Taxable, CancelledTotal: inv.CancelledTotal);
         if (c.Code == "NP")
         {
             var day = DateOnly.FromDateTime(local.DateTime);
@@ -127,6 +132,7 @@ public static class Invoices
         }
         sb.AppendLine(rule);
         if (d.Discount > 0) Pair($"Less discount ({d.DiscountLabel})", "-" + Invoicing.Money(d.Discount));
+        if (d.RefundedBefore > 0) Pair("Less refunded before", "-" + Invoicing.Money(d.RefundedBefore));
         if (d.PricesIncludeTax)
         {
             Pair($"Total {d.Currency} (incl. {c.TaxName})", Invoicing.Money(d.Total));
@@ -148,7 +154,11 @@ public static class Invoices
             sb.AppendLine();
             sb.AppendLine("Authorised signatory");
         }
-        if (d.Status == InvoiceStatus.Cancelled) Line($"Cancelled: {d.CancelReason}");
+        if (d.Status == InvoiceStatus.Cancelled)
+        {
+            Line($"Cancelled: {d.CancelReason}");
+            if (d.CancelledTotal is decimal back && back != d.Total) Pair("Amount cancelled", Invoicing.Money(back));
+        }
         return sb.ToString();
     }
 
@@ -236,6 +246,9 @@ public static class Invoices
         // Invoice numbers must have no gaps, so they are handed out one at a time per outlet.
         await CreditNotes.LockAsync(db, outlet.Id);
         if (await Live(db, outlet.Id, order.Id) is { } raced) return (raced, null);
+        var leftOut = await CreditNotes.LeftOutAsync(db, order.Id);
+        var amounts = Billing.Remaining(order.Total, order.Tax, leftOut.Total, leftOut.Tax);
+        if (amounts.Total == 0 && leftOut.Total > 0) return (null, new("Everything on this bill has been refunded, so there is nothing left to invoice."));
         var series = await db.InvoiceSeries.FindAsync(outlet.Id, fy.Label);
         if (series is null) { series = new InvoiceSeries { OutletId = outlet.Id, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
         var seq = series.Next++;
@@ -247,12 +260,12 @@ public static class Invoices
             SellerName = outlet.LegalName ?? outlet.Name, SellerAddress = outlet.Address ?? outlet.City, SellerTaxId = outlet.TaxRegistration!,
             PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
             BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
-            Currency = order.Currency, Taxable = order.Subtotal, Tax = order.Tax, Total = order.Total, PrintCount = 1,
+            Currency = order.Currency, Taxable = amounts.Total - amounts.Tax, Tax = amounts.Tax, Total = amounts.Total, PrintCount = 1,
             IssuedByName = Clean(user.FindFirstValue(Claims.DisplayName), 80), PaymentMethod = order.PaymentMethod,
         };
         db.Invoices.Add(inv);
         await db.SaveChangesAsync();
-        // The invoice is for the whole sale, so money already given back is taken off it now.
+        // The invoice is for the sale less what credit notes already took back, so money given back without one is taken off it now.
         await CreditNotes.GiveAsync(db, inv, c, now);
         return (inv, null);
     }
@@ -307,13 +320,18 @@ public static class Invoices
             var reason = Clean(req.Reason, 200);
             if (reason is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Give a reason."] });
             var order = await LoadOrder(db, outletId, orderId);
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await CreditNotes.LockAsync(db, outletId); // no refund may get a credit note in between
             var inv = order is null ? null : await Live(db, outletId, orderId);
             if (inv is null) return Results.NotFound();
+            var left = await CreditNotes.RemainingAsync(db, inv);
+            (inv.CancelledTotal, inv.CancelledTax) = (left.Total, left.Tax);
             inv.Status = InvoiceStatus.Cancelled;
             inv.CancelReason = reason;
             inv.CancelledAt = clock.GetUtcNow();
             inv.CancelledByUserId = user.UserId();
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(Build(inv, order!));
         }).WithTags("Invoices").ForOutlet(Roles.Manager);
 

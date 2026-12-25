@@ -733,6 +733,12 @@ public class Invoice
     public string? CancelReason { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }
     public int? CancelledByUserId { get; set; }
+    /// <summary>
+    /// How much of the invoice cancelling it took back: all of it, less what its credit notes had taken back already. A new invoice for the same sale is for this much.
+    /// Null on invoices cancelled before this was kept; those were taken back in full.
+    /// </summary>
+    public decimal? CancelledTotal { get; set; }
+    public decimal? CancelledTax { get; set; }
     /// <summary>As they were when the bill was issued. The database refuses changes to an issued bill's figures and names.</summary>
     public string? IssuedByName { get; set; }
     public string? PaymentMethod { get; set; }

@@ -412,7 +412,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.PaymentMethod).HasMaxLength(20);
             e.Property(x => x.FiscalYear).HasMaxLength(10);
             e.Property(x => x.Currency).HasMaxLength(3);
-            foreach (var p in new[] { "Taxable", "Tax", "Total" }) e.Property(p).HasPrecision(12, 2);
+            foreach (var p in new[] { "Taxable", "Tax", "Total", "CancelledTotal", "CancelledTax" }) e.Property(p).HasPrecision(12, 2);
         });
         b.Entity<TaxSync>(e =>
         {

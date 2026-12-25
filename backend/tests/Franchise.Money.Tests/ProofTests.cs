@@ -40,6 +40,14 @@ public class ProofTests
         }, iter: Cases);
 
     [Fact]
+    public void What_is_left_after_credit_notes_matches_the_proved_rule() =>
+        Gen.Select(Paisa, Paisa, Paisa, Paisa).Sample((total, tax, credited, taxCredited) =>
+        {
+            var proved = Proven.Remaining(total, tax, ProvenCredit.create(credited, taxCredited));
+            Assert.Equal(new CreditAmounts(Back(proved.dtor_total), Back(proved.dtor_tax)), Billing.Remaining(total.Rupees(), tax.Rupees(), credited.Rupees(), taxCredited.Rupees()));
+        }, iter: Cases);
+
+    [Fact]
     public void Invoice_lines_match_the_proved_rule() =>
         Paisa.Array[1, 30].Sample(lines =>
         {
