@@ -94,6 +94,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<NoticeRead> NoticeReads => Set<NoticeRead>();
     public DbSet<TillSession> TillSessions => Set<TillSession>();
     public DbSet<TillMovement> TillMovements => Set<TillMovement>();
+    public DbSet<PhoneCode> PhoneCodes => Set<PhoneCode>();
     public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
     public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
@@ -146,6 +147,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(80);
             e.HasMany(x => x.Addresses).WithOne().HasForeignKey(a => a.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
+        b.Entity<PhoneCode>(e => { e.HasIndex(x => new { x.CountryCode, x.Phone }); e.HasIndex(x => x.SentAt); e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Phone).HasMaxLength(20); e.Property(x => x.CodeHash).HasMaxLength(64); });
         b.Entity<SavedAddress>(e => { e.Property(x => x.Label).HasMaxLength(30); e.Property(x => x.Address).HasMaxLength(200); e.Property(x => x.Note).HasMaxLength(200); });
         b.Entity<CustomerSession>(e => { e.HasIndex(x => x.TokenHash).IsUnique(); e.Property(x => x.TokenHash).HasMaxLength(64); e.HasIndex(x => x.AccountId); });
         b.Entity<OrderRating>(e => { e.HasKey(x => x.OrderId); e.HasIndex(x => new { x.OutletId, x.At }); e.HasIndex(x => x.RiderId); e.Property(x => x.Comment).HasMaxLength(500); });

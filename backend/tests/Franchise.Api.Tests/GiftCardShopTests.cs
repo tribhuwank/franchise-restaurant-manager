@@ -87,9 +87,8 @@ public class GiftCardShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var member = (await cashier.GetFromJsonAsync<CustomerDto>($"/api/outlets/{outlet}/customers/lookup?phone=9846055555", Json))!.Id;
         (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/wallet/{member}/top-up", new { amount = 2000, paymentMethod = "Cash" }, Json)).EnsureSuccessStatusCode();
 
-        var anon = factory.CreateClient();
-        var session = (await (await anon.PostAsJsonAsync("/api/shop/account/register", new { countryCode = "NP", phone = "9846055555", name = "Gita", password = "momo-lover-1" }, Json))
-            .Content.ReadFromJsonAsync<CustomerSessionDto>(Json))!;
+        (await (await factory.As("lakeside.manager")).PutAsJsonAsync($"/api/outlets/{outlet}/sms-gateway", new { enabled = true, url = "http://192.168.1.20:8080", user = "sms", password = "p" }, Json)).EnsureSuccessStatusCode();
+        var session = await factory.RegisterCustomer("NP", "9846055555", "Gita", "momo-lover-1");
         var me = factory.CreateClient();
         me.DefaultRequestHeaders.Add(Customers.Header, session.Token);
         Assert.Equal(HttpStatusCode.BadRequest, (await me.PostAsJsonAsync("/api/shop/gift-cards/buy",

@@ -86,10 +86,11 @@ public static class Bookings
     }
 
     /// <summary>Sends one text through the outlet's SMS gateway phone, if it has one, and logs it. False when nothing was sent.</summary>
-    public static async Task<bool> TextAsync(AppDb db, ISmsSender sms, Outlet o, string? phone, string text, DateTimeOffset now, CancellationToken ct = default)
+    public static async Task<bool> TextAsync(AppDb db, ISmsSender sms, Outlet o, string? phone, string text, DateTimeOffset now, CancellationToken ct = default, string? secret = null)
     {
         if (!o.SmsAlerts || string.IsNullOrEmpty(o.SmsGatewayUrl) || AlertSender.E164(o.CountryCode, phone) is not { } to) return false;
         var r = await sms.SendAsync(o.SmsGatewayUrl, o.SmsGatewayUser ?? "", o.SmsGatewayPassword ?? "", to, text, ct);
+        if (secret is not null) text = text.Replace(secret, "••••••"); // staff can read the log
         db.AlertLogs.Add(new AlertLog { OutletId = o.Id, At = now, Channel = "sms", To = to, Text = text.Length > 500 ? text[..500] : text, Sent = r.Sent,
             Error = r.Error is { Length: > 300 } e ? e[..300] : r.Error });
         await db.SaveChangesAsync(ct);

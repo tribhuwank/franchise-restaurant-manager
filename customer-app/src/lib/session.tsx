@@ -9,7 +9,7 @@ type Session = {
   /** undefined until the phone has been read; null when nobody is signed in. */
   account: Account | null | undefined;
   signIn: (f: SignIn) => Promise<void>;
-  register: (f: SignIn & { name: string }) => Promise<void>;
+  register: (f: SignIn & { name: string; code?: string }) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
   setAccount: (a: Account) => void;

@@ -138,8 +138,7 @@ public class WalletTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var shop = (await anon.GetFromJsonAsync<ShopOutlet>($"/api/shop/outlets/{outlet}", Json))!;
         object Body(string phone) => new { type = "Pickup", name = "Asha", phone, paymentMethod = "Wallet", lines = new[] { new { menuItemId = shop.Menu[0].Id, quantity = 1 } } };
         Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync($"/api/shop/outlets/{outlet}/orders", Body("9846022222"), Json)).StatusCode);
-        var session = (await (await anon.PostAsJsonAsync("/api/shop/account/register", new { countryCode = "NP", phone = "9846022222", name = "Asha", password = "momo-lover-1" }, Json))
-            .Content.ReadFromJsonAsync<CustomerSessionDto>(Json))!;
+        var session = await factory.RegisterCustomer("NP", "9846022222", "Asha", "momo-lover-1");
         var me = factory.CreateClient();
         me.DefaultRequestHeaders.Add(Customers.Header, session.Token);
         Assert.Equal(HttpStatusCode.BadRequest, (await me.PostAsJsonAsync($"/api/shop/outlets/{outlet}/orders", Body("9846099999"), Json)).StatusCode);
