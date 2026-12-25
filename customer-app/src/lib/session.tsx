@@ -1,17 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ApiError, shop, token, type Account } from './api';
+import { ApiError, shop, token, type Account, type CustomerSession } from './api';
 import { forgetAll } from './alerts';
 import { NO_CONTACT, type Contact } from './checkout';
 import { store } from './store';
 
-export type SignIn = { countryCode: 'NP' | 'IN'; phone: string; password: string };
 type Session = {
   /** undefined until the phone has been read; null when nobody is signed in. */
   account: Account | null | undefined;
-  signIn: (f: SignIn) => Promise<void>;
-  register: (f: SignIn & { name: string; code?: string }) => Promise<void>;
+  /** Keeps a sign-in the server just gave. */
+  start: (s: CustomerSession) => Promise<void>;
   signOut: () => Promise<void>;
-  deleteAccount: (password: string) => Promise<void>;
+  deleteAccount: (proof: { code: string } | { password: string }) => Promise<void>;
   setAccount: (a: Account) => void;
 };
 const Ctx = createContext<Session | null>(null);
@@ -45,8 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
   }, [clear, setAccount]);
 
-  const start = useCallback(async (path: string, body: object) => {
-    const r = await shop<{ token: string; account: Account }>(path, body);
+  const start = useCallback(async (r: CustomerSession) => {
     await token.set(r.token);
     const c = (await store.get<Contact>('contact')) ?? NO_CONTACT;
     await store.set('contact', { ...c, name: r.account.name, phone: r.account.phone });
@@ -57,11 +55,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [setAccount]);
 
   const value: Session = {
-    account, setAccount,
-    signIn: f => start('/account/login', f),
-    register: f => start('/account/register', f),
+    account, setAccount, start,
     signOut: async () => { await shop('/account/logout', {}).catch(() => {}); await clear(); },
-    deleteAccount: async password => { await shop('/account/delete', { password }); await clear(); },
+    deleteAccount: async proof => { await shop('/account/delete', proof); await clear(); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

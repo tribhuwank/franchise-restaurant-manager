@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { message, shop, type Account, type PhoneCode } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { useTextedCode } from '@/lib/texted-code';
 import { Btn, Card, Field, H2, Mute, Problem } from './ui';
 
 /** Where the texted code goes, and a button for a new one after the wait the server asks for. */
@@ -24,8 +25,7 @@ export function CodeField({ phone, sent, code, onCode, onResend }: { phone: stri
 /** For an account whose number was never checked: until it is, the wallet on that number stays closed. */
 export function ConfirmNumber({ account, onDone }: { account: Account; onDone: (a: Account) => void }) {
   const { t } = useT();
-  const [sent, setSent] = useState<PhoneCode | null>(null);
-  const [code, setCode] = useState('');
+  const { sent, code, setCode, ask: text, stopListening } = useTextedCode();
   const [off, setOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +34,8 @@ export function ConfirmNumber({ account, onDone }: { account: Account; onDone: (
     try { await action(); } catch (e) { setError(message(e)); }
     setBusy(false);
   };
-  const ask = () => run(async () => {
-    const c = await shop<PhoneCode>('/account/code', { countryCode: account.countryCode, phone: account.phone });
-    setCode(''); setSent(c.needed ? c : null); setOff(!c.needed);
-  });
-  const confirm = () => run(async () => onDone(await shop<Account>('/account/verify', { code })));
+  const confirm = (c: string) => run(async () => { stopListening(); onDone(await shop<Account>('/account/verify', { code: c })); });
+  const ask = () => run(async () => setOff(!await text(account.countryCode, account.phone, confirm)));
   return (
     <Card>
       <H2>{t('Confirm your mobile number')}</H2>
@@ -46,7 +43,7 @@ export function ConfirmNumber({ account, onDone }: { account: Account; onDone: (
       {sent && <CodeField phone={account.phone} sent={sent} code={code} onCode={setCode} onResend={ask} />}
       {off && <Mute>{t("We can't send texts right now. Please try again later.")}</Mute>}
       {error && <Problem>{t(error)}</Problem>}
-      {sent ? <Btn primary label={t('Confirm')} disabled={code.length !== 6} busy={busy} onPress={confirm} /> : <Btn label={t('Text me a code')} busy={busy} onPress={ask} />}
+      {sent ? <Btn primary label={t('Confirm')} disabled={code.length !== 6} busy={busy} onPress={() => confirm(code)} /> : <Btn label={t('Text me a code')} busy={busy} onPress={ask} />}
     </Card>
   );
 }
