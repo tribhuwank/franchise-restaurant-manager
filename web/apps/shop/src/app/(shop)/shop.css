@@ -95,3 +95,5 @@
 .shop-foot { max-width: 720px; margin: 0 auto; padding: 24px 16px 120px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 14px; }
 .shop-foot a { color: var(--mute); min-height: 44px; display: inline-flex; align-items: center; }
 @media print { .shop-head, .shop-foot, .shop-offline, .no-print, .shop-body:has(.receipt[open]) > :not(.receipt) { display: none !important; } .shop .receipt { border: 0; box-shadow: none; } }
+.cook-cartoon { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; margin: 12px 0; border-radius: var(--r-card); overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .cook-cartoon g { animation: none !important; } }
