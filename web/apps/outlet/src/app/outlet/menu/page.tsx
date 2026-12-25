@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
-import { artFor, Empty, initials, Loading, money, money2, PageHead, Pill, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { DishArt, Empty, Loading, money, money2, PageHead, Pill, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 
-type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
+type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean; photoUrl?: string | null };
 type Line = { ingredientId: number; ingredient: string; unit: string; quantity: number; unitCost: number | null; cost: number | null };
 type Dish = { id: number; name: string; category: string; active: boolean; price: number | null; netPrice: number | null; cost: number; share: number | null;
   margin: number | null; unpriced: string[]; lines: Line[] };
@@ -48,7 +48,7 @@ export default function MenuPage() {
               {list.map(m => (
                 <button key={m.id} type="button" className="o-item" onClick={() => setPick(m.id)}
                   style={{ font: "inherit", textAlign: "left", cursor: "pointer", borderColor: selected?.id === m.id ? "var(--red)" : undefined, opacity: m.available ? 1 : .6 }}>
-                  <span className={`o-avatar ${artFor(m.category)}`} style={{ color: "#fff" }}>{initials(m.name)}</span>
+                  <DishArt dish={m} className="o-avatar" />
                   <div><b>{m.name}</b><small>{m.category}</small></div>
                   <b>{money(m.price, m.currency)}</b>
                   {!m.available && <Pill tone="mute">Off</Pill>}
@@ -64,7 +64,7 @@ export default function MenuPage() {
             <div className="o-recipe-sec">
               <h3>Dish details</h3>
               <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-                <span className={`o-avatar ${artFor(selected.category)}`} style={{ width: 76, height: 76, fontSize: 24, color: "#fff", borderRadius: 16 }}>{initials(selected.name)}</span>
+                <DishArt dish={selected} className="o-avatar" style={{ width: 76, height: 76, fontSize: 24, borderRadius: 16 }} />
                 <div className="o-kv" style={{ flex: 1 }}>
                   <div><span>Menu category</span><b>{selected.category}</b></div>
                   <div><span>Price</span><b>{money2(selected.price, selected.currency)}</b></div>

@@ -3,11 +3,11 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { call } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
-import { artFor, Empty, initials, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
+import { DishArt, Empty, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import { CASH, PayMethod, payBody, payReady, payWords, type Pay } from "@ng/ui/pay-method";
 
-type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean };
+type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean; photoUrl?: string | null };
 type Dash = { topDishes: { name: string; quantity: number }[] };
 type Discount = { id: number; name: string; kind: string; value: number; minSpend: number; managerOnly: boolean };
 type Table = { id: number; name: string; seats: number; active: boolean; tab: { id: number; covers: number; total: number } | null };
@@ -107,12 +107,11 @@ function Till({ start }: { start: number | null }) {
               const rank = popular.get(m.name);
               return (
                 <button key={m.id} type="button" className={`o-dish${m.available ? "" : " off"}`} onClick={() => add(m)} aria-label={`Add ${m.name}`}>
-                  <div className={`art ${artFor(m.category)}`}>
-                    {initials(m.name)}
+                  <DishArt dish={m} className="art">
                     {rank !== undefined && rank < 5 && <em>Popular</em>}
                     {!m.available && <em>Off today</em>}
                     {inCart ? <strong>{inCart}</strong> : null}
-                  </div>
+                  </DishArt>
                   <div className="info"><div><span>{m.name}</span><b>{money(m.price, m.currency)}</b></div><u>Add</u></div>
                 </button>
               );
@@ -141,7 +140,7 @@ function Till({ start }: { start: number | null }) {
           {lines.length === 0 ? <Empty icon="ShoppingCart" title="No dishes yet">Tap a dish to add it.</Empty> : lines.map((l, i) => (
             <div key={l.item.id} className="o-line">
               <span className="n">{i + 1}</span>
-              <span className={`thumb ${artFor(l.item.category)}`}>{initials(l.item.name)}</span>
+              <DishArt dish={l.item} className="thumb" />
               <div>
                 <div className="name">{l.item.name}</div>
                 <div className="qty">

@@ -22,6 +22,11 @@
     <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
   </ItemGroup>
 
+  <!-- Stock photos of common dishes (docs/DISH-PHOTOS.md). -->
+  <ItemGroup>
+    <Content Include="Assets/dishes/*.jpg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The API is one server split into modules (src/Franchise.Api/Modules). Each module's public types are visible everywhere; ModuleRulesTests keeps their data apart. -->
   <ItemGroup>
     <Using Include="Franchise.Api.Modules.Platform" />

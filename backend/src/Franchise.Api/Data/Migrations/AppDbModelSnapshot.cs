@@ -2665,6 +2665,10 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Photo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("Portion")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");

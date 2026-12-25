@@ -43,6 +43,8 @@ public static class Audit
         ["PUT /api/menu/{id:int}/prices/{country}"] = "Menu price changed",
         ["POST /api/menu"] = "Menu item added",
         ["PUT /api/menu/{id:int}"] = "Menu item renamed or moved",
+        ["POST /api/menu/{id:int}/photo"] = "Dish photo changed",
+        ["DELETE /api/menu/{id:int}/photo"] = "Dish photo removed",
         ["PUT /api/menu/{id:int}/active"] = "Menu item taken off or brought back",
         ["POST /api/outlets/{outletId:int}/stock/{ingredientId:int}/count"] = "Stock count corrected",
         ["POST /api/outlets/{outletId:int}/stock-counts/{id:int}/undo"] = "Stock count taken back",
