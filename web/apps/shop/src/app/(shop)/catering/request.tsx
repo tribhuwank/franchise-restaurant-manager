@@ -20,7 +20,7 @@ export default function CateringRequest() {
   const [error, setError] = useState<string | null>(null);
   const [rules, setRules] = useState<ShopRules | null>(null);
 
-  useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l[0]?.id ?? null); }).catch(e => setError(e.message)); }, []);
+  useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l.length === 1 ? l[0].id : null); }).catch(e => setError(e.message)); }, []);
   useEffect(() => { shop<ShopRules>("/rules").then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { if (outletId !== null) shop<ShopOutlet>(`/outlets/${outletId}`).then(o => { setOutlet(o); setQty({}); }).catch(e => setError(e.message)); }, [outletId]);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
@@ -47,7 +47,8 @@ export default function CateringRequest() {
       <form onSubmit={send}>
         <h2>{t("The event")}</h2>
         <label className="field">{t("Outlet")}
-          <select value={outletId ?? ""} onChange={e => setOutletId(Number(e.target.value))}>
+          <select required value={outletId ?? ""} onChange={e => setOutletId(Number(e.target.value))}>
+              <option value="" disabled>{t("Choose an outlet")}</option>
             {outlets.map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}
           </select></label>
         <div className="two">

@@ -26,7 +26,7 @@ Settings (environment variables) decide what a running copy does:
 - The service that runs a module checks sign-in, rate limits and the audit log. All services need the same `Jwt__Key`.
 - Background jobs (payments, dispatch, bookings, reordering, accounting, campaigns) run only with their module, so nothing runs twice. **Run one copy of each module**: two copies of `Selling` would run its jobs twice and split the live kitchen connections.
 - A change on the Settings or Theme page reaches the other services within 10 seconds.
-- `GET /health` lists the modules that copy runs.
+- `GET /health` lists the modules that copy runs, and answers 503 when it can't reach the database.
 
 ## On cloud servers
 

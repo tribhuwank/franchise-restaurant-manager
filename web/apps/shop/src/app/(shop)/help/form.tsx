@@ -18,7 +18,7 @@ export default function HelpForm() {
   const [error, setError] = useState<string | null>(null);
   const [rules, setRules] = useState<ShopRules | null>(null);
   useEffect(() => { shop<ShopRules>("/rules").then(setRules).catch(() => setRules(null)); }, []);
-  useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l[0]?.id ?? null); }).catch(e => setError(e.message)); }, []);
+  useEffect(() => { shop<ShopOutletSummary[]>("/outlets").then(l => { setOutlets(l); setOutletId(l.length === 1 ? l[0].id : null); }).catch(e => setError(e.message)); }, []);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
 
   async function send(e: FormEvent) {
@@ -38,7 +38,8 @@ export default function HelpForm() {
       <form onSubmit={send}>
         {order ? <p className="card-lite">{t("About your order")} <b>{order}</b></p> :
           <label className="field">{t("Outlet")}
-            <select value={outletId ?? ""} onChange={e => setOutletId(Number(e.target.value))}>
+            <select required value={outletId ?? ""} onChange={e => setOutletId(Number(e.target.value))}>
+              <option value="" disabled>{t("Choose an outlet")}</option>
               {outlets.map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}
             </select></label>}
         <h2>{t("What is it about?")}</h2>

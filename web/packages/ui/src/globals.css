@@ -1,9 +1,9 @@
 /* Nepali Grains: warm orange on light grey, white cards, bold pastel tiles (person's reference designs, 2026-12-13).
    These are the starting colours. Head office can change the brand ones on Admin > Theme: brand.ts then sets --red, --deep, --teal, --tint,
    --grad, tiles and color-scheme on <html>, so use these variables (not raw hex codes) for anything in the brand colour. */
-:root { color-scheme: light dark; --bg: light-dark(#ffffff, #1c1917); --page: light-dark(#f4f4f2, #0f0d0c); --ink: light-dark(#1c1917, #f5f5f4); --mute: light-dark(#78716c, #a8a29e);
+:root { color-scheme: light dark; --bg: light-dark(#ffffff, #1c1917); --page: light-dark(#f4f4f2, #0f0d0c); --ink: light-dark(#1c1917, #f5f5f4); --mute: light-dark(#706964, #a8a29e);
   --red: light-dark(#f2621c, #ff8a4c); --deep: light-dark(#c2410c, #fdba8c); --teal: light-dark(#15803d, #4ade80); --soft: light-dark(#f5f4f1, #292524);
-  --line: light-dark(#ebe9e4, #3a3532); --ok: light-dark(#15803d, #4ade80); --bad: light-dark(#dc2626, #f87171); --warn: light-dark(#b45309, #fbbf24);
+  --line: light-dark(#ebe9e4, #3a3532); --ok: light-dark(#15803d, #4ade80); --bad: light-dark(#c81e1e, #f87171); --warn: light-dark(#b45309, #fbbf24);
   --tint: light-dark(#fff1e8, #3a2214); --brand-accent: light-dark(#22a05e, #4ade80); --brand-glow: rgba(242,98,28,.28);
   --grad: linear-gradient(135deg, #ff9a4d 0%, #f2621c 100%);
   --stripes: repeating-linear-gradient(-45deg, rgba(255,255,255,.38) 0 5px, transparent 5px 11px);
@@ -39,7 +39,7 @@ button { font: inherit; min-height: 40px; padding: 0 14px; border: 0; border-rad
 .pri { background: var(--red); color: #fff; min-height: 44px; }
 .who { text-align: right; color: var(--mute); margin: 0 0 8px; }
 .who button { min-height: 32px; padding: 0 10px; }
-.linkish { background: none; padding: 0; min-height: 0; color: var(--red); text-decoration: underline; }
+.linkish { background: none; padding: 0; min-height: 0; color: var(--deep); text-decoration: underline; }
 .code { font: 700 28px/1.2 ui-monospace, monospace; letter-spacing: 2px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 20px; }
@@ -110,7 +110,7 @@ button { font-family: var(--font); border-radius: 999px; transition: transform .
 button:not(:disabled):active { transform: translateY(0) scale(.98); }
 .pri, button.primary, label.primary { background: var(--grad); color: #fff; border-radius: 999px; }
 .seg button[aria-pressed=true] { background: var(--red); color: #fff; }
-.linkish, .linkish:hover { color: var(--red); box-shadow: none; transform: none; }
+.linkish, .linkish:hover { color: var(--deep); box-shadow: none; transform: none; }
 .fill { background: var(--grad); } .col i { background: var(--grad); }
 .share { background: var(--grad); }
 .card-lite, .qr-card { border-radius: 16px; box-shadow: var(--shadow); background: var(--bg); }
@@ -231,7 +231,7 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--soft); } tr.pi
 .tile:hover { transform: translateY(-2px); }
 .tile span { font-size: 15px; font-weight: 500; } .tile b { font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; align-self: end; text-align: right; }
 .tile svg { position: absolute; left: 16px; bottom: 16px; width: 36px; height: 36px; padding: 8px; border-radius: 50%; background: rgba(255,255,255,.85); }
-.tile.orange { background: var(--t-orange); color: #fff; } .tile.orange svg { color: var(--red); }
+.tile.orange { background: var(--t-orange); color: light-dark(#1c1917, #fff); } .tile.orange svg { color: var(--red); }
 .tile.mint { background: var(--t-mint); } .tile.salmon { background: var(--t-salmon); } .tile.yellow { background: var(--t-yellow); }
 .outlet-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .outlet-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; background: linear-gradient(160deg, var(--p-orange), var(--bg) 60%); }
@@ -378,8 +378,8 @@ td.clip { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-spa
 .theme-logo img { width: 96px; height: 96px; object-fit: contain; border-radius: 16px; background: #fff; border: 1px solid var(--line); flex: none; }
 .theme-logo .sub { margin: 0; font-size: 14px; }
 .theme-preview { background: var(--bg); color: var(--ink); display: grid; gap: 12px; }
-.theme-preview a { color: var(--red); }
-.tp-bar { display: flex; gap: 8px; align-items: center; } .tp-bar b { flex: 1; color: var(--red); }
+.theme-preview a { color: var(--deep); }
+.tp-bar { display: flex; gap: 8px; align-items: center; } .tp-bar b { flex: 1; color: var(--deep); }
 .tp-pill { padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--soft); } .tp-pill.on { background: var(--ink); color: var(--bg); }
 .tp-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .tp-ok { color: var(--teal); font-weight: 700; }
 .tp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .tp-tiles i { height: 36px; border-radius: 10px; }

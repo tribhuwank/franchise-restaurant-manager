@@ -45,7 +45,7 @@ public static class FoodSafety
 
     static string? Validate(SaveSensor r) =>
         string.IsNullOrWhiteSpace(r.Name) ? "Give the unit a name, like Walk-in chiller."
-        : !Kinds.ContainsKey(r.Kind) ? "Choose fridge, walk-in, freezer or hot holding."
+        : r.Kind is null || !Kinds.ContainsKey(r.Kind) ? "Choose fridge, walk-in, freezer or hot holding."
         : (r.MinC ?? Kinds[r.Kind].Min) >= (r.MaxC ?? Kinds[r.Kind].Max) ? "The lowest safe temperature must be below the highest."
         : r.MinC is < -50 or > 120 || r.MaxC is < -50 or > 120 ? "Temperatures must be between -50 and 120 °C."
         : null;

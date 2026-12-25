@@ -3,6 +3,9 @@
 # Run by hand any time:  docker compose exec backup sh /scripts/backup.sh
 set -eu
 umask 077
+# One at a time: the nightly one, one made late, and one before an update.
+exec 9>/tmp/backup.lock
+flock 9
 day=$(date +%F)
 mkdir -p /backups/daily /backups/weekly
 # With BACKUP_PASSPHRASE set, every file is locked with it (AES-256) before it is kept or copied anywhere.

@@ -192,6 +192,8 @@ What the law and Google Play ask of the customer website and app, and which pers
 
 How the money rules (VAT, bills, splits, refunds, khata) are proved and tested, and what that doesn't cover, is in [docs/MONEY-CHECKS.md](docs/MONEY-CHECKS.md).
 
+How the whole app is tested, and what is still needed before production, is in [docs/QA.md](docs/QA.md).
+
 The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test` database. They drop and recreate it.
 
 ## Tables and running bills

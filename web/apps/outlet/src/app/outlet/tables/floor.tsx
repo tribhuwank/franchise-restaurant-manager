@@ -76,8 +76,7 @@ export function TabSheet({ outletId, table, free, onClose, onDone, onCall, toast
     try {
       await call(`/api/outlets/${outletId}/tabs/${t!.id}/bills`, { method: "POST", body: JSON.stringify({ bills: [payBody(pay)] }) });
       toast.show(`Table ${table.name}: ${payWords(pay).toLowerCase()}`);
-      await call(`/api/outlets/${outletId}/tabs/${t!.id}/close`, { method: "POST", body: JSON.stringify({ force: false }) }).catch(() => {});
-      onDone();
+      onDone(); // the server frees the table once everything on it is paid
     } catch (e) { toast.fail(e); } finally { setBusy(false); }
   };
   const move = (tableId: number) => call(`/api/outlets/${outletId}/tabs/${t!.id}`, { method: "PUT", body: JSON.stringify({ tableId }) })

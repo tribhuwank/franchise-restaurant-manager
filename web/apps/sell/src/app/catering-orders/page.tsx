@@ -99,7 +99,7 @@ export default function CateringOrdersPage() {
           <h3>{editable ? "Price" : "Order"}</h3>
           {editable && quote ? <>
             {quote.lines.map((l, i) => <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-              <select value={l.menuItemId} onChange={e => setQuote({ ...quote, lines: quote.lines.map((x, k) => k === i ? { ...x, menuItemId: Number(e.target.value) } : x) })} style={{ flex: 1 }}>
+              <select value={l.menuItemId} aria-label="Dish" onChange={e => setQuote({ ...quote, lines: quote.lines.map((x, k) => k === i ? { ...x, menuItemId: Number(e.target.value) } : x) })} style={{ flex: 1 }}>
                 {menu.map(m => <option key={m.id} value={m.id}>{m.name} · {money(m.price, o.currency)}</option>)}
               </select>
               <input inputMode="numeric" value={l.quantity} aria-label="Portions" style={{ width: 80 }}

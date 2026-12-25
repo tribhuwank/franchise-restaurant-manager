@@ -38,7 +38,13 @@ export function LiveMap({ pins, height = 260, areas = [], onPick, label = "Deliv
       fitted.current = 0;
       box.current.dispatchEvent(new Event("pins"));
     });
-    return () => { gone = true; map.current?.remove(); map.current = null; };
+    return () => {
+      gone = true;
+      const m = map.current as (LeafletMap & { _animatingZoom?: boolean }) | null;
+      map.current = null;
+      // Leaflet finishes a zoom a moment later, also on a map that is gone, and then fails with "_leaflet_pos". Tell it there is nothing to finish.
+      if (m) { m._animatingZoom = false; m.remove(); }
+    };
   }, []);
 
   useEffect(() => {

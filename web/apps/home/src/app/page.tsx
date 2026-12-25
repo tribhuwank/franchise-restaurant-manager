@@ -87,7 +87,7 @@ export default function Today() {
         <div className="stat"><i className="dot orange"><Icon name="Utensils" /></i><b>{orders ? count("Ready") : "…"}</b><span>Ready to serve</span></div>
         <div className="stat target">
           <div className="target-top"><h2>Sales target</h2><b>{money(day.salesInr)}<small> / {money(day.targetInr)}</small></b></div>
-          <div className="progress" role="progressbar" aria-valuenow={Math.round(ofTarget * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="progress" role="progressbar" aria-label="Of today's target" aria-valuenow={Math.round(ofTarget * 100)} aria-valuemin={0} aria-valuemax={100}>
             <i style={{ width: `${Math.min(100, ofTarget * 100)}%` }} />
           </div>
           <div className="target-foot"><span>{pct(ofTarget)} reached</span><span>100%</span></div>

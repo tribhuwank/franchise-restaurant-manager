@@ -53,7 +53,7 @@ cp .env.example .env
 openssl rand -base64 48     # run twice: one value for POSTGRES_PASSWORD, one for JWT_KEY
 nano .env                   # fill in SHOP_DOMAIN, API_DOMAIN, POSTGRES_PASSWORD, JWT_KEY
 docker compose up -d --build
-docker compose ps           # all five should say "Up"; the database should say "healthy"
+./scripts/check.sh          # waits until every part is running, and says so
 ```
 
 Open `https://<SHOP_DOMAIN>/order`. The first visit can take a minute while the certificate is issued.
@@ -79,6 +79,7 @@ The first start loads a starter menu and four sample outlets (Thamel, Lakeside, 
   3. Fill in the `BACKUP_REMOTE` and `BACKUP_S3_*` lines in `.env`. The endpoint is `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`; the namespace is shown on the bucket page.
   4. Run `docker compose up -d backup`, then run a backup by hand and check that the files appear in the bucket.
 - **Lock the backups (recommended, and before copying them anywhere):** put a long passphrase in `BACKUP_PASSPHRASE` in `.env` (make one with `openssl rand -base64 24`), then `docker compose up -d backup`. New files end in `.gpg`. **Write the passphrase down away from the server: without it nobody can open them.** `restore.sh` unlocks them with the passphrase in `.env`, and stops without changing anything if it's wrong. Backups made earlier stay unlocked until they are rotated out.
+- **Missed ones:** if the computer was off or asleep at that time, the backup is made within 10 minutes of it coming back.
 - **Restore** (replaces the live data, and asks you to type RESTORE first):
   `./scripts/restore.sh backups/daily/franchise-YYYY-MM-DD.dump backups/daily/uploads-YYYY-MM-DD.tar.gz`
 - Try a restore once before going live, so you know it works.
@@ -89,7 +90,16 @@ The first start loads a starter menu and four sample outlets (Thamel, Lakeside, 
 cd franchise-restaurant-manager/deploy && ./scripts/update.sh
 ```
 
-This takes a backup, pulls the latest code from `main`, rebuilds and restarts. Database changes are applied automatically when the API starts.
+This takes a backup, pulls the latest code from `main`, builds it while the old version keeps working, and restarts. Database changes are applied automatically when the API starts. Then it checks that every part answers. If something doesn't within 5 minutes, it puts the previous version back and keeps what went wrong in `backups/failed-update-*.log`.
+
+**Is it all right?** `./scripts/check.sh` only looks, so it is safe at any time: every part running and answering, a backup from the last two days, and at least 3 GB free on the disk.
+
+**A message when something breaks.** The server looks at itself every 10 minutes. To get a message on your phone when the app, the website or the backups stop working, and when it is fixed:
+
+1. Install the free, open-source [ntfy](https://ntfy.sh) app and subscribe to a topic with a long name nobody can guess (`openssl rand -hex 12`). There is no account.
+2. Put `ALERT_URL=https://ntfy.sh/<that name>` in `.env`, then run `docker compose up -d backup`.
+
+The messages hold no customer or sales details. A server that is switched off can't send anything: for that, a free outside monitor such as [UptimeRobot](https://uptimerobot.com) can open `https://<API_DOMAIN>/health` every 5 minutes.
 
 To run each server module as its own service instead of one program, see [docs/HOSTING-MODULES.md](../docs/HOSTING-MODULES.md). `update.sh` uses the one-program setup unless you put `COMPOSE_FILE=docker-compose.yml:docker-compose.services.yml` in `.env`.
 
@@ -115,6 +125,8 @@ Internal testing lets up to 100 people you invite by email install the app from 
 The Android package name is `com.nepaligrains.staff`. It can't be changed once the app is uploaded to Play, so change it in `mobile/app.json` before your first upload if you want something else.
 
 ## 8. Before real customers
+
+The full list of what is ready and what isn't: [docs/QA.md](../docs/QA.md).
 
 - Payments: put the live merchant keys in `.env`, then run `docker compose up -d`.
 - Each outlet's SMS gateway phone: set it up on that outlet's phone, on the **Deliveries** tab. One phone in Nepal is enough for the sign-in codes on the website and in the customer app. Until there is one, customers sign in with a password and new ones can't use their wallet online. Share a customer app file that knows sign-in codes before switching it on. Indian numbers get no codes (see the README).

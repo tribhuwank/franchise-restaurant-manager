@@ -1,0 +1,15 @@
+{
+  "name": "nepaligrains-qa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "serve": "node serve.mjs",
+    "load": "node load.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.3",
+    "playwright": "1.63.0"
+  }
+}

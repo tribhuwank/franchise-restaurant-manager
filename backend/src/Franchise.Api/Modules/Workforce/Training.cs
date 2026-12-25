@@ -267,7 +267,7 @@ public static class Training
             var quiz = Quiz(c);
             if (req.Answers is null || req.Answers.Count != quiz.Count) return Problem("Answer every question.");
             var right = quiz.Select((q, i) => req.Answers[i] == q.Answer).Count(x => x);
-            var score = (int)Math.Round(100m * right / quiz.Count, MidpointRounding.AwayFromZero);
+            var score = quiz.Count == 0 ? 100 : (int)Math.Round(100m * right / quiz.Count, MidpointRounding.AwayFromZero);
             var now = clock.GetUtcNow();
             db.TrainingResults.Add(new TrainingResult { CourseId = id, UserId = u.Id, OutletId = u.OutletId, At = now, Score = score, Passed = score >= c.PassPercent,
                 Answers = JsonSerializer.Serialize(req.Answers, Json) });

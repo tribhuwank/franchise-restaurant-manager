@@ -158,7 +158,7 @@ public class HotelServiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return null;
         });
         // The bill is closed: the hours can't change, and money back is a manager's refund with a credit note.
-        await Refused(HttpStatusCode.Conflict, "already closed", h.Desk.PutAsJsonAsync($"{h.Url}/bookings/{b.Id}", h.Book(hall.Id, people: 80, day: 0, time: "23:00", hours: 1), Json));
+        await Refused(HttpStatusCode.Conflict, "already closed", h.Desk.PutAsJsonAsync($"{h.Url}/bookings/{b.Id}", h.Book(hall.Id, people: 80, day: 0, time: "23:00", hours: 4), Json));
         await Refused(HttpStatusCode.Forbidden, "", h.Post($"/bookings/{b.Id}/cancel", new { reason = "Rain" }));
         Assert.Equal(HotelBookingStatus.Cancelled, (await Read<HotelBookingRow>(await h.Boss($"/bookings/{b.Id}/cancel", new { reason = "Rain" }))).Status);
         Assert.Equal(15820, (await Read<StayDto>(await h.Boss($"/stays/{b.StayId}/refund", new { amount = 15820, method = "Cash", reason = "Rain" }))).Refunded);

@@ -172,7 +172,7 @@ public static class Suppliers
     {
         var name = req.Name?.Trim() ?? "";
         if (name.Length is 0 or > 80) return Invalid("Give the supplier a name of up to 80 characters.");
-        if (!Countries.All.ContainsKey(req.CountryCode)) return Invalid("Pick Nepal or India.");
+        if (req.CountryCode is null || !Countries.All.ContainsKey(req.CountryCode)) return Invalid("Pick Nepal or India.");
         if (req.LeadDays is < 0 or > 60) return Invalid("Delivery takes 0 to 60 days.");
         var prices = req.Prices ?? [];
         if (prices.Any(p => p.UnitPrice <= 0 || p.UnitPrice > 1_000_000)) return Invalid("Each price must be more than zero.");

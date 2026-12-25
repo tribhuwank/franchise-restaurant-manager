@@ -44,8 +44,11 @@ export class SignedOut extends Error {}
 export class Refused extends Error {
   constructor(message: string, readonly status: number, readonly need?: string) { super(message); }
 }
+/** What to say when the server gave no words of its own. */
+const plain = (status: number) => status === 404 ? "This isn't here. It may have been removed." : status === 403 ? "Your job doesn't include this. Ask your manager."
+  : status === 429 ? "Too many tries. Wait a minute." : status >= 500 ? "The server has a problem. Try again in a minute." : `That didn't work (${status}).`;
 async function refused(res: Response) {
-  let msg = `${res.status}`, need: string | undefined;
+  let msg = plain(res.status), need: string | undefined;
   try {
     const b = typeof res.json === "function" ? await res.json() : null;
     msg = typeof b === "string" ? b : (b?.errors ? Object.values(b.errors as Record<string, string[]>).flat()[0] : null) ?? b?.detail ?? b?.title ?? msg;
@@ -60,8 +63,7 @@ export async function download(path: string, filename: string, body?: unknown) {
   const res = await fetch(API_URL + path, { cache: "no-store", ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
     headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   if (!res.ok) {
-    const e = await refused(res);
-    throw e.message === `${res.status}` ? new Error(`Download failed (${res.status})`) : e;
+    throw await refused(res);
   }
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement("a"), { href: url, download: filename });
