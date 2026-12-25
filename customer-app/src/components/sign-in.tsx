@@ -77,7 +77,7 @@ export function SignIn() {
       {(step === 'name' || signsUp) && <Field label={t('Name')} value={f.name} onChangeText={name => setF(x => ({ ...x, name }))} autoComplete="name" maxLength={80} />}
       {(step === 'older' || step === 'password') && <Field label={t('Password')} value={f.password} onChangeText={password => setF(x => ({ ...x, password }))} secureTextEntry autoCapitalize="none"
         autoComplete={signsUp ? 'new-password' : 'current-password'} placeholder={signsUp ? t('8 or more characters') : undefined} />}
-      {step === 'number' && <Mute small>{t("We use your number to sign you in and to reach you about your orders. By going on you confirm you are 18 or older, or have a parent's permission.")} <Text onPress={() => openSite('/privacy')} accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }}>{t('Privacy')}</Text></Mute>}
+      {step === 'number' && <Mute small>{t("We use your name and number for your orders and account. You must be 18 or older.")} <Text onPress={() => openSite('/privacy')} accessibilityRole="link" style={{ fontSize: 13, textDecorationLine: 'underline' }}>{t('Privacy')}</Text></Mute>}
       {error && <Problem>{t(error)}</Problem>}
       <Btn primary busy={busy} disabled={!ready} label={label} onPress={press} />
       {step === 'older' && <Btn small label={t("I don't know it. Start a new account")} onPress={() => { setStartFresh(true); enter(code, { startFresh: true }); }} />}

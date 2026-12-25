@@ -74,7 +74,7 @@ export function RefundSheet({ order, onClose }: { order: Order; onClose: () => v
         {sum && sum.refunds.length > 0 && <Text style={[s.label, { color: c.ink }]}>{t('Refunds on this order')}</Text>}
         {sum?.refunds.map(r => (
           <Text key={r.id} style={{ color: r.status === 'Failed' ? c.bad : c.ink }}>
-            {money(r.amount, r.currency)} · {t(r.status)} · {r.reason}
+            {money(r.amount, r.currency)} · {r.needsConfirm ? t('Not confirmed as sent') : t(r.status)} · {r.reason}
           </Text>
         ))}
       </Sheet>

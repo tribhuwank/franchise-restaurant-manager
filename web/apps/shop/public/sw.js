@@ -5,7 +5,7 @@
 const CACHE = "ng-offline-v1";
 const OFFLINE = "/offline.html";
 // Head office, the outlet site and the hotel desk share this address. Only the customer pages below are touched (a test checks the list).
-const PAGES = ["account", "book", "booking", "breakdown", "catering", "gift", "gifts", "help", "hotel", "order", "own-a-franchise", "privacy", "rtc", "stop", "t", "track", "wait"];
+const PAGES = ["about", "account", "book", "booking", "breakdown", "catering", "gift", "gifts", "help", "hotel", "order", "own-a-franchise", "privacy", "rtc", "stop", "t", "terms", "track", "wait"];
 
 self.addEventListener("install", event => {
   self.skipWaiting();

@@ -403,7 +403,7 @@ public static class Bookings
     }
 }
 
-/// <summary>Every few minutes, texts reminders for bookings coming up soon, and forgets old sign-in codes.</summary>
+/// <summary>Every few minutes, texts reminders for bookings coming up soon.</summary>
 public class BookingSweeper(IServiceScopeFactory scopes, Hosting.Restaurants restaurants, IConfiguration cfg, TimeProvider clock, ILogger<BookingSweeper> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -418,7 +418,6 @@ public class BookingSweeper(IServiceScopeFactory scopes, Hosting.Restaurants res
                 await restaurants.ForEachAsync("Booking reminders", async () =>
                 {
                     using var scope = scopes.CreateScope();
-                    await PhoneCheck.ForgetOldAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), clock.GetUtcNow());
                     await Bookings.RemindAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(), cfg, clock.GetUtcNow(), ct);
                 }, ct);
             }

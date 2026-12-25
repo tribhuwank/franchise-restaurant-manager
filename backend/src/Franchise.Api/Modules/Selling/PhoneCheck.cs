@@ -36,9 +36,6 @@ public static class PhoneCheck
     static async Task<List<Outlet>> SmsPhonesAsync(AppDb db, string country) =>
         !Allowed.Contains(country) ? [] : await db.Outlets.Where(o => o.CountryCode == country && o.SmsAlerts && o.SmsGatewayUrl != null && o.SmsGatewayUrl != "").OrderBy(o => o.Id).ToListAsync();
 
-    /// <summary>Old codes, used or not. The day is what the limits count.</summary>
-    public static Task ForgetOldAsync(AppDb db, DateTimeOffset now) => db.PhoneCodes.Where(c => c.SentAt < now.AddDays(-1)).ExecuteDeleteAsync();
-
     static async Task<bool> DayUsedUpAsync(AppDb db, DateTimeOffset now) => await db.PhoneCodes.CountAsync(c => c.SentAt > now.AddDays(-1)) >= TextsPerDay;
 
     /// <summary>

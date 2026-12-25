@@ -169,6 +169,13 @@ export type Refund = {
   id: number; orderId: number; method: string; amount: number; currency: string; status: 'Pending' | 'Processed' | 'Failed';
   reason: string; byProvider: boolean; instruction: string; error: string | null; createdAt: string;
   creditNoteNumber: string | null; text: string;
+  /** Staff still have to say they sent or handed over the money. */
+  needsConfirm?: boolean;
+};
+/** Money a manager still has to send back: no refund entered yet (or it failed), or one nobody has confirmed as sent. */
+export type RefundDue = {
+  orderId: number; number: number; name: string | null; phone: string | null; todo: 'Refund' | 'Confirm'; why: 'Cancelled' | 'NotDelivered' | 'Refund'; refundId: number | null;
+  method: string; amount: number; currency: string; daysLeft: number; overdue: boolean; error: string | null;
 };
 export type RefundSummary = { paid: number; refunded: number; left: number; currency: string; refunds: Refund[] };
 export type SalesSummary = {
@@ -386,6 +393,8 @@ export const api = {
   invoice: (outletId: number, orderId: number) => call<Invoice>(`/api/outlets/${outletId}/orders/${orderId}/invoice`),
   orders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders`),
   refunds: (outletId: number, orderId: number) => call<RefundSummary>(`/api/outlets/${outletId}/orders/${orderId}/refunds`),
+  refundsDue: (outletId: number) => call<RefundDue[]>(`/api/outlets/${outletId}/refunds-due`),
+  refundSent: (outletId: number, orderId: number, refundId: number) => post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds/${refundId}/sent`, {}),
   refund: (outletId: number, orderId: number, amount: number | null, reason: string, toWallet = false) =>
     post<Refund>(`/api/outlets/${outletId}/orders/${orderId}/refunds`, { amount, reason, toWallet }),
   sales: (outletId: number, from: string, to: string) => call<SalesSummary>(`/api/reports/sales?outletId=${outletId}&from=${from}&to=${to}&groupBy=Day`),

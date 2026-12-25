@@ -160,17 +160,6 @@ public class PhoneCheckTests(ApiFactory factory) : IClassFixture<ApiFactory>, IA
     }
 
     [Fact]
-    public async Task Codes_are_forgotten_a_day_after_they_were_sent()
-    {
-        await SmsOn();
-        await Ask("9841500029");
-        await Ask("9841500030");
-        await Age("9841500029", TimeSpan.FromHours(25));
-        await Db(db => PhoneCheck.ForgetOldAsync(db, DateTimeOffset.UtcNow));
-        await Db(async db => Assert.Equal(["9841500030"], await db.PhoneCodes.Select(c => c.Phone).ToListAsync()));
-    }
-
-    [Fact]
     public async Task An_account_made_with_a_code_is_deleted_with_a_code()
     {
         await SmsOn();

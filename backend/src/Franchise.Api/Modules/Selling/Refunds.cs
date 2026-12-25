@@ -20,7 +20,9 @@ public record RefundDto(int Id, int OrderId, string Method, decimal Amount, stri
     /// <summary>How much of the invoice the credit note takes back. The rest of the refund was a tip.</summary>
     decimal? CreditNoteTotal = null,
     /// <summary>When the credit note was made: later than the refund when the tax invoice was.</summary>
-    DateTimeOffset? CreditNoteAt = null);
+    DateTimeOffset? CreditNoteAt = null,
+    /// <summary>Staff still have to say they sent or handed over the money.</summary>
+    bool NeedsConfirm = false, DateTimeOffset? HandedBackAt = null);
 public record RefundSummaryDto(decimal Paid, decimal Refunded, decimal Left, string Currency, IReadOnlyList<RefundDto> Refunds);
 
 public static class Refunds
@@ -47,7 +49,8 @@ public static class Refunds
         };
         var dto = new RefundDto(r.Id, r.OrderId, r.Method, r.Amount, r.Currency, r.Status, r.Reason, r.ByProvider, instruction,
             r.ProviderRefundId, r.LastError, r.CreatedAt, r.ProcessedAt, r.CreditNoteNumber, r.CreditNoteFor, r.CreditNoteTax, "",
-            r.CreditNoteTax is null ? null : r.CreditNoteTotal ?? r.Amount, r.CreditNoteAt);
+            r.CreditNoteTax is null ? null : r.CreditNoteTotal ?? r.Amount, r.CreditNoteAt,
+            RefundStatusOf.AwaitsStaff(r, order), r.HandedBackAt);
         return dto with { Text = ToText(dto, outlet, order, invoice) };
     }
 
@@ -125,6 +128,27 @@ public static class Refunds
             }
             catch (RefundException e) { return Results.Problem(e.Message, statusCode: e.Status); }
         });
+
+        // Staff sent it from the merchant portal or handed it over: only now is the customer told it was returned.
+        g.MapPost("/{refundId:int}/sent", async (int outletId, int orderId, int refundId, AppDb db, ClaimsPrincipal user, HttpContext http, TimeProvider clock) =>
+        {
+            var outlet = await db.Outlets.FindAsync(outletId);
+            var order = await db.Orders.SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+            var refund = await db.Refunds.SingleOrDefaultAsync(r => r.Id == refundId && r.OrderId == orderId);
+            if (outlet is null || order is null || refund is null) return Results.NotFound();
+            if (refund.HandedBackAt is null)
+            {
+                if (!RefundStatusOf.AwaitsStaff(refund, order)) return Results.Conflict("There is nothing to confirm on this refund.");
+                (refund.HandedBackAt, refund.HandedBackByUserId) = (clock.GetUtcNow(), user.UserId());
+                await db.SaveChangesAsync();
+                http.AuditNote($"#{order.Number} {refund.Amount} {refund.Currency} by {refund.Method} sent back");
+            }
+            var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == orderId && i.Status == InvoiceStatus.Issued);
+            return Results.Ok(ToDto(refund, outlet, order, invoice));
+        });
+
+        app.MapGet("/api/outlets/{outletId:int}/refunds-due", async (int outletId, AppDb db, TimeProvider clock) =>
+            await RefundReminders.DueAsync(db, outletId, clock.GetUtcNow())).WithTags("Refunds").ForOutlet(Roles.Manager);
     }
 
     public static async Task<RefundSummaryDto> Summary(AppDb db, RefundService svc, Outlet outlet, Order order)

@@ -338,8 +338,8 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasMaxLength(480)
-                        .HasColumnType("character varying(480)");
+                        .HasMaxLength(900)
+                        .HasColumnType("character varying(900)");
 
                     b.HasKey("Id");
 
@@ -3242,6 +3242,10 @@ namespace Franchise.Api.Data.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<string>("FoodLicence")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<bool>("Hotel")
                         .HasColumnType("boolean");
 
@@ -3853,6 +3857,12 @@ namespace Franchise.Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
+
+                    b.Property<DateTimeOffset?>("HandedBackAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HandedBackByUserId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("LastError")
                         .HasColumnType("text");

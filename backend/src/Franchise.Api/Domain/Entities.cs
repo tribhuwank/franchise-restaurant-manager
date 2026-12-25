@@ -17,6 +17,8 @@ public class Outlet
     /// <summary>GSTIN in India, PAN/VAT number in Nepal.</summary>
     public string? TaxRegistration { get; set; }
     public string? ReceiptFooter { get; set; }
+    /// <summary>The kitchen's food licence: FSSAI number in India, the food office's licence in Nepal. On bills and shown to customers.</summary>
+    public string? FoodLicence { get; set; }
     /// <summary>State (India) or province (Nepal). In India this is the place of supply on tax invoices.</summary>
     public string? Region { get; set; }
     /// <summary>Customers can order from this outlet on the website. A manager can pause it when the kitchen is too busy.</summary>
@@ -106,7 +108,7 @@ public class MenuItem
     public string? Portion { get; set; }
     /// <summary>Allergens in the dish, comma separated from <see cref="Allergens.All"/>, set by head office.</summary>
     public string? Allergens { get; set; }
-    /// <summary>"Vegan", "Vegetarian" or null for dishes with meat, fish or egg.</summary>
+    /// <summary>One of <see cref="Domain.Allergens.Diets"/>, or null when nobody has said yet.</summary>
     public string? Diet { get; set; }
 }
 
@@ -847,7 +849,11 @@ public class Refund
     public string? LastError { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>When it was entered in the books. Money staff send by hand may still be on its way: see <see cref="HandedBackAt"/>.</summary>
     public DateTimeOffset? ProcessedAt { get; set; }
+    /// <summary>When staff confirmed they sent or handed over the money, for refunds the provider doesn't send. Until then the customer is told it's being returned.</summary>
+    public DateTimeOffset? HandedBackAt { get; set; }
+    public int? HandedBackByUserId { get; set; }
     public string? CreditNoteNumber { get; set; }
     public string? CreditNoteFor { get; set; }
     /// <summary>How much of the invoice this credit note takes back, tax included. Less than <see cref="Amount"/> when a tip was given back too. Null on credit notes from before this was kept.</summary>

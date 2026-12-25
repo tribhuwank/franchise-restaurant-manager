@@ -465,7 +465,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Amount).HasPrecision(12, 2);
             e.Property(x => x.BalanceAfter).HasPrecision(12, 2);
         });
-        b.Entity<Outlet>(e => { e.Property(x => x.HotelCheckIn).HasMaxLength(5); e.Property(x => x.HotelCheckOut).HasMaxLength(5); e.Property(x => x.HotelConsent).HasDefaultValue(true); e.Property(x => x.HotelTerms).HasMaxLength(1000); });
+        b.Entity<Outlet>(e => { e.Property(x => x.FoodLicence).HasMaxLength(60); e.Property(x => x.HotelCheckIn).HasMaxLength(5); e.Property(x => x.HotelCheckOut).HasMaxLength(5); e.Property(x => x.HotelConsent).HasDefaultValue(true); e.Property(x => x.HotelTerms).HasMaxLength(1000); });
         b.Entity<HotelService>(e => { e.HasIndex(x => new { x.OutletId, x.Name }).IsUnique(); e.Property(x => x.Name).HasMaxLength(60); e.Property(x => x.Description).HasMaxLength(600);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Per).HasConversion<string>().HasMaxLength(10); e.Property(x => x.Price).HasPrecision(12, 2);
             e.Property(x => x.Times).HasMaxLength(100); e.Property(x => x.Partner).HasMaxLength(80); e.Property(x => x.LicenceNo).HasMaxLength(40);
@@ -641,7 +641,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasIndex(x => new { x.CampaignId, x.CustomerId }).IsUnique();
             e.HasIndex(x => x.Sent);
-            e.Property(x => x.Text).HasMaxLength(480);
+            e.Property(x => x.Text).HasMaxLength(900);
             e.Property(x => x.Error).HasMaxLength(300);
         });
         b.Entity<FranchiseLead>(e =>

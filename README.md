@@ -175,6 +175,8 @@ A manager refunds all or part of a paid order from the **Orders** tab, with a re
 
 - **Khalti** and **UPI (Razorpay)** money goes back through the provider's refund API. Razorpay finishes refunds later and tells us with the `refund.processed` or `refund.failed` webhook.
 - **Cash, card, eSewa and Fonepay** are handed back by staff (cash drawer, card terminal, or the wallet's merchant portal). eSewa's ePay v2 has no refund API. The app says what to do and records it.
+- **What the customer sees:** the order's page (website and customer app) shows each refund's amount, method, date and status: not sent yet, being returned, returned, or didn't go through. The books count a refund when it is entered, but the customer only reads "Money returned" once the provider has sent it, or a manager has confirmed that they sent or handed over the money (`POST .../refunds/{refundId}/sent`). Refunds to a wallet, gift card or khata are returned at once. Cash that was never collected is never shown as a refund.
+- **Refunds to send back:** paid orders that were cancelled or not delivered and not refunded in full, and refunds nobody has confirmed as sent, are listed on the outlet's **Bills & cash** page, in the staff app's **Orders**, and as a task on the outlet's Home (`GET /api/outlets/{id}/refunds-due`). Managers also get one push a day from 10 in the morning (`RefundReminderSweeper`, every `Refunds:RemindMinutes`, default 30, 0 turns it off). The limit is 7 days from the cancellation or failed delivery (`RefundReminders.Days`). News reports agree that Nepal's E-Commerce Directive 2082 sets it, but the official text hasn't been checked: have a lawyer confirm it. In India, where the rules only ask for a reasonable time, 7 days is our own choice. What is owed is everything the customer paid: tax, delivery charge and tip included. Nothing is refunded by itself.
 - A full refund before the kitchen starts cancels the order and puts its ingredients back. Cancelling a paid order is now a full refund, so the money is on record.
 - An order with a tax invoice gets a numbered **credit note** (`3/C2627/00001`) against that invoice, with the tax share. Today's sales in reports come down by the refunds made today.
 - **Webhooks:** in the Razorpay dashboard, point a webhook at `{PublicBaseUrl}/webhooks/razorpay` for `qr_code.credited`, `refund.processed` and `refund.failed`, and set the same secret in `Payments:Razorpay:WebhookSecret`. The signature is checked, and a paid QR code is confirmed with Razorpay's API before the order goes to the kitchen.
@@ -185,6 +187,8 @@ A manager refunds all or part of a paid order from the **Orders** tab, with a re
 ```bash
 cd backend && dotnet test     # unit tests for billing rules + API tests against a throwaway PostgreSQL database
 ```
+
+What the law and Google Play ask of the customer website and app, and which personal data is removed when, is in [docs/CUSTOMER-RULES.md](docs/CUSTOMER-RULES.md).
 
 How the money rules (VAT, bills, splits, refunds, khata) are proved and tested, and what that doesn't cover, is in [docs/MONEY-CHECKS.md](docs/MONEY-CHECKS.md).
 
@@ -334,7 +338,7 @@ when both positions are known.
 ### Customer accounts and ratings
 
 - Customers sign up on the website (`/account`) with country, mobile number, name and a password. Sessions are separate from staff sign-in (`X-Customer-Token` header, 90 days, only a hash is stored), so a customer token can never reach staff endpoints.
-- **Signing in** (`PhoneCheck.cs`): customers type their mobile number and a 6-digit code texted to it (10 minutes, 5 tries, one text a minute and five a day per number, 100 a day in all). New customers then give their name. There is no password. The code goes out from any outlet's SMS phone in Nepal, and codes are deleted a day later.
+- **Signing in** (`PhoneCheck.cs`): customers type their mobile number and a 6-digit code texted to it (10 minutes, 5 tries, one text a minute and five a day per number, 100 a day in all). New customers then give their name. There is no password. The code goes out from any outlet's SMS phone in Nepal, and codes are deleted within two days.
   - **The code fills itself in:** the text ends with a line the phone understands. The Android app uses Google's SMS Retriever, so it never asks to read texts; its hash is `Shop:AppSmsHash`, which changes if the app is signed with another key (Play App Signing does that). The website uses WebOTP in Chrome on Android, bound to the host of `Shop:PublicUrl`. Everywhere else, typing works.
   - **India:** no codes, because TRAI's rules want business texts sent from a registered header. Customers there use a password. `PhoneCheck.Allowed` lists the countries.
   - **When no text can be sent** (no SMS phone yet, the text failed, or the limits are used up) a password signs in or up instead. An account made that way is **unchecked**, and so are accounts from before codes: everything works except the wallet, until the number is confirmed on the account page. An account made with a code has no password, so its owner waits or orders as a guest.

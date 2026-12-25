@@ -145,6 +145,10 @@ public static class OutletDashboard
 
         // ---- What the manager should do next, most pressing first.
         var tasks = new List<OutletTaskDto>();
+        var refundsDue = await RefundReminders.DueAsync(db, o.Id, now);
+        if (refundsDue.Count > 0)
+            tasks.Add(new("Refund", refundsDue[0].Overdue || refundsDue[0].DaysLeft <= RefundReminders.UrgentDaysLeft ? "bad" : "warn",
+                $"{RefundReminders.Count(refundsDue.Count)}: the first is order #{refundsDue[0].Number}, {RefundReminders.Left(refundsDue[0])}. See Bills & cash"));
         string M(decimal v) => $"{(c.Currency == "NPR" ? "Rs" : "₹")} {R(v):#,##0}";
         if (late.Count > 0) tasks.Add(new("Royalty", "bad", $"Royalties past due: {M(royalty.PastDue)}, {royalty.DaysLate} day{(royalty.DaysLate == 1 ? "" : "s")} late"));
         else if (unpaid.Count > 0) tasks.Add(new("Royalty", "warn", $"Royalties of {M(royalty.Outstanding)} to pay by {royalty.DueBy:d MMM}"));

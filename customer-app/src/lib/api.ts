@@ -1,19 +1,24 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { store } from './store';
+import type { Refund } from '../../../web/apps/shop/src/lib/refund.ts';
 
 // The customer's side of the API: /api/shop, the same endpoints the ordering website uses.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
 export const SHOP_URL = process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000';
 
 export type OutletSummary = { id: number; name: string; city: string; countryCode: 'NP' | 'IN'; address: string | null; open: boolean };
-export type Dish = { id: number; name: string; category: string; price: number; photoUrl?: string | null; photoIsSample?: boolean };
+export type Dish = { id: number; name: string; category: string; price: number; photoUrl?: string | null; photoIsSample?: boolean;
+  /** As the restaurant marked them; an older server doesn't say. An empty list is not a promise that there are none. */
+  allergens?: string[] | null; diet?: string | null };
+export type Seller = { name: string; address: string | null; taxLabel: string; taxNumber: string | null; foodLicence: string | null; phone: string | null };
 export type Zone = { id: number; name: string; fee: number; minOrder: number; minutes: number; shape: [number, number][] | null; maxKm: number | null; feePerKm: number };
 export type Outlet = OutletSummary & {
   currency: string; taxMode: 'Inclusive' | 'Exclusive'; taxRate: number; taxName: string;
   menu: Dish[]; zones: Zone[]; paymentMethods: string[]; tipChoices: number[] | null; latitude: number | null; longitude: number | null;
   /** A delivery needs a spot on the map. Older servers don't say, and don't need one. */
   needsPin?: boolean;
+  seller?: Seller | null;
 };
 export type Line = { menuItemId: number; quantity: number };
 export type BoughtLine = Line & { name: string; unitPrice: number };
@@ -33,6 +38,8 @@ export type Track = {
   etaAt: string | null; late: boolean; canCancel: boolean;
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null; riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
   rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
+  /** Money coming back. Missing from a server that hasn't been updated yet. */
+  refunds?: Refund[];
 };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
 export type Account = { id: number; countryCode: 'NP' | 'IN'; phone: string; name: string; addresses: Address[];

@@ -39,6 +39,8 @@ function ForEveryone() {
     <H2>{t('Language')}</H2>
     <Chips>{LANGS.map(l => <Choice key={l.code} label={l.label} on={l.code === lang} onPress={() => setLang(l.code)} />)}</Chips>
     <Btn small icon="ShieldCheck" label={t('Privacy')} onPress={() => openSite('/privacy')} />
+    <Btn small label={t('Terms')} onPress={() => openSite('/terms')} />
+    <Btn small label={t('Who we are')} onPress={() => openSite('/about')} />
   </>;
 }
 

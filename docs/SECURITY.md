@@ -27,7 +27,7 @@ This round read the code that changed and the lists of routes. It was not a seco
 - **Access to outlets.** Every outlet endpoint checks the user's role and outlet. Records looked up by id are also checked against that outlet or country. Head office pages need a head office role. Live kitchen updates check the outlet too.
 - **Sign-in tokens.** Tokens are signed with a key of at least 32 characters and last 12 hours. A disabled account or a changed password ends every session at once. Staff who were given a password must change it before doing anything else.
 - **Passwords.** Stored with ASP.NET Core Identity's hasher (PBKDF2). At least 8 characters, common ones refused. Reset codes are 8 digits, last 30 minutes, allow 5 tries and are stored hashed.
-- **Customer phone numbers.** Customers sign in with a code texted to their number, on the website and in the app, so nobody can use someone else's number. A password works only while no code can be sent, and an account made that way can't see or spend wallet money until the number is confirmed. Codes are hashed, hidden in the message log, limited to 5 tries, deleted after a day, and texts are limited per number and per day. The app has no permission to read texts.
+- **Customer phone numbers.** Customers sign in with a code texted to their number, on the website and in the app, so nobody can use someone else's number. A password works only while no code can be sent, and an account made that way can't see or spend wallet money until the number is confirmed. Codes are hashed, hidden in the message log, limited to 5 tries, deleted within two days, and texts are limited per number and per day. The app has no permission to read texts.
 - **Customer sessions.** Random tokens, stored only as SHA-256 hashes. Wallet payment codes are 6 digits, hashed, short-lived, with limited tries and compared in constant time.
 - **Payments.** eSewa, Fonepay and Razorpay replies and webhooks are signature-checked in constant time. Nothing is marked paid on the browser's word alone.
 - **Database.** All queries go through EF Core or parameterised SQL. No string-built SQL.
@@ -41,6 +41,7 @@ This round read the code that changed and the lists of routes. It was not a seco
 
 ## Left for you
 
+- Turn on disk encryption on the computer that runs the server: customers' phone numbers and addresses are readable in the database. What to do after a leak is in [CUSTOMER-RULES.md](CUSTOMER-RULES.md).
 - Switch on two-step sign-in for the owner and head office accounts first: they can see everything.
 - Use long random values for `JWT_KEY`, `POSTGRES_PASSWORD` and the payment secrets in `deploy/.env` (DEPLOY.md shows how), and keep that file off shared drives.
 - Give head office and owner accounts strong passwords. Turn off accounts of staff who leave (Staff page).

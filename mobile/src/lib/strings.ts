@@ -42,6 +42,9 @@ export const DYNAMIC_KEYS = [
 ];
 
 const T: Record<string, [string, string]> = {
+  "Share your location while you deliver": ["डेलिभरी गर्दा आफ्नो स्थान सेयर गर्नुहोस्", "डिलीवरी के दौरान अपनी लोकेशन शेयर करें"],
+  "This app sends your position to the restaurant and the customer while you have a delivery and the app is open, so they can follow the order. It stops when the delivery is over.": ["तपाईंसँग डेलिभरी हुँदा र एप खुला रहँदा यो एपले तपाईं कहाँ हुनुहुन्छ भनेर रेस्टुरेन्ट र ग्राहकलाई पठाउँछ, ताकि उनीहरूले अर्डर पछ्याउन सकून्। डेलिभरी सकिएपछि यो रोकिन्छ।", "जब आपके पास डिलीवरी हो और ऐप खुला हो, यह ऐप आपकी जगह रेस्टोरेंट और ग्राहक को भेजता है, ताकि वे ऑर्डर देख सकें। डिलीवरी पूरी होने पर यह रुक जाता है।"],
+  "In India, texts from a business need a sender name registered with the phone companies (DLT). An ordinary SIM may be blocked. Leave this off until that's sorted out.": ["भारतमा व्यवसायले पठाउने सन्देशका लागि फोन कम्पनीमा दर्ता भएको पठाउनेको नाम (DLT) चाहिन्छ। साधारण SIM बन्द हुन सक्छ। त्यो नमिलेसम्म यो बन्द राख्नुहोस्।", "भारत में कारोबारी मैसेज के लिए फ़ोन कंपनियों के पास पंजीकृत भेजने वाले का नाम (DLT) चाहिए। साधारण SIM बंद हो सकता है। जब तक यह न हो जाए, इसे बंद रखें।"],
   // Tabs and header
   'POS': ['बिक्री', 'बिक्री'],
   'Tables': ['टेबल', 'टेबल'],
@@ -1090,6 +1093,18 @@ const T: Record<string, [string, string]> = {
   'Take {amount} and check out': ['{amount} लिएर चेक-आउट गर्नुहोस्', '{amount} लेकर चेक-आउट करें'],
   'No guests are checked in.': ['कुनै पाहुना चेक-इन छैनन्।', 'कोई मेहमान चेक-इन नहीं है।'],
   'In their price: {meals}': ['मूल्यमा समावेश: {meals}', 'कीमत में शामिल: {meals}'],
+  'Refunds to send back': ['फिर्ता पठाउन बाँकी पैसा', 'वापस भेजने वाले रिफ़ंड'],
+  'These customers paid and are waiting for their money. Send it within 7 days.': ['यी ग्राहकले पैसा तिरिसकेका छन् र फिर्ता पर्खँदै छन्। ७ दिनभित्र पठाउनुहोस्।', 'इन ग्राहकों ने भुगतान किया है और पैसे का इंतज़ार कर रहे हैं। 7 दिन के अंदर भेजें।'],
+  'Order cancelled': ['अर्डर रद्द भयो', 'ऑर्डर रद्द हुआ'],
+  'Overdue': ['म्याद नाघ्यो', 'समय निकल गया'],
+  'Send it today': ['आजै पठाउनुहोस्', 'आज ही भेजें'],
+  '1 day left': ['१ दिन बाँकी', '1 दिन बाकी'],
+  '{n} days left': ['{n} दिन बाँकी', '{n} दिन बाकी'],
+  'I\'ve sent it': ['मैले पठाएँ', 'मैंने भेज दिया'],
+  'Yes, I\'ve sent it': ['हो, मैले पठाएँ', 'हाँ, मैंने भेज दिया'],
+  'Not confirmed as sent': ['पठाएको पक्का गरिएको छैन', 'भेजने की पुष्टि नहीं हुई'],
+  'Confirm only after you have sent {amount} by {method}. The customer will then see that their money was returned.': ['{method} बाट {amount} पठाएपछि मात्र पक्का गर्नुहोस्। त्यसपछि ग्राहकले पैसा फिर्ता भएको देख्नेछन्।', '{method} से {amount} भेजने के बाद ही पुष्टि करें। इसके बाद ग्राहक को दिखेगा कि पैसा वापस हो गया।'],
+  'This refunds {amount} by {method}. If the app can\'t send it for you, it tells you what to do next.': ['यसले {method} बाट {amount} फिर्ता गर्छ। एपले आफैं पठाउन नसके, के गर्ने भन्ने देखाउँछ।', 'इससे {method} से {amount} वापस होगा। ऐप खुद न भेज पाए तो बताएगा कि आगे क्या करना है।'],
   'The guest signs the receipt and pays at check-out.': ['पाहुनाले रसिदमा सही गर्छन् र चेक-आउटमा तिर्छन्।', 'मेहमान रसीद पर हस्ताक्षर करते हैं और चेक-आउट पर भुगतान करते हैं।'],
 };
 

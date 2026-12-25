@@ -6,6 +6,7 @@ import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, money, money2, PageHead, Pill, Sheet, Tabs, time, Toggle, useLoad, useToast, when } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
 import { InvoicePart } from "@ng/ui/invoice";
+import { RefundsDue } from "./refunds-due";
 
 type Bill = { id: number; number: number; at: string; kind: string; type: string; status: string; method: string; table: string | null; channel: string | null;
   subtotal: number; discount: number; discountLabel: string | null; tax: number; total: number; refunded: number; items: number; online: boolean };
@@ -16,7 +17,7 @@ type Till = { id: number; currency: string; openedAt: string; openedBy: string; 
   expectedCash: number; closedAt: string | null; closedBy: string | null; countedCash: number | null; difference: number | null; note: string | null; movements: Move[] };
 type TillState = { open: Till | null; recent: Till[] };
 type Settings = { onlineOrdering: boolean; qrOrdering: boolean; bookings: boolean; autoAssign: boolean; hasKitchenScreen: boolean };
-type Refunds = { paid: number; refunded: number; left: number; currency: string; refunds: { id: number; amount: number; method: string; status: string; reason: string; instruction: string; createdAt: string }[] };
+type Refunds = { paid: number; refunded: number; left: number; currency: string; refunds: { id: number; amount: number; method: string; status: string; reason: string; instruction: string; createdAt: string; needsConfirm: boolean }[] };
 type Receipt = { text: string };
 
 const TABS = ["Today's bills", "Cash drawer", "Settings"] as const;
@@ -71,6 +72,7 @@ function Bills({ outletId, toast }: { outletId: number; toast: T }) {
 
   return (
     <>
+      <RefundsDue outletId={outletId} toast={toast} onChanged={day.reload} />
       <div className="o-kpis">
         <div><span>Sales</span><b>{money(d.sales, cur)}</b><small>{d.bills} bills · tax {money(d.tax, cur)}</small></div>
         <div><span>Average bill</span><b>{money(d.bills ? d.sales / d.bills : 0, cur)}</b><small>including tax</small></div>
@@ -175,7 +177,7 @@ function BillSheet({ outletId, bill, cur, onClose, onChanged, toast }: { outletI
                 <div><span>Refunded</span><b>{money2(r.refunded, cur)}</b></div>
                 <div><span>Can still refund</span><b>{money2(r.left, cur)}</b></div>
               </div>
-              {r.refunds.map(x => <div key={x.id} className="o-item"><div><b>{money2(x.amount, cur)} by {x.method}</b><small>{when(x.createdAt)} · {x.reason} · {x.status}</small></div></div>)}
+              {r.refunds.map(x => <div key={x.id} className="o-item"><div><b>{money2(x.amount, cur)} by {x.method}</b><small>{when(x.createdAt)} · {x.reason} · {x.needsConfirm ? "Not confirmed as sent" : x.status}</small></div></div>)}
               {bill.status === "Cancelled" && <p className="sub">This bill was voided: it&apos;s out of sales and the books.</p>}
               {bill.method === "Tab" && <p className="sub">A table round. Refund the table&apos;s final bill instead.</p>}
               {canRefund && !mode && (

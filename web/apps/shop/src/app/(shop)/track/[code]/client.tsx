@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { OrderReceipt } from "./receipt";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
 import { InstallCard } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
 import { canNotify, notifyMe, rupees, shop, type Track } from "@/lib/shop";
-import { useShopT } from "@/lib/shop-i18n";
+import { callNumbers, refundPlace, refundWords } from "@/lib/refund";
+import { dateLocale, useShopT } from "@/lib/shop-i18n";
 
 function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   const { t } = useShopT();
@@ -47,6 +49,24 @@ function RateOrder({ t, onDone }: { t: Track; onDone: (t: Track) => void }) {
       {error && <span className="err" role="alert">{error}</span>}
       <button className="go" disabled={food === 0 || busy} onClick={send}><span>{busy ? tr("Sending…") : tr("Send rating")}</span><span /></button>
     </div>
+  );
+}
+
+/** Money coming back: how much, to where, how far it has got and since when. */
+function Refunds({ t }: { t: Track }) {
+  const { t: tr, lang } = useShopT();
+  if (!t.refunds.length) return null;
+  return (
+    <section className="card rows" style={{ marginBottom: 12 }} aria-label={tr("Your refund")}>
+      <b>{tr("Your refund")}</b>
+      {t.refunds.map((r, i) => (
+        <div key={i} className="rows" style={{ gap: 2 }}>
+          <div className="row total"><span className={r.status === "Failed" ? "err" : ""}>{tr(refundWords(r.status).title)}</span><span>{rupees(r.amount, t.currency)}</span></div>
+          <span className="muted">{tr(refundPlace(r.method))} · {new Date(r.at).toLocaleString(dateLocale(lang), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+          <span className="muted">{tr(refundWords(r.status).body)}</span>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -95,6 +115,7 @@ export default function TrackPage() {
   const cancelled = t.status === "Cancelled";
   const failed = t.delivery?.status === "Failed";
   const waitingPay = t.status === "AwaitingPayment";
+  const call = callNumbers(t);
   const due = t.etaAt ? new Date(t.etaAt) : null;
   const pins: MapPin[] = [];
   if (t.map?.outletLat != null && t.map.outletLng != null) pins.push({ lat: t.map.outletLat, lng: t.map.outletLng, kind: "outlet", label: t.outletName });
@@ -113,16 +134,17 @@ export default function TrackPage() {
         : done ? (t.type === "Delivery" ? tr("Delivered. Enjoy your meal!") : tr("Collected. Enjoy your meal!")) : `${t.name ? tr("Thanks, {name}!", { name: t.name }) : tr("Thanks!")} ${tr(steps[now].label)}`}</h1>
       {!cancelled && !failed && !waitingPay && !done && due && <p className="big">{t.type === "Delivery" ? tr("Arriving by {time}", { time: time(due) }) : tr("Ready by {time}", { time: time(due) })}</p>}
       {t.late && !done && <p className="muted">{tr("Running a little late. Sorry! You can call the restaurant below.")}</p>}
-      {failed && t.delivery?.failReason !== "Cancelled by the customer" && <p>{tr("The restaurant will call you. If you paid online, the money will be returned.")}</p>}
+      {failed && t.delivery?.failReason !== "Cancelled by the customer" && <p>{tr("The restaurant will call you.")}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       {pushKey && !done && !cancelled && !failed && (notify === "on"
         ? <p className="muted">{tr("🔔 We'll tell you on this device when your order moves on.")}</p>
         : notify === "denied" ? <p className="muted">{tr("Notifications are blocked for this site in your browser settings. This page still updates by itself.")}</p>
         : <button className="chip" onClick={turnOn} disabled={notify === "busy"}>{tr("🔔 Tell me when it's on the way")}</button>)}
-      {(t.outletPhone || t.delivery?.riderPhone) && !done && !cancelled && (
+      <Refunds t={t} />
+      {(call.restaurant || call.rider) && (
         <div className="chips">
-          {t.delivery?.riderPhone && <a className="chip on" href={`tel:${t.delivery.riderPhone}`}>{tr("📞 Call rider")}{t.delivery.riderName ? ` ${t.delivery.riderName}` : ""}</a>}
-          {t.outletPhone && <a className="chip" href={`tel:${t.outletPhone}`}>{tr("📞 Call restaurant")}</a>}
+          {call.rider && <a className="chip on" href={`tel:${call.rider}`}>{tr("📞 Call rider")}{t.delivery?.riderName ? ` ${t.delivery.riderName}` : ""}</a>}
+          {call.restaurant && <a className="chip" href={`tel:${call.restaurant}`}>{tr("📞 Call restaurant")}</a>}
         </div>
       )}
 
@@ -170,6 +192,7 @@ export default function TrackPage() {
         <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? tr("Pay the rider") : tr("Pay at the counter")) : tr("Total")}</span><span>{money(t.total + t.tip)}</span></div>
         <span className="muted">{tr(t.paymentMethod)}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? ` · ${tr("paid")}` : ""}</span>
       </div>
+      {!waitingPay && <OrderReceipt t={t} />}
       {/* Only where there's an install button: an iPhone app starts empty, so it couldn't show this order. */}
       <InstallCard steps={false} />
       {t.canRate && <RateOrder t={t} onDone={setT} />}
