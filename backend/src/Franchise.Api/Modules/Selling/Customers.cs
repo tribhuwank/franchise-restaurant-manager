@@ -147,7 +147,7 @@ public static class Customers
 
             await using var tx = await db.Database.BeginTransactionAsync();
             await db.DeliveryJobs.Where(j => db.Orders.Any(o => o.Id == j.OrderId && o.AccountId == a.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(j => j.CustomerName, (string?)null).SetProperty(j => j.Phone, "").SetProperty(j => j.Address, "Removed").SetProperty(j => j.Note, (string?)null)
+                .ExecuteUpdateAsync(s => s.SetProperty(j => j.CustomerName, (string?)null).SetProperty(j => j.Phone, "").SetProperty(j => j.Address, "Removed").SetProperty(j => j.Note, (string?)null).SetProperty(j => j.AwayReason, (string?)null)
                     .SetProperty(j => j.Latitude, (double?)null).SetProperty(j => j.Longitude, (double?)null));
             // The sale itself stays for the books, without the person.
             await db.Orders.Where(o => o.AccountId == a.Id)

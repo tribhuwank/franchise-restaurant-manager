@@ -72,7 +72,7 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
             .Content.ReadFromJsonAsync<CustomerSessionDto>(Json))!;
         var me = Signed(reg.Token);
         var o = await Outlet(anon, "Thamel");
-        object Body() => new { type = "Delivery", name = "Maya Lama", phone, paymentMethod = "Cash", zoneId = o.Zones[0].Id, address = "Baluwatar 4, Kathmandu", note = "Green gate",
+        object Body() => new { type = "Delivery", name = "Maya Lama", phone, paymentMethod = "Cash", zoneId = o.Zones[0].Id, address = "Baluwatar 4, Kathmandu", note = "Green gate", latitude = o.Latitude, longitude = o.Longitude,
             lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 5 } } };
         async Task<Track> Place(HttpClient c) => (await (await c.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/orders", Body(), Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         Task<HttpResponseMessage> Delete(HttpClient c, string password) => c.PostAsJsonAsync("/api/shop/account/delete", new { password }, Json);
