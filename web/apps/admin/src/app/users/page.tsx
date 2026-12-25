@@ -16,7 +16,7 @@ export default function UsersPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const me = typeof window === "undefined" ? null : session.get()?.user;
   const { outlets } = useOutlets();
-  const [form, setForm] = useState({ displayName: "", username: "", password: "", role: "Manager" as (typeof ROLES)[number], outletId: "" });
+  const [form, setForm] = useState({ displayName: "", username: "", password: "", role: "" as (typeof ROLES)[number] | "", outletId: "" });
   const outletName = (id: number | null | undefined) => id == null ? "Head office" : outlets?.find(o => o.id === id)?.name ?? `Outlet ${id}`;
 
   async function add(e: React.FormEvent) {
@@ -27,7 +27,7 @@ export default function UsersPage() {
       await call("/api/users", { method: "POST", body: JSON.stringify({ username: form.username.trim(), displayName: form.displayName.trim(), password: form.password,
         role: form.role, outletId: office ? null : Number(form.outletId) || null }) });
       setMsg(`Added ${form.username.trim()}. Give them the password; they choose a new one when they first sign in${office ? "" : " at /outlet"}.`);
-      setForm({ displayName: "", username: "", password: "", role: form.role, outletId: form.outletId });
+      setForm({ displayName: "", username: "", password: "", role: "", outletId: form.outletId });
       load();
     } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); }
   }
@@ -57,7 +57,7 @@ export default function UsersPage() {
         <label style={{ display: "grid", gap: 4 }}>Name<input required value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} placeholder="Sita Thapa" /></label>
         <label style={{ display: "grid", gap: 4 }}>Username<input required minLength={3} value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="thamel.manager" autoComplete="off" /></label>
         <label style={{ display: "grid", gap: 4 }}>First password<input required minLength={8} type="text" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="8 characters or more" autoComplete="new-password" /></label>
-        <label style={{ display: "grid", gap: 4 }}>Role<select value={form.role} onChange={e => setForm({ ...form, role: e.target.value as typeof form.role })}>{ROLES.map(r => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}</select></label>
+        <label style={{ display: "grid", gap: 4 }}>Role<select required value={form.role} onChange={e => setForm({ ...form, role: e.target.value as typeof form.role })}><option value="" disabled>Choose their role</option>{ROLES.map(r => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}</select></label>
         {form.role !== "HeadOffice" && <label style={{ display: "grid", gap: 4 }}>Outlet<select required value={form.outletId} onChange={e => setForm({ ...form, outletId: e.target.value })}>
           <option value="">Pick an outlet</option>{(outlets ?? []).map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}</select></label>}
         <button type="submit" className="primary">Add user</button>

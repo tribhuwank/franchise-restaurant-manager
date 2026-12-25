@@ -114,7 +114,7 @@ public class ComplaintsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var t = (await (await anon.PostAsJsonAsync($"/api/shop/outlets/{lakeside}/orders", new
         {
             type = "Delivery", name = "Gita", phone = "9846000333", paymentMethod = "Cash", zoneId = shopOutlet.Zones.Single(z => z.Name == "Within 3 km").Id,
-            address = "Lakeside Road 8", lines = new[] { new { menuItemId = shopOutlet.Menu[0].Id, quantity = 1 } },
+            address = "Lakeside Road 8", latitude = shopOutlet.Latitude, longitude = shopOutlet.Longitude, lines = new[] { new { menuItemId = shopOutlet.Menu[0].Id, quantity = 1 } },
         }, Json)).Content.ReadFromJsonAsync<Track>(Json))!;
         var cook = await factory.As("lakeside.cook");
         var rider = await factory.As("lakeside.rider");
@@ -125,7 +125,7 @@ public class ComplaintsTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var url = $"/api/outlets/{lakeside}/deliveries/{job.Id}";
         (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
-        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total }, Json)).EnsureSuccessStatusCode();
+        (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = t.Total, reason = "Handed over" }, Json)).EnsureSuccessStatusCode();
         (await anon.PostAsJsonAsync($"/api/shop/track/{t.Code}/rate", new { food = 1, rider = 5, comment = "Cold and soggy" }, Json)).EnsureSuccessStatusCode();
 
         var open = (await manager.GetFromJsonAsync<OutletComplaints>($"/api/outlets/{lakeside}/complaints", Json))!.Open;

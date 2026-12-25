@@ -8,7 +8,7 @@ import { useOutletScope } from "@ng/ui/outlet-scope";
 type Delivery = { id: number; orderId: number; orderNumber: number; orderStatus: string; items: string; total: number; currency: string; paymentMethod: string;
   zone: string | null; customerName: string | null; phone: string; address: string; note: string | null; status: string; riderId: number | null; riderName: string | null;
   cashToCollect: number; cashCollected: number | null; cashHandedIn: boolean; promisedMinutes: number; createdAt: string; assignedAt: string | null;
-  pickedUpAt: string | null; finishedAt: string | null; failReason: string | null; trackingCode: string | null; autoAssigned: boolean; tip: number };
+  pickedUpAt: string | null; finishedAt: string | null; failReason: string | null; awayMeters: number | null; awayReason: string | null; trackingCode: string | null; autoAssigned: boolean; tip: number };
 type Rider = { userId: number; name: string; active: number; deliveredToday: number; cashHeld: number; seenAt: string | null; onDuty: boolean; stars: number | null };
 type Settings = { onlineOrdering: boolean; autoAssign: boolean };
 
@@ -66,6 +66,7 @@ export default function DeliveriesPage() {
                       <small>{j.items}</small>
                       <small>{j.address}{j.zone ? ` · ${j.zone}` : ""} · {j.phone}</small>
                       <small>Ordered {time(j.createdAt)} · {j.riderName ? `rider ${j.riderName}` : "no rider yet"} · kitchen: {j.orderStatus}{lateBy > 0 ? ` · ${lateBy} min late` : ""}{j.failReason ? ` · ${j.failReason}` : ""}</small>
+                      {j.awayReason && <small style={{ color: "var(--bad)" }}>Marked delivered {j.awayMeters !== null ? `${j.awayMeters} m from the address` : "without checking the place"}: {j.awayReason}</small>}
                     </div>
                     <div className="o-head-actions">
                       {stage ? <Pill tone={stage.tone}>{stage.label}</Pill> : <Pill tone={j.status === "Delivered" ? "ok" : "bad"}>{j.status}</Pill>}

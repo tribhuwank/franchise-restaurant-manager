@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { call } from "@ng/ui/api";
+import { awayFrom, whereAmI, type Spot } from "@ng/ui/arrival";
 import { Icon } from "@ng/ui/icon";
 import { Empty, Loading, minsAgo, money, PageHead, Pill, Sheet, time, Toggle, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useAccount } from "@ng/ui/gate";
@@ -8,8 +9,10 @@ import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Ride = { id: number; orderNumber: number; orderStatus: string; items: string; total: number; currency: string; customerName: string | null; phone: string; address: string; note: string | null;
   status: "Waiting" | "Assigned" | "OnTheWay" | "Delivered" | "Failed"; riderId: number | null; cashToCollect: number; promisedMinutes: number; createdAt: string; finishedAt: string | null;
-  failReason: string | null; latitude: number | null; longitude: number | null };
+  failReason: string | null; latitude: number | null; longitude: number | null; deliverWithin: number };
 type Pay = { riders: { total: number; cashHeld: number; todayDeliveries: number; todayTotal: number }[] };
+const NO_PIN_REASONS = ["Handed over at the address", "Customer met me somewhere else"];
+const AWAY_REASONS = ["Customer met me somewhere else", "Map place is wrong", "Phone location isn't working"];
 const REASONS = ["Nobody home", "Wrong address", "Customer refused it"];
 
 /** The rider's dashboard: on or off duty, the deliveries to pick up and drop off, the cash they hold and what they earned today. */
@@ -25,14 +28,31 @@ export default function RidesPage() {
   const [drop, setDrop] = useState<Ride | null>(null);
   const [cash, setCash] = useState("");
   const [fail, setFail] = useState<Ride | null>(null);
+  /** Marking delivered: where the phone is, and why the rider needs a reason, if they do. */
+  const [away, setAway] = useState<{ ride: Ride; at: Spot | null; why: string } | null>(null);
+  const [reason, setReason] = useState("");
+  const [proof, setProof] = useState<{ latitude?: number; longitude?: number; reason?: string }>({});
   const [busy, setBusy] = useState(false);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask your manager to set it.</p>;
   if (!rides.data) return rides.error ? <p className="err">{rides.error}</p> : <Loading what="Loading your deliveries" />;
 
   const act = async (r: Ride, what: string, body: object, done: string) => {
     setBusy(true);
-    try { await call(`${url}/deliveries/${r.id}/${what}`, { method: "POST", body: JSON.stringify(body) }); toast.show(done); setDrop(null); setFail(null); await Promise.all([rides.reload(), pay.reload()]); }
+    try { await call(`${url}/deliveries/${r.id}/${what}`, { method: "POST", body: JSON.stringify(body) }); toast.show(done); setDrop(null); setFail(null); setAway(null); await Promise.all([rides.reload(), pay.reload()]); }
     catch (e) { toast.fail(e); } finally { setBusy(false); }
+  };
+  // At the customer's address it goes straight through; anywhere else the rider first says why.
+  const finish = (r: Ride, p: typeof proof) => {
+    setAway(null);
+    setProof(p);
+    if (r.cashToCollect > 0) { setDrop(r); setCash(String(r.cashToCollect)); } else act(r, "delivered", p, "Delivered");
+  };
+  const arrive = async (r: Ride) => {
+    setBusy(true);
+    const at = r.deliverWithin && r.latitude !== null ? await whereAmI() : null;
+    setBusy(false);
+    const why = awayFrom(r, at);
+    if (why) { setReason(""); setAway({ ride: r, at, why }); } else finish(r, { ...at });
   };
   const setDuty = (go: boolean) => call(`${url}/duty`, { method: "PUT", body: JSON.stringify({ onDuty: go }) }).then(() => { duty.reload(); rides.reload(); toast.show(go ? "You are on duty" : "You are off duty"); }).catch(toast.fail);
   const mine = rides.data.filter(r => r.riderId === me), open = mine.filter(r => !r.finishedAt).sort((a, b) => Number(b.status === "OnTheWay") - Number(a.status === "OnTheWay"));
@@ -63,7 +83,7 @@ export default function RidesPage() {
                   <small>{r.cashToCollect > 0 ? `Collect ${money(r.cashToCollect, r.currency)} in cash` : "Already paid"} · {late > 0 ? `${late} min late` : `due in ${-late} min`}</small></div>
                 <div className="o-head-actions">
                   {r.status === "Assigned" && <button type="button" className="o-btn primary" disabled={busy || !cooked} onClick={() => act(r, "pickup", {}, "Picked up")}>{cooked ? "Picked up" : "Kitchen is cooking"}</button>}
-                  {r.status === "OnTheWay" && <button type="button" className="o-btn primary" disabled={busy} onClick={() => { if (r.cashToCollect > 0) { setDrop(r); setCash(String(r.cashToCollect)); } else act(r, "delivered", {}, "Delivered"); }}>Delivered</button>}
+                  {r.status === "OnTheWay" && <button type="button" className="o-btn primary" disabled={busy} onClick={() => arrive(r)}>Delivered</button>}
                   <a className="o-btn" href={map(r)} target="_blank" rel="noreferrer"><Icon name="MapPin" size={16} />Directions</a>
                   <a className="o-btn" href={`tel:${r.phone}`}><Icon name="Phone" size={16} />Call</a>
                   {r.status === "Assigned" && <button type="button" className="o-btn" disabled={busy} onClick={() => act(r, "decline", {}, "Handed back")}>Hand back</button>}
@@ -95,7 +115,18 @@ export default function RidesPage() {
         <Sheet title={`Cash for order #${drop.orderNumber}`} onClose={() => setDrop(null)}>
           <div className="o-form">
             <label>Cash you collected<input inputMode="decimal" value={cash} onChange={e => setCash(e.target.value)} /><span className="hint">The bill is {money(drop.cashToCollect, drop.currency)}.</span></label>
-            <button type="button" className="o-btn primary big" disabled={busy || cash.trim() === "" || !(Number(cash) >= 0)} onClick={() => act(drop, "delivered", { cashCollected: Number(cash) }, "Delivered")}>Delivered</button>
+            <button type="button" className="o-btn primary big" disabled={busy || cash.trim() === "" || !(Number(cash) >= 0)} onClick={() => act(drop, "delivered", { ...proof, cashCollected: Number(cash) }, "Delivered")}>Delivered</button>
+          </div>
+        </Sheet>
+      )}
+      {away && (
+        <Sheet title={away.ride.latitude === null ? `Delivered #${away.ride.orderNumber}` : `Not at the address for #${away.ride.orderNumber}?`} onClose={() => setAway(null)}>
+          <div className="o-form">
+            <p>{away.why} {away.ride.latitude === null ? "Say how you handed it over. Your manager sees it." : "Mark it delivered at the customer's address, or say why you can't. Your manager sees the reason."}</p>
+            {(away.ride.latitude === null ? NO_PIN_REASONS : AWAY_REASONS).map(x => <button key={x} type="button" className={`o-btn big${reason === x ? " primary" : ""}`} aria-pressed={reason === x} onClick={() => setReason(x)}>{x}</button>)}
+            <label>Reason<input value={reason} maxLength={200} onChange={e => setReason(e.target.value)} /></label>
+            <button type="button" className="o-btn primary big" disabled={busy || !reason.trim()} onClick={() => finish(away.ride, { ...away.at, reason: reason.trim() })}>Continue</button>
+            {away.ride.latitude !== null && <button type="button" className="o-btn big" disabled={busy} onClick={() => arrive(away.ride)}>Check my position again</button>}
           </div>
         </Sheet>
       )}

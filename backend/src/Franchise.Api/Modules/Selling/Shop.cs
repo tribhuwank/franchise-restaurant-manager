@@ -17,7 +17,9 @@ public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int M
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
     string TaxMode, decimal TaxRate, string TaxName, IReadOnlyList<ShopMenuItem> Menu, IReadOnlyList<ShopZone> Zones, IReadOnlyList<string> PaymentMethods,
     /// <summary>Tip amounts offered at checkout for delivery; the rider gets all of it.</summary>
-    IReadOnlyList<decimal>? TipChoices = null, double? Latitude = null, double? Longitude = null);
+    IReadOnlyList<decimal>? TipChoices = null, double? Latitude = null, double? Longitude = null,
+    /// <summary>Delivery orders are refused without a latitude and longitude.</summary>
+    bool NeedsPin = false);
 public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId, double? Latitude = null, double? Longitude = null);
 public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem,
     /// <summary>The area the customer's spot is in (picked for them when they shared a spot), and its road distance.</summary>
@@ -158,7 +160,7 @@ public static class Shop
             var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
             return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude));
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0));
         });
 
         // The bill before ordering, worked out the same way the till does.
@@ -210,6 +212,8 @@ public static class Shop
             else if (!OnlineMethods(c).Contains(req.PaymentMethod)) return Problem("payment", $"{req.PaymentMethod} can't be used for online orders here.");
             if (req.Lines is not { Count: > 0 and <= 50 } || req.Lines.Any(l => l.Quantity is < 1 or > 50)) return Problem("lines", "Check the items in your basket.");
             if (!delivery && (req.ZoneId is not null || !string.IsNullOrWhiteSpace(req.Address))) return Problem("type", "A pickup order has no delivery address.");
+            if (delivery && settings.Int(SettingKeys.NeedsPin) > 0 && !Geo.Valid(req.Latitude, req.Longitude))
+                return Problem("location", "Mark where we should deliver on the map, or share your location.");
             if (req.Tip < 0 || req.Tip > MaxTip(settings, o.CountryCode) || req.Tip != Math.Round(req.Tip, 0)) return Problem("tip", $"A tip can be up to {c.Currency} {MaxTip(settings, o.CountryCode):0}, in whole rupees.");
             if (!delivery && req.Tip > 0) return Problem("tip", "Tips are for the rider, so only for delivery.");
 

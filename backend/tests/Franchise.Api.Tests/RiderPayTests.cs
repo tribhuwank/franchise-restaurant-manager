@@ -51,7 +51,7 @@ public class RiderPayTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var url = $"/api/outlets/{shop.Id}/deliveries/{job.Id}";
         (await rider.PostAsJsonAsync($"{url}/assign", new { }, Json)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
-        var done = (await (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect }, Json)).Content.ReadFromJsonAsync<DeliveryDto>(Json))!;
+        var done = (await (await rider.PostAsJsonAsync($"{url}/delivered", new { cashCollected = job.CashToCollect, reason = "Handed over" }, Json)).Content.ReadFromJsonAsync<DeliveryDto>(Json))!;
         Assert.InRange(done.Km!.Value, 2.6, 3.0); // 2 km straight, times the road factor
         Assert.Equal(60 + Math.Round(20 * (decimal)done.Km.Value, 0, MidpointRounding.AwayFromZero), done.RiderPay);
         Assert.Equal(50, done.Tip);

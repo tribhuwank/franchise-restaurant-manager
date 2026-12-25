@@ -305,7 +305,8 @@ const makeUsername = (outlet: string | undefined, name: string) => {
   const who = word(name); // empty for a name in Devanagari, so the manager types one
   return who ? [word(outlet ?? ""), who].filter(Boolean).join(".") : "";
 };
-const NEW_SIGN_IN = { staffId: "", username: "", displayName: "", role: "TableManager", password: "", phone: "" };
+/** No role to start with: a role filled in for them is easily missed, and the person then opens on someone else's job. */
+const NEW_SIGN_IN = { staffId: "", username: "", displayName: "", role: "", password: "", phone: "" };
 
 function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
   const { outlet } = useOutletScope();
@@ -324,7 +325,7 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
 
   // A hotel without a restaurant has no tables, kitchen or riders, and a restaurant without rooms has no front desk.
   const jobs = (Object.keys(JOBS) as Job[]).filter(j => hotel?.only ? j === "FrontDesk" || j === "Cashier" : j !== "FrontDesk" || hotel?.on);
-  const role = jobs.includes(add.role as Job) ? add.role : jobs[0];
+  const role = jobs.includes(add.role as Job) ? add.role : "";
   const free = (staff ?? []).filter(s => !s.userId);
   const pick = (staffId: string) => {
     const s = free.find(x => x.id === +staffId);
@@ -405,11 +406,11 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
         <h2 className="fo-cap">New sign-in</h2>
         <label>Who is it for<select value={add.staffId} onChange={e => pick(e.target.value)}><option value="">Someone not on the team list</option>{free.map(s => <option key={s.id} value={s.id}>{s.name} ({ROLE_LABEL[s.role] ?? s.role})</option>)}</select></label>
         <label>Name<input value={add.displayName} onChange={e => setAdd({ ...add, displayName: e.target.value })} required /></label>
-        <label>Role<select value={role} onChange={e => setAdd({ ...add, role: e.target.value })}>{jobs.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
+        <label>Role<select value={role} onChange={e => setAdd({ ...add, role: e.target.value })} required><option value="" disabled>Choose their role</option>{jobs.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
         <label>Username<input value={add.username} onChange={e => setAdd({ ...add, username: e.target.value })} required minLength={3} autoComplete="off" autoCapitalize="none" /></label>
         <label>First password<input value={add.password} onChange={e => setAdd({ ...add, password: e.target.value })} required minLength={8} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
         <label>Mobile (optional)<input type="tel" value={add.phone} onChange={e => setAdd({ ...add, phone: e.target.value })} /></label>
-        <p className="fo-foot"><b>{roleLabel(role)}:</b> {does(role)}</p>
+        {role && <p className="fo-foot"><b>{roleLabel(role)}:</b> {does(role)}</p>}
         <div className="op-actions wide"><button type="submit" className="pri small" disabled={busy}>Create sign-in</button><button type="button" className="small" onClick={() => setAdd({ ...add, password: makePassword() })}>Make a password</button></div>
         <p className="fo-foot">Another manager&apos;s sign-in is made by head office.</p>
       </form>

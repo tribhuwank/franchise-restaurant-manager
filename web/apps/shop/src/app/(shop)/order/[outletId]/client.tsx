@@ -37,11 +37,11 @@ export default function OrderPage() {
   const [viewing, setViewing] = useState<ShopItem | null>(null);
   const [label, setLabel] = useState("Home");
   function locate() {
-    if (!navigator.geolocation) { setLocating(t("This browser can't share a location. The address is enough.")); return; }
+    if (!navigator.geolocation) { setLocating(outlet?.needsPin ? t("This browser can't share a location. Tap the map instead.") : t("This browser can't share a location. The address is enough.")); return; }
     setLocating(t("Finding you…"));
     navigator.geolocation.getCurrentPosition(
       p => { setSpot({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(null); },
-      () => setLocating(t("Location wasn't shared. The address is enough.")),
+      () => setLocating(outlet?.needsPin ? t("Location wasn't shared. Tap the map instead.") : t("Location wasn't shared. The address is enough.")),
       { enableHighAccuracy: true, timeout: 15_000 });
   }
   // One id per checkout, so pressing the button twice or retrying after a dropped connection places one order.
@@ -87,10 +87,12 @@ export default function OrderPage() {
   const zone = outlet?.zones.find(z => z.id === zoneId) ?? null;
   const delivery = type === "Delivery";
 
+  const mapped = !!outlet && outlet.latitude !== null && outlet.longitude !== null && outlet.zones.some(z => z.shape || z.maxKm);
+
   // Ask the server for the exact bill whenever the basket or area changes.
   useEffect(() => {
     if (!outlet || step !== "checkout" || lines.length === 0) return;
-    const at = delivery && spot ? { latitude: spot.lat, longitude: spot.lng } : {};
+    const at = delivery && spot && (mapped || zoneId !== null) ? { latitude: spot.lat, longitude: spot.lng } : {};
     const t = setTimeout(() => shop<Quote>(`/outlets/${outlet.id}/quote`, { method: "POST", body: { lines, zoneId: delivery ? zoneId : null, ...at } })
       .then(q => {
         setQuote(q);
@@ -98,9 +100,8 @@ export default function OrderPage() {
         if (delivery && spot && q.zoneId !== null && q.zoneId !== zoneId) setZoneId(q.zoneId);
       }).catch(e => setError(e.message)), 250);
     return () => clearTimeout(t);
-  }, [outlet, step, lines, zoneId, delivery, spot]);
+  }, [outlet, step, lines, zoneId, delivery, spot, mapped]);
 
-  const mapped = !!outlet && outlet.latitude !== null && outlet.longitude !== null && outlet.zones.some(z => z.shape || z.maxKm);
   const areas = useMemo<MapArea[]>(() => !outlet || outlet.latitude === null || outlet.longitude === null ? [] : outlet.zones.map((z, i) => ({
     label: z.name, color: AREA_COLORS[i % AREA_COLORS.length], points: z.shape,
     center: [outlet.latitude!, outlet.longitude!] as [number, number], radiusKm: z.maxKm ? z.maxKm / 1.4 : null })), [outlet]);
@@ -120,7 +121,7 @@ export default function OrderPage() {
   const taxNote = outlet.taxMode === "Inclusive" ? t("Prices include {rate}% {tax}. No service charge.", { rate: outlet.taxRate * 100, tax: outlet.taxName }) : t("{rate}% {tax} is added at checkout.", { rate: outlet.taxRate * 100, tax: outlet.taxName });
   const set = (k: keyof Contact) => (e: { target: { value: string } }) => setContact(c => ({ ...c, [k]: e.target.value }));
   const ready = outlet.open && count > 0 && contact.name.trim().length >= 2 && contact.phone.trim().length >= 10
-    && (!delivery || (zone !== null && contact.address.trim().length >= 5)) && !quote?.problem && !busy;
+    && (!delivery || (zone !== null && (spot !== null || !outlet.needsPin) && contact.address.trim().length >= 5)) && !quote?.problem && !busy;
 
   async function place() {
     if (!outlet) return;
@@ -223,10 +224,10 @@ export default function OrderPage() {
         {(["Delivery", "Pickup"] as const).map(x => <button key={x} className={`chip ${type === x ? "on" : ""}`} onClick={() => setType(x)}>{x === "Delivery" ? t("Deliver to me") : t("I'll pick it up")}</button>)}
       </div>
       {delivery && (outlet.zones.length === 0 ? <p className="err">{t("This restaurant isn't delivering right now. Choose pickup.")}</p> : <>
-        {mapped && <>
-          <p className="muted">{t("Tap the map where we should deliver, or share your location. We'll pick your area and charge.")}</p>
+        {(mapped || outlet.needsPin) && <>
+          <p className="muted">{mapped ? t("Tap the map where we should deliver, or share your location. We'll pick your area and charge.") : t("Tap the map where we should deliver, or share your location, so the rider finds you.")}</p>
           <LiveMap pins={pins} areas={areas} height={240} label={t("Tap where we should deliver")} onPick={(lat, lng) => { setSpot({ lat, lng }); setLocating(null); }} />
-          {spot && quote && (quote.zoneId !== null
+          {mapped && spot && quote && (quote.zoneId !== null
             ? <p className="muted">{t("📍 Your spot is in")} <b>{outlet.zones.find(z => z.id === quote.zoneId)?.name}</b>{quote.km !== null ? `, ${t("about {n} km by road", { n: quote.km })}` : ""}.</p>
             : quote.problem && <p className="err">{quote.problem}</p>)}
         </>}
@@ -257,6 +258,7 @@ export default function OrderPage() {
         </label>
         <button type="button" className={`chip ${spot ? "on" : ""}`} onClick={locate}>{spot ? t("📍 Location shared with the rider") : t("📍 Share my location with the rider")}</button>
         {locating && <p className="muted">{locating}</p>}
+        {outlet.needsPin && !spot && <p className="muted"><b>{t("Mark your place on the map to order delivery.")}</b></p>}
         {account && !account.addresses.some(a => a.address === contact.address.trim()) && contact.address.trim().length >= 5 && <>
           <label className="radio" style={{ marginTop: 12 }}>
             <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} style={{ width: "auto", minHeight: 0 }} />
