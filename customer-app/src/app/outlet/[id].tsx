@@ -24,6 +24,9 @@ export default function Menu() {
   const money = (n: number) => rupees(n, outlet.currency);
   const cats = [...new Set(outlet.menu.map(m => m.category))];
   const cat = picked && cats.includes(picked) ? picked : cats[0];
+  const shown = outlet.menu.filter(m => m.category === cat);
+  const photos = shown.filter(m => m.photoUrl);
+  const stock = photos.filter(m => m.photoIsSample).length;
   const chosen = outlet.menu.filter(m => basket[m.id]);
   const count = chosen.reduce((n, m) => n + basket[m.id], 0);
   const tax = { rate: Math.round(outlet.taxRate * 1000) / 10, tax: outlet.taxName };
@@ -33,7 +36,8 @@ export default function Menu() {
         onPress={() => router.push({ pathname: '/checkout/[id]', params: { id: String(id) } })} />}>
       {!outlet.open && <Problem>{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</Problem>}
       <Chips>{cats.map(x => <Choice key={x} label={x} on={x === cat} onPress={() => setPicked(x)} />)}</Chips>
-      {outlet.menu.filter(m => m.category === cat).map(m => (
+      {stock > 0 && <Mute small>{stock === photos.length ? t('Photos are for illustration. Your dish may look different.') : t('Some photos are for illustration. Your dish may look different.')}</Mute>}
+      {shown.map(m => (
         <Card key={m.id}>
           <View style={s.dish}>
             {m.photoUrl && <Image source={{ uri: API_URL + m.photoUrl }} style={s.photo} contentFit="cover" transition={150} accessible={false} />}
