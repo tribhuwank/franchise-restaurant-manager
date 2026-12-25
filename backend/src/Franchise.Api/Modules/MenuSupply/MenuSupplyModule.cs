@@ -2,7 +2,7 @@ using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.MenuSupply;
 
-/// <summary>Central menu, AR menu, recipes and costing, stock, suppliers, waste, central kitchen and Ready to Cook.</summary>
+/// <summary>Central menu, AR menu, recipes and costing, stock and counts, suppliers, waste, central kitchen and Ready to Cook.</summary>
 public static class MenuSupplyModule
 {
     public static void AddServices(IServiceCollection s, IConfiguration config, bool hosted)
@@ -15,6 +15,7 @@ public static class MenuSupplyModule
         Menu.Map(app);
         Inventory.Map(app);
         Suppliers.Map(app);
+        StockCounts.Map(app);
         ArMenu.Map(app);
         Costing.Map(app);
         CentralKitchen.Map(app);

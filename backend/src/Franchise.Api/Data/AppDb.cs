@@ -85,6 +85,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<SupplierPrice> SupplierPrices => Set<SupplierPrice>();
     public DbSet<WasteEntry> Waste => Set<WasteEntry>();
+    public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<DeliveryZone> DeliveryZones => Set<DeliveryZone>();
     public DbSet<DeliveryJob> DeliveryJobs => Set<DeliveryJob>();
     public DbSet<RiderPosition> RiderPositions => Set<RiderPosition>();
@@ -282,6 +283,17 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Note).HasMaxLength(200);
             e.Property(x => x.Currency).HasMaxLength(3);
             e.Property(x => x.LoggedBy).HasMaxLength(100);
+        });
+        b.Entity<StockCount>(e =>
+        {
+            e.HasIndex(x => new { x.OutletId, x.At });
+            e.Property(x => x.OldQuantity).HasPrecision(12, 3);
+            e.Property(x => x.NewQuantity).HasPrecision(12, 3);
+            e.Property(x => x.UnitCost).HasPrecision(12, 2);
+            e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(15);
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.CountedBy).HasMaxLength(100);
         });
         b.Entity<DeliveryChannel>(e =>
         {

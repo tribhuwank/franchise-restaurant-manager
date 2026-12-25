@@ -17,8 +17,9 @@ public record ZReport(DateOnly Date, string Outlet, string Currency, int Bills, 
     decimal Refunds, int Voids, decimal VoidAmount, ZTax Tax, IReadOnlyList<PosMethod> Methods, IReadOnlyList<ZChannel> Channels,
     IReadOnlyList<TillDto> Drawers, decimal PettyCashOut, decimal PettyCashIn, decimal? CashOverShort, DateTimeOffset PrintedAt);
 
-public record PrimeDay(DateOnly Date, decimal Revenue, decimal FoodCost, decimal Waste, decimal Labour, double? PrimePercent);
-public record PrimeCost(string Currency, int Days, decimal Revenue, decimal FoodCost, decimal Waste, decimal Labour, decimal Prime, double? PrimePercent,
+/// <param name="CountDifference">Stock counted as missing less stock found, at cost. Below zero when more was found.</param>
+public record PrimeDay(DateOnly Date, decimal Revenue, decimal FoodCost, decimal Waste, decimal CountDifference, decimal Labour, double? PrimePercent);
+public record PrimeCost(string Currency, int Days, decimal Revenue, decimal FoodCost, decimal Waste, decimal CountDifference, decimal Labour, decimal Prime, double? PrimePercent,
     double? FoodPercent, double? LabourPercent, string Band, double Low, double High, int UnpricedDishes, IReadOnlyList<PrimeDay> Daily, string Note);
 
 /// <summary>
@@ -147,6 +148,8 @@ public static class OutletMoney
             var plate = costing.Dishes.ToDictionary(d => d.Id, d => d.Cost);
             var unpriced = costing.Dishes.Count(d => d.Active && (d.Unpriced.Count > 0 || d.Lines.Count == 0) && lines.Any(l => l.MenuItemId == d.Id));
             var waste = await db.Waste.Where(w => w.OutletId == outletId && w.At >= start && w.UndoneAt == null).Select(w => new { w.At, Cost = (w.UnitCost ?? 0) * w.Quantity }).ToListAsync();
+            var counts = (await db.StockCounts.Where(StockCounts.IsDifference).Where(x => x.OutletId == outletId && x.At >= start).ToListAsync())
+                .Select(x => new { x.At, Cost = (x.OldQuantity - x.NewQuantity) * (x.UnitCost ?? 0) }).ToList();
 
             // Labour: hourly staff by the hours they clocked; salaried staff at their monthly pay spread over 30 days.
             var staff = await db.Staff.Where(s => s.OutletId == outletId).Select(s => new { s.Id, s.HourlyRate, s.MonthlySalary }).ToListAsync();
@@ -160,22 +163,24 @@ public static class OutletMoney
                 var rev = R2(bills.Where(b => Local(b.CreatedAt) == d).Sum(b => b.Net));
                 var food = R2(lines.Where(l => Local(l.CreatedAt) == d).Sum(l => plate.GetValueOrDefault(l.MenuItemId) * l.Quantity));
                 var w = R2(waste.Where(x => Local(x.At) == d).Sum(x => x.Cost));
+                var diff = R2(counts.Where(x => Local(x.At) == d).Sum(x => x.Cost));
                 var hours = shifts.Where(s => Local(s.ClockIn) == d)
                     .Sum(s => (decimal)Math.Min(16, ((s.ClockOut ?? (d == today ? now : s.ClockIn.AddHours(8))) - s.ClockIn).TotalHours) * hourly[s.StaffId]);
                 var labour = R2(hours + salaryPerDay);
-                return new PrimeDay(d, rev, food, w, labour, rev == 0 ? null : Math.Round((double)((food + w + labour) / rev) * 100, 1));
+                return new PrimeDay(d, rev, food, w, diff, labour, rev == 0 ? null : Math.Round((double)((food + w + diff + labour) / rev) * 100, 1));
             }).ToList();
             var revenue = daily.Sum(d => d.Revenue);
             var foodCost = daily.Sum(d => d.FoodCost);
             var wasteCost = daily.Sum(d => d.Waste);
             var labourCost = daily.Sum(d => d.Labour);
-            var prime = foodCost + wasteCost + labourCost;
+            var countDifference = daily.Sum(d => d.CountDifference);
+            var prime = foodCost + wasteCost + countDifference + labourCost;
             double? Pct(decimal v) => revenue == 0 ? null : Math.Round((double)(v / revenue) * 100, 1);
             var pp = Pct(prime);
             var band = pp is null ? "No sales yet" : pp < PrimeLow ? "Below range" : pp <= PrimeHigh ? "Healthy" : "Too high";
-            return Results.Ok(new PrimeCost(c.Currency, span, revenue, foodCost, wasteCost, labourCost, prime, pp, Pct(foodCost + wasteCost), Pct(labourCost), band,
+            return Results.Ok(new PrimeCost(c.Currency, span, revenue, foodCost, wasteCost, countDifference, labourCost, prime, pp, Pct(foodCost + wasteCost + countDifference), Pct(labourCost), band,
                 PrimeLow, PrimeHigh, unpriced, daily,
-                "Food cost is what the dishes sold should cost by their recipes at today's cheapest supplier prices, plus logged waste. " +
+                "Food cost is what the dishes sold should cost by their recipes at today's cheapest supplier prices, plus logged waste and what stock counts found missing (less anything found extra). " +
                 "Labour is clocked hours at each person's hourly rate, plus monthly salaries spread over 30 days. Sales are before tax."));
         });
     }

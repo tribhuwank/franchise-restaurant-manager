@@ -34,7 +34,7 @@ public static class ModuleMap
         ["CateringPayment"] = "Selling", ["CateringLine"] = "Selling", ["Customer"] = "Selling", ["CustomerAccount"] = "Selling", ["SavedAddress"] = "Selling", ["CustomerSession"] = "Selling",
         ["TaxSync"] = "Selling", ["TillSession"] = "Selling", ["TillMovement"] = "Selling",
         ["MenuItem"] = "MenuSupply", ["MenuPrice"] = "MenuSupply", ["OutletMenuExclusion"] = "MenuSupply", ["Ingredient"] = "MenuSupply", ["RecipeLine"] = "MenuSupply", ["StockLevel"] = "MenuSupply",
-        ["PurchaseOrder"] = "MenuSupply", ["Supplier"] = "MenuSupply", ["SupplierPrice"] = "MenuSupply", ["WasteEntry"] = "MenuSupply", ["Kitchen"] = "MenuSupply", ["KitchenStock"] = "MenuSupply",
+        ["PurchaseOrder"] = "MenuSupply", ["Supplier"] = "MenuSupply", ["SupplierPrice"] = "MenuSupply", ["WasteEntry"] = "MenuSupply", ["StockCount"] = "MenuSupply", ["Kitchen"] = "MenuSupply", ["KitchenStock"] = "MenuSupply",
         ["PrepRecipe"] = "MenuSupply", ["KitchenBatch"] = "MenuSupply", ["KitchenDelivery"] = "MenuSupply", ["KitchenGoodsIn"] = "MenuSupply", ["RtcProduct"] = "MenuSupply", ["KitchenDeliveryLine"] = "MenuSupply", ["PrepRecipeLine"] = "MenuSupply", ["SupplierPriceChange"] = "MenuSupply",
         ["LedgerAccount"] = "Finance", ["Journal"] = "Finance", ["JournalLine"] = "Finance", ["FranchiseAgreement"] = "Finance", ["RoyaltyStatement"] = "Finance", ["GiftCard"] = "Finance",
         ["GiftCardPurchase"] = "Finance", ["GiftCardEntry"] = "Finance", ["WalletEntry"] = "Finance", ["CreditAccount"] = "Finance", ["CreditEntry"] = "Finance",

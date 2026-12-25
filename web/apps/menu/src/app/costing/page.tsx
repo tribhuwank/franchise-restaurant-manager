@@ -1,6 +1,8 @@
 "use client";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
+import { useOutlets } from "@ng/ui/outlets";
 import { PageHead } from "@ng/ui/page-head";
 
 type Line = { ingredientId: number; ingredient: string; unit: string; quantity: number; unitCost: number | null; cost: number | null };
@@ -11,9 +13,19 @@ type Costing = { country: string; currency: string; taxNote: string; target: num
 
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
 
-/** What each dish costs to make, from its recipe and the cheapest supplier price, against its price before tax. */
 export default function CostingPage() {
-  const [country, setCountry] = useState("IN");
+  return <Suspense><Costs /></Suspense>;
+}
+
+/** What each dish costs to make, from its recipe and the cheapest supplier price, against its price before tax. */
+function Costs() {
+  // The menu page links here with ?dish=…&country=… to open a new dish's recipe.
+  const link = useSearchParams();
+  const wanted = useRef(Number(link.get("dish")));
+  const { outlets, error: noOutlets } = useOutlets();
+  const [picked, setCountry] = useState(() => (["IN", "NP"].includes(link.get("country") ?? "") ? link.get("country") : null));
+  // A restaurant with outlets only in Nepal starts on Nepal.
+  const country = picked ?? (outlets || noOutlets ? (outlets?.length && outlets.every(o => o.countryCode === "NP") ? "NP" : "IN") : null);
   const [target, setTarget] = useState(30);
   const [d, setD] = useState<Costing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +34,14 @@ export default function CostingPage() {
   const [ing, setIng] = useState({ name: "", unit: "kg" });
 
   const load = useCallback(() => {
+    if (!country) return;
     call<Costing>(`/api/costing?country=${country}&target=${target / 100}`)
-      .then(x => { setD(x); setError(null); }).catch(e => { if (!(e instanceof SignedOut)) setError(String(e.message ?? e)); });
+      .then(x => {
+        setD(x); setError(null);
+        const dish = x.dishes.find(y => y.id === wanted.current);
+        wanted.current = 0;
+        if (dish) { setOpen(dish.id); setEdit(dish.lines.length ? dish.lines.map(l => ({ ingredientId: l.ingredientId, quantity: String(l.quantity) })) : [{ ingredientId: 0, quantity: "" }]); }
+      }).catch(e => { if (!(e instanceof SignedOut)) setError(String(e.message ?? e)); });
   }, [country, target]);
   useEffect(load, [load]);
 
@@ -38,6 +56,14 @@ export default function CostingPage() {
     .then(() => { setOpen(null); load(); }).catch(e => setError(String(e.message ?? e)));
   const addIngredient = () => call("/api/ingredients", { method: "POST", body: JSON.stringify(ing) })
     .then(() => { setIng({ name: "", unit: "kg" }); load(); }).catch(e => setError(String(e.message ?? e)));
+  // Bring the recipe the link asked for into view, once.
+  const jumped = useRef(!link.get("dish"));
+  const jump = useCallback((row: HTMLTableRowElement | null) => { 
+    if (!row || jumped.current) return;
+    jumped.current = true;
+    // After the page change has scrolled to the top and the table has turned into cards on phones.
+    setTimeout(() => row.scrollIntoView({ block: "center" }), 200);
+  }, []);
   const over = d?.dishes.filter(x => x.share !== null && x.share > d.target && x.active).length ?? 0;
 
   return (
@@ -47,7 +73,7 @@ export default function CostingPage() {
         Click a dish to change its recipe; outlet stock goes down by these amounts with every sale.</>} />
       <div className="filters">
         <label>Country
-          <select value={country} onChange={e => setCountry(e.target.value)}><option value="IN">India</option><option value="NP">Nepal</option></select>
+          <select value={country ?? "IN"} onChange={e => setCountry(e.target.value)}><option value="IN">India</option><option value="NP">Nepal</option></select>
         </label>
         <label>Target food cost (%)
           <input type="number" min={5} max={80} value={target} onChange={e => setTarget(Number(e.target.value) || 30)} style={{ width: 90 }} />
@@ -70,7 +96,7 @@ export default function CostingPage() {
                   <td>{x.lines.length === 0 ? <span className="err">No recipe</span> : x.unpriced.length > 0 ? <span className="err">No price: {x.unpriced.join(", ")}</span> : ""}</td>
                 </tr>
                 {open === x.id && (
-                  <tr><td colSpan={7}>
+                  <tr ref={jump}><td colSpan={7}>
                     <table>
                       <thead><tr><th>Ingredient</th><th className="num">Amount</th><th className="num">Unit cost</th><th className="num">Cost</th><th /></tr></thead>
                       <tbody>

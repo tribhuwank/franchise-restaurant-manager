@@ -11,12 +11,44 @@ public record OutletMenuItemDto(int Id, string Name, string Category, decimal Pr
     string[]? Allergens = null, string? Diet = null, int? Spice = null);
 /// <summary>Allergens from the fixed list, and "Vegan", "Vegetarian" or null.</summary>
 public record SetDishTags(string[]? Allergens, string? Diet);
-public record CreateMenuItem(string Name, string Category, decimal FoodCostInr, Dictionary<string, decimal> Prices);
+/// <summary>A price is needed for each country the restaurant has outlets in. The food cost comes from the recipe once there is one.</summary>
+public record CreateMenuItem(string Name, string Category, Dictionary<string, decimal>? Prices, decimal FoodCostInr = 0, string[]? Allergens = null, string? Diet = null);
+public record EditMenuItem(string Name, string Category);
+public record SetActive(bool Active);
 public record SetPrice(decimal Price);
 public record SetAvailability(bool Available);
 
 public static class Menu
 {
+    const decimal MaxPrice = 1_000_000;
+
+    static IResult Invalid(string field, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+    // A packaged product's name is also on its label and its stock item, so only its own page changes it.
+    static IResult Packaged() => Results.Conflict("This is a packaged product. Change it on the Ready to Cook page.");
+
+    /// <summary>What's wrong with a dish's name or category, or null when they are fine.</summary>
+    static async Task<IResult?> NameProblemAsync(AppDb db, int? id, string? name, string? category)
+    {
+        (name, category) = (name?.Trim() ?? "", category?.Trim() ?? "");
+        if (name.Length is 0 or > 80) return Invalid("name", "Give the dish a name of up to 80 characters.");
+        if (category.Length is 0 or > 40) return Invalid("category", "Give the dish a category of up to 40 characters.");
+        if (category.Equals(ReadyToCook.Category, StringComparison.OrdinalIgnoreCase)) return Invalid("category", "Packaged products are added on the Ready to Cook page. Pick another category.");
+        var same = await db.MenuItems.FirstOrDefaultAsync(m => m.Id != id && m.Name.ToLower() == name.ToLower());
+        return same is null ? null : Results.Conflict(same.Active ? $"{same.Name} is already on the menu." : $"{same.Name} is already there, off the menu. Bring it back instead.");
+    }
+
+    /// <summary>Sets a dish's allergens and diet, or says what's wrong with them.</summary>
+    static IResult? Tag(MenuItem item, string[]? allergens, string? diet)
+    {
+        var joined = Allergens.Join(allergens, out var unknown);
+        if (unknown.Length > 0) return Invalid("allergens", $"Not on the list: {string.Join(", ", unknown)}.");
+        var known = Allergens.Diet(diet);
+        if (!string.IsNullOrWhiteSpace(diet) && known is null) return Invalid("diet", "Diet is Vegan, Vegetarian or empty.");
+        (item.Allergens, item.Diet) = (joined, known);
+        return null;
+    }
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var hq = app.MapGroup("/api/menu").WithTags("Menu").RequireAuthorization(Access.HeadOfficePolicy);
@@ -32,33 +64,55 @@ public static class Menu
         {
             var item = await db.MenuItems.FindAsync(id);
             if (item is null) return Results.NotFound();
-            var joined = Allergens.Join(req.Allergens, out var unknown);
-            if (unknown.Length > 0)
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["allergens"] = [$"Not on the list: {string.Join(", ", unknown)}."] });
-            var diet = Allergens.Diet(req.Diet);
-            if (!string.IsNullOrWhiteSpace(req.Diet) && diet is null)
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["diet"] = ["Diet is Vegan, Vegetarian or empty."] });
-            (item.Allergens, item.Diet) = (joined, diet);
+            if (Tag(item, req.Allergens, req.Diet) is { } problem) return problem;
             await db.SaveChangesAsync();
             return Results.Ok(new { Allergens = Allergens.Parse(item.Allergens), item.Diet });
         });
 
         hq.MapPost("/", async (CreateMenuItem req, AppDb db) =>
         {
-            if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.Category))
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Name and category are required."] });
-            var missing = Countries.All.Keys.Where(k => !req.Prices.TryGetValue(k, out var p) || p <= 0).ToArray();
-            if (missing.Length > 0)
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["prices"] = [$"A price above zero is needed for: {string.Join(", ", missing)}."] });
+            if (await NameProblemAsync(db, null, req.Name, req.Category) is { } problem) return problem;
+            var prices = req.Prices ?? [];
+            var here = await db.Outlets.Select(o => o.CountryCode).Distinct().ToListAsync();
+            var needed = Countries.All.Keys.Where(k => here.Count == 0 || here.Contains(k));
+            var missing = needed.Where(k => !prices.ContainsKey(k)).Concat(prices.Where(p => p.Value is <= 0 or > MaxPrice).Select(p => p.Key))
+                .Select(k => Countries.All.TryGetValue(k, out var c) ? c.Name : k).ToArray();
+            if (missing.Length > 0) return Invalid("prices", $"Enter a price above zero for {string.Join(" and ", missing)}.");
             var item = new MenuItem
             {
                 Name = req.Name.Trim(), Category = req.Category.Trim(), FoodCostInr = req.FoodCostInr,
-                Prices = req.Prices.Where(p => Countries.All.ContainsKey(p.Key))
+                Prices = prices.Where(p => Countries.All.ContainsKey(p.Key))
                     .Select(p => new MenuPrice { CountryCode = p.Key, Price = p.Value }).ToList(),
             };
+            if (Tag(item, req.Allergens, req.Diet) is { } badTag) return badTag;
             db.MenuItems.Add(item);
             await db.SaveChangesAsync();
             return Results.Created($"/api/menu/{item.Id}", new { item.Id });
+        });
+
+        // Past orders, receipts and invoices keep the name the dish was sold under.
+        hq.MapPut("/{id:int}", async (int id, EditMenuItem req, AppDb db, HttpContext http) =>
+        {
+            var item = await db.MenuItems.FindAsync(id);
+            if (item is null) return Results.NotFound();
+            if (await db.RtcProducts.AnyAsync(p => p.MenuItemId == id)) return Packaged();
+            if (await NameProblemAsync(db, id, req.Name, req.Category) is { } problem) return problem;
+            http.AuditNote($"{item.Name} ({item.Category}) to {req.Name.Trim()} ({req.Category.Trim()})");
+            (item.Name, item.Category) = (req.Name.Trim(), req.Category.Trim());
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        // Off the menu at every outlet, for good or for a season. The dish itself stays, so its sales, recipe and prices do too.
+        hq.MapPut("/{id:int}/active", async (int id, SetActive req, AppDb db, HttpContext http) =>
+        {
+            var item = await db.MenuItems.FindAsync(id);
+            if (item is null) return Results.NotFound();
+            if (await db.RtcProducts.AnyAsync(p => p.MenuItemId == id)) return Packaged();
+            item.Active = req.Active;
+            await db.SaveChangesAsync();
+            http.AuditNote($"{item.Name} {(req.Active ? "back on" : "off")} the menu");
+            return Results.NoContent();
         });
 
         hq.MapPut("/{id:int}/prices/{country}", async (int id, string country, SetPrice req, AppDb db) =>

@@ -103,7 +103,7 @@ public class OutletMoneyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var prime = (await manager.GetFromJsonAsync<PrimeCost>($"/api/outlets/{outlet}/prime-cost?days=7", Json))!;
         Assert.Equal(7, prime.Daily.Count);
         Assert.True(prime.Revenue > 0);
-        Assert.Equal(prime.FoodCost + prime.Waste + prime.Labour, prime.Prime);
+        Assert.Equal(prime.FoodCost + prime.Waste + prime.CountDifference + prime.Labour, prime.Prime);
         Assert.Contains(prime.Band, new[] { "Below range", "Healthy", "Too high" });
     }
 

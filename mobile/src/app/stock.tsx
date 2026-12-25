@@ -4,7 +4,7 @@ import { Text, TextInput } from '@/components/text';
 import { Btn, Choice, Screen, Sheet } from '@/components/screen';
 import { KitchenDeliveriesPanel } from '@/components/kitchen-deliveries';
 import { ReorderPanel } from '@/components/reorder-panel';
-import { api, money, WASTE_REASONS, type PurchaseOrder, type Stock, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
+import { api, COUNT_REASONS, money, WASTE_REASONS, type CountReason, type PurchaseOrder, type Stock, type StockCountList, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
@@ -13,7 +13,7 @@ import { fonts, radius, useColors } from '@/lib/theme';
 const err = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const qty = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** Stock levels, ordering to par from the central kitchen or a supplier, and the waste log. */
+/** Stock levels, correcting counts, ordering to par from the central kitchen or a supplier, and the waste log. */
 export default function StockScreen() {
   const c = useColors();
   const { t } = useT();
@@ -26,6 +26,8 @@ export default function StockScreen() {
   const [waste, setWaste] = useState<WasteList | null>(null);
   const [wasting, setWasting] = useState<Stock | null>(null);
   const [ordering, setOrdering] = useState<Stock | null>(null);
+  const [counting, setCounting] = useState<Stock | null>(null);
+  const [counts, setCounts] = useState<StockCountList | null>(null);
   const [levels, setLevels] = useState<Stock | null>(null);
   const [changed, setChanged] = useState(0);
   const [hasKitchen, setHasKitchen] = useState(false);
@@ -37,6 +39,7 @@ export default function StockScreen() {
     if (manager) {
       api.purchaseOrders(outlet.id).then(setPos).catch(() => {});
       api.suppliers(outlet.id).then(setSuppliers).catch(() => {});
+      api.stockCounts(outlet.id).then(setCounts).catch(() => {});
     }
   }, [outlet, manager]);
   useEffect(load, [load]);
@@ -50,6 +53,7 @@ export default function StockScreen() {
     api.reorder(outlet.id, x.ingredientId).then(load).catch(e => Alert.alert(t('Not ordered'), err(e)));
   };
   const undo = (id: number) => api.undoWaste(outlet.id, id).then(load).catch(e => Alert.alert(t('Not done'), err(e)));
+  const undoCount = (id: number) => api.undoCount(outlet.id, id).then(load).catch(e => Alert.alert(t('Not done'), err(e)));
   const shown = waste?.entries ?? [];
 
   return (
@@ -77,6 +81,23 @@ export default function StockScreen() {
         {(waste?.unpricedEntries ?? 0) > 0 && <Text style={{ color: c.mute, marginTop: 4 }}>{t('— no supplier price yet, so not in the total.')}</Text>}
       </View>
 
+      {manager && counts && counts.entries.length > 0 && (
+        <View style={[s.box, { backgroundColor: c.card, borderColor: c.line, marginTop: 0 }]}>
+          <Text style={[s.h, { color: c.ink }]}>{t('Stock counts, last 30 days')}</Text>
+          <Text style={{ color: c.ink }}>{t('Missing {missing} · Found {found}', { missing: money(counts.missing, counts.currency), found: money(counts.found, counts.currency) })}</Text>
+          {counts.entries.slice(0, 10).map(x => (
+            <View key={x.id} style={[s.top, { opacity: x.undone ? 0.45 : 1, paddingVertical: 4 }]}>
+              <Text style={{ color: c.ink, flex: 1 }}>
+                {x.ingredient}: {qty(x.oldQuantity)} → {qty(x.newQuantity)} {x.unit} · {t(COUNT_REASONS[x.reason])}{x.note ? ` · ${x.note}` : ''}{'\n'}
+                <Text style={{ color: c.mute }}>{x.countedBy}{x.undone ? ` · ${t('taken back')}` : ''}</Text>
+              </Text>
+              <Text style={{ color: c.ink }}>{x.cost === null ? '—' : money(x.cost, x.currency)}</Text>
+              {!x.undone && <Text onPress={() => undoCount(x.id)} accessibilityRole="button" style={{ color: c.red, fontWeight: '600' }}>{t('Undo')}</Text>}
+            </View>
+          ))}
+        </View>
+      )}
+
       {stock.map(x => {
         const ratio = x.parLevel > 0 ? Math.min(x.quantity / x.parLevel, 1.4) / 1.4 : 0;
         const po = open(x.ingredientId);
@@ -100,6 +121,7 @@ export default function StockScreen() {
                     onPress={() => api.receive(outlet.id, po.id).then(load).catch(e => Alert.alert(t('Not done'), err(e)))} />
                 : <Btn small label={t('Order to par')} disabled={x.quantity >= x.parLevel} onPress={() => order(x)} />)}
               <Btn small label={t('Thrown away')} disabled={x.quantity <= 0} onPress={() => setWasting(x)} />
+              {manager && <Btn small label={t('Count')} onPress={() => setCounting(x)} />}
               {manager && <Btn small label={t('Levels')} onPress={() => setLevels(x)} />}
             </View>
           </View>
@@ -107,6 +129,7 @@ export default function StockScreen() {
       })}
 
       {wasting && <WasteSheet item={wasting} outletId={outlet.id} onClose={() => setWasting(null)} onSaved={() => { setWasting(null); load(); }} />}
+      {counting && <CountSheet item={counting} outletId={outlet.id} onClose={() => setCounting(null)} onSaved={() => { setCounting(null); load(); }} />}
       {levels && <LevelsSheet item={levels} outletId={outlet.id} onClose={() => setLevels(null)} onSaved={() => { setLevels(null); load(); }} />}
       {ordering && <OrderSheet item={ordering} outletId={outlet.id} suppliers={sellers(ordering.ingredientId)} currency={outlet.currency}
         onClose={() => setOrdering(null)} onSaved={() => { setOrdering(null); load(); }} />}
@@ -150,6 +173,49 @@ function WasteSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletI
       <TextInput value={note} onChangeText={setNote} maxLength={200} placeholder={reason === 'Other' ? t('What happened?') : t('Note (optional)')}
         placeholderTextColor={c.mute} accessibilityLabel={t('Note')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
       <Btn primary label={busy ? t('Saving…') : t('Log waste')} disabled={!ok || busy} onPress={save} />
+    </Sheet>
+  );
+}
+
+/** Corrects one item to what is really on the shelf. The old count, the reason and the name are kept. */
+function CountSheet({ item, outletId, onClose, onSaved }: { item: Stock; outletId: number; onClose: () => void; onSaved: () => void }) {
+  const c = useColors();
+  const { t } = useT();
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState<CountReason>(!item.counted && item.quantity === 0 ? 'Opening' : 'Routine');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const n = Number(amount.replace(',', '.'));
+  const typed = amount.trim() !== '' && n >= 0;
+  const diff = typed ? n - item.quantity : 0;
+  const reasons = (Object.keys(COUNT_REASONS) as CountReason[]).filter(r => r !== 'Opening' || !item.counted);
+  const setup = reason === 'Opening' || reason === 'Delivery';
+
+  async function save() {
+    setBusy(true);
+    try { await api.countStock(outletId, item.ingredientId, { quantity: n, reason, note: note.trim() || undefined }); onSaved(); }
+    catch (e) { Alert.alert(t('Not saved'), err(e)); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Sheet title={t('Count {name}', { name: item.name })} onClose={onClose}>
+      <Text style={{ color: c.mute }}>{t('The app expects {n} {unit}. Enter what is on the shelf.', { n: qty(item.quantity), unit: item.unit })}</Text>
+      <View style={[s.top, { alignItems: 'center' }]}>
+        <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.mute}
+          accessibilityLabel={t('You counted')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+        <Text style={{ color: c.ink, fontSize: 16 }}>{item.unit}</Text>
+      </View>
+      {diff < 0 && <Text style={{ color: c.bad }}>{t('{n} {unit} less than expected. It will show as missing stock, not as sales.', { n: qty(-diff), unit: item.unit })}</Text>}
+      {diff > 0 && <Text style={{ color: c.ink }}>{setup ? t('{n} {unit} more than expected. It is added to stock and not counted as found.', { n: qty(diff), unit: item.unit })
+        : t('{n} {unit} more than expected. It will show as found stock.', { n: qty(diff), unit: item.unit })}</Text>}
+      <Text style={{ color: c.ink, fontWeight: '600' }}>{t('Why?')}</Text>
+      <View style={[s.top, { flexWrap: 'wrap' }]}>
+        {reasons.map(r => <Choice key={r} on={reason === r} label={t(COUNT_REASONS[r])} onPress={() => setReason(r)} />)}
+      </View>
+      <TextInput value={note} onChangeText={setNote} maxLength={200} placeholder={reason === 'Other' ? t('What happened?') : t('Note (optional)')}
+        placeholderTextColor={c.mute} accessibilityLabel={t('Note')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
+      <Btn primary label={busy ? t('Saving…') : t('Save count')} disabled={!typed || (reason === 'Other' && note.trim() === '') || busy} onPress={save} />
     </Sheet>
   );
 }

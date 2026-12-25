@@ -189,7 +189,7 @@ export type Rota = {
 };
 export type ShiftInput = { staffId: number; date: string; start: string; end: string; breakMinutes: number; note?: string };
 export type BuyerDetails = { buyerName?: string; buyerAddress?: string; buyerTaxId?: string; buyerState?: string; full?: boolean };
-export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number };
+export type Stock = { ingredientId: number; name: string; unit: string; quantity: number; parLevel: number; low: boolean; onOrder: number; reorderAt: number; drafted: number; counted?: boolean };
 export type DraftLine = { id: number; ingredientId: number; ingredient: string; unit: string; quantity: number; stock: number; reorderAt: number; parLevel: number;
   unitPrice: number | null; cost: number | null };
 export type DraftGroup = { supplierId: number | null; supplier: string; phone: string | null; leadDays: number; total: number; lines: DraftLine[]; message: string };
@@ -202,6 +202,12 @@ export const WASTE_REASONS = ['Expired', 'Spoiled', 'Dropped', 'Overproduced', '
 export type WasteReason = typeof WASTE_REASONS[number];
 export type WasteEntry = { id: number; ingredientId: number; ingredient: string; unit: string; quantity: number; reason: WasteReason; note: string | null;
   cost: number | null; currency: string; loggedBy: string; at: string; undone: boolean };
+/** Why a manager corrected a count. Opening and Delivery only add stock the app didn't know about. */
+export const COUNT_REASONS = { Opening: 'First count', Routine: 'Regular count', Delivery: 'Delivery not entered', Missing: 'Stolen or missing', Other: 'Other' } as const;
+export type CountReason = keyof typeof COUNT_REASONS;
+export type StockCount = { id: number; ingredientId: number; ingredient: string; unit: string; oldQuantity: number; newQuantity: number; difference: number; reason: CountReason;
+  note: string | null; cost: number | null; currency: string; countedBy: string; at: string; undone: boolean };
+export type StockCountList = { currency: string; missing: number; found: number; unpriced: number; entries: StockCount[] };
 export type WasteList = { currency: string; cost: number; unpricedEntries: number; entries: WasteEntry[] };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null;
   monthlySalary: number | null; inContributions: boolean; userId: number | null };
@@ -460,6 +466,10 @@ export const api = {
   suppliers: (outletId: number) => call<Supplier[]>(`/api/outlets/${outletId}/suppliers`),
   setStockLevels: (outletId: number, ingredientId: number, parLevel: number, reorderAt: number | null) =>
     call<void>(`/api/outlets/${outletId}/stock/${ingredientId}`, { method: 'PUT', body: JSON.stringify({ parLevel, reorderAt }) }),
+  stockCounts: (outletId: number) => call<StockCountList>(`/api/outlets/${outletId}/stock-counts`),
+  countStock: (outletId: number, ingredientId: number, body: { quantity: number; reason: CountReason; note?: string }) =>
+    post<StockCount>(`/api/outlets/${outletId}/stock/${ingredientId}/count`, body),
+  undoCount: (outletId: number, id: number) => post<StockCount>(`/api/outlets/${outletId}/stock-counts/${id}/undo`),
   drafts: (outletId: number) => call<Reorder>(`/api/outlets/${outletId}/reorder`),
   setAutoReorder: (outletId: number, autoReorder: boolean) => call<Reorder>(`/api/outlets/${outletId}/reorder`, { method: 'PUT', body: JSON.stringify({ autoReorder }) }),
   suggestOrders: (outletId: number) => post<Reorder>(`/api/outlets/${outletId}/reorder/suggest`),

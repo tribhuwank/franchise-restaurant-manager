@@ -33,7 +33,7 @@ public static class Suppliers
     static WasteDto ToDto(WasteEntry w) => new(w.Id, w.IngredientId, w.Ingredient?.Name ?? "", w.Ingredient?.Unit ?? "", w.Quantity, w.Reason.ToString(), w.Note,
         w.UnitCost, w.UnitCost is decimal u ? Money(u * w.Quantity) : null, w.Currency, w.LoggedBy, w.At, w.UndoneAt is not null);
 
-    static decimal Money(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
+    internal static decimal Money(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = [message] });
 
@@ -43,10 +43,10 @@ public static class Suppliers
             .MinAsync(p => (decimal?)p.UnitPrice);
 
     /// <summary>Start and end instants that cover the local dates from..to, for an index-friendly filter before the exact local-date check.</summary>
-    static (DateTimeOffset Start, DateTimeOffset End) Window(DateOnly from, DateOnly to) =>
+    internal static (DateTimeOffset Start, DateTimeOffset End) Window(DateOnly from, DateOnly to) =>
         (new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1), new DateTimeOffset(to.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(2));
 
-    static DateOnly LocalDate(CountryRules c, DateTimeOffset at) =>
+    internal static DateOnly LocalDate(CountryRules c, DateTimeOffset at) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone)).DateTime);
 
     static async Task<List<WasteEntry>> EntriesAsync(AppDb db, Outlet o, DateOnly from, DateOnly to)
@@ -58,7 +58,7 @@ public static class Suppliers
         return rows.Where(w => LocalDate(c, w.At) is var d && d >= from && d <= to).ToList();
     }
 
-    static (DateOnly, DateOnly)? Range(DateOnly? from, DateOnly? to, DateOnly today, int defaultDays)
+    internal static (DateOnly, DateOnly)? Range(DateOnly? from, DateOnly? to, DateOnly today, int defaultDays)
     {
         var (f, t) = (from ?? today.AddDays(-(defaultDays - 1)), to ?? today);
         return t < f || t.DayNumber - f.DayNumber > SalesReport.MaxDays ? null : (f, t);
