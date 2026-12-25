@@ -830,7 +830,11 @@ public class Refund
     public string? LastError { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>When it was entered in the books. Money staff send by hand may still be on its way: see <see cref="HandedBackAt"/>.</summary>
     public DateTimeOffset? ProcessedAt { get; set; }
+    /// <summary>When staff confirmed they sent or handed over the money, for refunds the provider doesn't send. Until then the customer is told it's being returned.</summary>
+    public DateTimeOffset? HandedBackAt { get; set; }
+    public int? HandedBackByUserId { get; set; }
     public string? CreditNoteNumber { get; set; }
     public string? CreditNoteFor { get; set; }
     /// <summary>How much of the invoice this credit note takes back, tax included. Less than <see cref="Amount"/> when a tip was given back too. Null on credit notes from before this was kept.</summary>

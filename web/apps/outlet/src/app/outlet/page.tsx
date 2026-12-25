@@ -30,7 +30,7 @@ const PERIODS: { key: Period; label: string; long: string }[] = [
   { key: "Week", label: "This week", long: "this week" }, { key: "Month", label: "Month to date", long: "month to date" }, { key: "Days30", label: "30 days", long: "the last 30 days" },
 ];
 const TASK_ICON: Record<string, string> = { Royalty: "Coins", Audit: "ShieldCheck", Complaint: "MessageSquareWarning", Stock: "Package", Staff: "Users",
-  Equipment: "Wrench", Checklist: "ListChecks", Tables: "Armchair" };
+  Equipment: "Wrench", Checklist: "ListChecks", Tables: "Armchair", Refund: "Undo2" };
 const ROYALTY_TONE: Record<string, string> = { Current: "ok", Due: "info", "Past due": "bad" };
 const ROLE: Record<string, string> = { ShiftLead: "Shift lead" };
 

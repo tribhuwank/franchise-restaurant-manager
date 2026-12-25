@@ -1090,6 +1090,18 @@ const T: Record<string, [string, string]> = {
   'Take {amount} and check out': ['{amount} लिएर चेक-आउट गर्नुहोस्', '{amount} लेकर चेक-आउट करें'],
   'No guests are checked in.': ['कुनै पाहुना चेक-इन छैनन्।', 'कोई मेहमान चेक-इन नहीं है।'],
   'In their price: {meals}': ['मूल्यमा समावेश: {meals}', 'कीमत में शामिल: {meals}'],
+  'Refunds to send back': ['फिर्ता पठाउन बाँकी पैसा', 'वापस भेजने वाले रिफ़ंड'],
+  'These customers paid and are waiting for their money. Send it within 7 days.': ['यी ग्राहकले पैसा तिरिसकेका छन् र फिर्ता पर्खँदै छन्। ७ दिनभित्र पठाउनुहोस्।', 'इन ग्राहकों ने भुगतान किया है और पैसे का इंतज़ार कर रहे हैं। 7 दिन के अंदर भेजें।'],
+  'Order cancelled': ['अर्डर रद्द भयो', 'ऑर्डर रद्द हुआ'],
+  'Overdue': ['म्याद नाघ्यो', 'समय निकल गया'],
+  'Send it today': ['आजै पठाउनुहोस्', 'आज ही भेजें'],
+  '1 day left': ['१ दिन बाँकी', '1 दिन बाकी'],
+  '{n} days left': ['{n} दिन बाँकी', '{n} दिन बाकी'],
+  'I\'ve sent it': ['मैले पठाएँ', 'मैंने भेज दिया'],
+  'Yes, I\'ve sent it': ['हो, मैले पठाएँ', 'हाँ, मैंने भेज दिया'],
+  'Not confirmed as sent': ['पठाएको पक्का गरिएको छैन', 'भेजने की पुष्टि नहीं हुई'],
+  'Confirm only after you have sent {amount} by {method}. The customer will then see that their money was returned.': ['{method} बाट {amount} पठाएपछि मात्र पक्का गर्नुहोस्। त्यसपछि ग्राहकले पैसा फिर्ता भएको देख्नेछन्।', '{method} से {amount} भेजने के बाद ही पुष्टि करें। इसके बाद ग्राहक को दिखेगा कि पैसा वापस हो गया।'],
+  'This refunds {amount} by {method}. If the app can\'t send it for you, it tells you what to do next.': ['यसले {method} बाट {amount} फिर्ता गर्छ। एपले आफैं पठाउन नसके, के गर्ने भन्ने देखाउँछ।', 'इससे {method} से {amount} वापस होगा। ऐप खुद न भेज पाए तो बताएगा कि आगे क्या करना है।'],
   'The guest signs the receipt and pays at check-out.': ['पाहुनाले रसिदमा सही गर्छन् र चेक-आउटमा तिर्छन्।', 'मेहमान रसीद पर हस्ताक्षर करते हैं और चेक-आउट पर भुगतान करते हैं।'],
 };
 

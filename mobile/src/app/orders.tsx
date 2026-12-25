@@ -4,6 +4,7 @@ import { Text } from '@/components/text';
 import { Btn, Screen } from '@/components/screen';
 import { InvoiceSheet } from '@/components/invoice-sheet';
 import { RefundSheet } from '@/components/refund-sheet';
+import { RefundsDueCard } from '@/components/refunds-due-card';
 import { api, money, type Order } from '@/lib/api';
 import { printReceipt } from '@/lib/print';
 import { useOutlet } from '@/lib/outlet';
@@ -32,6 +33,7 @@ export default function OrdersScreen() {
   return (
     <Screen title={t('Orders')} scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        {outlet && can('Manager') && <RefundsDueCard outletId={outlet.id} tick={orders} onChanged={load} />}
         {orders.length === 0 && !loading && <Text style={{ color: c.mute }}>{t('No orders yet.')}</Text>}
         {orders.map(o => (
           <View key={o.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>

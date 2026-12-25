@@ -40,7 +40,9 @@ public record Track(string Code, int OutletId, string OutletName, string OutletC
     string PaymentMethod, TrackPayment? Payment, DateTimeOffset CreatedAt, TrackDelivery? Delivery, string Name,
     IReadOnlyList<TrackStep> Steps, int Step, DateTimeOffset? EtaAt, bool Late, bool CanCancel, TrackMap? Map = null,
     /// <summary>The customer's stars, once given; CanRate when the order is finished and not rated yet.</summary>
-    RatingDto? Rating = null, bool CanRate = false, decimal Tip = 0);
+    RatingDto? Rating = null, bool CanRate = false, decimal Tip = 0,
+    /// <summary>Money coming back to the customer, and how far it has got.</summary>
+    IReadOnlyList<TrackRefund>? Refunds = null);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -137,12 +139,14 @@ public static class Shop
         var canCancel = o.Status == OrderStatus.AwaitingPayment
             || (o.Online && o.Status == OrderStatus.New && o.PaymentMethod == "Cash" && job?.Status is null or DeliveryStatus.Waiting or DeliveryStatus.Assigned);
 
+        var refunds = RefundStatusOf.ForCustomer(o, job, await db.Refunds.Where(r => r.OrderId == o.Id).ToListAsync());
+
         return new Track(code, outlet.Id, outlet.Name, outlet.City, outlet.Phone, o.Number, o.Type == OrderType.Delivery ? "Delivery" : "Pickup", o.Status.ToString(),
             o.Currency, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.DeliveryFee, o.Subtotal, o.Tax, o.Total,
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
             Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map,
-            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip);
+            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip, refunds);
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });

@@ -1,4 +1,5 @@
 import { API_URL } from "@ng/ui/api";
+import type { Refund } from "./refund";
 
 // The customer website. No sign-in: the API's /api/shop endpoints are public.
 export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean };
@@ -30,6 +31,7 @@ export type Track = {
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null;
     riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
   rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
+  refunds: Refund[];
 };
 /** A hotel that takes requests on the website, its rooms and its trips, halls and services. */
 export type ShopHotel = { id: number; name: string; city: string };
