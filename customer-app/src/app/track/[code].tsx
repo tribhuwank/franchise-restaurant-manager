@@ -9,10 +9,11 @@ import { Btn, Card, Chips, Field, H2, Loading, Mute, Page, Problem, Retry, Row, 
 import { seen } from '@/lib/alerts';
 import { message, shop, type Track } from '@/lib/api';
 import { rupees } from '@/lib/checkout';
-import { useT } from '@/lib/i18n';
+import { dateLocale, useT } from '@/lib/i18n';
 import { stageOf } from '@/lib/news';
 import { openPayment, openSite } from '@/lib/open-site';
 import { fonts, useColors } from '@/lib/theme';
+import { callNumbers, refundPlace, refundWords } from '../../../../web/apps/shop/src/lib/refund';
 
 const time = (at: string) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -47,6 +48,7 @@ export default function TrackScreen() {
   const stage = stageOf(t);
   const waitingPay = t.status === 'AwaitingPayment';
   const going = !waitingPay && !['done', 'failed', 'cancelled'].includes(stage);
+  const phone = callNumbers(t);
   const m = t.map;
   const pins: Pin[] = [];
   if (m && m.outletLat !== null && m.outletLng !== null) pins.push({ lat: m.outletLat, lng: m.outletLng, icon: '🍽️', label: t.outletName });
@@ -68,9 +70,17 @@ export default function TrackScreen() {
         <Text style={{ color: c.ink, fontSize: 24, fontFamily: fonts.bold }} accessibilityLiveRegion="polite">{head}</Text>
         {going && t.etaAt && <Text style={{ color: c.deep, fontSize: 18, fontFamily: fonts.semi }}>{t.type === 'Delivery' ? tr('Arriving by {time}', { time: time(t.etaAt) }) : tr('Ready by {time}', { time: time(t.etaAt) })}</Text>}
         {going && t.late && <Mute>{tr('Running a little late. Sorry! You can call the restaurant below.')}</Mute>}
-        {stage === 'failed' && <Mute>{tr('The restaurant will call you. If you paid online, the money will be returned.')}</Mute>}
+        {stage === 'failed' && <Mute>{tr(t.refunds ? 'The restaurant will call you.' : 'The restaurant will call you. If you paid online, the money will be returned.')}</Mute>}
       </View>
       {error && <Problem>{tr(error)}</Problem>}
+
+      <Refunds t={t} />
+      {(phone.restaurant || phone.rider) && (
+        <Chips>
+          {phone.rider && <Btn small primary icon="Phone" label={`${tr('Call rider')}${t.delivery?.riderName ? ` ${t.delivery.riderName}` : ''}`} onPress={() => Linking.openURL(`tel:${phone.rider}`)} />}
+          {phone.restaurant && <Btn small icon="Phone" label={tr('Call restaurant')} onPress={() => Linking.openURL(`tel:${phone.restaurant}`)} />}
+        </Chips>
+      )}
 
       {waitingPay && t.payment && (
         <Card>
@@ -90,13 +100,6 @@ export default function TrackScreen() {
         <OrderMap pins={pins} />
         <Mute small>{m?.riderAt ? tr("Rider's position from {time}. Updates by itself.", { time: time(m.riderAt) }) : tr("Your rider's position will show once their phone shares it.")}</Mute>
       </>}
-      {going && (t.delivery?.riderPhone || t.outletPhone) && (
-        <Chips>
-          {t.delivery?.riderPhone && <Btn small primary icon="Phone" label={`${tr('Call rider')}${t.delivery.riderName ? ` ${t.delivery.riderName}` : ''}`} onPress={() => Linking.openURL(`tel:${t.delivery!.riderPhone}`)} />}
-          {t.outletPhone && <Btn small icon="Phone" label={tr('Call restaurant')} onPress={() => Linking.openURL(`tel:${t.outletPhone}`)} />}
-        </Chips>
-      )}
-
       {(going || stage === 'done') && (
         <Card>
           {t.steps.map((x, i) => {
@@ -128,6 +131,25 @@ export default function TrackScreen() {
       {!going && !waitingPay && <Btn label={tr('Order again')} onPress={() => router.push({ pathname: '/outlet/[id]', params: { id: String(t.outletId) } })} />}
       <Btn small icon="LifeBuoy" label={tr('Something not right?')} onPress={() => openSite(`/help?order=${t.code}`)} />
     </Page>
+  );
+}
+
+/** Money coming back: how much, to where, how far it has got and since when. */
+function Refunds({ t }: { t: Track }) {
+  const c = useColors();
+  const { t: tr, lang } = useT();
+  if (!t.refunds?.length) return null;
+  return (
+    <Card>
+      <Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 17 }} accessibilityRole="header">{tr('Your refund')}</Text>
+      {t.refunds.map((r, i) => (
+        <View key={i} style={{ gap: 2 }}>
+          <Row strong label={tr(refundWords(r.status).title)} value={rupees(r.amount, t.currency)} />
+          <Mute small>{tr(refundPlace(r.method))} · {new Date(r.at).toLocaleString(dateLocale(lang), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Mute>
+          <Mute small>{tr(refundWords(r.status).body)}</Mute>
+        </View>
+      ))}
+    </Card>
   );
 }
 
