@@ -46,16 +46,25 @@ public class DishPhotoTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
     }
 
+    static async Task<string?> OnShop(HttpClient anyone, string name)
+    {
+        var outlet = (await anyone.GetFromJsonAsync<List<ShopOutletSummary>>("/api/shop/outlets", Json))!.Single(o => o.Name == "Thamel").Id;
+        return (await anyone.GetFromJsonAsync<ShopOutlet>($"/api/shop/outlets/{outlet}", Json))!.Menu.Single(m => m.Name == name).PhotoUrl;
+    }
+
     [Fact]
     public async Task Head_offices_own_photo_replaces_the_stock_one_and_can_be_removed()
     {
         var (hq, cashier, anyone) = (await factory.As("hq"), await factory.As("thamel.cashier"), factory.CreateClient());
         var id = (await Dish(hq, "Cold coffee")).Id;
+        // Customers never see the stock photo, only the restaurant's own.
+        Assert.Null(await OnShop(anyone, "Cold coffee"));
 
         (await hq.PostAsync($"/api/menu/{id}/photo", File(Jpeg))).EnsureSuccessStatusCode();
         var first = await Dish(hq, "Cold coffee");
         Assert.False(first.PhotoIsSample);
         Assert.Equal(first.PhotoUrl, await OnTill(cashier, "Cold coffee"));
+        Assert.Equal(first.PhotoUrl, await OnShop(anyone, "Cold coffee"));
         Assert.Equal(Jpeg, await anyone.GetByteArrayAsync(first.PhotoUrl));
 
         // A new one has a new address, and the old file is gone.

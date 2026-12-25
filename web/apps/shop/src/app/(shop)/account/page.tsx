@@ -20,6 +20,7 @@ export default function AccountPage() {
   const [mode, setMode] = useState<Mode>("signin");
   const [form, setForm] = useState({ countryCode: "NP", phone: "", name: "", password: "" });
   const [addr, setAddr] = useState({ label: "Home", address: "", note: "" });
+  const [leaving, setLeaving] = useState<string | null>(null);
   const [claim, setClaim] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -47,6 +48,10 @@ export default function AccountPage() {
   const addAddress = (e: FormEvent) => run(e, async () => { setMe(await shop<Account>("/account/addresses", { method: "POST", body: addr })); setAddr({ label: "Home", address: "", note: "" }); });
   const removeAddress = (id: number) => run(null, async () => setMe(await shop<Account>(`/account/addresses/${id}`, { method: "DELETE" })));
   const claimOrder = (e: FormEvent) => run(e, async () => { await shop("/account/claim", { method: "POST", body: { code: claim } }); setClaim(""); setNote("Added to your orders."); load(); });
+  const deleteAccount = (e: FormEvent) => run(e, async () => {
+    await shop("/account/delete", { method: "POST", body: { password: leaving } });
+    customerToken.set(null); setLeaving(null); setMe(null); setOrders([]); setWallet(null);
+  });
   function reorder(o: PastOrder) {
     remembered.set(`basket.${o.outletId}`, Object.fromEntries(o.lines.map(l => [l.menuItemId, l.quantity])));
     router.push(`/order/${o.outletId}`);
@@ -144,6 +149,19 @@ export default function AccountPage() {
         <button className="chip on" disabled={addr.address.trim().length < 5}>{t("Save address")}</button>
       </form>
       <InstallCard always />
+
+      <h2 id="delete">{t("Delete my account")}</h2>
+      <p className="muted">{t("This removes your account, saved addresses, and your name, number and address from its orders. Bills we must keep for tax stay. It can't be undone.")}</p>
+      {leaving === null ? <button className="chip" onClick={() => setLeaving("")}>{t("Delete my account")}</button> : (
+        <form onSubmit={deleteAccount} className="card">
+          <label className="field">{t("Your password, to confirm")}<input type="password" value={leaving} onChange={e => setLeaving(e.target.value)} autoComplete="current-password" /></label>
+          {error && <p className="err" role="alert">{error}</p>}
+          <div className="chips">
+            <button className="chip on" disabled={!leaving}>{t("Delete for good")}</button>
+            <button type="button" className="chip" onClick={() => setLeaving(null)}>{t("Keep my account")}</button>
+          </div>
+        </form>
+      )}
     </>
   );
 }

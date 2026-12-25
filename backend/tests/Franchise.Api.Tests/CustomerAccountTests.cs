@@ -64,6 +64,37 @@ public class CustomerAccountTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
+    public async Task Customers_delete_their_own_account_and_its_details()
+    {
+        var anon = factory.CreateClient();
+        var phone = "9841234577";
+        var reg = (await (await anon.PostAsJsonAsync("/api/shop/account/register", new { countryCode = "NP", phone, name = "Maya Lama", password = "momo-lover-1" }, Json))
+            .Content.ReadFromJsonAsync<CustomerSessionDto>(Json))!;
+        var me = Signed(reg.Token);
+        var o = await Outlet(anon, "Thamel");
+        object Body() => new { type = "Delivery", name = "Maya Lama", phone, paymentMethod = "Cash", zoneId = o.Zones[0].Id, address = "Baluwatar 4, Kathmandu", note = "Green gate", latitude = o.Latitude, longitude = o.Longitude,
+            lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 5 } } };
+        async Task<Track> Place(HttpClient c) => (await (await c.PostAsJsonAsync($"/api/shop/outlets/{o.Id}/orders", Body(), Json)).Content.ReadFromJsonAsync<Track>(Json))!;
+        Task<HttpResponseMessage> Delete(HttpClient c, string password) => c.PostAsJsonAsync("/api/shop/account/delete", new { password }, Json);
+        var mine = await Place(me);
+        var guest = await Place(anon);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Delete(anon, "momo-lover-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Delete(me, "wrong-pass")).StatusCode);
+        // Not while an order is still going.
+        Assert.Equal(HttpStatusCode.Conflict, (await Delete(me, "momo-lover-1")).StatusCode);
+        (await anon.PostAsync($"/api/shop/track/{mine.Code}/cancel", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Delete(me, "momo-lover-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await me.GetAsync("/api/shop/account")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PostAsJsonAsync("/api/shop/account/login", new { countryCode = "NP", phone, password = "momo-lover-1" }, Json)).StatusCode);
+        var after = (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{mine.Code}", Json))!;
+        Assert.Equal(("", "Removed", mine.Total), (after.Name, after.Delivery!.Address, after.Total));
+        // The number isn't proven, so an order placed without the account is left alone.
+        Assert.Equal("Baluwatar 4, Kathmandu", (await anon.GetFromJsonAsync<Track>($"/api/shop/track/{guest.Code}", Json))!.Delivery!.Address);
+    }
+
+    [Fact]
     public async Task Finished_orders_get_food_and_rider_stars_once_and_head_office_sees_them()
     {
         var anon = factory.CreateClient();

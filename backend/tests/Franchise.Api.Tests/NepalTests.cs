@@ -136,6 +136,18 @@ public class NepalTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Two_devices_opening_a_khata_for_the_same_number_open_one()
+    {
+        var manager = await factory.As("thamel.manager");
+        for (var i = 0; i < 10; i++)
+        {
+            var phone = $"98410123{i:00}";
+            var tries = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => manager.PostAsJsonAsync("/api/outlets/1/khata", new { name = "Everest Treks", phone, limit = 100 })));
+            Assert.Equal([201, 400, 400, 400, 400, 400], tries.Select(r => (int)r.StatusCode).Order());
+        }
+    }
+
+    [Fact]
     public async Task Khata_charges_up_to_the_limit_takes_payments_and_balances_the_books()
     {
         var (cashier, manager, outlet, item) = await Till();

@@ -1,0 +1,44 @@
+// Small map maths for picking a spot and following the rider: OpenStreetMap tiles are 256 px squares in the Web Mercator projection.
+export type Point = { lat: number; lng: number };
+export type View = { center: Point; zoom: number };
+export const TILE = 256;
+export const MIN_ZOOM = 3;
+export const MAX_ZOOM = 19;
+
+/** A point's place on the whole-world picture at a zoom level, in pixels. */
+export function toPixels(p: Point, zoom: number) {
+  const size = TILE * 2 ** zoom;
+  const s = Math.sin((Math.max(-85, Math.min(85, p.lat)) * Math.PI) / 180);
+  return { x: ((p.lng + 180) / 360) * size, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size };
+}
+
+export function toPoint(x: number, y: number, zoom: number): Point {
+  const size = TILE * 2 ** zoom;
+  return { lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / size))) * 180) / Math.PI, lng: (x / size) * 360 - 180 };
+}
+
+/** The closest view that shows every point, with room for the pins at the edges. */
+export function fit(points: Point[], width: number, height: number, padding = 40): View | null {
+  if (points.length === 0) return null;
+  const lats = points.map(p => p.lat), lngs = points.map(p => p.lng);
+  const a = { lat: Math.max(...lats), lng: Math.min(...lngs) }, b = { lat: Math.min(...lats), lng: Math.max(...lngs) };
+  let zoom = 16;
+  for (; zoom > MIN_ZOOM; zoom--) {
+    const p = toPixels(a, zoom), q = toPixels(b, zoom);
+    if (q.x - p.x <= width - 2 * padding && q.y - p.y <= height - 2 * padding) break;
+  }
+  const p = toPixels(a, zoom), q = toPixels(b, zoom);
+  return { center: toPoint((p.x + q.x) / 2, (p.y + q.y) / 2, zoom), zoom };
+}
+
+/** The tiles that cover a view, and where each goes on the screen. */
+export function tilesFor(view: View, width: number, height: number) {
+  const c = toPixels(view.center, view.zoom), left = c.x - width / 2, top = c.y - height / 2, n = 2 ** view.zoom;
+  const out: { key: string; x: number; y: number; z: number; left: number; top: number }[] = [];
+  for (let y = Math.max(0, Math.floor(top / TILE)); y <= Math.min(n - 1, Math.floor((top + height) / TILE)); y++)
+    for (let i = Math.floor(left / TILE); i <= Math.floor((left + width) / TILE); i++) {
+      const x = ((i % n) + n) % n;
+      out.push({ key: `${view.zoom}/${i}/${y}`, x, y, z: view.zoom, left: Math.round(i * TILE - left), top: Math.round(y * TILE - top) });
+    }
+  return out;
+}

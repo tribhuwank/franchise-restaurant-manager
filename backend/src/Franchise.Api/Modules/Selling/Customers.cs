@@ -17,6 +17,7 @@ public record AccountDto(int Id, string CountryCode, string Phone, string Name, 
 public record CustomerSessionDto(string Token, DateTimeOffset ExpiresAt, AccountDto Account);
 public record PastOrder(string Code, int OutletId, string OutletName, int Number, string Type, string Status, decimal Total, string Currency,
     DateTimeOffset CreatedAt, IReadOnlyList<OrderLineDto> Lines, int? Food, bool Delivered);
+public record DeleteAccount(string Password);
 public record ClaimOrder(string Code);
 public record RateOrder(int Food, int? Rider, string? Comment);
 public record RatingDto(int Food, int? Rider, string? Comment);
@@ -119,6 +120,44 @@ public static class Customers
             if (!string.IsNullOrEmpty(token)) await db.CustomerSessions.Where(s => s.TokenHash == Hash(token)).ExecuteDeleteAsync();
             return Results.NoContent();
         });
+
+        // The customer deletes their own account (app stores require it). Only what belongs to the account goes, not everything under
+        // the number: numbers aren't checked by SMS, so an account doesn't prove its number. Head office can remove the rest (CustomerData).
+        g.MapPost("/delete", async (DeleteAccount req, HttpContext http, AppDb db, IPasswordHasher<CustomerAccount> hasher, TimeProvider clock) =>
+        {
+            var now = clock.GetUtcNow();
+            var a = await CurrentAsync(http, db, now);
+            if (a is null) return Results.Unauthorized();
+            if (a.LockedUntil > now)
+                return Results.Problem("Too many wrong passwords. Try again in 15 minutes.", statusCode: StatusCodes.Status429TooManyRequests);
+            if (hasher.VerifyHashedPassword(a, a.PasswordHash, req.Password ?? "") == PasswordVerificationResult.Failed)
+            {
+                int failed = a.FailedLogins; DateTimeOffset? until = a.LockedUntil;
+                Passwords.Failed(ref failed, ref until, now);
+                (a.FailedLogins, a.LockedUntil) = (failed, until);
+                await db.SaveChangesAsync();
+                return Problem("password", "That password isn't right.");
+            }
+            var since = now.AddDays(-1);
+            if (await db.Orders.AnyAsync(o => o.AccountId == a.Id && o.CreatedAt >= since && o.Status != OrderStatus.Cancelled && (o.Status != OrderStatus.Served
+                    || db.DeliveryJobs.Any(j => j.OrderId == o.Id && j.Status != DeliveryStatus.Delivered && j.Status != DeliveryStatus.Failed))))
+                return Results.Conflict("You have an order on the way. Delete your account once it's finished.");
+            if (await db.Customers.AnyAsync(c => c.CountryCode == a.CountryCode && c.Phone == a.Phone && c.WalletBalance > 0))
+                return Results.Conflict("Your wallet still has money in it. Spend it first, or ask the restaurant.");
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.DeliveryJobs.Where(j => db.Orders.Any(o => o.Id == j.OrderId && o.AccountId == a.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(j => j.CustomerName, (string?)null).SetProperty(j => j.Phone, "").SetProperty(j => j.Address, "Removed").SetProperty(j => j.Note, (string?)null).SetProperty(j => j.AwayReason, (string?)null)
+                    .SetProperty(j => j.Latitude, (double?)null).SetProperty(j => j.Longitude, (double?)null));
+            // The sale itself stays for the books, without the person.
+            await db.Orders.Where(o => o.AccountId == a.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.ContactName, (string?)null).SetProperty(o => o.ContactPhone, (string?)null).SetProperty(o => o.Note, (string?)null).SetProperty(o => o.AccountId, (int?)null));
+            await db.CustomerSessions.Where(s => s.AccountId == a.Id).ExecuteDeleteAsync();
+            db.CustomerAccounts.Remove(a); // saved addresses go with it
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Results.NoContent();
+        }).RequireRateLimiting(AuthEndpoints.LoginRateLimit);
 
         g.MapGet("/", async (HttpContext http, AppDb db, TimeProvider clock) =>
             await CurrentAsync(http, db, clock.GetUtcNow()) is { } a ? Results.Ok(ToDto(a)) : Results.Unauthorized());
