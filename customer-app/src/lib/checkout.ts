@@ -15,10 +15,11 @@ export function attemptFor(last: Attempt | null, body: OrderBody, newId: () => s
 }
 
 /** What still stops the order, as the text to show, or null when it can be placed. */
-export function missing(o: { open: boolean; count: number; delivery: boolean; zoneId: number | null; contact: Contact; quote: Quote | null }): string | null {
+export function missing(o: { open: boolean; count: number; delivery: boolean; zoneId: number | null; needsPin: boolean; pinned: boolean; contact: Contact; quote: Quote | null }): string | null {
   if (!o.open) return "This restaurant isn't taking online orders right now. You can still look at the menu.";
   if (o.count === 0) return 'Your basket is empty.';
   if (o.delivery && o.quote?.problem) return o.quote.problem;
+  if (o.delivery && o.needsPin && !o.pinned) return 'Mark where we should deliver on the map, or share your location.';
   if (o.delivery && o.zoneId === null) return 'Choose where we should deliver.';
   if (o.delivery && o.contact.address.trim().length < 5) return 'Enter your delivery address.';
   if (o.contact.name.trim().length < 2) return 'Enter your name.';

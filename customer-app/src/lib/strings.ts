@@ -25,6 +25,8 @@ export const APP_STRINGS: Record<string, [string, string]> = {
   "We couldn't hear back from the restaurant. Press the button again: it won't be ordered twice.": ["रेस्टुरेन्टबाट जवाफ आएन। फेरि बटन थिच्नुहोस्: दुई पटक अर्डर हुँदैन।", "रेस्टोरेंट से जवाब नहीं आया। बटन फिर दबाएँ: ऑर्डर दो बार नहीं होगा।"],
   "Your basket is empty.": ["तपाईंको टोकरी खाली छ।", "आपकी टोकरी खाली है।"],
   "Choose where we should deliver.": ["कहाँ पुर्‍याउने हो छान्नुहोस्।", "चुनें कि कहाँ पहुँचाना है।"],
+  "Mark where we should deliver on the map, or share your location.": ["कहाँ पुर्‍याउने हो नक्सामा छान्नुहोस्, वा आफ्नो लोकेसन दिनुहोस्।", "नक्शे पर चुनें कि कहाँ पहुँचाना है, या अपनी लोकेशन दें।"],
+  "Location wasn't shared. Tap the map instead.": ["लोकेसन दिइएन। बरु नक्सामा थिच्नुहोस्।", "लोकेशन नहीं दी गई। इसके बजाय नक्शे पर टैप करें।"],
   "Enter your delivery address.": ["डेलिभरी ठेगाना लेख्नुहोस्।", "डिलीवरी का पता लिखें।"],
   "Enter your name.": ["आफ्नो नाम लेख्नुहोस्।", "अपना नाम लिखें।"],
   "Enter your mobile number.": ["आफ्नो मोबाइल नम्बर लेख्नुहोस्।", "अपना मोबाइल नंबर लिखें।"],

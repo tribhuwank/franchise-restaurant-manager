@@ -14,7 +14,7 @@ test('trying the same order again keeps its id, a changed order gets a new one',
 });
 
 test('an order needs an area and address only when it is delivered', () => {
-  const base = { open: true, count: 1, delivery: true, zoneId: null, quote: null, contact: { name: 'Gita', phone: '98412 34567', address: '', note: '' } };
+  const base = { open: true, count: 1, delivery: true, zoneId: null, needsPin: false, pinned: false, quote: null, contact: { name: 'Gita', phone: '98412 34567', address: '', note: '' } };
   assert.equal(missing(base), 'Choose where we should deliver.');
   assert.equal(missing({ ...base, zoneId: 1 }), 'Enter your delivery address.');
   assert.equal(missing({ ...base, delivery: false }), null);
@@ -22,9 +22,17 @@ test('an order needs an area and address only when it is delivered', () => {
   assert.equal(missing({ ...base, delivery: false, contact: { ...base.contact, phone: '12345' } }), 'Enter your mobile number.');
 });
 
+test('where the restaurant needs a spot on the map, a delivery waits for one and a pickup does not', () => {
+  const o = { open: true, count: 1, delivery: true, zoneId: 1, needsPin: true, pinned: false, quote: null, contact: { name: 'Gita', phone: '9841234567', address: 'Thamel 5', note: '' } };
+  assert.equal(missing(o), 'Mark where we should deliver on the map, or share your location.');
+  assert.equal(missing({ ...o, pinned: true }), null);
+  assert.equal(missing({ ...o, delivery: false }), null);
+  assert.equal(missing({ ...o, needsPin: false }), null);
+});
+
 test("the server's reason for refusing a delivery is shown, but not for pickup", () => {
   const quote = { items: 1, deliveryFee: 0, subtotal: 1, tax: 0, total: 1, currency: 'NPR', problem: 'Too small.', zoneId: 1, km: null };
-  const o = { open: true, count: 1, delivery: true, zoneId: 1, quote, contact: { name: 'Gita', phone: '9841234567', address: 'Thamel 5', note: '' } };
+  const o = { open: true, count: 1, delivery: true, zoneId: 1, needsPin: false, pinned: false, quote, contact: { name: 'Gita', phone: '9841234567', address: 'Thamel 5', note: '' } };
   assert.equal(missing(o), 'Too small.');
   assert.equal(missing({ ...o, delivery: false }), null);
 });

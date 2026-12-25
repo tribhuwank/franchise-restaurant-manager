@@ -12,6 +12,8 @@ export type Zone = { id: number; name: string; fee: number; minOrder: number; mi
 export type Outlet = OutletSummary & {
   currency: string; taxMode: 'Inclusive' | 'Exclusive'; taxRate: number; taxName: string;
   menu: Dish[]; zones: Zone[]; paymentMethods: string[]; tipChoices: number[] | null; latitude: number | null; longitude: number | null;
+  /** A delivery needs a spot on the map. Older servers don't say, and don't need one. */
+  needsPin?: boolean;
 };
 export type Line = { menuItemId: number; quantity: number };
 export type BoughtLine = Line & { name: string; unitPrice: number };

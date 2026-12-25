@@ -55,6 +55,8 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
   const attempt = useRef<Attempt | null>(null);
   const money = (n: number) => rupees(n, outlet.currency);
   const delivery = type === 'Delivery';
+  const needsPin = outlet.needsPin ?? false;
+  const noPlace = needsPin ? "Location wasn't shared. Tap the map instead." : "Location wasn't shared. The address is enough.";
   const signedIn = account !== null;
   useEffect(() => { if (signedIn) shop<Wallet>('/account/wallet').then(setWallet, () => {}); }, [signedIn]);
 
@@ -79,10 +81,10 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
   async function locate() {
     setFinding(true); setPlaceNote(null);
     try {
-      if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') { setPlaceNote("Location wasn't shared. The address is enough."); return; }
+      if ((await Location.requestForegroundPermissionsAsync()).status !== 'granted') { setPlaceNote(noPlace); return; }
       const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setSpot({ lat: p.coords.latitude, lng: p.coords.longitude });
-    } catch { setPlaceNote("Location wasn't shared. The address is enough."); } finally { setFinding(false); }
+    } catch { setPlaceNote(noPlace); } finally { setFinding(false); }
   }
 
   const home = outlet.latitude !== null && outlet.longitude !== null ? { lat: outlet.latitude, lng: outlet.longitude } : null;
@@ -91,7 +93,7 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
   const total = quote ? quote.total + (delivery ? tip : 0) : 0;
   const walletShort = wallet !== null && quote !== null && wallet.balance < total;
   const otherNumber = pay === 'Wallet' && account !== null && contact.phone.replace(/\D/g, '').slice(-10) !== account.phone;
-  const stop = missing({ open: outlet.open, count, delivery, zoneId, contact, quote })
+  const stop = missing({ open: outlet.open, count, delivery, zoneId, needsPin, pinned: spot !== null, contact, quote })
     ?? (otherNumber ? "Use your account's number to pay from your wallet." : pay === 'Wallet' && walletShort ? 'Your wallet needs more money for this order.' : null);
   const set = (k: keyof Contact) => (v: string) => setContact(x => ({ ...x, [k]: v }));
   const newAddress = account !== null && contact.address.trim().length >= 5 && !account.addresses.some(a => a.address === contact.address.trim());
@@ -155,8 +157,8 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
             }} />
           ))}</Chips>
         </>}
-        {mapped && <>
-          <Mute>{t("Tap the map where we should deliver, or share your location. We'll pick your area and charge.")}</Mute>
+        {home && (mapped || needsPin) && <>
+          <Mute>{t(mapped ? "Tap the map where we should deliver, or share your location. We'll pick your area and charge." : 'Mark where we should deliver on the map, or share your location.')}</Mute>
           <OrderMap pins={pins} outlet={outlet} onPick={p => { setSpot(p); setPlaceNote(null); }} />
         </>}
         <Btn small icon="LocateFixed" busy={finding} label={finding ? t('Finding you…') : spot ? t('Location shared with the rider') : t('Share my location with the rider')} onPress={locate} />
