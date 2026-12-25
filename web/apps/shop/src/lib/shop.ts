@@ -1,4 +1,5 @@
 import { API_URL } from "@ng/ui/api";
+import type { Refund } from "./refund";
 
 // The customer website. No sign-in: the API's /api/shop endpoints are public.
 export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean };
@@ -30,6 +31,7 @@ export type Track = {
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null;
     riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
   rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
+  refunds: Refund[];
 };
 /** A hotel that takes requests on the website, its rooms and its trips, halls and services. */
 export type ShopHotel = { id: number; name: string; city: string };
@@ -41,7 +43,9 @@ export type ShopHotelPage = ShopHotel & { legalName: string; address: string; ph
 /** Rules head office sets on the Settings page. */
 export type ShopRules = { cateringMinGuests: number; cateringLeadDays: number; cateringDepositPercent: number; complaintUrgentHours: number; complaintNormalHours: number };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
-export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[] };
+export type Account = { id: number; countryCode: "NP" | "IN"; phone: string; name: string; addresses: Address[]; phoneVerified: boolean };
+/** needed is false when no text can be sent right now: the account is made without a code, and its wallet stays closed. */
+export type PhoneCode = { needed: boolean; validMinutes: number; resendSeconds: number };
 export type PastOrder = { code: string; outletId: number; outletName: string; number: number; type: string; status: string; total: number; currency: string;
   createdAt: string; lines: { menuItemId: number; name: string; quantity: number; unitPrice: number }[]; food: number | null; delivered: boolean };
 

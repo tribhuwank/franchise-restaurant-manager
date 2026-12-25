@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { store } from './store';
+import type { Refund } from '../../../web/apps/shop/src/lib/refund.ts';
 
 // The customer's side of the API: /api/shop, the same endpoints the ordering website uses.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
@@ -33,9 +34,15 @@ export type Track = {
   etaAt: string | null; late: boolean; canCancel: boolean;
   map: { outletLat: number | null; outletLng: number | null; dropLat: number | null; dropLng: number | null; riderLat: number | null; riderLng: number | null; riderAt: string | null } | null;
   rating: { food: number; rider: number | null; comment: string | null } | null; canRate: boolean; tip: number;
+  /** Money coming back. Missing from a server that hasn't been updated yet. */
+  refunds?: Refund[];
 };
 export type Address = { id: number; label: string; address: string; note: string | null; latitude: number | null; longitude: number | null };
-export type Account = { id: number; countryCode: 'NP' | 'IN'; phone: string; name: string; addresses: Address[] };
+export type Account = { id: number; countryCode: 'NP' | 'IN'; phone: string; name: string; addresses: Address[];
+  /** False: the wallet on the number stays closed until it's confirmed. Older servers don't say. */
+  phoneVerified?: boolean };
+/** needed is false when no text can be sent right now: the account is made without a code. */
+export type PhoneCode = { needed: boolean; validMinutes: number; resendSeconds: number };
 export type PastOrder = { code: string; outletId: number; outletName: string; number: number; type: string; status: string; total: number; currency: string; createdAt: string;
   lines: BoughtLine[]; food: number | null; delivered: boolean };
 export type Wallet = { currency: string; balance: number; entries: { kind: string; amount: number; outlet: string | null; orderNumber: number | null; at: string }[] };

@@ -175,6 +175,8 @@ A manager refunds all or part of a paid order from the **Orders** tab, with a re
 
 - **Khalti** and **UPI (Razorpay)** money goes back through the provider's refund API. Razorpay finishes refunds later and tells us with the `refund.processed` or `refund.failed` webhook.
 - **Cash, card, eSewa and Fonepay** are handed back by staff (cash drawer, card terminal, or the wallet's merchant portal). eSewa's ePay v2 has no refund API. The app says what to do and records it.
+- **What the customer sees:** the order's page (website and customer app) shows each refund's amount, method, date and status: not sent yet, being returned, returned, or didn't go through. The books count a refund when it is entered, but the customer only reads "Money returned" once the provider has sent it, or a manager has confirmed that they sent or handed over the money (`POST .../refunds/{refundId}/sent`). Refunds to a wallet, gift card or khata are returned at once. Cash that was never collected is never shown as a refund.
+- **Refunds to send back:** paid orders that were cancelled or not delivered and not refunded in full, and refunds nobody has confirmed as sent, are listed on the outlet's **Bills & cash** page, in the staff app's **Orders**, and as a task on the outlet's Home (`GET /api/outlets/{id}/refunds-due`). Managers also get one push a day from 10 in the morning (`RefundReminderSweeper`, every `Refunds:RemindMinutes`, default 30, 0 turns it off). The limit is 7 days from the cancellation or failed delivery (`RefundReminders.Days`). News reports agree that Nepal's E-Commerce Directive 2082 sets it, but the official text hasn't been checked: have a lawyer confirm it. In India, where the rules only ask for a reasonable time, 7 days is our own choice. What is owed is everything the customer paid: tax, delivery charge and tip included. Nothing is refunded by itself.
 - A full refund before the kitchen starts cancels the order and puts its ingredients back. Cancelling a paid order is now a full refund, so the money is on record.
 - An order with a tax invoice gets a numbered **credit note** (`3/C2627/00001`) against that invoice, with the tax share. Today's sales in reports come down by the refunds made today.
 - **Webhooks:** in the Razorpay dashboard, point a webhook at `{PublicBaseUrl}/webhooks/razorpay` for `qr_code.credited`, `refund.processed` and `refund.failed`, and set the same secret in `Payments:Razorpay:WebhookSecret`. The signature is checked, and a paid QR code is confirmed with Razorpay's API before the order goes to the kitchen.
@@ -334,8 +336,11 @@ when both positions are known.
 ### Customer accounts and ratings
 
 - Customers sign up on the website (`/account`) with country, mobile number, name and a password. Sessions are separate from staff sign-in (`X-Customer-Token` header, 90 days, only a hash is stored), so a customer token can never reach staff endpoints.
+- **Checking the number** (`PhoneCheck.cs`): signing up takes a 6-digit code texted to the number (10 minutes, 5 tries, one text a minute and five a day per number, 100 a day in all). It goes out from any outlet's SMS phone in the number's country.
+  - With no SMS phone set up, or when the text can't be sent, people still sign up without a code. Their account is **unchecked**, and so are accounts from before this check: everything works except the wallet, which they can't see or spend from until they confirm the number on the account page.
+  - Signing up with the right code takes the number back from an unchecked account. The new account starts clean, without the old one's addresses and orders. A checked account can't be taken over.
 - Signed-in checkout fills in name and number, offers saved addresses (up to 10, labelled Home/Work/Other) and can save a new one.
-- Past orders show only orders placed while signed in, or orders claimed with their tracking link when the order's phone matches the account. There is no SMS check of the number yet (needs an SMS provider), so loyalty points are not shown in the account.
+- Past orders show only orders placed while signed in, or orders claimed with their tracking link when the order's phone matches the account. Loyalty points are not shown in the account.
 - "Order again" refills the basket from a past order.
 - After an order is delivered or collected, the tracking page asks for 1–5 stars for the food and, for deliveries, the rider, plus an optional comment. One rating per order.
 - HQ and managers see averages per outlet and rider plus the latest comments on the HQ web **Ratings** page (`GET /api/reports/ratings`). The mobile Deliveries tab shows each rider's average over 30 days.
@@ -440,7 +445,7 @@ A closed-loop balance on a loyalty member's phone number. It can only be spent a
 - **Pay from it** on a bill it fully covers:
   - at the till: "Text code" sends a 6-digit code to the member's phone (10 minutes, 5 tries); the cashier types it in. Needs the outlet's SMS gateway.
   - at the table (QR page): the guest enters their number, gets the code and pays the whole bill.
-  - online: signed in to their own account with the same number.
+  - online: signed in to their own account with the same number, once the number is checked (see Customer accounts).
   Wallets need the till to be online.
 - **Refunds** on a wallet bill go back into the wallet. A manager can also refund any member's bill into their wallet instead of cash ("Put it in the member's wallet instead").
 - **Cashback**: `Wallet:CashbackPercent` (0 by default, at most 20) pays a share of each wallet bill back in.

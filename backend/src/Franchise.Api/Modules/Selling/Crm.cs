@@ -6,6 +6,7 @@ using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Modules.Growth;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Franchise.Api.Modules.Selling;
 
@@ -171,7 +172,13 @@ public static class Crm
                 db.Customers.Add(c);
             }
             else if (c.Name is null && name is not null) c.Name = name;
-            await db.SaveChangesAsync();
+            try { await db.SaveChangesAsync(); }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Another device added the same guest after the check above: that's the one.
+                db.Entry(c).State = EntityState.Detached;
+                c = await db.Customers.SingleAsync(x => x.CountryCode == cc && x.Phone == phone);
+            }
             return Results.Ok(await CardAsync(db, settings, outletId, c));
         });
 

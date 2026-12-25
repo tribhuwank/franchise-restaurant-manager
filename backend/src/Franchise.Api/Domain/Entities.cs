@@ -257,7 +257,24 @@ public class CustomerAccount
     public DateTimeOffset CreatedAt { get; set; }
     public int FailedLogins { get; set; }
     public DateTimeOffset? LockedUntil { get; set; }
+    /// <summary>When a code texted to the number proved the person has that phone. Null: unchecked, so the wallet on the number stays closed to this account.</summary>
+    public DateTimeOffset? PhoneVerifiedAt { get; set; }
     public List<SavedAddress> Addresses { get; set; } = [];
+}
+
+/// <summary>A code texted to a mobile number to check it. Kept two days, to count texts and guesses. Only a hash of the code is kept.</summary>
+public class PhoneCode
+{
+    public int Id { get; set; }
+    public required string CountryCode { get; set; }
+    public required string Phone { get; set; }
+    public required string CodeHash { get; set; }
+    public DateTimeOffset SentAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public int Tries { get; set; }
+    public bool Used { get; set; }
+    /// <summary>No SMS phone could send it.</summary>
+    public bool Failed { get; set; }
 }
 
 public class SavedAddress
@@ -830,7 +847,11 @@ public class Refund
     public string? LastError { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    /// <summary>When it was entered in the books. Money staff send by hand may still be on its way: see <see cref="HandedBackAt"/>.</summary>
     public DateTimeOffset? ProcessedAt { get; set; }
+    /// <summary>When staff confirmed they sent or handed over the money, for refunds the provider doesn't send. Until then the customer is told it's being returned.</summary>
+    public DateTimeOffset? HandedBackAt { get; set; }
+    public int? HandedBackByUserId { get; set; }
     public string? CreditNoteNumber { get; set; }
     public string? CreditNoteFor { get; set; }
     /// <summary>How much of the invoice this credit note takes back, tax included. Less than <see cref="Amount"/> when a tip was given back too. Null on credit notes from before this was kept.</summary>

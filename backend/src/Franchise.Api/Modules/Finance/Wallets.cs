@@ -17,7 +17,7 @@ public record WalletSummary(string CountryCode, string Currency, int Wallets, de
 /// <summary>
 /// The Nepali Grains wallet: a closed-loop balance on a loyalty member's phone number, topped up at the till and spent on bills,
 /// with refunds and cashback paid into it. It can't be cashed out or sent to anyone else. Paying at the till needs a one-time code
-/// texted to the member's phone; online, signing in to their account is enough. Balances are owed to members, so they're a
+/// texted to the member's phone; online, signing in to an account whose number was checked the same way (PhoneCheck) is enough. Balances are owed to members, so they're a
 /// liability (2510) in the accounts until spent.
 /// </summary>
 public static class Wallets
@@ -28,6 +28,7 @@ public static class Wallets
 
     /// <summary>Most a wallet may hold. Placeholders kept low, like small prepaid instruments: confirm the licence position (RBI/NRB) before launch.</summary>
     public static decimal MaxBalance(Settings s, string countryCode) => s.Num(SettingKeys.WalletMax, countryCode);
+    const string ConfirmFirst = "Confirm your mobile number on your account page to use your wallet.";
     public const decimal MinTopUp = 100;
 
     /// <summary>Cashback paid into the wallet on wallet bills, as a percentage (Wallet:CashbackPercent, off by default).</summary>
@@ -50,7 +51,7 @@ public static class Wallets
     }
 
     /// <summary>
-    /// Finds the member paying by wallet and checks it's really them: signed in to their own account online, or the code texted
+    /// Finds the member paying by wallet and checks it's really them: signed in to their own account with a checked number, or the code texted
     /// to their phone at the till or table. A wrong code is counted at once, even though the order isn't saved.
     /// </summary>
     public static async Task<(Customer? Payer, string? Error)> PayerAsync(AppDb db, string countryCode, string? phone, string? code, int? accountId, DateTimeOffset now)
@@ -59,7 +60,8 @@ public static class Wallets
         if (p is null) return (null, "Enter the member's mobile number to pay from their wallet.");
         var c = await db.Customers.SingleOrDefaultAsync(x => x.CountryCode == countryCode && x.Phone == p);
         if (c is null) return (null, $"There's no {Brand.Name} wallet on that number.");
-        if (accountId is int a && await db.CustomerAccounts.AnyAsync(x => x.Id == a && x.CountryCode == countryCode && x.Phone == p)) return (c, null);
+        if (accountId is int a && await db.CustomerAccounts.SingleOrDefaultAsync(x => x.Id == a && x.CountryCode == countryCode && x.Phone == p) is { } account)
+            return account.PhoneVerifiedAt is null ? (null, ConfirmFirst) : (c, null);
         if (string.IsNullOrWhiteSpace(code)) return (null, "Enter the wallet code texted to the member's phone.");
         if (UseCode(c, code, now)) return (c, null);
         await db.SaveChangesAsync();
@@ -206,6 +208,7 @@ public static class Wallets
         {
             var account = await Customers.CurrentAsync(http, db, clock.GetUtcNow());
             if (account is null) return Results.Unauthorized();
+            if (account.PhoneVerifiedAt is null) return Results.Problem(ConfirmFirst, statusCode: StatusCodes.Status403Forbidden);
             var c = await db.Customers.SingleOrDefaultAsync(x => x.CountryCode == account.CountryCode && x.Phone == account.Phone);
             if (c is null) return Results.Ok(new WalletDto(0, account.Phone, account.Name, Countries.Get(account.CountryCode).Currency, 0, MaxBalance(settings, account.CountryCode), false, []));
             return Results.Ok(await DtoAsync(db, settings, c));

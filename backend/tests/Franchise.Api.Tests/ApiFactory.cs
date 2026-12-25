@@ -42,6 +42,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Payments:Esewa:ProductCode", "EPAYTEST");
         builder.UseSetting("Payments:Esewa:SecretKey", "8gBm/:&EnhH.1/q(");
         builder.UseSetting("Payments:WatchSeconds", "0");
+        builder.UseSetting("Refunds:RemindMinutes", "0");
         builder.UseSetting("Cbms:SendSeconds", "0");
         builder.UseSetting("Payments:Razorpay:WebhookSecret", ApiFactory.WebhookSecret);
         builder.UseSetting("Payments:Esewa:FormUrl", "https://rc-epay.esewa.com.np/api/epay/main/v2/form");
@@ -91,6 +92,19 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return http;
+    }
+
+    /// <summary>A new customer on the website, who enters the code texted to their number when one is sent.</summary>
+    public async Task<CustomerSessionDto> RegisterCustomer(string countryCode, string phone, string name, string password)
+    {
+        var http = CreateClient();
+        var asked = await http.PostAsJsonAsync("/api/shop/account/code", new { countryCode, phone });
+        asked.EnsureSuccessStatusCode();
+        var code = (await asked.Content.ReadFromJsonAsync<PhoneCodeDto>())!.Needed
+            ? System.Text.RegularExpressions.Regex.Match(Alerts.To((countryCode == "NP" ? "+977" : "+91") + phone).Last().Text, @"\b\d{6}\b").Value : null;
+        var res = await http.PostAsJsonAsync("/api/shop/account/register", new { countryCode, phone, name, password, code });
+        res.EnsureSuccessStatusCode();
+        return (await res.Content.ReadFromJsonAsync<CustomerSessionDto>())!;
     }
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;

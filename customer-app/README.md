@@ -27,6 +27,7 @@ KEYSTORE=/path/customer-app.jks KEYSTORE_PASSWORD=... ./scripts/build-apk.sh nep
 ## How it behaves
 
 - **Signing in is optional.** A guest's orders are remembered on the phone. When they sign in, those orders join the account if they carry the same number. Signing out clears the person's details from the phone.
+- **Signing up** takes a code texted to the number. When the server can't send texts, the account is made without one and its wallet stays closed until the number is confirmed on the Account tab.
 - **An order is placed once.** Pressing the button again after the connection drops sends the same order id (`lib/checkout.ts`).
 - **Paying by wallet** opens the provider's page over the app. The order screen keeps asking the server until the payment is confirmed.
 - **Photos.** A dish shows the restaurant's own photo, or a stock photo with a line saying it is for illustration (`docs/DISH-PHOTOS.md`).
