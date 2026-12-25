@@ -20,10 +20,12 @@ public record ReceiptDto(
     /// <summary>Nepal: the date in the Bikram Sambat calendar.</summary>
     string? Miti = null,
     /// <summary>The hotel room this bill was charged to.</summary>
-    string? RoomName = null);
+    string? RoomName = null,
+    /// <summary>The food licence as printed, for example "FSSAI: 12345678901234".</summary>
+    string? FoodLicence = null);
 public record OutletDetails(int Id, string Name, string City, string CountryCode, string? LegalName, string? Address, string? TaxRegistration,
-    string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering, double? Latitude = null, double? Longitude = null);
-public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null, double? Latitude = null, double? Longitude = null);
+    string? ReceiptFooter, string? Region, string? Phone, bool OnlineOrdering, double? Latitude = null, double? Longitude = null, string? FoodLicence = null);
+public record UpdateOutletDetails(string? LegalName, string? Address, string? TaxRegistration, string? ReceiptFooter, string? Region = null, string? Phone = null, double? Latitude = null, double? Longitude = null, string? FoodLicence = null);
 
 public static class Receipts
 {
@@ -44,9 +46,12 @@ public static class Receipts
             order.Number, local.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture), type, lines,
             order.Subtotal, taxLabel, order.Tax, order.Total, order.Currency, order.PaymentMethod, outlet.ReceiptFooter,
             order.Discount, order.DiscountLabel, order.PointsEarned,
-            job is null ? null : string.Join("\n", new[] { job.CustomerName, job.Phone, job.Address, job.Note }.Where(x => !string.IsNullOrWhiteSpace(x))), "", BikramSambat.Miti(c, order.CreatedAt), order.RoomName);
+            job is null ? null : string.Join("\n", new[] { job.CustomerName, job.Phone, job.Address, job.Note }.Where(x => !string.IsNullOrWhiteSpace(x))), "", BikramSambat.Miti(c, order.CreatedAt), order.RoomName, LicenceLine(outlet));
         return r with { Text = ToText(r, c) };
     }
+
+    /// <summary>India wants the FSSAI number on every food bill.</summary>
+    public static string? LicenceLine(Outlet o) => string.IsNullOrWhiteSpace(o.FoodLicence) ? null : $"{(o.CountryCode == "IN" ? "FSSAI" : "Food licence")}: {o.FoodLicence}";
 
     static string Money(decimal v) => v.ToString("#,##0.00", CultureInfo.InvariantCulture);
 
@@ -68,6 +73,7 @@ public static class Receipts
         if (r.LegalName is not null) Center(r.OutletName);
         Center(r.Address);
         if (r.TaxRegistration is not null) Center($"{r.TaxRegistrationLabel}: {r.TaxRegistration}");
+        Center(r.FoodLicence);
         sb.AppendLine(rule);
         Pair($"Order #{r.OrderNumber}", r.OrderType);
         sb.AppendLine(r.LocalTime);
@@ -135,7 +141,7 @@ public static class Receipts
 
         app.MapGet("/api/outlets/{id:int}/details", async (int id, AppDb db) =>
             await db.Outlets.FindAsync(id) is { } o
-                ? Results.Ok(new OutletDetails(o.Id, o.Name, o.City, o.CountryCode, o.LegalName, o.Address, o.TaxRegistration, o.ReceiptFooter, o.Region, o.Phone, o.OnlineOrdering, o.Latitude, o.Longitude))
+                ? Results.Ok(new OutletDetails(o.Id, o.Name, o.City, o.CountryCode, o.LegalName, o.Address, o.TaxRegistration, o.ReceiptFooter, o.Region, o.Phone, o.OnlineOrdering, o.Latitude, o.Longitude, o.FoodLicence))
                 : Results.NotFound()).WithTags("Outlets").RequireAuthorization(Access.HeadOfficePolicy);
 
         app.MapPut("/api/outlets/{id:int}/details", async (int id, UpdateOutletDetails req, AppDb db) =>
@@ -148,6 +154,7 @@ public static class Receipts
             o.TaxRegistration = Clean(req.TaxRegistration, 30);
             o.ReceiptFooter = Clean(req.ReceiptFooter, 120);
             if (req.Region is not null) o.Region = Clean(req.Region, 40);
+            if (req.FoodLicence is not null) o.FoodLicence = Clean(req.FoodLicence, 60);
             if (req.Phone is not null) o.Phone = Clean(req.Phone, 20);
             if (req.Latitude is not null || req.Longitude is not null)
             {

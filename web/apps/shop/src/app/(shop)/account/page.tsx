@@ -89,6 +89,7 @@ export default function AccountPage() {
         {mode === "register" && <label className="field">{t("Name")}<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoComplete="name" required minLength={2} maxLength={80} /></label>}
         <label className="field">{t("Password")}<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
           autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder={mode === "register" ? "8 or more characters" : ""} required minLength={mode === "register" ? 8 : undefined} /></label>
+        {mode === "register" && <p className="muted">{t("We use your name and number for your orders and account. You must be 18 or older.")} <Link href="/privacy">{t("Privacy")}</Link> · <Link href="/terms">{t("Terms")}</Link></p>}
         {sent && <CodeField phone={form.phone} sent={sent} code={code} onCode={setCode} onResend={() => run(null, async () => { await textCode(); })} />}
         {error && <p className="err" role="alert">{error}</p>}
         <button className="go" style={{ width: "100%" }} disabled={sent !== null && code.length !== 6}><span>{mode === "signin" ? t("Sign in") : t("Create account")}</span><span>→</span></button>

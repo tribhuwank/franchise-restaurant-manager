@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { rupees, shop } from "@/lib/shop";
@@ -69,6 +70,7 @@ export default function ComplaintPage() {
         </>}
         {error && <p className="err">{error}</p>}
       </div>
+      <p className="muted">{t("Not happy with the answer?")} <Link href="/about">{t("See who else you can contact")}</Link></p>
     </>
   );
 }

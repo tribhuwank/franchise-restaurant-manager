@@ -188,6 +188,8 @@ A manager refunds all or part of a paid order from the **Orders** tab, with a re
 cd backend && dotnet test     # unit tests for billing rules + API tests against a throwaway PostgreSQL database
 ```
 
+What the law and Google Play ask of the customer website and app, and which personal data is removed when, is in [docs/CUSTOMER-RULES.md](docs/CUSTOMER-RULES.md).
+
 How the money rules (VAT, bills, splits, refunds, khata) are proved and tested, and what that doesn't cover, is in [docs/MONEY-CHECKS.md](docs/MONEY-CHECKS.md).
 
 The API tests use `FRANCHISE_TEST_DB`, which defaults to a local `franchise_test` database. They drop and recreate it.

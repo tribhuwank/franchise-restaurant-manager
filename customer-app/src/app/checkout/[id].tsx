@@ -12,7 +12,7 @@ import { addToBasket, setBasket, useBasket } from '@/lib/basket';
 import { attemptFor, methodLabel, missing, NO_CONTACT, rupees, type Attempt, type Contact } from '@/lib/checkout';
 import { useT } from '@/lib/i18n';
 import type { Point } from '@/lib/map';
-import { openPayment } from '@/lib/open-site';
+import { openPayment, openSite } from '@/lib/open-site';
 import { guestOrders, useSession } from '@/lib/session';
 import { store } from '@/lib/store';
 import { fonts, useColors } from '@/lib/theme';
@@ -208,6 +208,13 @@ function Form({ outlet, saved, savedZone, account }: { outlet: Outlet; saved: Co
           </> : <Mute>{t('Working out your bill…')}</Mute>}
         </Card>
       </>}
+
+      {!!outlet.seller && <Mute small>{t('Sold by {name}.', { name: [outlet.seller.name, outlet.seller.address].filter(Boolean).join(', ') })}</Mute>}
+      <Mute small>{pay === 'Cash' ? t('You can cancel free on your order page until cooking starts.') : t('You can cancel free until you pay. After that, call the restaurant.')}</Mute>
+      <Chips>
+        <Btn small label={t('Terms')} onPress={() => openSite('/terms')} />
+        <Btn small label={t('How we use your details')} onPress={() => openSite('/privacy')} />
+      </Chips>
     </Page>
   );
 }

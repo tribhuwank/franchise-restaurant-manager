@@ -124,7 +124,7 @@ function Tags({ diet, setDiet, allergens, setAllergens }: { diet: string; setDie
   return (
     <>
       <div className="o-field"><span>Diet</span>
-        <div className="o-choice">{["", "Vegetarian", "Vegan"].map(d => <button key={d} type="button" aria-pressed={diet === d} onClick={() => setDiet(d)}>{d || "Non-veg"}</button>)}</div></div>
+        <div className="o-choice">{["", "Vegetarian", "Vegan", "Non-vegetarian"].map(d => <button key={d} type="button" aria-pressed={diet === d} onClick={() => setDiet(d)}>{d || "Not set"}</button>)}</div></div>
       <div className="o-field"><span>Allergens in it</span>
         <div className="o-choice">{ALLERGENS.map(a => <button key={a} type="button" aria-pressed={allergens.includes(a)}
           onClick={() => setAllergens(allergens.includes(a) ? allergens.filter(x => x !== a) : [...allergens, a])}>{a}</button>)}</div>

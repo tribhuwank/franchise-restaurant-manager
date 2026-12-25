@@ -1,10 +1,10 @@
 namespace Franchise.Api.Domain;
 
-/// <summary>The allergens staff can mark on dishes and guests, and the diets a dish can suit.</summary>
+/// <summary>The allergens staff can mark on dishes and guests, and what kind of food a dish is. India wants every dish marked vegetarian or not.</summary>
 public static class Allergens
 {
     public static readonly string[] All = ["Gluten", "Dairy", "Egg", "Nuts", "Peanuts", "Soy", "Sesame", "Fish", "Shellfish", "Mustard"];
-    public static readonly string[] Diets = ["Vegan", "Vegetarian"];
+    public static readonly string[] Diets = ["Vegan", "Vegetarian", "Non-vegetarian"];
 
     /// <summary>Splits a stored list, keeping only known names in their usual spelling.</summary>
     public static string[] Parse(string? csv) => string.IsNullOrWhiteSpace(csv) ? [] :

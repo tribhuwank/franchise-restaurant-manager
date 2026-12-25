@@ -31,7 +31,7 @@ public static class SettingsEndpoints
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
         var list = SettingKeys.All.Select(d =>
         {
-            var scopes = d.PerCountry ? Countries_ : [""];
+            var scopes = d.OnlyIn is { } only ? [only] : d.PerCountry ? Countries_ : [""];
             return new SettingDto(d.Key, d.Group, d.Label, d.Help, d.Kind.ToString(), d.PerCountry, d.Min, d.Max, d.Required, scopes.Select(s =>
             {
                 var row = rows.FirstOrDefault(r => r.Key == d.Key && r.Scope == s);
@@ -50,6 +50,7 @@ public static class SettingsEndpoints
             if (string.IsNullOrWhiteSpace(o.LegalName)) missing.Add("legal name");
             if (string.IsNullOrWhiteSpace(o.TaxRegistration)) missing.Add(o.CountryCode == "IN" ? "GSTIN" : "PAN/VAT number");
             if (string.IsNullOrWhiteSpace(o.Phone)) missing.Add("phone");
+            if (string.IsNullOrWhiteSpace(o.FoodLicence)) missing.Add(o.CountryCode == "IN" ? "FSSAI licence" : "food licence");
             if (o.Latitude is null) missing.Add("map spot");
             if (!agreements.Contains(o.Id)) missing.Add("franchise agreement");
             return new OutletSetupDto(o.Id, o.Name, o.CountryCode, o.LegalName, o.TaxRegistration, o.Phone, o.Latitude is not null, zones.GetValueOrDefault(o.Id),
@@ -77,7 +78,7 @@ public static class SettingsEndpoints
             {
                 var def = SettingKeys.Find(v.Key);
                 var scope = v.Scope ?? "";
-                if (def is null || (def.PerCountry ? !Countries_.Contains(scope) : scope != "")) { errors[$"{v.Key}:{scope}"] = ["Unknown setting."]; continue; }
+                if (def is null || (def.OnlyIn is { } only ? scope != only : def.PerCountry ? !Countries_.Contains(scope) : scope != "")) { errors[$"{v.Key}:{scope}"] = ["Unknown setting."]; continue; }
                 var row = await db.Settings.FindAsync(def.Key, scope);
                 if (string.IsNullOrWhiteSpace(v.Value) && def.Kind != SettingKind.Text)
                 {

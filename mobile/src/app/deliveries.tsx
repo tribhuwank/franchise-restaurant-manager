@@ -278,6 +278,7 @@ export default function Deliveries() {
           <View style={{ marginTop: 16, gap: 8 }}>
             <Text style={[s.h, { color: c.ink }]}>{t('Text messages to customers')}</Text>
             <Text style={{ color: c.mute }}>{t("Customers get a text when their order is confirmed, ready to collect, and on the way. Texts go out from an Android phone at the outlet running the free SMS Gateway for Android app, on that phone's SIM plan.")}</Text>
+            {outlet.countryCode === 'IN' && <Text style={{ color: c.bad }}>{t("In India, texts from a business need a sender name registered with the phone companies (DLT). An ordinary SIM may be blocked. Leave this off until that's sorted out.")}</Text>}
             <View style={s.between}>
               <Text style={{ color: c.ink, flex: 1 }}>{t('Send texts')}</Text>
               <Switch value={f.enabled} onValueChange={v => edit('enabled', v)} accessibilityLabel={t('Send texts')} />

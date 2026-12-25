@@ -58,6 +58,8 @@ function ForEveryone() {
     <Chips>{LANGS.map(l => <Choice key={l.code} label={l.label} on={l.code === lang} onPress={() => setLang(l.code)} />)}</Chips>
     {Platform.OS !== 'web' && <OrderAlerts />}
     <Btn small icon="ShieldCheck" label={t('Privacy')} onPress={() => openSite('/privacy')} />
+    <Btn small label={t('Terms')} onPress={() => openSite('/terms')} />
+    <Btn small label={t('Who we are')} onPress={() => openSite('/about')} />
   </>;
 }
 
@@ -101,6 +103,7 @@ function SignIn() {
         <Field label={t('Password')} value={f.password} onChangeText={set('password')} secureTextEntry autoCapitalize="none" autoComplete={fresh ? 'new-password' : 'current-password'}
           placeholder={fresh ? t('8 or more characters') : undefined} />
         {sent && <CodeField phone={f.phone} sent={sent} code={code} onCode={setCode} onResend={() => run('code', textCode)} />}
+        {fresh && <Mute small>{t('We use your name and number for your orders and account. You must be 18 or older.')}</Mute>}
         {error && <Problem>{t(error)}</Problem>}
         <Btn primary busy={busy !== null} disabled={!ready} label={fresh ? t('Create account') : t('Sign in')} onPress={() => run('in', () => (fresh ? create() : signIn(login)))} />
       </Card>
