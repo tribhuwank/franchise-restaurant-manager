@@ -4,13 +4,14 @@ import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
 
 type Outlet = { id: number; name: string; city: string; countryCode: string };
-type Details = Outlet & { legalName: string | null; address: string | null; taxRegistration: string | null; receiptFooter: string | null;
+type Details = Outlet & { legalName: string | null; address: string | null; taxRegistration: string | null; foodLicence: string | null; receiptFooter: string | null;
   region: string | null; phone: string | null; onlineOrdering: boolean; latitude: number | null; longitude: number | null };
 const FIELDS: [keyof Details, string, string][] = [
   ["phone", "Phone for customers", "Shown on the customer tracking page"],
   ["address", "Address", "Printed on receipts and invoices, and shown on the ordering website"],
   ["legalName", "Registered business name", "Printed on receipts and tax invoices"],
   ["taxRegistration", "GSTIN / PAN-VAT number", ""],
+  ["foodLicence", "Food licence number", "FSSAI in India, the food department's licence in Nepal. Printed on receipts and shown on the ordering website"],
   ["region", "State or province", "In India this is the place of supply on tax invoices"],
   ["receiptFooter", "Receipt footer", "For example: Thank you for eating with us"],
 ];

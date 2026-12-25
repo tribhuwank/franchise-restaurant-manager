@@ -89,3 +89,9 @@
 .shop .install > div { flex: 1; min-width: 0; } .shop .install b, .shop .install .muted { display: block; } .shop .install ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; }
 .shop .install .chips { margin: 12px 0 0; } .shop .install .chips:empty { display: none; }
 .shop .under-way.under-way { margin: 0 0 12px; border-color: var(--red); }
+.shop .dish-facts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; margin-top: 2px; } .shop .diet { display: inline-flex; align-items: center; gap: 5px; }
+.shop .about-facts { padding: 10px 0; } .shop .about-facts a { color: var(--red); } .shop .about-facts + .about-facts { border-top: 1px solid var(--line); } .shop .about-facts .row > :last-child { text-align: right; overflow-wrap: anywhere; }
+.shop .before-pay { font-size: 14px; } .shop .receipt summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; } .shop .receipt .chip { justify-self: start; }
+.shop-foot { max-width: 720px; margin: 0 auto; padding: 24px 16px 120px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 14px; }
+.shop-foot a { color: var(--mute); min-height: 44px; display: inline-flex; align-items: center; }
+@media print { .shop-head, .shop-foot, .shop-offline, .no-print, .shop-body:has(.receipt[open]) > :not(.receipt) { display: none !important; } .shop .receipt { border: 0; box-shadow: none; } }

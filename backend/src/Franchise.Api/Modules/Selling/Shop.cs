@@ -11,7 +11,9 @@ namespace Franchise.Api.Modules.Selling;
 public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open);
 public record ShopMenuItem(int Id, string Name, string Category, decimal Price, ShopAr? Ar = null,
     /// <summary>PhotoIsSample is true for a stock photo: whoever shows it must say it is for illustration, so nobody takes it for the dish they will get.</summary>
-    string? PhotoUrl = null, bool PhotoIsSample = false);
+    string? PhotoUrl = null, bool PhotoIsSample = false,
+    /// <summary>Allergens and diet as head office marked them. None listed is not a promise that there are none: say so wherever these are shown.</summary>
+    IReadOnlyList<string>? Allergens = null, string? Diet = null);
 public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes,
     IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0);
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
@@ -19,7 +21,16 @@ public record ShopOutlet(int Id, string Name, string City, string CountryCode, s
     /// <summary>Tip amounts offered at checkout for delivery; the rider gets all of it.</summary>
     IReadOnlyList<decimal>? TipChoices = null, double? Latitude = null, double? Longitude = null,
     /// <summary>Delivery orders are refused without a latitude and longitude.</summary>
-    bool NeedsPin = false);
+    bool NeedsPin = false, Seller? Seller = null);
+/// <summary>Who a customer is buying from, as the law wants it shown.</summary>
+public record Seller(string Name, string? Address, string TaxLabel, string? TaxNumber, string? FoodLicence, string? Phone);
+public record AboutOutlet(int Id, string Name, string City, Seller Seller);
+/// <summary>The company behind the website in one country. Empty until head office fills in the Settings page.</summary>
+public record AboutCompany(string CountryCode, string? Name, string? Address, string? Registration, string TaxLabel, string? TaxNumber, string? EcommerceListing,
+    string? SupportPhone, string? SupportEmail, string? GrievanceName, string? GrievancePhone, string? GrievanceEmail, IReadOnlyList<AboutOutlet> Outlets);
+/// <summary>What the privacy page says is removed, and when.</summary>
+public record KeepRules(int SpotsDays, int MessagesDays, int ContactYears);
+public record ShopAbout(IReadOnlyList<AboutCompany> Companies, KeepRules Keep, int RefundDays);
 public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId, double? Latitude = null, double? Longitude = null);
 public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem,
     /// <summary>The area the customer's spot is in (picked for them when they shared a spot), and its road distance.</summary>
@@ -29,7 +40,7 @@ public record ShopOrderRequest(string Type, List<OrderLineRequest> Lines, string
     int? ZoneId = null, string? Address = null, string? Note = null, Guid? ClientOrderId = null, double? Latitude = null, double? Longitude = null, decimal Tip = 0);
 /// <summary>Points for the customer's map. Rider is only there while they carry this order and the position is fresh.</summary>
 public record TrackMap(double? OutletLat, double? OutletLng, double? DropLat, double? DropLng, double? RiderLat, double? RiderLng, DateTimeOffset? RiderAt);
-public record TrackPayment(string Method, string Status, string? CheckoutUrl, string? QrImageUrl, string? Error);
+public record TrackPayment(string Method, string Status, string? CheckoutUrl, string? QrImageUrl, string? Error, string? Reference = null, DateTimeOffset? PaidAt = null);
 public record TrackDelivery(string Status, string Zone, string Address, int PromisedMinutes, string? RiderName, string? RiderPhone, string? FailReason);
 /// <summary>One step of the order's progress. At is empty for steps still to come.</summary>
 public record TrackStep(string Label, DateTimeOffset? At);
@@ -42,7 +53,7 @@ public record Track(string Code, int OutletId, string OutletName, string OutletC
     /// <summary>The customer's stars, once given; CanRate when the order is finished and not rated yet.</summary>
     RatingDto? Rating = null, bool CanRate = false, decimal Tip = 0,
     /// <summary>Money coming back to the customer, and how far it has got.</summary>
-    IReadOnlyList<TrackRefund>? Refunds = null);
+    IReadOnlyList<TrackRefund>? Refunds = null, Seller? Seller = null);
 public record SetOnline(bool Open);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
@@ -70,9 +81,11 @@ public static class Shop
         return items.Where(m => m.Price is not null).Select(m =>
         {
             var photo = DishPhotos.For(m.Item.Name, m.Item.Photo);
-            return new ShopMenuItem(m.Item.Id, m.Item.Name, m.Item.Category, m.Price!.Value, ArMenu.ForShop(m.Item), photo.PhotoUrl, photo.PhotoIsSample);
+            return new ShopMenuItem(m.Item.Id, m.Item.Name, m.Item.Category, m.Price!.Value, ArMenu.ForShop(m.Item), photo.PhotoUrl, photo.PhotoIsSample, Allergens.Parse(m.Item.Allergens), m.Item.Diet);
         }).ToList();
     }
+
+    static Seller SellerOf(Outlet o) => new(o.LegalName ?? o.Name, o.Address, Countries.Get(o.CountryCode).TaxRegistrationLabel, o.TaxRegistration, o.FoodLicence, o.Phone);
 
     static string Mask(string? name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim().Split(' ')[0];
 
@@ -143,10 +156,10 @@ public static class Shop
 
         return new Track(code, outlet.Id, outlet.Name, outlet.City, outlet.Phone, o.Number, o.Type == OrderType.Delivery ? "Delivery" : "Pickup", o.Status.ToString(),
             o.Currency, o.Lines.Select(l => new OrderLineDto(l.MenuItemId, l.Name, l.Quantity, l.UnitPrice)).ToList(), o.DeliveryFee, o.Subtotal, o.Tax, o.Total,
-            o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError), o.CreatedAt,
+            o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError, p.Status == PaymentStatus.Paid ? p.TransactionId : null, p.PaidAt), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
             Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map,
-            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip, refunds);
+            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip, refunds, SellerOf(outlet));
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -167,7 +180,20 @@ public static class Shop
             var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
             return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0));
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0, SellerOf(o)));
+        });
+
+        // Who runs the website, whom to complain to and how long personal data is kept: the /about, /terms and /privacy pages.
+        g.MapGet("/about", async (AppDb db, Settings s) =>
+        {
+            var outlets = await db.Outlets.OrderBy(o => o.City).ThenBy(o => o.Name).ToListAsync();
+            string? T(string key, string country) => s.Text(key, country) is { Length: > 0 } v ? v : null;
+            return Results.Ok(new ShopAbout(Countries.All.Values.Where(c => outlets.Any(o => o.CountryCode == c.Code)).OrderByDescending(c => c.Code).Select(c => new AboutCompany(c.Code,
+                T(SettingKeys.CompanyName, c.Code), T(SettingKeys.CompanyAddress, c.Code), T(SettingKeys.CompanyRegistration, c.Code), c.TaxRegistrationLabel, T(SettingKeys.CompanyTaxId, c.Code),
+                c.Code == "NP" ? T(SettingKeys.EcommerceListing, c.Code) : null, T(SettingKeys.SupportPhone, c.Code), T(SettingKeys.SupportEmail, c.Code),
+                T(SettingKeys.GrievanceName, c.Code), T(SettingKeys.GrievancePhone, c.Code), T(SettingKeys.GrievanceEmail, c.Code),
+                outlets.Where(o => o.CountryCode == c.Code).Select(o => new AboutOutlet(o.Id, o.Name, o.City, SellerOf(o))).ToList())).ToList(),
+                new KeepRules(s.Int(SettingKeys.KeepSpotsDays), s.Int(SettingKeys.KeepMessagesDays), s.Int(SettingKeys.KeepContactYears)), RefundReminders.Days));
         });
 
         // The bill before ordering, worked out the same way the till does.

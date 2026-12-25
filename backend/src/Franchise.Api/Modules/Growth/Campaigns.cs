@@ -45,6 +45,11 @@ public static class Campaigns
         return (members, opted.Count, opted.Select(x => (x, last.TryGetValue(x.Id, out var o) ? o : (int?)null)).ToList());
     }
 
+    /// <summary>The advertiser's name and address, which Nepal's Advertisement Act 2076 wants on every advert. Empty elsewhere, or when head office hasn't filled them in.</summary>
+    static string Advertiser(Settings settings, string? country) =>
+        country == "NP" && settings.Text(SettingKeys.CompanyName, country) is { Length: > 0 } name && settings.Text(SettingKeys.CompanyAddress, country) is { Length: > 0 } address
+            ? $"{name}, {address}. " : "";
+
     static bool CanText(Outlet o) => o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl);
 
     static string? Invalid(SaveCampaign r)
@@ -136,7 +141,7 @@ public static class Campaigns
         });
 
         // Who it would reach, before sending.
-        hq.MapGet("/{id:int}/preview", async (int id, AppDb db, IConfiguration cfg, TimeProvider clock) =>
+        hq.MapGet("/{id:int}/preview", async (int id, AppDb db, IConfiguration cfg, Settings settings, TimeProvider clock) =>
         {
             var c = await db.Campaigns.FindAsync(id);
             if (c is null) return Results.NotFound();
@@ -144,11 +149,11 @@ public static class Campaigns
             var outlets = await db.Outlets.ToDictionaryAsync(o => o.Id);
             var reachable = targets.Count(t => t.OutletId is int o && CanText(outlets[o]));
             var sample = targets.FirstOrDefault().Customer is { } first ? Fill(c.Text, first, c.BonusPoints) : Fill(c.Text, new Customer { CountryCode = "NP", Phone = "", Name = "Asha", Points = 240 }, c.BonusPoints);
-            return Results.Ok(new CampaignPreview(members, opted, reachable, targets.Count - reachable, $"{sample} Stop: {Link(cfg, "/stop/…")}"));
+            return Results.Ok(new CampaignPreview(members, opted, reachable, targets.Count - reachable, $"{sample} {Advertiser(settings, c.CountryCode ?? targets.FirstOrDefault().Customer?.CountryCode)}Stop: {Link(cfg, "/stop/…")}"));
         });
 
         // Queue the texts and add any bonus points. The sweeper sends them a batch at a time.
-        hq.MapPost("/{id:int}/send", async (int id, AppDb db, IConfiguration cfg, ISmsSender sms, HttpContext http, TimeProvider clock) =>
+        hq.MapPost("/{id:int}/send", async (int id, AppDb db, IConfiguration cfg, Settings settings, ISmsSender sms, HttpContext http, TimeProvider clock) =>
         {
             var c = await db.Campaigns.FindAsync(id);
             if (c is null) return Results.NotFound();
@@ -156,6 +161,8 @@ public static class Campaigns
             var now = clock.GetUtcNow();
             var (_, _, targets) = await AudienceAsync(db, c, now);
             var outlets = await db.Outlets.ToDictionaryAsync(o => o.Id);
+            if (targets.Any(t => t.OutletId is int o && CanText(outlets[o]) && outlets[o].CountryCode == "NP") && Advertiser(settings, "NP") == "")
+                return Results.Conflict("In Nepal an advert has to say who sends it and where they are. Fill in the company name and registered office on the Settings page first.");
             var queued = 0;
             foreach (var (customer, outletId) in targets)
             {
@@ -167,7 +174,7 @@ public static class Campaigns
                     db.LoyaltyEntries.Add(new LoyaltyEntry { CustomerId = customer.Id, Points = c.BonusPoints, Reason = $"Bonus: {c.Name}"[..Math.Min(60, c.Name.Length + 7)], CreatedAt = now });
                 }
                 db.CampaignMessages.Add(new CampaignMessage { CampaignId = c.Id, CustomerId = customer.Id, OutletId = oid,
-                    Text = $"{Brand.Name}: {Fill(c.Text, customer, 0)} Stop: {Link(cfg, $"/stop/{customer.StopToken}")}" });
+                    Text = $"{Brand.Name}: {Fill(c.Text, customer, 0)} {Advertiser(settings, outlets[oid].CountryCode)}Stop: {Link(cfg, $"/stop/{customer.StopToken}")}" });
                 queued++;
             }
             c.Status = queued == 0 ? CampaignStatus.Sent : CampaignStatus.Sending;

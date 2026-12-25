@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { OrderReceipt } from "./receipt";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
 import { InstallCard } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
@@ -191,6 +192,7 @@ export default function TrackPage() {
         <div className="row total"><span>{t.paymentMethod === "Cash" ? (t.type === "Delivery" ? tr("Pay the rider") : tr("Pay at the counter")) : tr("Total")}</span><span>{money(t.total + t.tip)}</span></div>
         <span className="muted">{tr(t.paymentMethod)}{t.payment?.status === "Paid" && t.paymentMethod !== "Cash" ? ` · ${tr("paid")}` : ""}</span>
       </div>
+      {!waitingPay && <OrderReceipt t={t} />}
       {/* Only where there's an install button: an iPhone app starts empty, so it couldn't show this order. */}
       <InstallCard steps={false} />
       {t.canRate && <RateOrder t={t} onDone={setT} />}

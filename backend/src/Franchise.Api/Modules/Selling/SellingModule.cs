@@ -25,6 +25,7 @@ public static class SellingModule
         if (hosted) s.AddHostedService<DispatchSweeper>();
         if (hosted) s.AddHostedService<BookingSweeper>();
         if (hosted) s.AddHostedService<RefundReminderSweeper>();
+        if (hosted) s.AddHostedService<OldDataSweeper>();
         // Nepal's tax department. Off for every outlet until a manager enters its CBMS sign-in.
         s.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(config["Cbms:BaseUrl"] ?? "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
         if (hosted) s.AddHostedService<CbmsSender>();

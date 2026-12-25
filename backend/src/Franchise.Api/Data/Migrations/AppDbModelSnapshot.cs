@@ -338,8 +338,8 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasMaxLength(480)
-                        .HasColumnType("character varying(480)");
+                        .HasMaxLength(900)
+                        .HasColumnType("character varying(900)");
 
                     b.HasKey("Id");
 
@@ -3241,6 +3241,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<decimal>("DailyTarget")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("FoodLicence")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<bool>("Hotel")
                         .HasColumnType("boolean");
