@@ -8,6 +8,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | --- | --- | --- |
 | `backend/` | REST API and live kitchen updates | ASP.NET Core on .NET 10 (LTS), EF Core, PostgreSQL, SignalR |
 | `mobile/` | Outlet app: POS, kitchen display, stock, staff | React Native with Expo (Expo Router), TypeScript |
+| `customer-app/` | Customer app: order, pay, track, past orders. See [customer-app/README.md](customer-app/README.md) | React Native with Expo, TypeScript |
 | `web/` | Separate web apps: seven head office areas (`apps/home`, `sell`, `menu`, `money`, `people`, `growth`, `admin`) and the customer website (`apps/shop`), sharing `packages/ui` (look, sign-in, navigation, API client). See [web/README.md](web/README.md) | Next.js, TypeScript |
 | `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); hotels with a restaurant in [docs/HOTEL.md](docs/HOTEL.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
 

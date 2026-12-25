@@ -1,0 +1,1 @@
+../mobile/AGENTS.md

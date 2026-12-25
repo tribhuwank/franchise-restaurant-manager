@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Franchise.Api.Modules.Selling;
 
 public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open);
-public record ShopMenuItem(int Id, string Name, string Category, decimal Price, ShopAr? Ar = null);
+public record ShopMenuItem(int Id, string Name, string Category, decimal Price, ShopAr? Ar = null,
+    /// <summary>The restaurant's own photo. Stock photos stay on staff screens, so nobody takes one for the dish they will get.</summary>
+    string? PhotoUrl = null);
 public record ShopZone(int Id, string Name, decimal Fee, decimal MinOrder, int Minutes,
     IReadOnlyList<double[]>? Shape = null, double? MaxKm = null, decimal FeePerKm = 0);
 public record ShopOutlet(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string Currency,
@@ -61,7 +63,8 @@ public static class Shop
         var items = await db.MenuItems.Where(m => m.Active && !off.Contains(m.Id))
             .Select(m => new { Item = m, Price = m.Prices.Where(p => p.CountryCode == o.CountryCode).Select(p => (decimal?)p.Price).FirstOrDefault() })
             .OrderBy(m => m.Item.Category).ThenBy(m => m.Item.Name).ToListAsync();
-        return items.Where(m => m.Price is not null).Select(m => new ShopMenuItem(m.Item.Id, m.Item.Name, m.Item.Category, m.Price!.Value, ArMenu.ForShop(m.Item))).ToList();
+        return items.Where(m => m.Price is not null).Select(m => new ShopMenuItem(m.Item.Id, m.Item.Name, m.Item.Category, m.Price!.Value, ArMenu.ForShop(m.Item),
+            DishPhotos.For(m.Item.Name, m.Item.Photo) is { PhotoIsSample: false, PhotoUrl: { } photo } ? photo : null)).ToList();
     }
 
     static string Mask(string? name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim().Split(' ')[0];

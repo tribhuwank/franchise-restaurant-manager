@@ -3,6 +3,11 @@
  * A first draft: have a native speaker check it before launch. {name}-style holes are filled in by t().
  */
 export const SHOP_STRINGS: Record<string, [string, string]> = {
+  "Delete my account": ["मेरो खाता मेटाउनुहोस्", "मेरा खाता हटाएँ"],
+  "This removes your account, saved addresses, and your name, number and address from its orders. Bills we must keep for tax stay. It can't be undone.": ["यसले तपाईंको खाता, सुरक्षित ठेगाना, र त्यसका अर्डरबाट तपाईंको नाम, नम्बर र ठेगाना हटाउँछ। करका लागि राख्नुपर्ने बिल रहन्छन्। यो फिर्ता गर्न मिल्दैन।", "इससे आपका खाता, सहेजे पते, और उसके ऑर्डर से आपका नाम, नंबर और पता हट जाते हैं। टैक्स के लिए ज़रूरी बिल रहते हैं। इसे वापस नहीं लाया जा सकता।"],
+  "Your password, to confirm": ["पक्का गर्न तपाईंको पासवर्ड", "पक्का करने के लिए आपका पासवर्ड"],
+  "Delete for good": ["सधैंका लागि मेटाउनुहोस्", "हमेशा के लिए हटाएँ"],
+  "Keep my account": ["मेरो खाता राख्नुहोस्", "मेरा खाता रखें"],
   "Loading…": ["लोड हुँदैछ…", "लोड हो रहा है…"],
   "Sign in": ["साइन इन", "साइन इन"],
   "Create an account": ["खाता बनाउनुहोस्", "खाता बनाएँ"],

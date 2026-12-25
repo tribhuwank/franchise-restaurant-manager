@@ -1,0 +1,27 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://nepaligrains.tail7dfe8f.ts.net:8443",
+        "EXPO_PUBLIC_SHOP_URL": "https://nepaligrains.tail7dfe8f.ts.net"
+      }
+    },
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://nepaligrains.tail7dfe8f.ts.net:8443",
+        "EXPO_PUBLIC_SHOP_URL": "https://nepaligrains.tail7dfe8f.ts.net"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  }
+}
