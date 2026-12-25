@@ -30,7 +30,7 @@ builder.Services.AddDbContext<AppDb>((sp, o) => o.UseNpgsql(sp.GetRequiredServic
     .AddInterceptors(sp.GetRequiredService<AlertInterceptor>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.AddSaneInput();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -132,10 +132,17 @@ app.Use(async (http, next) =>
     await next(http);
 });
 app.Use(Audit.Middleware);
+app.Use(SaneInput.CheckQueryAsync);
 app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
-app.MapGet("/health", (ModuleHosting hosting) => Results.Ok(new { status = "ok", modules = hosting.Hosted.Order() }));
+// Answers 503 when the database can't be reached, so Docker, the update script and the watchman notice.
+app.MapGet("/health", async (ModuleHosting hosting, Restaurants list) =>
+{
+    using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var ok = await list.DatabaseAnswersAsync(limit.Token);
+    return Results.Json(new { status = ok ? "ok" : "no database", modules = hosting.Hosted.Order() }, statusCode: ok ? 200 : 503);
+});
 // Caddy asks this before it gets a certificate for an address, so strangers can't make it request certificates for theirs.
 app.MapGet("/hosting/domain", async (string domain, Restaurants list) =>
     list.ByHost(await list.AllAsync(), domain) is { Active: true } ? Results.Ok() : Results.NotFound()).ExcludeFromDescription();

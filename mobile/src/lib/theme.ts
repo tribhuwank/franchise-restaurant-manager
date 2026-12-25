@@ -7,8 +7,8 @@ import { store } from './store';
 // Warm orange on light grey with white cards, matching the owner's reference designs (2026-12-13).
 // Head office can change the brand colours, light/dark and the logo on Admin > Theme (GET /api/theme); the app follows.
 const palette = {
-  light: { bg: '#ffffff', page: '#f4f4f2', ink: '#1c1917', mute: '#78716c', soft: '#f5f4f1', line: '#ebe9e4', red: '#f2621c', teal: '#15803d', tint: '#fff1e8',
-    ok: '#15803d', bad: '#dc2626', card: '#ffffff', on: '#ffffff', deep: '#b3440f' },
+  light: { bg: '#ffffff', page: '#f4f4f2', ink: '#1c1917', mute: '#706964', soft: '#f5f4f1', line: '#ebe9e4', red: '#f2621c', teal: '#15803d', tint: '#fff1e8',
+    ok: '#15803d', bad: '#c81e1e', card: '#ffffff', on: '#ffffff', deep: '#b3440f' },
   dark: { bg: '#1c1917', page: '#0f0d0c', ink: '#f5f5f4', mute: '#a8a29e', soft: '#292524', line: '#3a3532', red: '#ff8a4c', teal: '#4ade80', tint: '#3a2214',
     ok: '#4ade80', bad: '#f87171', card: '#1c1917', on: '#1c1917', deep: '#ff9d68' },
 };

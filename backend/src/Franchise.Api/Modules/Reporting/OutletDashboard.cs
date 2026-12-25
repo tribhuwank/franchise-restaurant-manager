@@ -44,7 +44,7 @@ public static class OutletDashboard
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
-            return Results.Ok(await BuildAsync(db, o, period ?? OpsPeriod.Days30, clock.GetUtcNow()));
+            return Results.Ok(await BuildAsync(db, o, period is { } p && Enum.IsDefined(p) ? p : OpsPeriod.Days30, clock.GetUtcNow()));
         }).WithTags("Reports").ForOutlet(Roles.Manager);
     }
 

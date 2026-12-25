@@ -231,6 +231,7 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "The outlet is working on it.": ["आउटलेटले यसमा काम गर्दैछ।", "आउटलेट इस पर काम कर रहा है।"],
   "We've put it right. Are you happy with how we sorted it?": ["हामीले मिलाएका छौँ। हामीले जसरी मिलायौँ, त्यसमा तपाईं खुसी हुनुहुन्छ?", "हमने इसे ठीक कर दिया है। क्या आप हमारे समाधान से खुश हैं?"],
   "Closed. Thank you for telling us.": ["बन्द भयो। हामीलाई बताउनुभएकोमा धन्यवाद।", "बंद हो गया। हमें बताने के लिए धन्यवाद।"],
+  "Choose an outlet": ["आउटलेट छान्नुहोस्", "आउटलेट चुनें"],
   "Pick what it is about.": ["यो केको बारेमा हो छान्नुहोस्।", "चुनें कि यह किस बारे में है।"],
   "Something not right?": ["केही ठिक भएन?", "कुछ ठीक नहीं लगा?"],
   "We're sorry. Tell us what happened and the outlet will reply on a private link we text you: within {urgent} hours for food safety or hygiene, within {normal} hours for anything else.": ["माफ गर्नुहोस्। के भयो भन्नुहोस्, आउटलेटले हामीले SMS गर्ने निजी लिङ्कमा जवाफ दिनेछ: खाद्य सुरक्षा वा सरसफाइका लागि {urgent} घण्टाभित्र, अरू कुराका लागि {normal} घण्टाभित्र।", "हमें खेद है। बताइए क्या हुआ, आउटलेट हमारे SMS किए निजी लिंक पर जवाब देगा: खाद्य सुरक्षा या साफ़-सफ़ाई के लिए {urgent} घंटे में, बाकी के लिए {normal} घंटे में।"],

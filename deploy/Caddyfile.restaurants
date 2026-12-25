@@ -17,7 +17,10 @@
 	# The API, the kitchen's live connection and the payment pages, at the restaurant's own address.
 	@api path /api/* /hubs/* /pay/* /webhooks/*
 	handle @api {
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			# While an update restarts it, customers wait a moment instead of seeing an error.
+			lb_try_duration 30s
+		}
 	}
 	handle {
 		header {
@@ -25,7 +28,10 @@
 			Content-Security-Policy "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 			Permissions-Policy "camera=(self), geolocation=(self), microphone=(), payment=()"
 		}
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			# While an update restarts it, customers wait a moment instead of seeing an error.
+			lb_try_duration 30s
+		}
 	}
 }
 
@@ -37,7 +43,10 @@
 {$API_DOMAIN} {
 	encode zstd gzip
 	header -Server
-	reverse_proxy api:8080
+	reverse_proxy api:8080 {
+		# While an update restarts it, customers wait a moment instead of seeing an error.
+		lb_try_duration 30s
+	}
 }
 
 https:// {

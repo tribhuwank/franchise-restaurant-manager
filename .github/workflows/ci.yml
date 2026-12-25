@@ -92,3 +92,78 @@ jobs:
         env: { SHOP_DOMAIN: shop.example.com, API_DOMAIN: api.example.com, POSTGRES_PASSWORD: x, JWT_KEY: x }
       - run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.services.yml -f deploy/docker-compose.restaurants.yml -f deploy/docker-compose.ai.yml config -q
         env: { SHOP_DOMAIN: shop.example.com, API_DOMAIN: api.example.com, POSTGRES_PASSWORD: x, JWT_KEY: x, RESTAURANTS_ENABLED: "true" }
+
+  # The whole app in a real browser, for every job: each page on a phone and a computer, full stories, and its speed with a year of sales (docs/QA.md).
+  qa:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            qa/package-lock.json
+      - run: dotnet build backend/src/Franchise.Api -c Release
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: qa
+      - run: npm test
+        working-directory: qa
+        env: { QA_BUILD: Release }
+      - run: |
+          npm run serve > serve.log 2>&1 &
+          timeout 120 bash -c 'until curl -sf http://localhost:3009 > /dev/null; do sleep 1; done' || { cat serve.log; exit 1; }
+          npm run load
+        working-directory: qa
+        env: { QA_BUILD: Release }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: qa-report
+          path: |
+            qa/report
+            qa/results
+          retention-days: 7
+
+  # The real server with Docker: update from the version before, put a backup back, and take back a broken version (docs/QA.md).
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: qa/stack.sh
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'origin/main' || github.event.before }}
+
+  # Known security holes in the packages we use. Serious ones stop the change.
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: |
+          dotnet restore backend/Franchise.slnx
+          dotnet list backend/Franchise.slnx package --vulnerable --include-transitive | tee found.txt
+          ! grep -E "High|Critical" found.txt
+      - run: npm audit --prefix web --omit=dev --audit-level=high
+        if: always()
+      - run: npm audit --prefix mobile --omit=dev --audit-level=critical
+        if: always()
+      - run: npm audit --prefix customer-app --omit=dev --audit-level=critical
+        if: always()

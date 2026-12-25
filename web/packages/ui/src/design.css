@@ -165,7 +165,7 @@ button.small, .pri.small, .o-btn.small { min-height: 40px; padding: 0 14px; font
 input, select, textarea, .o-input, .o-form input, .o-form select, .o-form textarea, .crm-field input, .crm-field select, .crm-field textarea, .crm-cat-tools select { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r); background-color: var(--bg); font-family: var(--font); font-size: 16px; max-width: 100%; }
 textarea, .o-form textarea, .crm-field textarea { padding-block: 10px; }
 select, select.o-input, .o-form select, .op-form select, .crm-field select, .crm-cat-tools select { appearance: none; background-color: var(--bg); padding-right: 36px; background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23706964' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 input[type=checkbox], input[type=radio] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; }
 input[type=file] { padding: 9px 12px; width: 100%; }
 .f-page label { font-weight: 500; } .filters label, .op-form label, .op-bar label, .crm-field { font-size: var(--t-small); font-weight: 500; color: var(--mute); }

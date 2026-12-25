@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { call } from "@ng/ui/api";
+import { call, Refused } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
 import { DishArt, Empty, Loading, money, Sheet, useLoad, useToast } from "@ng/ui/outlet-kit";
 import { useOutletScope } from "@ng/ui/outlet-scope";
@@ -203,7 +203,7 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
   const lookup = () => {
     if (phone.trim().length < 7) return;
     call<Customer>(`/api/outlets/${outletId}/customers/lookup?phone=${encodeURIComponent(phone.trim())}`)
-      .then(setCustomer).catch(e => { if (String(e).includes("404")) setCustomer("none"); else fail(e); });
+      .then(setCustomer).catch(e => { if (e instanceof Refused && e.status === 404) setCustomer("none"); else fail(e); });
   };
 
   const place = async () => {

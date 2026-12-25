@@ -109,7 +109,7 @@ export default function ReadyToCookPage() {
         <thead><tr><th>Product</th><th>Price</th><th className="num">In outlets</th><th className="num">In kitchens</th><th>Batches</th><th className="num">Sold 30 days</th><th /></tr></thead>
         <tbody>{list.map(p => <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}>
           <td><b>{p.name}</b> <span className="sub">{p.netQuantity}</span><div className="sub" style={{ margin: 0, fontSize: 13 }}>{p.sku} · {p.barcode}{p.hasKitchenRecipe ? ` · keeps ${p.shelfLifeDays} days` : ""}</div>
-            {!p.hasKitchenRecipe && <div className="err" style={{ fontSize: 13 }}>No kitchen recipe yet</div>}</td>
+            {!p.hasKitchenRecipe && <span className="err" style={{ display: "block", fontSize: 13 }}>No kitchen recipe yet</span>}</td>
           <td>{p.priceNP ? `Rs ${p.priceNP}` : ""}{p.priceNP && p.priceIN ? " · " : ""}{p.priceIN ? `₹ ${p.priceIN}` : ""}</td>
           <td className="num">{p.outletStock}</td><td className="num">{p.kitchenStock}</td>
           <td>{p.batches.length === 0 ? <span className="sub">–</span> : p.batches.map(b => <div key={b.id} style={{ fontSize: 13 }}>{b.code} · {b.remaining} left · <span className={b.daysLeft <= 7 ? "err" : ""}>use by {date(b.useBy)}</span></div>)}</td>

@@ -74,6 +74,19 @@ public sealed class Restaurants(IConfiguration cfg, ILogger<Restaurants> log)
         return b.ConnectionString;
     }
 
+    /// <summary>Whether the first business's database can be reached. Belongs to no restaurant, so it doesn't go through AppDb.</summary>
+    public async Task<bool> DatabaseAnswersAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var con = new NpgsqlConnection(MainConnection);
+            await con.OpenAsync(ct);
+            await using var cmd = new NpgsqlCommand("SELECT 1", con);
+            return await cmd.ExecuteScalarAsync(ct) is 1;
+        }
+        catch (Exception e) when (e is NpgsqlException or OperationCanceledException or TimeoutException or System.Net.Sockets.SocketException) { return false; }
+    }
+
     /// <summary>The database name a new restaurant gets: the main one's name, then the restaurant's code.</summary>
     public string DatabaseFor(string slug) => $"{new NpgsqlConnectionStringBuilder(MainConnection).Database}_{slug.Replace('-', '_')}";
 

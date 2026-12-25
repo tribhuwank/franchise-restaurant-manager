@@ -82,14 +82,14 @@ export default function InsightsPage() {
 
         <h2>When it&apos;s busy</h2>
         <div className="scroll">
-          <div className="heat" style={{ gridTemplateColumns: `3em repeat(${shown.length}, minmax(22px, 1fr))` }} role="table" aria-label="Orders by weekday and hour">
+          <div className="heat" style={{ gridTemplateColumns: `3em repeat(${shown.length}, minmax(22px, 1fr))` }} role="group" aria-label="Orders by weekday and hour">
             <span />{shown.map(h => <span key={h} className="heat-h">{h % 2 === 0 ? hourLabel(h) : ""}</span>)}
             {DAYS.map((day, i) => (
               <Fragment key={day}>
                 <span className="heat-d">{day}</span>
                 {shown.map(h => {
                   const v = d.heat[i][h];
-                  return <span key={h} className="heat-c" title={`${day} ${hourLabel(h)}: ${v} orders`} aria-label={`${day} ${hourLabel(h)}: ${v} orders`}
+                  return <span key={h} className="heat-c" role="img" title={`${day} ${hourLabel(h)}: ${v} orders`} aria-label={`${day} ${hourLabel(h)}: ${v} orders`}
                     style={{ background: v === 0 ? "var(--soft)" : `color-mix(in srgb, var(--red) ${Math.round(20 + 80 * v / heatMax)}%, var(--soft))` }} />;
                 })}
               </Fragment>

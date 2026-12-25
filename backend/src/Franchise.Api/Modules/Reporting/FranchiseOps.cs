@@ -54,7 +54,7 @@ public static class FranchiseOps
     {
         app.MapGet("/api/reports/franchise", async (OpsPeriod? period, AppDb db, TimeProvider clock) =>
         {
-            return Results.Ok(await BuildAsync(db, period ?? OpsPeriod.Days30, clock.GetUtcNow()));
+            return Results.Ok(await BuildAsync(db, period is { } p && Enum.IsDefined(p) ? p : OpsPeriod.Days30, clock.GetUtcNow()));
         }).WithTags("Reports").RequireAuthorization(Access.HeadOfficePolicy);
     }
 

@@ -17,7 +17,7 @@ export function Columns({ data, format, height = 220, title }: { data: Column[];
       <div className="cols" style={{ height }} onMouseLeave={() => setHover(null)}>
         {max > 0 && ticks.map(t => <div key={t} className="grid" style={{ bottom: `${(t / max) * 100}%` }}><span>{format(t)}</span></div>)}
         {data.map((d, i) => (
-          <div key={d.key} className="col" tabIndex={0} aria-label={d.tip} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+          <div key={d.key} className="col" tabIndex={0} role="img" aria-label={d.tip} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
             <i style={{ height: max ? `${(Math.max(d.value, 0) / max) * 100}%` : 0 }} />
           </div>
         ))}

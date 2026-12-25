@@ -198,7 +198,7 @@ function Bill({ url, s, board, post, busy, cur, toast }: Part & { cur: string; t
         {buttons(mode === "pay" ? "Save the payment" : "Give it back", Number(m.amount) > 0 && (mode === "back" || moneyReady(m)), () => post(mode === "pay" ? "/payments" : "/give-back", moneyBody(m), mode === "pay" ? "Payment saved" : "Given back"))}</div>}
       {mode === "move" && <div className="o-form"><div className="o-field">Move to<Choice of={ready.map(x => [String(x.id), `${x.name}, ${x.typeName}`] as const)} value={String(room)} onChange={v => setRoom(Number(v))} />
         <span className="hint">The price stays the same. {ready.length === 0 && "No other room is clean and empty."}</span></div>{buttons("Move them", !!room, () => post("/move", { roomId: room }, "Moved"))}</div>}
-      {mode === "out" && <CheckOut url={url} s={s} board={board} post={post} busy={busy} onCancel={() => setMode(null)} />}
+      {mode === "out" && open && <CheckOut url={url} s={s} board={board} post={post} busy={busy} onCancel={() => setMode(null)} />}
 
       {s.billOrderId && outletId && <div className="o-recipe-sec">
         {s.taxReady || s.invoiceNumber ? <InvoicePart key={s.billOrderId} outletId={outletId} orderId={s.billOrderId} toast={toast} /> : <p className="sub" style={{ margin: 0 }}>No tax invoice: head office must set this hotel&apos;s PAN first.</p>}
