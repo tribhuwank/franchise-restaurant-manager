@@ -16,7 +16,10 @@ public record RefundDue(int OrderId, int Number, string? Name, string? Phone, st
 public static class RefundReminders
 {
     /// <summary>
-    /// Days to send the money back. Nepal's e-commerce directive of 2082 is reported to give seven; have a lawyer confirm it.
+    /// Days to send the money back, counted from the cancellation or the failed delivery, which is the careful reading.
+    /// Nepal: news reports agree that the E-Commerce Directive 2082 gives seven (the E-Commerce Act 2081 itself has no day count).
+    /// We haven't seen the official text, so have a lawyer confirm the words and when the clock starts.
+    /// India: the E-Commerce Rules 2020 only ask for a reasonable time; using seven there too is our own choice.
     /// </summary>
     public const int Days = 7;
     /// <summary>From here on a refund is shown as urgent.</summary>
