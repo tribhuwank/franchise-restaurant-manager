@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Franchise.Api.Modules.Finance;
 using Franchise.Api.Modules.Selling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,5 +77,22 @@ public class PosTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.True(await db.Journals.AnyAsync(j => j.SourceKey == $"till-move:{moveId}"));
             Assert.True(await db.Journals.AnyAsync(j => j.SourceKey == $"till:{done.Id}"));
         }
+    }
+
+    [Fact]
+    public async Task The_books_use_the_count_of_a_till_closed_while_they_are_being_written()
+    {
+        using var writing = factory.Services.CreateScope();
+        var db = writing.ServiceProvider.GetRequiredService<AppDb>();
+        var outlet = (await db.Outlets.SingleAsync(o => o.Name == "Thamel")).Id;
+        var till = new TillSession { OutletId = outlet, OpenedAt = DateTimeOffset.UtcNow, OpeningFloat = 100, Currency = "NPR" };
+        db.TillSessions.Add(till);
+        await db.SaveChangesAsync();
+        // The one writing the books has already seen the till open. Then somebody closes it, 20 short.
+        using (var closing = factory.Services.CreateScope())
+            await closing.ServiceProvider.GetRequiredService<AppDb>().TillSessions.Where(t => t.Id == till.Id).ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.ClosedAt, DateTimeOffset.UtcNow).SetProperty(t => t.ExpectedCash, 100m).SetProperty(t => t.CountedCash, 80m));
+        await Accounting.PostAsync(db, TimeProvider.System);
+        Assert.Equal(20m, (await db.Journals.Include(j => j.Lines).SingleAsync(j => j.SourceKey == $"till:{till.Id}")).Lines.Sum(l => l.Debit));
     }
 }
