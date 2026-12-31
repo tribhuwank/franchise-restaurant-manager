@@ -134,6 +134,8 @@ public class BillingLinkTests(LinkedFactory factory) : IClassFixture<LinkedFacto
         await InDb((db, _) => db.Outlets.Where(o => o.Id == outlet).ExecuteUpdateAsync(s => s.SetProperty(o => o.TaxRegistration, "600000002")));
         await Refused(HttpStatusCode.BadRequest, "PAN is 600000002", manager.PutAsJsonAsync(LinkUrl, new { on = true, key = await factory.Key, branch = "THM" }));
         await Connect();
+        var only = await Read<BillingLinkDto>(manager.PutAsJsonAsync(LinkUrl, new { on = true, key = await factory.Key, branch = "" }));
+        Assert.Equal("THM", only.Branch); // the company's one branch needs no typing
         Assert.DoesNotContain("nb_grains", await InDb((db, _) => db.Outlets.Where(o => o.Id == outlet).Select(o => o.BillingKey!).SingleAsync()));
         var india = await factory.As("owner");
         var other = (await india.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.First(o => o.CountryCode == "IN").Id;

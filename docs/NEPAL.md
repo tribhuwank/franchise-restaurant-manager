@@ -6,6 +6,17 @@ Read this before a restaurant in Nepal uses the app for tax bills. It is a worki
 
 The app is **not on the Inland Revenue Department's (IRD) list of approved billing software**. Until it is, don't offer it as approved tax billing. A restaurant that the law makes use listed software has to keep using that software for its tax bills. The rest of the app (orders, kitchen, stock, staff, khata, reports) doesn't depend on this.
 
+## The billing program on a server in Nepal
+
+The rules want the billing software, and the bills, on a server in Nepal. So billing is also a program of its own, in [`billing/`](../billing/README.md): it makes, numbers and keeps the tax invoices, credit notes, tax books and purchase books, and sends bills to CBMS. Only that program has to be in Nepal. This app can run anywhere and asks it for bills.
+
+- Set `NEPAL_BILLING_URL`, then each outlet's manager connects in **Tax books**, Billing server in Nepal. Invoices made before that stay here and in this app's books.
+- When the billing server can't be reached, orders and payments go on. The cashier is told to make the tax invoice again when it answers. Credit notes that waited are made by themselves.
+- Its own point-by-point list, and the papers for the application, are in [billing/docs/IRD.md](../billing/docs/IRD.md).
+- It isn't on the IRD's list either, and only the IRD can say whether this app then needs a listing of its own.
+
+The table below is about an outlet that **isn't** connected to it.
+
 ## Electronic billing, point by point
 
 | The rule | In the app |
@@ -16,7 +27,7 @@ The app is **not on the Inland Revenue Department's (IRD) list of approved billi
 | QR code with seller PAN, bill number, date, buyer PAN, total and VAT | Yes, on the phone app's and the outlet site's printouts |
 | Who issued it, and when | Yes, with the Nepali date (miti) |
 | Registers of sales, sales returns and cancellations, and an export | Yes: outlet site, **Tax books**, as CSV; "All bills, tax-office columns" has one row per bill |
-| Registers of purchases and purchase returns | **No.** Supplier bills don't record the supplier's PAN or VAT yet |
+| Registers of purchases and purchase returns | **No.** They are in the billing program |
 | Send bills to the department (CBMS) | Built and **off by default**. Tested against a stand-in only: the department's real service has never been tried |
 | Log of who did what | Yes: Admin, Audit log, including failed sign-ins |
 | Backups to another device | Yes, if the off-server copy is set up (`deploy/DEPLOY.md`) |

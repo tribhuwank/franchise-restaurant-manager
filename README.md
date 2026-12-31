@@ -10,6 +10,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | `mobile/` | Outlet app: POS, kitchen display, stock, staff | React Native with Expo (Expo Router), TypeScript |
 | `customer-app/` | Customer app: order, pay, track, past orders. See [customer-app/README.md](customer-app/README.md) | React Native with Expo, TypeScript |
 | `web/` | Separate web apps: seven head office areas (`apps/home`, `sell`, `menu`, `money`, `people`, `growth`, `admin`) and the customer website (`apps/shop`), sharing `packages/ui` (look, sign-in, navigation, API client). See [web/README.md](web/README.md) | Next.js, TypeScript |
+| `billing/` | Tax invoices for Nepal as a program of its own, for a server in Nepal. This app and other software use it with a key. See [billing/README.md](billing/README.md) | ASP.NET Core, PostgreSQL, Docker Compose |
 | `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); hotels with a restaurant in [docs/HOTEL.md](docs/HOTEL.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
 
 ## Country rules built in
@@ -116,7 +117,7 @@ A cashier or manager issues a tax invoice for a paid order with `POST /api/outle
 - Head office must set the outlet's GSTIN or PAN (and, in India, its state as `region`) with `PUT /api/outlets/{id}/details` first.
 - Nepali dates (Bikram Sambat) and fiscal years come from `Domain/BikramSambat.cs`, which knows up to the end of 2086 (April 2030). Later dates are refused rather than numbered wrongly.
 - Issued invoices, their items and credit notes are locked in the database itself, not only in the API.
-- Nepal: the tax-office rules, what the app does about each, and what is still missing (it is **not on the IRD's approved list**) are in [docs/NEPAL.md](docs/NEPAL.md).
+- Nepal: the tax-office rules, what the app does about each, and what is still missing (it is **not on the IRD's approved list**) are in [docs/NEPAL.md](docs/NEPAL.md). An outlet can have its tax invoices made on a server in Nepal by the [billing program](billing/README.md).
 
 ## Khata, your own QR and tax books
 

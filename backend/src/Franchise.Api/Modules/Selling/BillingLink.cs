@@ -170,8 +170,11 @@ public sealed class BillingLink(IHttpClientFactory http, Secrets secrets, IConfi
                 try { about = await link.AboutAsync(key); }
                 catch (BillingLinkException e) { return Results.BadRequest(e.Reached ? "The billing server doesn't accept this key." : "The billing server can't be reached. Try again."); }
                 if (about.Pan != o.TaxRegistration) return Results.BadRequest($"This key bills for PAN {about.Pan}, but this outlet's PAN is {o.TaxRegistration}.");
-                var branch = about.Branches.FirstOrDefault(b => b.Code.Equals(req.Branch?.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (branch is null or { Active: false }) return Results.BadRequest($"Choose a branch this key may bill for: {string.Join(", ", about.Branches.Where(b => b.Active).Select(b => b.Code))}.");
+                var open = about.Branches.Where(b => b.Active).ToList();
+                var branch = string.IsNullOrWhiteSpace(req.Branch)
+                    ? (open.Count == 1 ? open[0] : null)
+                    : open.FirstOrDefault(b => b.Code.Equals(req.Branch.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (branch is null) return Results.BadRequest($"Choose a branch this key may bill for: {string.Join(", ", open.Select(b => b.Code))}.");
                 (o.BillingOn, o.BillingKey, o.BillingBranch) = (true, secrets.Protect(key), branch.Code);
                 o.BillingRef ??= Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(5));
             }

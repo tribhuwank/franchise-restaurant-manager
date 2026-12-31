@@ -35,6 +35,8 @@ services:
       Shop__PublicUrl: https://${SHOP_DOMAIN}
       # Several restaurants on this server, each with its own database: docs/RESTAURANTS.md
       Restaurants__Enabled: ${RESTAURANTS_ENABLED:-false}
+      # The billing program on a server in Nepal, for tax invoices: billing/README.md
+      NepalBilling__Url: ${NEPAL_BILLING_URL:-}
       Payments__PublicBaseUrl: https://${API_DOMAIN}
       Payments__Esewa__ProductCode: ${ESEWA_PRODUCT_CODE:-}
       Payments__Esewa__SecretKey: ${ESEWA_SECRET_KEY:-}

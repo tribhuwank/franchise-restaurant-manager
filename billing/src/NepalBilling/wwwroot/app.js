@@ -16,7 +16,7 @@ function h(tag, props = {}, ...kids) {
 }
 const field = (label, input) => h('label', {}, label, input);
 const cell = (v, cls) => h('td', { className: cls }, v ?? '');
-const table = (heads, rows) => h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map(t => h('th', { className: t.startsWith('#') ? 'num' : '', scope: 'col' }, t.replace('#', ''))))), h('tbody', {}, rows)));
+const table = (heads, rows) => h('div', { className: 'scroll', tabIndex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, heads.map(t => h('th', { className: t.startsWith('#') ? 'num' : '', scope: 'col' }, t.replace('#', ''))))), h('tbody', {}, rows)));
 
 let timer;
 function toast(text) { $('toast').textContent = text; clearTimeout(timer); timer = setTimeout(() => $('toast').textContent = '', 5000); }
@@ -56,6 +56,7 @@ async function go() {
     about = await call('/api/v1/about');
     $('company').textContent = about.name;
     $('nav').replaceChildren(...Object.entries(PAGES).filter(([, p]) => p[1].includes(me.role)).map(([k, p]) => h('a', { href: '#' + k, 'aria-current': (name === k || k === 'bills' && (!PAGES[name] || name === 'bill')) ? 'page' : null }, p[0])));
+    const here = $('nav').querySelector('[aria-current]'); if (here) $('nav').scrollLeft = here.offsetLeft - $('nav').offsetLeft - 40;
     page.replaceChildren(name === 'bill' ? await bill(arg) : PAGES[name]?.[1].includes(me.role) ? await PAGES[name][2]() : await bills());
   } catch (e) { if (me) page.replaceChildren(h('p', { className: 'err' }, e.message)); }
 }
@@ -162,7 +163,7 @@ async function books() {
     [state.from, state.to] = [b.from, b.to];
     const range = new URLSearchParams({ from: b.from, to: b.to, ...(state.branch ? { branch: state.branch } : {}) });
     const file = (n, f, t) => h('a', { className: 'button plain', href: `/api/v1/books/${n}/${f}?${range}`, download: '' }, t);
-    box.replaceChildren(h('p', {}, h('b', {}, `${b.fromMiti ?? b.from} to ${b.toMiti ?? b.to}`), ` (${b.from} to ${b.to}). ${b.company}, PAN ${b.pan}`), h('p', {}, `${b.rows.length} rows. Total ${money(b.total)}, VAT ${money(b.vat)}.`),
+    box.replaceChildren(h('p', {}, h('b', {}, `${b.fromMiti ?? b.from} to ${b.toMiti ?? b.to}`), ` (${b.from} to ${b.to}). ${b.company}, PAN ${b.pan}`), h('p', {}, `${b.rows.length} ${b.rows.length === 1 ? 'row' : 'rows'}. Total ${money(b.total)}, VAT ${money(b.vat)}.`),
       state.book.startsWith('purchase') ? table(['Miti', 'Number', 'Supplier', '#Exempt', '#Taxable', '#Import', '#Capital goods', '#VAT', '#Total'], b.rows.map(r => h('tr', {}, cell(r.miti), cell([r.number, r.againstNumber && ` for ${r.againstNumber}`]), cell([r.party, r.partyPan && h('span', { className: 'soft' }, ` PAN ${r.partyPan}`)]),
         [r.exempt, r.taxable, r.taxableImport, r.capital, r.vat, r.total].map(v => cell(money(v), 'num'))))) :
       table(['Miti', 'Number', 'Buyer', '#Taxable', '#VAT', '#Total', 'Tax department'], b.rows.map(r => h('tr', {}, cell(r.miti), cell([r.number, r.againstNumber && ` for ${r.againstNumber}`, r.cancelled && state.book === 'sales' && h('span', { className: 'err' }, ' Cancelled later')]), cell(r.party ?? 'Walk-in'),
