@@ -10,7 +10,7 @@ using QRCoder;
 
 namespace NepalBilling.Api;
 
-public record LineRequest(string Name, decimal Quantity, [property: Description("Price of one, 13% VAT included")] decimal UnitPrice);
+public record LineRequest(string Name, decimal Quantity, [property: Description("Price of one, 13% VAT included")] decimal UnitPrice, [property: Description("The customs (HS) code, for goods that have one")] string? HsCode = null);
 public record BuyerRequest(string? Name, string? Address, string? Pan);
 public record BillRequest(
     [property: Description("The branch's code, for example KTM")] string Branch,
@@ -22,18 +22,20 @@ public record BillRequest(
     [property: Description("Make a full tax invoice even when an abbreviated one would do")] bool Full = false,
     [property: Description("The buyer has no PAN, for example a visitor from abroad. Name and address are then needed.")] bool BuyerHasNoPan = false,
     string? PaymentMethod = null, string? TransactionId = null,
+    [property: Description("The numbers of the order or kitchen slips the bill is made from")] string? Slip = null,
     [property: Description("The person at the till")] string? IssuedBy = null,
     [property: Description("The VAT your software worked out, if it adds up line by line. Accepted when it's within a paisa per line of ours, so both sets of books agree.")] decimal? Vat = null);
 public record PrintRequest(string? By);
 public record CancelRequest(string Reason, string? By = null);
 public record CreditRequest([property: Description("Your own number for the refund. Sending it twice gives back the same credit note.")] string RefundRef, decimal Amount, string Reason, string? By = null);
 
-public record BillLineDto(string Name, decimal Quantity, decimal Rate, decimal Amount);
-public record CreditNoteDto(int Id, string? Number, decimal Total, decimal Taxable, decimal Vat, DateTimeOffset? IssuedAt, string? Miti, string? Reason, string? RefundRef);
+public record BillLineDto(string Name, decimal Quantity, decimal Rate, decimal Amount, string? HsCode = null);
+public record CreditNoteDto(int Id, string? Number, decimal Total, decimal Taxable, decimal Vat, DateTimeOffset? IssuedAt, string? Miti, string? Reason, string? RefundRef,
+    [property: Description("The credit note for an 80 mm printer, 42 characters wide")] string Text = "");
 public record BillDto(int Id, string Branch, string SaleRef, string Number, string FiscalYear, BillKind Kind, BillStatus Status, DateTimeOffset IssuedAt, string? Miti,
     string SellerName, string? SellerAddress, string SellerPan, string? BuyerName, string? BuyerAddress, string? BuyerPan,
     [property: Description("On a full tax invoice before VAT, on an abbreviated one VAT included")] IReadOnlyList<BillLineDto> Lines,
-    decimal Discount, string? DiscountLabel, decimal RefundedBefore, decimal Taxable, decimal Vat, decimal Total, string AmountInWords, string? PaymentMethod, string? IssuedBy, int PrintCount,
+    decimal Discount, string? DiscountLabel, decimal RefundedBefore, decimal Taxable, decimal Vat, decimal Total, string AmountInWords, string? PaymentMethod, string? TransactionId, string? Slip, string? IssuedBy, int PrintCount,
     string? CancelReason, DateTimeOffset? CancelledAt, decimal? CancelledTotal, decimal? CancelledVat, IReadOnlyList<CreditNoteDto> CreditNotes,
     [property: Description("Sent, Waiting, Not sent, or null when sending to the tax department is off")] string? TaxOffice,
     [property: Description("What the QR code on the printed bill says")] string Qr,
@@ -45,7 +47,7 @@ public class BillProblem(string message, int status = 400) : Exception(message) 
 public static class Bills
 {
     const int Width = 42;
-    static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : Plain(s.Trim()) is var t && t.Length > max ? t[..max] : t;
+    public static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : Plain(s.Trim()) is var t && t.Length > max ? t[..max] : t;
     // One bill, one line each: no line breaks or control codes that could fake another line on the printout.
     static string Plain(string s) => new([.. s.Select(c => char.IsControl(c) ? ' ' : c)]);
     static bool Cents(decimal v) => v == Vat.Round(v);
@@ -85,7 +87,7 @@ public static class Bills
             var name = Clean(l.Name, 200) ?? throw new BillProblem("Every line needs a name.");
             if (l.Quantity is <= 0 or > 1_000_000 || l.Quantity != Math.Round(l.Quantity, 3)) throw new BillProblem($"{name}: the quantity must be above zero, with at most 3 decimals.");
             if (l.UnitPrice is < 0 or > 100_000_000 || !Cents(l.UnitPrice)) throw new BillProblem($"{name}: the price must be zero or more, with at most 2 decimals.");
-            return new BillLine { Name = name, Quantity = l.Quantity, UnitPrice = l.UnitPrice, Amount = Vat.Round(l.Quantity * l.UnitPrice) };
+            return new BillLine { Name = name, HsCode = Clean(l.HsCode, 20), Quantity = l.Quantity, UnitPrice = l.UnitPrice, Amount = Vat.Round(l.Quantity * l.UnitPrice) };
         }).ToList();
         var gross = lines.Sum(l => l.Amount);
         if (r.Discount < 0 || !Cents(r.Discount) || r.Discount > gross) throw new BillProblem("The discount must be between zero and the sum of the lines.");
@@ -103,7 +105,7 @@ public static class Bills
         // The person at the till is left out: someone else trying the same sale again asks for the same bill.
         var print = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            branch.Id, L = lines.Select(l => new object[] { l.Name, Num(l.Quantity), Num(l.UnitPrice) }), D = Num(r.Discount), DL = Clean(r.DiscountLabel, 120), buyer, kind, V = Num(sale.Vat), P = Clean(r.PaymentMethod, 40), T = Clean(r.TransactionId, 80),
+            branch.Id, L = lines.Select(l => new object?[] { l.Name, l.HsCode, Num(l.Quantity), Num(l.UnitPrice) }), D = Num(r.Discount), DL = Clean(r.DiscountLabel, 120), buyer, kind, V = Num(sale.Vat), P = Clean(r.PaymentMethod, 40), T = Clean(r.TransactionId, 80), S = Clean(r.Slip, 100),
         })));
 
         var company = await db.Companies.SingleAsync();
@@ -121,7 +123,7 @@ public static class Bills
             BranchId = branch.Id, Kind = kind, Number = $"{branch.Code}/{fy.Code}/{seq:D6}", FiscalYear = fy.Label, Sequence = seq, IssuedAt = now, SaleRef = saleRef, Request = print,
             SellerName = company.LegalName, SellerAddress = branch.Address ?? company.Address, SellerPan = company.Pan, BuyerName = buyer.Name, BuyerAddress = buyer.Address, BuyerPan = buyer.Pan,
             Discount = r.Discount, DiscountLabel = Clean(r.DiscountLabel, 120), SaleTotal = sale.Total, SaleVat = sale.Vat, Total = amounts.Total, Vat = amounts.Vat,
-            PaymentMethod = Clean(r.PaymentMethod, 40), TransactionId = Clean(r.TransactionId, 80), IssuedBy = Clean(r.IssuedBy, 80) ?? me.Name, Source = me.Name, Lines = lines,
+            PaymentMethod = Clean(r.PaymentMethod, 40), TransactionId = Clean(r.TransactionId, 80), Slip = Clean(r.Slip, 100), IssuedBy = Clean(r.IssuedBy, 80) ?? me.Name, Source = me.Name, Lines = lines,
         };
         db.Bills.Add(bill);
         try { await db.SaveChangesAsync(); }
@@ -191,92 +193,136 @@ public static class Bills
         return Build(b, branch, Cbms.StateText(sending.FirstOrDefault(s => s.SentAt is null && s.LastError is not null) ?? sending.FirstOrDefault(s => s.SentAt is null) ?? sending.FirstOrDefault()));
     }
 
-    public static CreditNoteDto Build(CreditNote c) => new(c.Id, c.Number, c.Total, c.Total - c.Vat, c.Vat, c.IssuedAt, Nepal.Miti(c.IssuedAt)?.ToString(), c.Reason, c.RefundRef);
+    public static CreditNoteDto Build(CreditNote c, Bill b) => new(c.Id, c.Number, c.Total, c.Total - c.Vat, c.Vat, c.IssuedAt, Nepal.Miti(c.IssuedAt)?.ToString(), c.Reason, c.RefundRef, ToText(c, b));
+
+    /// <summary>The page behind the QR code, for bills the tax department has (Procedure 2082, 6.2). Its address isn't published yet, so this is off until Cbms:VerifyUrl is set.</summary>
+    public static string? VerifyUrl { get; set; }
+    static string? Verify(Bill b) => VerifyUrl?.Replace("{pan}", b.SellerPan).Replace("{bill}", Uri.EscapeDataString(b.Number)).Replace("{year}", Uri.EscapeDataString(b.FiscalYear)) is { Length: > 0 } url ? $"Check: {url}" : null;
 
     public static BillDto Build(Bill b, string branch, string? taxOffice)
     {
         var abbreviated = b.Kind == BillKind.AbbreviatedTaxInvoice;
         IReadOnlyList<BillLineDto> lines;
         var (discount, before) = (b.Discount, b.SaleTotal - b.Total);
-        if (abbreviated) lines = [.. b.Lines.Select(l => new BillLineDto(l.Name, l.Quantity, l.UnitPrice, l.Amount))];
+        if (abbreviated) lines = [.. b.Lines.Select(l => new BillLineDto(l.Name, l.Quantity, l.UnitPrice, l.Amount, l.HsCode))];
         else
         {
             // A full invoice shows each line before VAT, then any discount, then VAT on what's left.
             var taxable = b.SaleTotal - b.SaleVat;
             var gross = b.Discount == 0 ? taxable : Vat.Round(b.Lines.Sum(l => l.Amount) / (1 + Vat.Rate));
             var net = Vat.TaxableLines([.. b.Lines.Select(l => l.Amount)], gross);
-            lines = [.. b.Lines.Select((l, i) => new BillLineDto(l.Name, l.Quantity, Vat.Round(net[i] / l.Quantity), net[i]))];
+            lines = [.. b.Lines.Select((l, i) => new BillLineDto(l.Name, l.Quantity, Vat.Round(net[i] / l.Quantity), net[i], l.HsCode))];
             (discount, before) = (gross - taxable, taxable - (b.Total - b.Vat));
         }
         var miti = Nepal.Miti(b.IssuedAt)?.ToString();
-        var qr = string.Join("\n", new[] { $"Seller PAN: {b.SellerPan}", $"Bill no: {b.Number}", $"Date: {miti}", b.BuyerPan is null ? null : $"Buyer PAN: {b.BuyerPan}", $"Total: NPR {b.Total:0.00}", $"VAT: NPR {b.Vat:0.00}" }.OfType<string>());
+        var qr = string.Join("\n", new[] { $"Seller PAN: {b.SellerPan}", $"Bill no: {b.Number}", $"Date: {miti}", b.BuyerPan is null ? null : $"Buyer PAN: {b.BuyerPan}", $"Total: NPR {b.Total:0.00}", $"VAT: NPR {b.Vat:0.00}", taxOffice is null ? null : Verify(b) }.OfType<string>());
         var dto = new BillDto(b.Id, branch, b.SaleRef, b.Number, b.FiscalYear, b.Kind, b.Status, b.IssuedAt, miti, b.SellerName, b.SellerAddress, b.SellerPan, b.BuyerName, b.BuyerAddress, b.BuyerPan,
-            lines, discount, b.DiscountLabel, before, b.Total - b.Vat, b.Vat, b.Total, Nepal.InWords(b.Total), b.PaymentMethod, b.IssuedBy, b.PrintCount,
-            b.CancelReason, b.CancelledAt, b.CancelledTotal, b.CancelledVat, [.. b.CreditNotes.Select(Build)], taxOffice, qr, "");
+            lines, discount, b.DiscountLabel, before, b.Total - b.Vat, b.Vat, b.Total, Nepal.InWords(b.Total), b.PaymentMethod, b.TransactionId, b.Slip, b.IssuedBy, b.PrintCount,
+            b.CancelReason, b.CancelledAt, b.CancelledTotal, b.CancelledVat, [.. b.CreditNotes.Select(c => Build(c, b))], taxOffice, qr, "");
         return dto with { Text = ToText(dto) };
     }
 
-    static string ToText(BillDto d)
+    /// <summary>A narrow printout: text in the middle, on the left, or a label with its value on the right.</summary>
+    sealed class Paper
     {
-        var sb = new StringBuilder();
-        var rule = new string('-', Width);
-        void Center(string? s) { if (s is not null) foreach (var p in Wrap(s, Width)) sb.AppendLine(p.PadLeft((Width + p.Length) / 2)); }
-        void Line(string? s) { if (s is not null) foreach (var p in Wrap(s, Width)) sb.AppendLine(p); }
-        void Pair(string left, string right)
+        readonly StringBuilder sb = new();
+        public void Center(string? s) { if (s is not null) foreach (var p in Wrap(s, Width)) sb.AppendLine(p.PadLeft((Width + p.Length) / 2)); }
+        public void Line(string? s) { if (s is not null) foreach (var p in Wrap(s, Width)) sb.AppendLine(p); }
+        public void Rule() => sb.AppendLine(new string('-', Width));
+        public void Pair(string left, string right)
         {
             if (right.Length > Width - 11) { Line($"{left}: {right}"); return; }
             var parts = Wrap(left, Width - right.Length - 1).ToList();
             foreach (var p in parts.SkipLast(1)) sb.AppendLine(p);
             sb.AppendLine(parts[^1].PadRight(Width - right.Length) + right);
         }
+        public void Signature() => sb.AppendLine().AppendLine("Authorised signatory");
+        public override string ToString() => sb.ToString();
+    }
+
+    static string Clock(DateTimeOffset at) => Nepal.Local(at).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    static string ToText(CreditNote c, Bill b)
+    {
+        var p = new Paper();
+        p.Center("CREDIT NOTE");
+        p.Center(b.SellerName);
+        p.Center(b.SellerAddress);
+        p.Center($"PAN: {b.SellerPan}");
+        p.Rule();
+        p.Pair("Credit note no.", c.Number);
+        p.Pair("Date", Clock(c.IssuedAt));
+        p.Pair("Miti", Nepal.Miti(c.IssuedAt)?.ToString() ?? "");
+        p.Pair("Against invoice", b.Number);
+        p.Pair("Invoice date", Clock(b.IssuedAt));
+        if (b.BuyerName is not null) p.Line($"Buyer: {b.BuyerName}");
+        p.Line(b.BuyerAddress);
+        if (b.BuyerPan is not null) p.Line($"Buyer PAN: {b.BuyerPan}");
+        p.Rule();
+        p.Line($"Reason: {c.Reason}");
+        p.Pair("Taxable amount", Nepal.Money(c.Total - c.Vat));
+        p.Pair("VAT 13%", Nepal.Money(c.Vat));
+        p.Pair("Total NPR", Nepal.Money(c.Total));
+        p.Line(Nepal.InWords(c.Total));
+        p.Pair("Issued by", c.IssuedBy);
+        p.Rule();
+        p.Signature();
+        return p.ToString();
+    }
+
+    static string ToText(BillDto d)
+    {
+        var p = new Paper();
         var abbreviated = d.Kind == BillKind.AbbreviatedTaxInvoice;
         var cancelled = d.Status == BillStatus.Cancelled;
-        if (cancelled) Center("*** CANCELLED ***");
-        Center(abbreviated ? "ABBREVIATED TAX INVOICE" : "TAX INVOICE");
-        if (d.PrintCount > 1) Center($"COPY OF ORIGINAL - {d.PrintCount - 1}");
-        Center(d.SellerName);
-        Center(d.SellerAddress);
-        Center($"PAN: {d.SellerPan}");
-        sb.AppendLine(rule);
-        Pair("Invoice no.", d.Number);
-        Pair("Date", Nepal.Local(d.IssuedAt).ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
-        Pair("Miti", d.Miti ?? "");
-        Pair("Fiscal year", d.FiscalYear);
+        if (cancelled) p.Center("*** CANCELLED ***");
+        p.Center(abbreviated ? "ABBREVIATED TAX INVOICE" : "TAX INVOICE");
+        if (d.PrintCount > 1) p.Center($"COPY OF ORIGINAL - {d.PrintCount - 1}");
+        p.Center(d.SellerName);
+        p.Center(d.SellerAddress);
+        p.Center($"PAN: {d.SellerPan}");
+        p.Rule();
+        p.Pair("Invoice no.", d.Number);
+        p.Pair("Date", Clock(d.IssuedAt));
+        p.Pair("Miti", d.Miti ?? "");
+        p.Pair("Fiscal year", d.FiscalYear);
         if (d.BuyerName is not null || d.BuyerPan is not null)
         {
-            sb.AppendLine(rule);
-            Line($"Buyer: {d.BuyerName}");
-            Line(d.BuyerAddress);
-            if (d.BuyerPan is not null) Line($"Buyer PAN: {d.BuyerPan}");
+            p.Rule();
+            p.Line($"Buyer: {d.BuyerName}");
+            p.Line(d.BuyerAddress);
+            if (d.BuyerPan is not null) p.Line($"Buyer PAN: {d.BuyerPan}");
         }
-        sb.AppendLine(rule);
-        foreach (var l in d.Lines) { Line(l.Name); Pair($"  {Num(l.Quantity)} x {Nepal.Money(l.Rate)}", Nepal.Money(l.Amount)); }
-        sb.AppendLine(rule);
-        if (d.Discount > 0) Pair(d.DiscountLabel is null ? "Less discount" : $"Less discount ({d.DiscountLabel})", "-" + Nepal.Money(d.Discount));
-        if (d.RefundedBefore > 0) Pair("Less refunded before", "-" + Nepal.Money(d.RefundedBefore));
+        p.Rule();
+        foreach (var l in d.Lines) { p.Line(l.HsCode is null ? l.Name : $"{l.Name} (HS {l.HsCode})"); p.Pair($"  {Num(l.Quantity)} x {Nepal.Money(l.Rate)}", Nepal.Money(l.Amount)); }
+        p.Rule();
+        if (d.Discount > 0) p.Pair(d.DiscountLabel is null ? "Less discount" : $"Less discount ({d.DiscountLabel})", "-" + Nepal.Money(d.Discount));
+        if (d.RefundedBefore > 0) p.Pair("Less refunded before", "-" + Nepal.Money(d.RefundedBefore));
         if (abbreviated)
         {
-            Pair("Total NPR (incl. VAT)", Nepal.Money(d.Total));
-            Pair("  Taxable amount", Nepal.Money(d.Taxable));
-            Pair("  VAT 13%", Nepal.Money(d.Vat));
+            p.Pair("Total NPR (incl. VAT)", Nepal.Money(d.Total));
+            p.Pair("  Taxable amount", Nepal.Money(d.Taxable));
+            p.Pair("  VAT 13%", Nepal.Money(d.Vat));
         }
         else
         {
-            Pair("Taxable amount", Nepal.Money(d.Taxable));
-            Pair("VAT 13%", Nepal.Money(d.Vat));
-            Pair("Total NPR", Nepal.Money(d.Total));
+            p.Pair("Taxable amount", Nepal.Money(d.Taxable));
+            p.Pair("VAT 13%", Nepal.Money(d.Vat));
+            p.Pair("Total NPR", Nepal.Money(d.Total));
         }
-        Line(d.AmountInWords);
-        if (d.PaymentMethod is not null) Pair("Paid by", d.PaymentMethod);
-        if (d.IssuedBy is not null) Pair("Issued by", d.IssuedBy);
-        sb.AppendLine(rule);
-        if (!abbreviated) sb.AppendLine().AppendLine("Authorised signatory");
+        p.Line(d.AmountInWords);
+        if (d.PaymentMethod is not null) p.Pair("Paid by", d.PaymentMethod);
+        if (d.TransactionId is not null) p.Pair("Transaction no.", d.TransactionId);
+        if (d.Slip is not null) p.Pair("Order slip no.", d.Slip);
+        if (d.IssuedBy is not null) p.Pair("Issued by", d.IssuedBy);
+        p.Rule();
+        if (!abbreviated) p.Signature();
         if (cancelled)
         {
-            Line($"Cancelled: {d.CancelReason}");
-            if (d.CancelledTotal != d.Total) Pair("Amount cancelled", Nepal.Money(d.CancelledTotal ?? 0));
+            p.Line($"Cancelled: {d.CancelReason}");
+            if (d.CancelledTotal != d.Total) p.Pair("Amount cancelled", Nepal.Money(d.CancelledTotal ?? 0));
         }
-        return sb.ToString();
+        return p.ToString();
     }
 
     static IEnumerable<string> Wrap(string text, int width)
@@ -295,7 +341,7 @@ public static class Bills
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/v1/bills").WithTags("Bills");
-        string[] make = [Role.Admin, Role.Biller, Role.Software], read = [.. make, Role.Accountant];
+        string[] make = [Role.Admin, Role.Biller, Role.Software], read = [.. make, Role.Accountant, Role.Auditor];
 
         g.MapPost("/", async (BillRequest r, BillingDb db, Caller me, HttpContext http, TimeProvider clock, CbmsSender sender) =>
         {
@@ -311,7 +357,7 @@ public static class Bills
             var q = db.Bills.AsNoTracking().AsQueryable();
             if (me.BranchId is int only) q = q.Where(b => b.BranchId == only);
             if (saleRef is not null) q = q.Where(b => b.SaleRef == saleRef);
-            if (!string.IsNullOrWhiteSpace(search)) { var s = search.Trim(); q = q.Where(b => b.Number.Contains(s) || b.BuyerName!.ToLower().Contains(s.ToLower()) || b.BuyerPan == s || b.SaleRef == s); }
+            if (!string.IsNullOrWhiteSpace(search)) { var s = search.Trim(); q = q.Where(b => b.Number.Contains(s) || b.BuyerName!.ToLower().Contains(s.ToLower()) || b.BuyerPan == s || b.SaleRef == s || b.Slip == s); }
             if (from is { } f) { var at = Nepal.Start(f); q = q.Where(b => b.IssuedAt >= at); }
             if (to is { } t) { var at = Nepal.Start(t.AddDays(1)); q = q.Where(b => b.IssuedAt < at); }
             if (before is int last) q = q.Where(b => b.Id < last);
@@ -350,7 +396,7 @@ public static class Bills
         {
             var note = await CreditAsync(db, id, r, me, clock.GetUtcNow());
             sender.Wake();
-            return Results.Ok(note is null ? new CreditNoteDto(0, null, 0, 0, 0, null, null, null, r.RefundRef) : Build(note));
+            return Results.Ok(note is null ? new CreditNoteDto(0, null, 0, 0, 0, null, null, null, r.RefundRef) : Build(note, await db.Bills.AsNoTracking().SingleAsync(b => b.Id == id)));
         }).For(Role.Admin, Role.Software).Produces<CreditNoteDto>().ProducesProblem(409).WithSummary("Give a credit note for a refund").WithDescription("The number is null when none of the refund was on the bill, such as a tip.");
     }
 }

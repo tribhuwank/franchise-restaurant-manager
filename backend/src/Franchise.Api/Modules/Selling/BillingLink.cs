@@ -94,7 +94,7 @@ public sealed class BillingLink(IHttpClientFactory http, Secrets secrets, IConfi
             branch = o.BillingBranch, saleRef, lines, discount = discount + before.Total,
             discountLabel = before.Total > 0 ? string.Join(", ", new[] { order.DiscountLabel, "refunded before" }.OfType<string>()) : order.DiscountLabel,
             buyer = new { name, address, pan }, full, buyerHasNoPan = order.Kind == OrderKind.StayBill,
-            paymentMethod = order.PaymentMethod == CreditAccounts.Method ? "Credit (khata)" : order.PaymentMethod, issuedBy = by, vat = order.Tax - before.Tax,
+            paymentMethod = order.PaymentMethod == CreditAccounts.Method ? "Credit (khata)" : order.PaymentMethod, issuedBy = by, slip = order.Number.ToString(), vat = order.Tax - before.Tax,
             transactionId = await db.Payments.Where(p => p.OrderId == order.Id && p.Status == PaymentStatus.Paid).Select(p => p.TransactionId).FirstOrDefaultAsync(),
         };
         try { return await SendAsync<Bill>(HttpMethod.Post, "bills", Key(o), body); }

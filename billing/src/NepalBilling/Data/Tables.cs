@@ -35,7 +35,9 @@ public static class Role
     public const string Accountant = "Accountant";
     /// <summary>Another program with a key.</summary>
     public const string Software = "Software";
-    public static readonly string[] People = [Admin, Biller, Accountant];
+    /// <summary>A tax officer's or auditor's sign-in: sees everything about the bills, the books and the log, and changes nothing.</summary>
+    public const string Auditor = "Auditor";
+    public static readonly string[] People = [Admin, Biller, Accountant, Auditor];
 }
 
 public class User
@@ -107,6 +109,8 @@ public class Bill
     public decimal Total { get; set; }
     public string? PaymentMethod { get; set; }
     public string? TransactionId { get; set; }
+    /// <summary>The kitchen or order slips the bill was made from (Procedure 2082, 6.2).</summary>
+    public string? Slip { get; set; }
     public required string IssuedBy { get; set; }
     /// <summary>The program or person's sign-in that made it.</summary>
     public required string Source { get; set; }
@@ -128,6 +132,8 @@ public class BillLine
     public int Id { get; set; }
     public int BillId { get; set; }
     public required string Name { get; set; }
+    /// <summary>The customs (HS) code, for goods that have one.</summary>
+    public string? HsCode { get; set; }
     public decimal Quantity { get; set; }
     /// <summary>VAT included, like the menu.</summary>
     public decimal UnitPrice { get; set; }
@@ -151,6 +157,36 @@ public class CreditNote
     public decimal Vat { get; set; }
     public required string Reason { get; set; }
     public required string IssuedBy { get; set; }
+}
+
+public enum PurchaseKind { Purchase, Return }
+
+/// <summary>A supplier's bill, or goods given back to a supplier, for the purchase books. It never changes: a mistake is taken back with a return.</summary>
+public class Purchase
+{
+    public int Id { get; set; }
+    public PurchaseKind Kind { get; set; }
+    /// <summary>For a return: the purchase it takes back.</summary>
+    public int? AgainstId { get; set; }
+    public int? BranchId { get; set; }
+    /// <summary>The date on the supplier's paper.</summary>
+    public DateOnly Date { get; set; }
+    public required string FiscalYear { get; set; }
+    /// <summary>The number of the supplier's bill, customs declaration or debit note.</summary>
+    public required string Number { get; set; }
+    public required string SupplierName { get; set; }
+    public string? SupplierPan { get; set; }
+    public decimal Exempt { get; set; }
+    /// <summary>Before VAT, like the two below.</summary>
+    public decimal Taxable { get; set; }
+    public decimal TaxableImport { get; set; }
+    /// <summary>Machines, furniture and other things kept for years.</summary>
+    public decimal Capital { get; set; }
+    public decimal Vat { get; set; }
+    public decimal Total { get; set; }
+    public string? Reason { get; set; }
+    public DateTimeOffset EnteredAt { get; set; }
+    public required string EnteredBy { get; set; }
 }
 
 /// <summary>The next number of a series: "B" for bills, "C" for credit notes.</summary>

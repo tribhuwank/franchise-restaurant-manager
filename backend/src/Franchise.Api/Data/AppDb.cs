@@ -400,6 +400,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasIndex(x => x.Username).IsUnique();
             e.Property(x => x.Username).HasMaxLength(64);
+            e.HasIndex(x => x.KeyHash).IsUnique().HasFilter("\"KeyHash\" IS NOT NULL");
+            e.Property(x => x.KeyHash).HasMaxLength(64);
+            e.Property(x => x.KeyHint).HasMaxLength(4);
             e.Property(x => x.Role).HasMaxLength(20);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict);
         });

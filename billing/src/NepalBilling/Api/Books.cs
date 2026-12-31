@@ -7,7 +7,8 @@ using NepalBilling.Rules;
 
 namespace NepalBilling.Api;
 
-public record BookRow(DateOnly Date, string? Miti, string Number, string? AgainstNumber, string? BuyerName, string? BuyerPan, decimal Total, decimal Taxable, decimal Vat, string? Reason, bool Cancelled, string? TaxOffice);
+public record BookRow(DateOnly Date, string? Miti, string Number, string? AgainstNumber, string? Party, string? PartyPan, decimal Total, decimal Taxable, decimal Vat, string? Reason, bool Cancelled, string? TaxOffice,
+    decimal Exempt = 0, decimal TaxableImport = 0, decimal Capital = 0);
 public record Book(string Name, string Company, string Pan, DateOnly From, DateOnly To, string? FromMiti, string? ToMiti, IReadOnlyList<BookRow> Rows, decimal Total, decimal Taxable, decimal Vat);
 
 /// <summary>
@@ -16,7 +17,7 @@ public record Book(string Name, string Company, string Pan, DateOnly From, DateO
 /// </summary>
 public static class Books
 {
-    static readonly string[] Names = ["sales", "returns", "cancelled"];
+    static readonly string[] Names = ["sales", "returns", "cancelled", "purchases", "purchase-returns"];
 
     static async Task<Book> BuildAsync(BillingDb db, string book, DateOnly from, DateOnly to, string? branch, Caller me)
     {
@@ -24,7 +25,13 @@ public static class Books
         var company = await db.Companies.AsNoTracking().SingleAsync();
         var bills = Mine(db, branch, me);
         List<BookRow> rows;
-        if (book == "returns")
+        if (book.StartsWith("purchase"))
+        {
+            var purchases = PurchaseBook.Mine(db, branch, me).Where(p => p.Kind == (book == "purchases" ? PurchaseKind.Purchase : PurchaseKind.Return) && p.Date >= from && p.Date <= to);
+            var list = await (from p in purchases join a in db.Purchases on p.AgainstId equals a.Id into bs from a in bs.DefaultIfEmpty() orderby p.Date, p.Id select new { p, Against = a == null ? null : a.Number }).AsNoTracking().ToListAsync();
+            rows = [.. list.Select(x => new BookRow(x.p.Date, BikramSambat.TryFrom(x.p.Date)?.ToString(), x.p.Number, x.Against, x.p.SupplierName, x.p.SupplierPan, x.p.Total, x.p.Taxable, x.p.Vat, x.p.Reason, false, null, x.p.Exempt, x.p.TaxableImport, x.p.Capital))];
+        }
+        else if (book == "returns")
         {
             var list = await (from c in db.CreditNotes join b in bills on c.BillId equals b.Id where c.IssuedAt >= start && c.IssuedAt < end orderby c.IssuedAt, c.Id
                 select new { c, b, s = db.Sendings.FirstOrDefault(s => s.CreditNoteId == c.Id) }).AsNoTracking().ToListAsync();
@@ -59,10 +66,18 @@ public static class Books
 
     static (string[] Head, List<string?[]> Rows) Table(Book b)
     {
+        if (b.Name.StartsWith("purchase"))
+        {
+            var back = b.Name == "purchase-returns";
+            return (["Date", "Miti", back ? "Debit note no." : "Bill or import declaration no.", .. back ? ["Against bill no."] : Array.Empty<string>(), "Supplier's name", "Supplier's PAN", "Total before VAT", "Exempt", "Taxable", "Taxable import",
+                "Taxable capital goods", "VAT", "Grand total", .. back ? ["Reason"] : Array.Empty<string>()],
+                [.. b.Rows.Select(r => (string?[])[$"{r.Date:yyyy-MM-dd}", r.Miti, r.Number, .. back ? [r.AgainstNumber] : Array.Empty<string?>(), r.Party, r.PartyPan, N(r.Total - r.Vat), N(r.Exempt), N(r.Taxable), N(r.TaxableImport), N(r.Capital), N(r.Vat), N(r.Total),
+                    .. back ? [r.Reason] : Array.Empty<string?>()])]);
+        }
         var returns = b.Name == "returns";
         string[] head = ["Date", "Miti", returns ? "Credit note no." : "Invoice no.", .. returns ? ["Against invoice no."] : Array.Empty<string>(), "Buyer's name", "Buyer's PAN", "Total", "Exempt", "Export", "Taxable", "VAT",
             b.Name == "sales" ? "Cancelled later" : "Reason", "Sent to tax department"];
-        return (head, [.. b.Rows.Select(r => (string?[])[$"{r.Date:yyyy-MM-dd}", r.Miti, r.Number, .. returns ? [r.AgainstNumber] : Array.Empty<string?>(), r.BuyerName, r.BuyerPan, N(r.Total), "0.00", "0.00", N(r.Taxable), N(r.Vat),
+        return (head, [.. b.Rows.Select(r => (string?[])[$"{r.Date:yyyy-MM-dd}", r.Miti, r.Number, .. returns ? [r.AgainstNumber] : Array.Empty<string?>(), r.Party, r.PartyPan, N(r.Total), "0.00", "0.00", N(r.Taxable), N(r.Vat),
             b.Name == "sales" ? r.Cancelled ? "Yes" : "" : r.Reason, r.TaxOffice])]);
     }
 
@@ -109,7 +124,7 @@ public static class Books
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/v1/books").WithTags("Tax books");
-        string[] read = [Role.Admin, Role.Accountant, Role.Software];
+        string[] read = [Role.Admin, Role.Accountant, Role.Auditor, Role.Software];
 
         // VAT is filed by Nepali month, so that's the starting choice.
         static (DateOnly, DateOnly) Range(DateOnly? from, DateOnly? to, TimeProvider clock)
@@ -124,15 +139,15 @@ public static class Books
             if (!Names.Contains(book)) return Results.NotFound();
             var (f, t) = Range(from, to, clock);
             return Results.Ok(await BuildAsync(db, book, f, t, branch, me));
-        }).For(read).Produces<Book>().WithSummary("A tax book: sales, returns or cancelled").WithDescription("Starts at the current Nepali month.");
+        }).For(read).Produces<Book>().WithSummary("A tax book: sales, returns, cancelled, purchases or purchase-returns").WithDescription("Starts at the current Nepali month.");
 
         g.MapGet("/{book}/{format}", async (string book, string format, DateOnly? from, DateOnly? to, string? branch, BillingDb db, Caller me, TimeProvider clock) =>
         {
-            if (!Names.Contains(book) && book != "all-bills" || format is not ("csv" or "xml")) return Results.NotFound();
+            if (!Names.Contains(book) && book != "all-bills" || format is not ("csv" or "xml" or "xlsx")) return Results.NotFound();
             var (f, t) = Range(from, to, clock);
             var (head, rows) = book == "all-bills" ? await AllBillsAsync(db, f, t, branch, me) : Table(await BuildAsync(db, book, f, t, branch, me));
             var name = $"{book}-{f:yyyy-MM-dd}-to-{t:yyyy-MM-dd}";
-            return format == "csv" ? Csv(head, rows, name) : Xml(head, rows, name);
-        }).For(read).WithSummary("A tax book as csv (opens in Excel) or xml").WithDescription("\"all-bills\" is every bill with the tax department's own column names.");
+            return format switch { "csv" => Csv(head, rows, name), "xml" => Xml(head, rows, name), _ => Excel.File(head, rows, name) };
+        }).For(read).WithSummary("A tax book as xlsx (Excel), csv or xml").WithDescription("\"all-bills\" is every bill with the tax department's own column names.");
     }
 }

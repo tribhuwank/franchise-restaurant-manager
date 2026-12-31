@@ -39,10 +39,12 @@ const run = work => async ev => {
 };
 const form = (work, ...kids) => h('form', { onsubmit: run(async ev => work(Object.fromEntries(new FormData(ev.target)), ev)) }, kids);
 
+const ALL = ['Admin', 'Biller', 'Accountant', 'Auditor'];
 const PAGES = {
-  bills: ['Bills', ['Admin', 'Biller', 'Accountant'], bills], new: ['New bill', ['Admin', 'Biller'], newBill], books: ['Tax books', ['Admin', 'Accountant'], books],
-  settings: ['Settings', ['Admin'], settings], log: ['Log', ['Admin'], log], help: ['Help', ['Admin', 'Biller', 'Accountant'], help], password: ['Password', ['Admin', 'Biller', 'Accountant'], password],
+  bills: ['Bills', ALL, bills], new: ['New bill', ['Admin', 'Biller'], newBill], purchases: ['Purchases', ['Admin', 'Accountant', 'Auditor'], purchases], books: ['Tax books', ['Admin', 'Accountant', 'Auditor'], books],
+  settings: ['Settings', ['Admin'], settings], log: ['Log', ['Admin', 'Auditor'], log], help: ['Help', ALL, help], password: ['Password', ALL, password],
 };
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
 
 async function go() {
   const page = $('page');
@@ -93,9 +95,12 @@ async function bill(id) {
   const print = again => run(async () => { if (again) { const n = await call(`/api/v1/bills/${b.id}/print`, 'POST', {}); document.querySelector('pre').textContent = n.text; } window.print(); });
   const fresh = sessionStorage.getItem('fresh') === String(b.id);
   return h('div', {}, h('h1', {}, 'Bill ' + b.number), h('section', { className: 'bill' }, h('div', {}, h('pre', {}, b.text), h('img', { className: 'qr', src: `/api/v1/bills/${b.id}/qr.svg`, alt: 'QR code with the bill\'s details' })),
-    h('div', { className: 'no-print' }, me.role !== 'Accountant' && h('button', { onclick: ev => { sessionStorage.removeItem('fresh'); print(!fresh)(ev).then(() => fresh && go()); } }, fresh ? 'Print' : 'Print a copy'),
+    h('div', { className: 'no-print' }, ['Admin', 'Biller'].includes(me.role) && h('button', { onclick: ev => { sessionStorage.removeItem('fresh'); print(!fresh)(ev).then(() => fresh && go()); } }, fresh ? 'Print' : 'Print a copy'),
       h('p', { className: 'soft' }, `Printed ${b.printCount} time${b.printCount > 1 ? 's' : ''}. `, b.taxOffice && `Tax department: ${b.taxOffice.toLowerCase()}.`),
-      b.creditNotes.length > 0 && h('div', {}, h('h2', {}, 'Credit notes'), b.creditNotes.map(c => h('p', {}, `${c.number}: ${money(c.total)}, VAT ${money(c.vat)}. ${c.reason}`))),
+      b.creditNotes.length > 0 && h('div', {}, h('h2', {}, 'Credit notes'), b.creditNotes.map(c => h('p', {}, `${c.number}: ${money(c.total)}, VAT ${money(c.vat)}. ${c.reason} `, h('button', { className: 'plain', onclick: () => {
+        const paper = document.querySelector('.bill > div:first-child'), before = [...paper.childNodes];
+        paper.replaceChildren(h('pre', {}, c.text)); window.print(); paper.replaceChildren(...before);
+      } }, 'Print')))),
       admin && live && h('div', {}, h('h2', {}, 'Give money back'), form(async d => { await call(`/api/v1/bills/${b.id}/credit-notes`, 'POST', { refundRef: 'desk-' + crypto.randomUUID(), amount: Number(d.amount), reason: d.reason }); toast('Credit note made'); await go(); },
         h('div', { className: 'row' }, field('Amount, VAT included', h('input', { name: 'amount', type: 'number', min: '0.01', step: '0.01', max: b.total, required: true })), field('Reason', h('input', { name: 'reason', required: true, maxLength: 200 }))), h('button', { className: 'plain' }, 'Make a credit note')),
         h('h2', { style: 'margin-top:20px' }, 'Cancel this bill'), form(async d => { await call(`/api/v1/bills/${b.id}/cancel`, 'POST', d); toast('Bill cancelled'); await go(); },
@@ -107,17 +112,17 @@ async function newBill() {
   if (open.length === 0) return h('p', {}, 'Add a branch under Settings first.');
   const saleRef = 'desk-' + crypto.randomUUID(); // kept for this form, so pressing the button twice can't bill twice
   const lines = h('div'), sum = h('p', { className: 'num' });
-  const read = () => [...lines.children].map(l => { const [n, q, p] = l.querySelectorAll('input'); return { name: n.value, quantity: Number(q.value), unitPrice: Number(p.value) }; });
+  const read = () => [...lines.children].map(l => { const [n, hs, q, p] = l.querySelectorAll('input'); return { name: n.value, hsCode: hs.value || null, quantity: Number(q.value), unitPrice: Number(p.value) }; });
   const discount = h('input', { name: 'discount', type: 'number', min: 0, step: '0.01', value: '0' });
   const count = () => { sum.replaceChildren(h('b', {}, 'Total ' + money(Math.max(0, read().reduce((t, l) => t + l.quantity * l.unitPrice, 0) - Number(discount.value || 0))))); };
-  const add = () => { const l = h('div', { className: 'line' }, field('Item', h('input', { required: true, maxLength: 200 })), field('Quantity', h('input', { type: 'number', min: '0.001', step: '0.001', value: '1', required: true })),
+  const add = () => { const l = h('div', { className: 'line' }, field('Item', h('input', { required: true, maxLength: 200 })), field('HS code', h('input', { maxLength: 20 })), field('Quantity', h('input', { type: 'number', min: '0.001', step: '0.001', value: '1', required: true })),
     field('Price with VAT', h('input', { type: 'number', min: 0, step: '0.01', required: true })), h('button', { type: 'button', className: 'plain', title: 'Remove this item', 'aria-label': 'Remove this item', onclick: () => { if (lines.children.length > 1) l.remove(); count(); } }, '×')); lines.append(l); };
   add(); count();
   return h('div', {}, h('h1', {}, 'New bill'), h('section', {}, h('form', { oninput: count, onsubmit: run(async ev => {
     const d = Object.fromEntries(new FormData(ev.target));
-    const b = await call('/api/v1/bills', 'POST', { branch: d.branch, saleRef, lines: read(), discount: Number(d.discount || 0), buyer: { name: d.name, address: d.address, pan: d.pan || null }, full: !!d.name, buyerHasNoPan: !!d.noPan, paymentMethod: d.pay, transactionId: d.tx || null });
+    const b = await call('/api/v1/bills', 'POST', { branch: d.branch, saleRef, lines: read(), discount: Number(d.discount || 0), buyer: { name: d.name, address: d.address, pan: d.pan || null }, full: !!d.name, buyerHasNoPan: !!d.noPan, paymentMethod: d.pay, transactionId: d.tx || null, slip: d.slip || null });
     sessionStorage.setItem('fresh', b.id); location.hash = 'bill/' + b.id;
-  }) }, h('div', { className: 'row' }, field('Branch', h('select', { name: 'branch' }, open.map(b => h('option', { value: b.code }, `${b.code}, ${b.name}`)))), field('Paid by', h('select', { name: 'pay' }, ['Cash', 'eSewa', 'Khalti', 'Fonepay', 'Card', 'Bank transfer', 'Credit'].map(x => h('option', {}, x)))), field('Transaction number', h('input', { name: 'tx', maxLength: 80 }))),
+  }) }, h('div', { className: 'row' }, field('Branch', h('select', { name: 'branch' }, open.map(b => h('option', { value: b.code }, `${b.code}, ${b.name}`)))), field('Paid by', h('select', { name: 'pay' }, ['Cash', 'eSewa', 'Khalti', 'Fonepay', 'Card', 'Bank transfer', 'Credit'].map(x => h('option', {}, x)))), field('Transaction number', h('input', { name: 'tx', maxLength: 80 })), field('Order slip number', h('input', { name: 'slip', maxLength: 100 }))),
     h('h2', {}, 'Items'), lines, h('button', { type: 'button', className: 'plain', onclick: add }, 'Add an item'), h('div', { className: 'row', style: 'margin-top:12px' }, field('Discount, VAT included', discount), sum),
     h('h2', {}, 'Buyer'), h('p', { className: 'soft' }, 'Leave empty for a walk-in customer below Rs 10,000. From Rs 10,000 the buyer\'s name, address and PAN are needed.'),
     h('div', { className: 'row' }, field('Name', h('input', { name: 'name', maxLength: 120 })), field('Address', h('input', { name: 'address', maxLength: 200 })), field('PAN', h('input', { name: 'pan', inputMode: 'numeric', pattern: '[0-9]{9}', title: '9 digits' }))),
@@ -125,8 +130,31 @@ async function newBill() {
     h('button', {}, 'Make the bill'))));
 }
 
+async function purchases() {
+  const may = me.role !== 'Auditor', box = h('div');
+  const amounts = (p = {}) => [['exempt', 'Without VAT (exempt)'], ['taxable', 'Taxable, bought in Nepal'], ['taxableImport', 'Taxable, imported'], ['capital', 'Taxable, machines and furniture'], ['vat', 'VAT']]
+    .map(([k, t]) => field(t, h('input', { name: k, type: 'number', min: 0, step: '0.01', value: p[k] ?? 0 })));
+  const numbers = d => ({ ...d, ...Object.fromEntries(['exempt', 'taxable', 'taxableImport', 'capital', 'vat'].map(k => [k, Number(d[k] || 0)])) });
+  const back = p => h('section', {}, h('h2', {}, `Give back: ${p.number}, ${p.supplierName}`), h('p', { className: 'soft' }, 'For goods sent back, or to take back a wrong entry. Change the amounts if only a part goes back.'),
+    form(async d => { await call(`/api/v1/purchases/${p.id}/returns`, 'POST', numbers(d)); toast('Entered in the purchase return book'); await go(); },
+      h('div', { className: 'row' }, field('Date', h('input', { name: 'date', type: 'date', required: true, max: today(), value: today() })), field('Debit note number', h('input', { name: 'number', required: true, maxLength: 60 })), field('Reason', h('input', { name: 'reason', required: true, maxLength: 200 }))),
+      h('div', { className: 'row' }, amounts(p)), h('button', {}, 'Enter the return')));
+  const show = async (search = '') => {
+    const list = await call('/api/v1/purchases?search=' + encodeURIComponent(search));
+    box.replaceChildren(list.length === 0 ? h('p', { className: 'soft' }, search ? 'No purchase matches.' : 'No purchases yet.') : table(['Miti', 'Bill', 'Supplier', '#VAT', '#Total', ''], list.map(p => h('tr', {}, cell(p.miti), cell(p.number), cell(p.supplierName), cell(money(p.vat), 'num'), cell(money(p.total), 'num'),
+      cell(p.left <= 0 ? 'Given back' : [p.left < p.total && h('span', { className: 'soft' }, `${money(p.left)} left `), may && h('button', { className: 'plain', onclick: () => { box.replaceChildren(back(p)); } }, 'Give back')])))));
+  };
+  await show();
+  return h('div', {}, h('h1', {}, 'Purchases'),
+    may && h('section', {}, h('h2', {}, 'Enter a supplier\'s bill'), form(async (d, ev) => { await call('/api/v1/purchases', 'POST', { ...numbers(d), supplierPan: d.supplierPan || null, branch: d.branch || null }); ev.target.reset(); toast('Entered in the purchase book'); await show(); },
+      h('div', { className: 'row' }, field('Date on the bill', h('input', { name: 'date', type: 'date', required: true, max: today(), value: today() })), field('Bill number', h('input', { name: 'number', required: true, maxLength: 60 })), field('Supplier', h('input', { name: 'supplierName', required: true, maxLength: 120 })),
+        field('Supplier\'s PAN', h('input', { name: 'supplierPan', inputMode: 'numeric', pattern: '[0-9]{9}', title: '9 digits' })), field('Branch', h('select', { name: 'branch' }, h('option', { value: '' }, 'Whole company'), about.branches.map(b => h('option', {}, b.code))))),
+      h('div', { className: 'row' }, amounts()), h('p', { className: 'soft' }, 'Copy the amounts from the bill, before VAT. An entry can\'t be changed later. A wrong one is given back in full and entered again.'), h('button', {}, 'Enter the bill'))),
+    h('section', {}, form(d => show(d.q), h('div', { className: 'row' }, field('Bill number, supplier or PAN', h('input', { name: 'q', type: 'search' })), h('div', {}, h('button', { className: 'plain' }, 'Find')))), box));
+}
+
 async function books() {
-  const TABS = { sales: 'Sales', returns: 'Returns', cancelled: 'Cancelled' };
+  const TABS = { sales: 'Sales', returns: 'Sales returns', cancelled: 'Cancelled', purchases: 'Purchases', 'purchase-returns': 'Purchase returns' };
   const box = h('div'), state = { book: 'sales', from: '', to: '', branch: '' };
   const show = async () => {
     const q = new URLSearchParams(Object.entries({ from: state.from, to: state.to, branch: state.branch }).filter(([, v]) => v));
@@ -134,10 +162,12 @@ async function books() {
     [state.from, state.to] = [b.from, b.to];
     const range = new URLSearchParams({ from: b.from, to: b.to, ...(state.branch ? { branch: state.branch } : {}) });
     const file = (n, f, t) => h('a', { className: 'button plain', href: `/api/v1/books/${n}/${f}?${range}`, download: '' }, t);
-    box.replaceChildren(h('p', {}, h('b', {}, `${b.fromMiti ?? b.from} to ${b.toMiti ?? b.to}`), ` (${b.from} to ${b.to}). ${b.company}, PAN ${b.pan}`), h('p', {}, `${b.rows.length} rows. Total ${money(b.total)}, taxable ${money(b.taxable)}, VAT ${money(b.vat)}.`),
-      table(['Miti', 'Number', 'Buyer', '#Taxable', '#VAT', '#Total', 'Tax department'], b.rows.map(r => h('tr', {}, cell(r.miti), cell([r.number, r.againstNumber && ` for ${r.againstNumber}`, r.cancelled && state.book === 'sales' && h('span', { className: 'err' }, ' Cancelled later')]), cell(r.buyerName ?? 'Walk-in'),
+    box.replaceChildren(h('p', {}, h('b', {}, `${b.fromMiti ?? b.from} to ${b.toMiti ?? b.to}`), ` (${b.from} to ${b.to}). ${b.company}, PAN ${b.pan}`), h('p', {}, `${b.rows.length} rows. Total ${money(b.total)}, VAT ${money(b.vat)}.`),
+      state.book.startsWith('purchase') ? table(['Miti', 'Number', 'Supplier', '#Exempt', '#Taxable', '#Import', '#Capital goods', '#VAT', '#Total'], b.rows.map(r => h('tr', {}, cell(r.miti), cell([r.number, r.againstNumber && ` for ${r.againstNumber}`]), cell([r.party, r.partyPan && h('span', { className: 'soft' }, ` PAN ${r.partyPan}`)]),
+        [r.exempt, r.taxable, r.taxableImport, r.capital, r.vat, r.total].map(v => cell(money(v), 'num'))))) :
+      table(['Miti', 'Number', 'Buyer', '#Taxable', '#VAT', '#Total', 'Tax department'], b.rows.map(r => h('tr', {}, cell(r.miti), cell([r.number, r.againstNumber && ` for ${r.againstNumber}`, r.cancelled && state.book === 'sales' && h('span', { className: 'err' }, ' Cancelled later')]), cell(r.party ?? 'Walk-in'),
         cell(money(r.taxable), 'num'), cell(money(r.vat), 'num'), cell(money(r.total), 'num'), cell(r.taxOffice)))),
-      h('div', { className: 'actions no-print' }, file(state.book, 'csv', 'Excel (CSV)'), file(state.book, 'xml', 'XML'), file('all-bills', 'csv', 'All bills, tax department columns'), h('button', { className: 'plain', onclick: () => window.print() }, 'Print or save as PDF')));
+      h('div', { className: 'actions no-print' }, file(state.book, 'xlsx', 'Excel'), file(state.book, 'csv', 'CSV'), file(state.book, 'xml', 'XML'), file('all-bills', 'xlsx', 'All bills, tax department columns'), h('button', { className: 'plain', onclick: () => window.print() }, 'Print or save as PDF')));
   };
   await show();
   return h('div', {}, h('h1', {}, 'Tax books'), h('section', {}, h('div', { className: 'no-print' }, form(async d => { Object.assign(state, d); await show(); }, h('div', { className: 'row' },
@@ -148,7 +178,7 @@ async function books() {
 async function settings() {
   const [people, keys] = await Promise.all([call('/api/admin/users'), call('/api/admin/keys')]);
   const c = about.cbms, done = async t => { toast(t); await go(); };
-  const roles = v => h('select', { name: 'role' }, [['Biller', 'Makes bills'], ['Accountant', 'Reads the books'], ['Admin', 'Everything']].map(([k, t]) => h('option', { value: k, selected: v === k }, t)));
+  const roles = v => h('select', { name: 'role' }, [['Biller', 'Makes bills'], ['Accountant', 'Books and purchases'], ['Auditor', 'Looks only (tax officer)'], ['Admin', 'Everything']].map(([k, t]) => h('option', { value: k, selected: v === k }, t)));
   const shown = h('div');
   return h('div', {}, h('h1', {}, 'Settings'),
     h('section', {}, h('h2', {}, 'Company'), form(async d => { await call('/api/admin/company', 'PUT', d); await done('Saved'); }, h('div', { className: 'row' }, field('Legal name', h('input', { name: 'legalName', value: about.name, required: true, maxLength: 120 })), field('Address', h('input', { name: 'address', value: about.address ?? '', maxLength: 200 })), field('PAN', h('input', { value: about.pan, disabled: true })), h('div', {}, h('button', {}, 'Save'))))),
@@ -166,8 +196,20 @@ async function settings() {
 }
 
 async function log() {
-  const list = await call('/api/admin/log');
-  return h('div', {}, h('h1', {}, 'Log'), h('section', {}, h('p', { className: 'soft' }, 'The last 200 things anyone did. The full log is in "A copy of everything".'), table(['When', 'Who', 'What', 'From'], list.map(l => h('tr', {}, cell(when(l.at)), cell(l.who), cell(l.what), cell(l.address))))));
+  const box = h('div'), state = { search: '', from: '', to: '' };
+  const row = l => h('tr', {}, cell(when(l.at)), cell(l.who), cell(l.what), cell(l.address));
+  const show = async () => {
+    const q = new URLSearchParams(Object.entries(state).filter(([, v]) => v));
+    let list = await call('/api/admin/log?' + q);
+    const all = table(['When', 'Who', 'What', 'From'], list.map(row)), more = h('button', { className: 'plain', hidden: list.length < 200, onclick: run(async () => {
+      list = await call('/api/admin/log?' + new URLSearchParams({ ...Object.fromEntries(q), before: list.at(-1).id }));
+      all.querySelector('tbody').append(...list.map(row)); more.hidden = list.length < 200;
+    }) }, 'Show older');
+    box.replaceChildren(list.length ? all : h('p', { className: 'soft' }, 'Nothing matches.'), h('div', { className: 'actions no-print' }, more, h('a', { className: 'button plain', href: '/api/admin/log.xlsx?' + q, download: '' }, 'Excel'), h('button', { className: 'plain', onclick: () => window.print() }, 'Print or save as PDF')));
+  };
+  await show();
+  return h('div', {}, h('h1', {}, 'Log'), h('section', {}, h('p', { className: 'soft' }, 'Everything anyone changed or tried to change. Nobody can edit it.'), h('div', { className: 'no-print' }, form(async d => { Object.assign(state, d); await show(); }, h('div', { className: 'row' },
+    field('Person, program or action', h('input', { name: 'search', type: 'search' })), field('From', h('input', { name: 'from', type: 'date' })), field('To', h('input', { name: 'to', type: 'date' })), h('div', {}, h('button', {}, 'Show'))))), box));
 }
 
 async function help() {
@@ -177,7 +219,9 @@ async function help() {
     p('Print', 'The first print is the original. Every later print says COPY OF ORIGINAL and is counted.'),
     p('A mistake on a bill', 'A bill can\'t be changed or deleted. An admin opens it and cancels it with a reason, then a new bill is made. For part of the money, make a credit note instead.'),
     p('Bills from other software', 'A connected till or app makes its bills here by itself. They look like any other bill. If the internet is down there, its sales wait until it can reach this server.'),
-    p('File VAT', 'Open Tax books. It starts at the current Nepali month. Take Returns and Cancelled off Sales. Use Excel, XML or print it as PDF.'),
+    p('File VAT', 'Open Tax books. It starts at the current Nepali month. Take Sales returns and Cancelled off Sales, and Purchase returns off Purchases. Download a book for Excel, as XML, or print it as PDF.'),
+    p('Enter purchases', 'Open Purchases and copy each supplier\'s bill. The program checks the VAT and refuses the same bill twice. For goods sent back, or a wrong entry, press Give back.'),
+    p('A tax officer\'s visit', 'Under Settings, People, add a person who "Looks only". They see every bill, book and log line and can\'t change anything. Switch the sign-in off after the visit.'),
     p('Passwords', 'Change yours under Password. After 10 wrong tries a sign-in rests for 15 minutes. An admin can set a new one under Settings, People.'),
     p('This program', `Nepal Billing, version ${about.version}.`));
 }

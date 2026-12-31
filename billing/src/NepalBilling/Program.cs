@@ -18,7 +18,7 @@ builder.Services.AddScoped<Caller>();
 // Whoever is signed in decides which company's database is used; there's no other way to choose one.
 builder.Services.AddScoped(sp => sp.GetRequiredService<Companies>().Open(sp.GetRequiredService<Caller>().Company ?? throw new InvalidOperationException("Nobody is signed in.")));
 builder.Services.AddSingleton<CbmsSender>().AddHostedService(sp => sp.GetRequiredService<CbmsSender>());
-builder.Services.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(builder.Configuration["Cbms:BaseUrl"] ?? "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
+builder.Services.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(builder.Configuration["Cbms:BaseUrl"] is { Length: > 0 } office ? office : "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
 builder.Services.AddAuthentication(KeyOrSession.Name).AddScheme<AuthenticationSchemeOptions, KeyOrSession>(KeyOrSession.Name, null);
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
@@ -37,6 +37,7 @@ builder.Services.AddRateLimiter(o =>
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<Secrets>(); // refuse to start without a key
+Bills.VerifyUrl = app.Configuration["Cbms:VerifyUrl"];
 
 if (args is ["create-company", ..]) { Environment.ExitCode = await Setup.CreateCompanyAsync(app.Services, args[1..], Console.In, Console.Out); return; }
 if (args is ["list-companies"]) { foreach (var c in await app.Services.GetRequiredService<Companies>().AllAsync()) Console.WriteLine(c); return; }
@@ -86,6 +87,7 @@ app.MapOpenApi("/api/openapi.json"); // the description other programs are writt
 SignIn.Map(app);
 Bills.Map(app);
 Books.Map(app);
+PurchaseBook.Map(app);
 Admin.Map(app);
 
 await app.Services.GetRequiredService<Companies>().MigrateAllAsync();

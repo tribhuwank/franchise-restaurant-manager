@@ -17,6 +17,7 @@ public class BillingDb : DbContext
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<BillLine> BillLines => Set<BillLine>();
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<Series> Series => Set<Series>();
     public DbSet<Sending> Sendings => Set<Sending>();
     public DbSet<LogEntry> Log => Set<LogEntry>();
@@ -54,6 +55,14 @@ public class BillingDb : DbContext
             e.HasIndex(x => x.RefundRef).IsUnique();
             e.HasIndex(x => x.IssuedAt);
         });
+        b.Entity<Purchase>(e =>
+        {
+            e.HasIndex(x => x.Date);
+            e.HasIndex(x => new { x.SupplierPan, x.Number });
+            e.HasIndex(x => x.AgainstId);
+            e.HasOne<Purchase>().WithMany().HasForeignKey(x => x.AgainstId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        });
         b.Entity<Series>().HasKey(x => new { x.BranchId, x.Kind, x.FiscalYear });
         b.Entity<Sending>(e =>
         {
@@ -90,6 +99,7 @@ public class BillingDb : DbContext
         BEGIN RAISE EXCEPTION 'Tax records cannot be changed or deleted'; END $$;
         CREATE TRIGGER lines_locked BEFORE UPDATE OR DELETE OR TRUNCATE ON "BillLines" FOR EACH STATEMENT EXECUTE FUNCTION tax_record_locked();
         CREATE TRIGGER credit_notes_locked BEFORE UPDATE OR DELETE OR TRUNCATE ON "CreditNotes" FOR EACH STATEMENT EXECUTE FUNCTION tax_record_locked();
+        CREATE TRIGGER purchases_locked BEFORE UPDATE OR DELETE OR TRUNCATE ON "Purchases" FOR EACH STATEMENT EXECUTE FUNCTION tax_record_locked();
         CREATE TRIGGER log_locked BEFORE UPDATE OR DELETE OR TRUNCATE ON "Log" FOR EACH STATEMENT EXECUTE FUNCTION tax_record_locked();
 
         -- A line can only be added together with its bill, never to a bill made earlier.

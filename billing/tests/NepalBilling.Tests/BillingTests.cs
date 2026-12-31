@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NepalBilling.Api;
 using NepalBilling.Data;
+using NepalBilling.Rules;
 using Npgsql;
 using static NepalBilling.Tests.BillingFactory;
 
@@ -145,10 +146,10 @@ public class BillingTests(BillingFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/v1/bills")).StatusCode);
 
         // A new person changes their password first, and then only does their job.
-        await Ok(admin.PostAsJsonAsync("/api/admin/users", new { username = "ram", name = "Ram", role = "Accountant", password = "first-password-1" }));
-        var ram = await factory.SignIn("apart", "ram", "first-password-1");
+        await Ok(admin.PostAsJsonAsync("/api/admin/users", new { username = "ram", name = "Ram", role = "Accountant", password = "lent-for-the-visit-1" }));
+        var ram = await factory.SignIn("apart", "ram", "lent-for-the-visit-1");
         await Refused(403, "Change your password", ram.GetAsync("/api/v1/bills"));
-        await Ok(ram.PutAsJsonAsync("/api/session/password", new { current = "first-password-1", @new = "second-password-2" }));
+        await Ok(ram.PutAsJsonAsync("/api/session/password", new { current = "lent-for-the-visit-1", @new = "second-password-2" }));
         await Ok(ram.GetAsync("/api/v1/books/sales"));
         await Refused(403, "can't do this", ram.PostAsJsonAsync("/api/v1/bills", Sale("order-9")));
         await Refused(403, "can't do this", ram.PostAsJsonAsync($"/api/v1/bills/{bill.Id}/cancel", new { reason = "x" }));
@@ -204,6 +205,82 @@ public class BillingTests(BillingFactory factory)
         Assert.Equal(0, got[0].Body.GetProperty("excise").GetDecimal());
         Assert.Equal(0, await factory.Send("cbms"));
         decimal N(int i) => got[i].Body.GetProperty("total_sales").GetDecimal();
+    }
+
+    [Fact]
+    public async Task Supplier_bills_fill_the_purchase_books_once_and_never_change()
+    {
+        var (admin, till) = await factory.Company("buying");
+        var day = Nepal.Day(DateTimeOffset.UtcNow);
+        object Buy(string number, decimal taxable = 1000, decimal vat = 130, decimal exempt = 0, string? pan = "501234567", decimal import = 0, DateOnly? date = null) => new { date = date ?? day, number, supplierName = "Kalimati Traders", supplierPan = pan, exempt, taxable, taxableImport = import, vat };
+        Task<PurchaseDto> Enter(object p) => Read<PurchaseDto>(admin.PostAsJsonAsync("/api/v1/purchases", p));
+        var rice = await Enter(Buy("K-1", exempt: 200));
+        Assert.Equal((1330m, 1330m), (rice.Total, rice.Left));
+        await Enter(Buy("K-2", taxable: 333.33m, vat: 44)); // the supplier rounded up
+        await Enter(Buy("IMP-9", taxable: 0, import: 2000, vat: 260, pan: null));
+        await Refused(409, "in the book already", admin.PostAsJsonAsync("/api/v1/purchases", Buy("k-1")));
+        await Refused(400, "is 130.00, not 13.00", admin.PostAsJsonAsync("/api/v1/purchases", Buy("K-3", vat: 13)));
+        await Refused(400, "supplier's PAN", admin.PostAsJsonAsync("/api/v1/purchases", Buy("K-3", pan: null)));
+        await Refused(400, "hasn't come yet", admin.PostAsJsonAsync("/api/v1/purchases", Buy("K-3", date: day.AddDays(2))));
+        await Refused(400, "before VAT", admin.PostAsJsonAsync("/api/v1/purchases", Buy("K-3", taxable: 0, vat: 0)));
+        await Refused(400, "zero or more", admin.PostAsJsonAsync("/api/v1/purchases", Buy("K-3", taxable: -5)));
+
+        object Back(decimal taxable, decimal vat, decimal exempt = 0) => new { date = day, number = "D-1", reason = "Bad rice", taxable, vat, exempt };
+        var url = $"/api/v1/purchases/{rice.Id}/returns";
+        await Ok(admin.PostAsJsonAsync(url, Back(400, 52)));
+        await Refused(409, "more than what's left", admin.PostAsJsonAsync(url, Back(700, 91)));
+        await Ok(admin.PostAsJsonAsync(url, Back(600, 78, 200)));
+        await Enter(Buy("K-1")); // all of the first one was taken back, so it can be entered again, correctly
+
+        var (bought, back) = (await Read<Book>(admin.GetAsync("/api/v1/books/purchases")), await Read<Book>(admin.GetAsync("/api/v1/books/purchase-returns")));
+        Assert.Equal((4, 564m), (bought.Rows.Count, bought.Vat));
+        Assert.Equal((2, 130m, "K-1"), (back.Rows.Count, back.Vat, back.Rows[0].AgainstNumber));
+        Assert.Contains("Kalimati Traders", await (await Ok(admin.GetAsync("/api/v1/books/purchases/csv"))).Content.ReadAsStringAsync());
+        foreach (var sql in new[] { """UPDATE "Purchases" SET "Vat" = 999""", """DELETE FROM "Purchases" """, """TRUNCATE "Purchases" CASCADE""" })
+            await Assert.ThrowsAsync<PostgresException>(() => factory.InDb("buying", db => db.Database.ExecuteSqlRawAsync(sql)));
+        // Twenty people entering the same bill at once: one gets through.
+        var rush = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => till.PostAsJsonAsync("/api/v1/purchases", Buy("RUSH"))));
+        Assert.Equal(1, rush.Count(r => r.IsSuccessStatusCode));
+    }
+
+    [Fact]
+    public async Task A_tax_officer_sees_everything_and_changes_nothing()
+    {
+        var (admin, till) = await factory.Company("visit");
+        var bill = await Bill(till, new { branch = "KTM", saleRef = "s1", slip = "KOT-17", transactionId = "ES123", lines = new[] { new { name = "Soap", quantity = 1, unitPrice = 113, hsCode = "3401.11" } } });
+        Assert.Contains("KOT-17", bill.Text);
+        Assert.Contains("Soap (HS 3401.11)", bill.Text);
+        var note = await Read<CreditNoteDto>(till.PostAsJsonAsync($"/api/v1/bills/{bill.Id}/credit-notes", new { refundRef = "r", amount = 50, reason = "Torn" }));
+        Assert.Contains(bill.Number, note.Text);
+        Assert.All(note.Text.Split('\n'), l => Assert.True(l.TrimEnd('\r').Length <= 42, l));
+
+        await Ok(admin.PostAsJsonAsync("/api/admin/users", new { username = "officer", name = "Tax officer", role = "Auditor", password = "lent-for-the-visit-1" }));
+        var first = await factory.SignIn("visit", "officer", "lent-for-the-visit-1");
+        await Ok(first.PutAsJsonAsync("/api/session/password", new { current = "lent-for-the-visit-1", @new = "monsoon-ledger-42" }));
+        var officer = await factory.SignIn("visit", "officer", "monsoon-ledger-42");
+        foreach (var path in new[] { "/api/v1/bills", $"/api/v1/bills/{bill.Id}", "/api/v1/books/sales", "/api/v1/books/purchases/xlsx", "/api/v1/purchases", "/api/admin/log", "/api/admin/log.xlsx" }) await Ok(officer.GetAsync(path));
+        foreach (var (path, body) in new (string, object)[] { ("/api/v1/bills", Sale("x")), ($"/api/v1/bills/{bill.Id}/print", new { }), ($"/api/v1/bills/{bill.Id}/cancel", new { reason = "x" }), ("/api/v1/purchases", new { }), ("/api/admin/keys", new { name = "x" }) })
+            Assert.Equal(HttpStatusCode.Forbidden, (await officer.PostAsJsonAsync(path, body)).StatusCode);
+
+        // The log can be searched, and shows what was refused too.
+        var refused = await Read<List<LogEntry>>(officer.GetAsync("/api/admin/log?search=officer"));
+        Assert.Contains(refused, l => l.What.Contains("(403)"));
+        Assert.DoesNotContain(await Read<List<LogEntry>>(officer.GetAsync("/api/admin/log?search=credit-notes")), l => !l.What.Contains("credit-notes"));
+        Assert.Empty(await Read<List<LogEntry>>(officer.GetAsync("/api/admin/log?to=2020-01-01")));
+    }
+
+    [Fact]
+    public async Task The_excel_file_keeps_numbers_as_numbers_and_never_runs_what_a_customer_typed()
+    {
+        var (admin, till) = await factory.Company("excel");
+        await Bill(till, Sale("s1", buyer: new { name = "=HYPERLINK(\"x\")<b>", address = "काठमाडौँ", pan = "012345678" }));
+        using var zip = new System.IO.Compression.ZipArchive(await (await Ok(admin.GetAsync("/api/v1/books/sales/xlsx"))).Content.ReadAsStreamAsync());
+        System.Xml.Linq.XNamespace n = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        var cells = System.Xml.Linq.XDocument.Load(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open()).Descendants(n + "row").Last().Elements(n + "c").ToList();
+        Assert.Contains(cells, c => c.Element(n + "v")?.Value == "1130.00");
+        Assert.Contains(cells, c => c.Element(n + "is")?.Value == "012345678");
+        Assert.Contains(cells, c => c.Element(n + "is")?.Value == "=HYPERLINK(\"x\")<b>");
+        Assert.DoesNotContain(cells, c => c.Element(n + "f") is not null);
     }
 
     [Fact]

@@ -728,6 +728,11 @@ public class AppUser
     public long TwoStepLast { get; set; }
     /// <summary>Hashes of the unused recovery codes, separated by commas.</summary>
     public string? RecoveryHashes { get; set; }
+    /// <summary>Set when this is another program, not a person: the hash of its key (<see cref="Auth.ProgramKeyAuth"/>).</summary>
+    public string? KeyHash { get; set; }
+    /// <summary>The last four characters of the key, to tell keys apart.</summary>
+    public string? KeyHint { get; set; }
+    public DateTimeOffset? KeyUsedAt { get; set; }
 }
 
 public enum PaymentStatus { Pending, Paid, Failed, Cancelled }

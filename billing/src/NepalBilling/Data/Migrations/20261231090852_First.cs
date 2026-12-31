@@ -126,6 +126,7 @@ namespace NepalBilling.Data.Migrations
                     Total = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
                     PaymentMethod = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     TransactionId = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Slip = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     IssuedBy = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Source = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     PrintCount = table.Column<int>(type: "integer", nullable: false),
@@ -173,6 +174,47 @@ namespace NepalBilling.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Purchases",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    Kind = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                    AgainstId = table.Column<int>(type: "integer", nullable: true),
+                    BranchId = table.Column<int>(type: "integer", nullable: true),
+                    Date = table.Column<DateOnly>(type: "date", nullable: false),
+                    FiscalYear = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Number = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    SupplierName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    SupplierPan = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Exempt = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Taxable = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    TaxableImport = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Capital = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Vat = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Total = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
+                    Reason = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    EnteredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EnteredBy = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Purchases", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Purchases_Branches_BranchId",
+                        column: x => x.BranchId,
+                        principalTable: "Branches",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Purchases_Purchases_AgainstId",
+                        column: x => x.AgainstId,
+                        principalTable: "Purchases",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Sessions",
                 columns: table => new
                 {
@@ -199,6 +241,7 @@ namespace NepalBilling.Data.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     BillId = table.Column<int>(type: "integer", nullable: false),
                     Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    HsCode = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
                     Quantity = table.Column<decimal>(type: "numeric(12,3)", precision: 12, scale: 3, nullable: false),
                     UnitPrice = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false),
                     Amount = table.Column<decimal>(type: "numeric(14,2)", precision: 14, scale: 2, nullable: false)
@@ -356,6 +399,26 @@ namespace NepalBilling.Data.Migrations
                 column: "At");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Purchases_AgainstId",
+                table: "Purchases",
+                column: "AgainstId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Purchases_BranchId",
+                table: "Purchases",
+                column: "BranchId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Purchases_Date",
+                table: "Purchases",
+                column: "Date");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Purchases_SupplierPan_Number",
+                table: "Purchases",
+                columns: new[] { "SupplierPan", "Number" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Sendings_BillId_Kind",
                 table: "Sendings",
                 columns: new[] { "BillId", "Kind" },
@@ -384,7 +447,6 @@ namespace NepalBilling.Data.Migrations
                 table: "Users",
                 column: "Username",
                 unique: true);
-
             migrationBuilder.Sql(BillingDb.Locks);
         }
 
@@ -402,6 +464,9 @@ namespace NepalBilling.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "Log");
+
+            migrationBuilder.DropTable(
+                name: "Purchases");
 
             migrationBuilder.DropTable(
                 name: "Sendings");

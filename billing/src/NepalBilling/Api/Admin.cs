@@ -35,7 +35,7 @@ public static partial class Admin
             var branches = await db.Branches.AsNoTracking().Where(b => me.BranchId == null || b.Id == me.BranchId).OrderBy(b => b.Code).Select(b => new BranchDto(b.Id, b.Code, b.Name, b.Address, b.Active)).ToListAsync();
             var state = await Cbms.StateAsync(db);
             return new AboutDto(c.Code, c.LegalName, c.Address, c.Pan, App.Version, branches, me.Role == Role.Admin ? state : state with { User = null });
-        }).For(Role.Admin, Role.Biller, Role.Accountant, Role.Software).WithTags("Company").WithSummary("The company and branches this key bills for");
+        }).For(Role.Admin, Role.Biller, Role.Accountant, Role.Auditor, Role.Software).WithTags("Company").WithSummary("The company and branches this key bills for");
 
         var g = app.MapGroup("/api/admin").ExcludeFromDescription();
 
@@ -137,8 +137,18 @@ public static partial class Admin
             return Results.Ok(await Cbms.StateAsync(db));
         }).For(Role.Admin);
 
-        g.MapGet("/log", async (long? before, BillingDb db) =>
-            await db.Log.AsNoTracking().Where(l => before == null || l.Id < before).OrderByDescending(l => l.Id).Take(200).ToListAsync()).For(Role.Admin);
+        static IQueryable<LogEntry> LogOf(BillingDb db, string? search, DateOnly? from, DateOnly? to)
+        {
+            var q = db.Log.AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(search)) { var s = search.Trim().ToLower(); q = q.Where(l => l.Who.ToLower().Contains(s) || l.What.ToLower().Contains(s) || l.Address == s); }
+            if (from is { } f) { var at = Nepal.Start(f); q = q.Where(l => l.At >= at); }
+            if (to is { } t) { var at = Nepal.Start(t.AddDays(1)); q = q.Where(l => l.At < at); }
+            return q.OrderByDescending(l => l.Id);
+        }
+        g.MapGet("/log", async (long? before, string? search, DateOnly? from, DateOnly? to, BillingDb db) =>
+            await LogOf(db, search, from, to).Where(l => before == null || l.Id < before).Take(200).ToListAsync()).For(Role.Admin, Role.Auditor);
+        g.MapGet("/log.xlsx", async (string? search, DateOnly? from, DateOnly? to, BillingDb db) =>
+            Excel.File(["When", "Who", "What", "From"], [.. (await LogOf(db, search, from, to).Take(100_000).ToListAsync()).Select(l => (string?[])[$"{Nepal.Local(l.At):yyyy-MM-dd HH:mm:ss}", l.Who, l.What, l.Address])], "log")).For(Role.Admin, Role.Auditor);
 
         // The company's own records in full, for a backup of its own or a move to other software (Procedure 2082, section 6.4).
         g.MapGet("/everything", async (BillingDb db, HttpContext http) =>
@@ -156,6 +166,7 @@ public static partial class Admin
                 await Add("company", db.Companies.Select(c => new { c.Code, c.LegalName, c.Address, c.Pan }));
                 await Add("branches", db.Branches);
                 await Add("bills", db.Bills.AsNoTracking().OrderBy(b => b.Id).Include(b => b.Lines).Include(b => b.CreditNotes).AsSplitQuery());
+                await Add("purchases", db.Purchases.AsNoTracking().OrderBy(p => p.Id));
                 await Add("people", db.Users.Select(u => new { u.Id, u.Username, u.Name, u.Role, u.Active }));
                 await Add("sent-to-tax-department", db.Sendings.AsNoTracking().OrderBy(s => s.Id));
                 await Add("log", db.Log.AsNoTracking().OrderBy(l => l.Id));

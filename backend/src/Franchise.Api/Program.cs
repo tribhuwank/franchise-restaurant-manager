@@ -45,7 +45,11 @@ builder.Services.AddSingleton(jwt);
 builder.Services.AddSingleton<TokenIssuer>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddSingleton<IPasswordHasher<CustomerAccount>, PasswordHasher<CustomerAccount>>();
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+// A person's token, or a key given to another program.
+builder.Services.AddAuthentication("PersonOrProgram")
+    .AddPolicyScheme("PersonOrProgram", null, o => o.ForwardDefaultSelector = ProgramKeyAuth.Pick)
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, ProgramKeyAuth>(ProgramKeyAuth.SchemeName, null)
+    .AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
     o.TokenValidationParameters = new TokenValidationParameters
@@ -132,6 +136,8 @@ app.Use(async (http, next) =>
     await next(http);
 });
 app.Use(Audit.Middleware);
+app.Use((http, next) => ProgramKeyAuth.Refused(http)
+    ? Results.Problem("A program's key can't be used here. Sign in as a person.", statusCode: StatusCodes.Status403Forbidden).ExecuteAsync(http) : next(http));
 app.Use(SaneInput.CheckQueryAsync);
 app.UseRateLimiter();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
