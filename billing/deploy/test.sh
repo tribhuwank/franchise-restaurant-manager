@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 export COMPOSE_PROJECT_NAME=nepalbilling-test DOMAIN=localhost POSTGRES_PASSWORD=test-only BILLING_SECRET_KEY=test-only-0123456789-0123456789-abcdef BACKUP_PASSPHRASE="a test phrase"
 work=$(mktemp -d)
 export BACKUP_DIR=$work/backups LOG_DIR=$work/log
+# Everything is asked from inside, so the test takes none of this computer's ports: another program may have them.
+printf 'services:\n  caddy:\n    ports: !reset []\n' > "$work/no-ports.yml"
+export COMPOSE_FILE=docker-compose.yml:$work/no-ports.yml
 end() { [ $? = 0 ] || docker compose logs --tail 40 db app backup; docker compose down -v --remove-orphans >/dev/null 2>&1; }
 trap end EXIT
 ask() { docker compose exec -T caddy wget -q -O - "$@"; }
