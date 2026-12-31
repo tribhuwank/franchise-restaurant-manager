@@ -130,13 +130,16 @@ static class Isolation
     public static HttpRequestMessage Request(string method, string url, Random random, int outletId)
     {
         var id = random.Next(1, 25);
+        // Guests can book on the website of any outlet, but only on a quarter hour. Never on one, or these requests make a real booking at the other outlet.
+        var soon = DateTime.UtcNow.AddHours(5);
+        var at = soon.Date.AddHours(soon.Hour).AddMinutes(7);
         return new HttpRequestMessage(new HttpMethod(method), url)
         {
             Content = method == "GET" ? null : new StringContent($$"""
                 {"name":"Changed","title":"Changed","reason":"Changed","note":"Changed","text":"Changed","body":"Changed","amount":1,"quantity":1,"active":false,"phone":"9812345678",
                  "customerName":"Changed","limit":5,"seats":3,"covers":3,"partySize":3,"status":"Cancelled","method":"Cash","paymentMethod":"Cash","force":true,"menuItemId":{{id}},"tableId":{{id}},
                  "ingredientId":{{id}},"staffId":{{id}},"tabId":{{id}},"outletId":{{outletId}},"customerId":{{id}},"creditAccountId":{{id}},"countedCash":0,"openingFloat":0,"type":"DineIn",
-                 "at":"{{DateTime.UtcNow.AddHours(5):O}}","lines":[{"menuItemId":{{id}},"quantity":1,"ingredientId":{{id}}}],"bills":[{"paymentMethod":"Cash"}],"value":1,"price":1,"kind":"Other","details":"Changed",
+                 "at":"{{at:O}}","lines":[{"menuItemId":{{id}},"quantity":1,"ingredientId":{{id}}}],"bills":[{"paymentMethod":"Cash"}],"value":1,"price":1,"kind":"Other","details":"Changed",
                  "typeId":{{id}},"roomId":{{id}},"rate":500,"sleeps":2,"adults":1,"guestName":"Changed","source":"Phone","meals":"None","nationality":"NP","idType":"Citizenship","idNumber":"1234567",
                  "arrive":"{{DateTime.UtcNow.AddDays(20):yyyy-MM-dd}}","depart":"{{DateTime.UtcNow.AddDays(21):yyyy-MM-dd}}","from":"{{DateTime.UtcNow.AddDays(-1):yyyy-MM-dd}}","to":"{{DateTime.UtcNow.AddDays(1):yyyy-MM-dd}}"}
                 """, Encoding.UTF8, new MediaTypeHeaderValue("application/json")),
