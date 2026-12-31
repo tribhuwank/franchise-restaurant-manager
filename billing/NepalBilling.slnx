@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/NepalBilling/NepalBilling.csproj" />
+  <Project Path="tests/NepalBilling.Tests/NepalBilling.Tests.csproj" />
+</Solution>

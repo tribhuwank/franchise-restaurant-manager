@@ -414,7 +414,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         });
         b.Entity<Invoice>(e =>
         {
-            e.HasIndex(x => new { x.OutletId, x.FiscalYear, x.Sequence }).IsUnique();
+            // The billing server counts for itself, so its numbers may start again next to this app's own.
+            e.HasIndex(x => new { x.OutletId, x.FiscalYear, x.Sequence }).IsUnique().HasFilter("\"BillingId\" IS NULL");
+            e.HasIndex(x => new { x.OutletId, x.BillingId }).IsUnique().HasFilter("\"BillingId\" IS NOT NULL");
             e.HasIndex(x => new { x.OutletId, x.Number }).IsUnique();
             // One live invoice per order; a cancelled one can be replaced by a new number.
             e.HasIndex(x => x.OrderId).IsUnique().HasFilter("\"Status\" = 'Issued'");

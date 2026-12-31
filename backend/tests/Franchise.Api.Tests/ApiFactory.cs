@@ -45,6 +45,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Refunds:RemindMinutes", "0");
         builder.UseSetting("Privacy:CleanHours", "0");
         builder.UseSetting("Cbms:SendSeconds", "0");
+        builder.UseSetting("NepalBilling:RetrySeconds", "0");
         builder.UseSetting("Payments:Razorpay:WebhookSecret", ApiFactory.WebhookSecret);
         builder.UseSetting("Payments:Esewa:FormUrl", "https://rc-epay.esewa.com.np/api/epay/main/v2/form");
         // Khalti and UPI are stood in for by fakes the tests control; eSewa and Fonepay run for real (no network needed).

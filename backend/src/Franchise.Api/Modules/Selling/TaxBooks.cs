@@ -166,6 +166,10 @@ public static class TaxBooks
             if (o is null || !Books.Contains(book) && book != "all-bills") return Results.NotFound();
             var (f, t, error) = Range(o, from, to, clock.GetUtcNow());
             if (error is not null) return Results.BadRequest(error);
+            var (start, end) = (Pos.DayBounds(Countries.Get(o.CountryCode), f).Start, Pos.DayBounds(Countries.Get(o.CountryCode), t).End);
+            // This list says what the department was sent, which only the billing server knows for its bills.
+            if (book == "all-bills" && await db.Invoices.AnyAsync(i => i.OutletId == outletId && i.BillingId != null && i.IssuedAt >= start && i.IssuedAt < end))
+                return Results.Problem("Bills in these dates were made on the billing server. Download this list there, under Tax books.", statusCode: 409);
             var text = book == "all-bills" ? await StandardViewAsync(db, o, f, t) : ToCsv(await BuildAsync(db, o, book, f, t));
             return Csv(new StringBuilder(text), $"{book}-{f:yyyy-MM-dd}-to-{t:yyyy-MM-dd}.csv");
         });
