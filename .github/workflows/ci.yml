@@ -46,7 +46,7 @@ jobs:
       - run: |
           dotnet list billing/NepalBilling.slnx package --vulnerable --include-transitive | tee found.txt
           ! grep -E "High|Critical" found.txt
-      - run: billing/deploy/test.sh
+      - run: sudo billing/deploy/test.sh # as root, because only root may read the backups
 
   # The money rules are proved for every amount, and the tests that guard them are strong enough (docs/MONEY-CHECKS.md).
   money:

@@ -61,10 +61,10 @@ Every night at 02:30 each company's database is saved, locked with the passphras
 
 | What happened | What to run, in `billing/deploy` |
 |---|---|
-| One company's data must go back to a night | `./restore.sh /mnt/backup/billing/daily/billing_c_himal-2027-01-15.dump.gpg` |
-| The disk broke, or everything must go back to a moment | `./recover.sh latest` or `./recover.sh "2027-01-15 14:30"` |
+| One company's data must go back to a night | `sudo ./restore.sh /mnt/backup/billing/daily/billing_c_himal-2027-01-15.dump.gpg` |
+| The disk broke, or everything must go back to a moment | `sudo ./recover.sh latest` or `sudo ./recover.sh "2027-01-15 14:30"` |
 
-Both ask before they replace anything. Bills made after the moment you go back to are lost, so compare the last bill number with the last paper bill before anyone bills again. Practise once on a spare server before the first real bill, and once a year after that.
+Run them with `sudo`: only the server's administrator can read the backups. Both ask before they replace anything. Bills made after the moment you go back to are lost, so compare the last bill number with the last paper bill before anyone bills again. Practise once on a spare server before the first real bill, and once a year after that.
 
 ## Updates
 

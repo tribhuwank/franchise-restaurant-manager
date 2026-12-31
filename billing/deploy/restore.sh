@@ -4,6 +4,7 @@
 set -eu
 file=${1:?give the .dump.gpg file}
 cd "$(dirname "$0")"
+[ -r "$file" ] || { echo "Can't read $file. Backups can only be read by root: run this with sudo, and check the name."; exit 1; }
 db=$(basename "$file" | sed -E 's/-[0-9]{4}-[0-9]{2}-[0-9]{2}\.dump\.gpg$//')
 case "$db" in billing|billing_c_*) ;; *) echo "Expected a file called billing_c_<code>-YYYY-MM-DD.dump.gpg."; exit 1;; esac
 echo "This replaces the live database $db with $file. Type RESTORE to go on:"
