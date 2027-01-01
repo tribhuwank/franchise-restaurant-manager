@@ -44,4 +44,6 @@ public static class Claims
     public const string Restaurant = "rest";
     /// <summary>Present while the user must change their password; the API then only allows the auth endpoints.</summary>
     public const string MustChangePassword = "pwd_change";
+    /// <summary>Present when the request comes from another program with a key, not from a person.</summary>
+    public const string Program = "program";
 }

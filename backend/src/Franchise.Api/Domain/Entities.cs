@@ -65,6 +65,13 @@ public class Outlet
     public string? CbmsUser { get; set; }
     /// <summary>Encrypted (<see cref="Secrets"/>).</summary>
     public string? CbmsPassword { get; set; }
+    /// <summary>Nepal: tax invoices are made by the separate billing program on a server in Nepal (Modules/Selling/BillingLink.cs), under this branch of its company.</summary>
+    public bool BillingOn { get; set; }
+    public string? BillingBranch { get; set; }
+    /// <summary>Encrypted (<see cref="Secrets"/>).</summary>
+    public string? BillingKey { get; set; }
+    /// <summary>Starts this outlet's sale numbers at the billing server, so two installations never mean different sales by the same number.</summary>
+    public string? BillingRef { get; set; }
     /// <summary>This outlet is a hotel too: rooms, stays and the guest register are switched on.</summary>
     public bool Hotel { get; set; }
     /// <summary>It has no restaurant, so the apps hide the restaurant pages. Nothing is deleted, and the server still answers them.</summary>
@@ -721,6 +728,11 @@ public class AppUser
     public long TwoStepLast { get; set; }
     /// <summary>Hashes of the unused recovery codes, separated by commas.</summary>
     public string? RecoveryHashes { get; set; }
+    /// <summary>Set when this is another program, not a person: the hash of its key (<see cref="Auth.ProgramKeyAuth"/>).</summary>
+    public string? KeyHash { get; set; }
+    /// <summary>The last four characters of the key, to tell keys apart.</summary>
+    public string? KeyHint { get; set; }
+    public DateTimeOffset? KeyUsedAt { get; set; }
 }
 
 public enum PaymentStatus { Pending, Paid, Failed, Cancelled }
@@ -796,6 +808,11 @@ public class Invoice
     public string? PaymentMethod { get; set; }
     public DateTimeOffset? LastPrintedAt { get; set; }
     public string? LastPrintedBy { get; set; }
+    /// <summary>Set when the billing server in Nepal made this invoice: its id there. This row is then the app's own copy.</summary>
+    public int? BillingId { get; set; }
+    /// <summary>The printout and QR text the billing server gave for it just now. Not kept.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? BillText { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? BillQr { get; set; }
 }
 
 public enum TaxSyncKind { Bill, Return, Cancel }

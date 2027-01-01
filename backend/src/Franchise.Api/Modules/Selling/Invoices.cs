@@ -84,7 +84,8 @@ public static class Invoices
             dto = dto with { Qr = string.Join("\n", new[] { $"Seller PAN: {inv.SellerTaxId}", $"Bill no: {inv.Number}", $"Date: {BikramSambat.TryFrom(day)?.ToString() ?? $"{day:yyyy-MM-dd}"}",
                 inv.BuyerTaxId is null ? null : $"Buyer PAN: {inv.BuyerTaxId}", $"Total: NPR {inv.Total:0.00}", $"VAT: NPR {inv.Tax:0.00}" }.OfType<string>()) };
         }
-        return dto with { Text = ToText(dto, c) };
+        // What the billing server printed is the bill; this app's own layout only stands in on screen when that server can't be reached.
+        return inv.BillText is null ? dto with { Text = ToText(dto, c) } : dto with { Text = inv.BillText, Qr = inv.BillQr };
     }
 
     static string ToText(InvoiceDto d, CountryRules c)
@@ -222,8 +223,17 @@ public static class Invoices
     /// <param name="Field">Something the cashier can correct in the buyer's details.</param>
     public record Refusal(string Message, bool Field = false);
 
-    /// <summary>Checks the buyer and issues the invoice with the next number. Call inside a transaction, and save nothing if it's refused.</summary>
-    public static async Task<(Invoice? Invoice, Refusal? Error)> CreateAsync(AppDb db, Outlet outlet, Order order, IssueInvoice req, ClaimsPrincipal user, DateTimeOffset now)
+    static Invoice Show(Invoice inv, BillingLink.Bill bill)
+    {
+        (inv.BillText, inv.BillQr) = (bill.Text, bill.Qr);
+        return inv;
+    }
+
+    /// <summary>
+    /// Checks the buyer and issues the invoice with the next number, or has the billing server in Nepal issue it when the outlet uses that
+    /// (<see cref="BillingLinkException"/> when it can't). Call inside a transaction, and save nothing if it's refused.
+    /// </summary>
+    public static async Task<(Invoice? Invoice, Refusal? Error)> CreateAsync(AppDb db, Outlet outlet, Order order, IssueInvoice req, ClaimsPrincipal user, DateTimeOffset now, BillingLink link)
     {
         var c = Countries.Get(outlet.CountryCode);
         if (string.IsNullOrWhiteSpace(outlet.TaxRegistration))
@@ -249,6 +259,24 @@ public static class Invoices
         var leftOut = await CreditNotes.LeftOutAsync(db, order.Id);
         var amounts = Billing.Remaining(order.Total, order.Tax, leftOut.Total, leftOut.Tax);
         if (amounts.Total == 0 && leftOut.Total > 0) return (null, new("Everything on this bill has been refunded, so there is nothing left to invoice."));
+        var by = Clean(user.FindFirstValue(Claims.DisplayName), 80);
+        if (link.Uses(outlet))
+        {
+            var bill = await link.IssueAsync(db, outlet, order, await CreditNotes.LeftOutAsync(db, order.Id, madeHere: true), name, address, taxId, req.Full, by, now);
+            var copy = new Invoice
+            {
+                OutletId = outlet.Id, OrderId = order.Id, Kind = Enum.Parse<InvoiceKind>(bill.Kind), Status = InvoiceStatus.Issued, BillingId = bill.Id,
+                Number = bill.Number, FiscalYear = bill.FiscalYear, Sequence = int.Parse(bill.Number[(bill.Number.LastIndexOf('/') + 1)..], CultureInfo.InvariantCulture),
+                IssuedAt = bill.IssuedAt.ToUniversalTime(), IssuedByUserId = user.UserId(), SellerName = bill.SellerName, SellerAddress = bill.SellerAddress, SellerTaxId = bill.SellerPan,
+                BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, Currency = order.Currency, Taxable = bill.Taxable, Tax = bill.Vat, Total = bill.Total,
+                PrintCount = bill.PrintCount, IssuedByName = by, PaymentMethod = order.PaymentMethod,
+            };
+            db.Invoices.Add(copy);
+            await db.SaveChangesAsync();
+            // The invoice is made whatever happens to the credit notes: those are asked for again until they come.
+            try { await CreditNotes.GiveAsync(db, copy, c, now, link); } catch (BillingLinkException) { }
+            return (Show(copy, bill), null);
+        }
         var series = await db.InvoiceSeries.FindAsync(outlet.Id, fy.Label);
         if (series is null) { series = new InvoiceSeries { OutletId = outlet.Id, FiscalYear = fy.Label }; db.InvoiceSeries.Add(series); }
         var seq = series.Next++;
@@ -261,12 +289,12 @@ public static class Invoices
             PlaceOfSupply = c.Code == "IN" ? outlet.Region : null,
             BuyerName = name, BuyerAddress = address, BuyerTaxId = taxId, BuyerState = state,
             Currency = order.Currency, Taxable = amounts.Total - amounts.Tax, Tax = amounts.Tax, Total = amounts.Total, PrintCount = 1,
-            IssuedByName = Clean(user.FindFirstValue(Claims.DisplayName), 80), PaymentMethod = order.PaymentMethod,
+            IssuedByName = by, PaymentMethod = order.PaymentMethod,
         };
         db.Invoices.Add(inv);
         await db.SaveChangesAsync();
         // The invoice is for the sale less what credit notes already took back, so money given back without one is taken off it now.
-        await CreditNotes.GiveAsync(db, inv, c, now);
+        await CreditNotes.GiveAsync(db, inv, c, now, link);
         return (inv, null);
     }
 
@@ -274,7 +302,7 @@ public static class Invoices
     {
         const string route = "/api/outlets/{outletId:int}/orders/{orderId:int}/invoice";
 
-        app.MapPost(route, async (int outletId, int orderId, IssueInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        app.MapPost(route, async (int outletId, int orderId, IssueInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock, BillingLink link) =>
         {
             var outlet = await db.Outlets.FindAsync(outletId);
             var order = await LoadOrder(db, outletId, orderId);
@@ -289,33 +317,48 @@ public static class Invoices
             if (order.TaxPaidByPlatform)
                 return Results.Problem($"{order.Channel} collects and pays the GST on this order, so it issues the customer's tax invoice.", statusCode: 409);
             await using var tx = await db.Database.BeginTransactionAsync();
-            var (inv, error) = await CreateAsync(db, outlet, order, req, user, clock.GetUtcNow());
+            Invoice? inv;
+            Refusal? error;
+            try { (inv, error) = await CreateAsync(db, outlet, order, req, user, clock.GetUtcNow(), link); }
+            catch (BillingLinkException e) { return e.Problem(); }
             if (error is not null) return error.Field ? Results.ValidationProblem(new Dictionary<string, string[]> { ["buyer"] = [error.Message] }, detail: error.Message) : Results.Problem(error.Message, statusCode: 409);
             await tx.CommitAsync();
             return Results.Created($"/api/outlets/{outletId}/orders/{orderId}/invoice", Build(inv!, order));
         }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
-        app.MapGet(route, async (int outletId, int orderId, AppDb db) =>
+        app.MapGet(route, async (int outletId, int orderId, AppDb db, BillingLink link) =>
         {
             var order = await LoadOrder(db, outletId, orderId);
             var inv = order is null ? null : await Live(db, outletId, orderId);
+            if (inv?.BillingId is int id)
+                try { Show(inv, await link.GetAsync((await db.Outlets.FindAsync(outletId))!, id)); } catch (BillingLinkException) { }
             return inv is null ? Results.NotFound() : Results.Ok(Build(inv, order!));
         }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
         // Every reprint after the first is marked as a copy of the original.
-        app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        app.MapPost(route + "/print", async (int outletId, int orderId, AppDb db, ClaimsPrincipal user, TimeProvider clock, BillingLink link) =>
         {
             var order = await LoadOrder(db, outletId, orderId);
             var inv = order is null ? null : await Live(db, outletId, orderId);
             if (inv is null) return Results.NotFound();
             var (now, by) = (clock.GetUtcNow(), Clean(user.FindFirstValue(Claims.DisplayName), 80));
+            if (inv.BillingId is int id)
+            {
+                BillingLink.Bill bill;
+                try { bill = await link.PrintAsync((await db.Outlets.FindAsync(outletId))!, id, by); }
+                catch (BillingLinkException e) { return e.Problem(); }
+                await db.Invoices.Where(i => i.Id == inv.Id && i.PrintCount < bill.PrintCount).ExecuteUpdateAsync(s => s.SetProperty(i => i.PrintCount, bill.PrintCount)
+                    .SetProperty(i => i.LastPrintedAt, now).SetProperty(i => i.LastPrintedBy, by));
+                await db.Entry(inv).ReloadAsync();
+                return Results.Ok(Build(Show(inv, bill), order!));
+            }
             await db.Invoices.Where(i => i.Id == inv.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.PrintCount, i => i.PrintCount + 1)
                 .SetProperty(i => i.LastPrintedAt, now).SetProperty(i => i.LastPrintedBy, by));
             await db.Entry(inv).ReloadAsync();
             return Results.Ok(Build(inv, order!));
         }).WithTags("Invoices").ForOutlet(Roles.HotelRoles).AddEndpointFilter(OnlyGuestBills);
 
-        app.MapPost(route + "/cancel", async (int outletId, int orderId, CancelInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        app.MapPost(route + "/cancel", async (int outletId, int orderId, CancelInvoice req, AppDb db, ClaimsPrincipal user, TimeProvider clock, BillingLink link) =>
         {
             var reason = Clean(req.Reason, 200);
             if (reason is null) return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Give a reason."] });
@@ -324,8 +367,27 @@ public static class Invoices
             await CreditNotes.LockAsync(db, outletId); // no refund may get a credit note in between
             var inv = order is null ? null : await Live(db, outletId, orderId);
             if (inv is null) return Results.NotFound();
-            var left = await CreditNotes.RemainingAsync(db, inv);
-            (inv.CancelledTotal, inv.CancelledTax) = (left.Total, left.Tax);
+            if (inv.BillingId is int id)
+            {
+                try
+                {
+                    // Credit notes still waiting go first, or cancelling would take their part back a second time.
+                    await CreditNotes.GiveAsync(db, inv, Countries.Nepal, clock.GetUtcNow(), link);
+                    var bill = await link.CancelAsync((await db.Outlets.FindAsync(outletId))!, id, reason, Clean(user.FindFirstValue(Claims.DisplayName), 80));
+                    (inv.CancelledTotal, inv.CancelledTax) = (bill.CancelledTotal, bill.CancelledVat);
+                    Show(inv, bill);
+                }
+                catch (BillingLinkException e)
+                {
+                    await tx.CommitAsync(); // keeps the credit notes that did come
+                    return e.Problem();
+                }
+            }
+            else
+            {
+                var left = await CreditNotes.RemainingAsync(db, inv);
+                (inv.CancelledTotal, inv.CancelledTax) = (left.Total, left.Tax);
+            }
             inv.Status = InvoiceStatus.Cancelled;
             inv.CancelReason = reason;
             inv.CancelledAt = clock.GetUtcNow();

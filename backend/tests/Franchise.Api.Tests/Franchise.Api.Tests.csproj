@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Franchise.Api\Franchise.Api.csproj" />
+    <!-- The real billing program, so BillingLinkTests check the two against each other and not against a stand-in. -->
+    <ProjectReference Include="..\..\..\billing\src\NepalBilling\NepalBilling.csproj" Aliases="billing" />
   </ItemGroup>
 
   <!-- The API is one server split into modules (src/Franchise.Api/Modules). Each module's public types are visible everywhere; ModuleRulesTests keeps their data apart. -->

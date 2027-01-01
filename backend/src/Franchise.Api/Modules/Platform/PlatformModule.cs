@@ -24,6 +24,7 @@ public static class PlatformModule
     {
         AuthEndpoints.Map(app);
         TwoStep.Map(app);
+        ProgramKeys.Map(app);
         Outlets.Map(app);
         Audit.Map(app);
         AlertEndpoints.Map(app);

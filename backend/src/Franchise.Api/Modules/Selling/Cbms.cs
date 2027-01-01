@@ -137,7 +137,7 @@ public static class Cbms
     static async Task QueueAsync(AppDb db, Outlet o, DateTimeOffset now, CancellationToken ct)
     {
         var from = o.CbmsFrom!.Value;
-        var bills = await db.Invoices.Where(i => i.OutletId == o.Id && i.IssuedAt >= from && !db.TaxSyncs.Any(s => s.InvoiceId == i.Id && s.Kind == TaxSyncKind.Bill))
+        var bills = await db.Invoices.Where(i => i.OutletId == o.Id && i.IssuedAt >= from && i.BillingId == null && !db.TaxSyncs.Any(s => s.InvoiceId == i.Id && s.Kind == TaxSyncKind.Bill))
             .OrderBy(i => i.Id).Select(i => i.Id).Take(1000).ToListAsync(ct);
         db.TaxSyncs.AddRange(bills.Select(id => new TaxSync { OutletId = o.Id, Kind = TaxSyncKind.Bill, InvoiceId = id, CreatedAt = now, NextAt = now }));
         await db.SaveChangesAsync(ct);

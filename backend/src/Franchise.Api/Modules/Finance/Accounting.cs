@@ -158,8 +158,11 @@ public static class Accounting
         await LockAsync(db, ct);
         await EnsureChartAsync(db);
         // Some postings follow others (a salary after its payroll run, a void after its sale), so go round again until nothing is left.
-        var (posted, round) = (0, 0);
-        while ((round = await PostRoundAsync(db, clock, ct)) > 0) posted += round;
+        // Read afresh each time: something that was already looked at can change meanwhile (a till that is closed right now), and remembered copies would hide that.
+        var (posted, round, before) = (0, 0, db.ChangeTracker.QueryTrackingBehavior);
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        try { while ((round = await PostRoundAsync(db, clock, ct)) > 0) posted += round; }
+        finally { db.ChangeTracker.QueryTrackingBehavior = before; }
         await tx.CommitAsync(ct);
         return posted;
     }

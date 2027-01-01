@@ -127,10 +127,14 @@ public static class AuthEndpoints
             .RequireAuthorization();
 
         var users = app.MapGroup("/api/users").WithTags("Users").RequireAuthorization(p => p.RequireRole([.. Roles.HeadOfficeRoles, Roles.Manager]));
+        // Other programs' keys are rows here too, but not people: they have their own page, and no password or reset code may open one.
+        users.AddEndpointFilter(async (ctx, next) =>
+            int.TryParse(ctx.HttpContext.GetRouteValue("id")?.ToString(), out var id)
+            && await ctx.HttpContext.RequestServices.GetRequiredService<AppDb>().Users.AnyAsync(u => u.Id == id && u.KeyHash != null) ? Results.NotFound() : await next(ctx));
 
         users.MapGet("/", async (HttpContext http, AppDb db) =>
         {
-            var q = db.Users.AsQueryable();
+            var q = db.Users.Where(u => u.KeyHash == null);
             if (!Roles.IsHeadOffice(http.User.Role())) q = q.Where(u => u.OutletId == http.User.OutletId());
             return (await q.OrderBy(u => u.OutletId).ThenBy(u => u.Role).ThenBy(u => u.Username).ToListAsync()).Select(ToDto);
         });

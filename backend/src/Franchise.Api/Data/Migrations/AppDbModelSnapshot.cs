@@ -125,6 +125,17 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<int>("FailedLogins")
                         .HasColumnType("integer");
 
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("KeyHint")
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<DateTimeOffset?>("KeyUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone");
 
@@ -176,6 +187,10 @@ namespace Franchise.Api.Data.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasFilter("\"KeyHash\" IS NOT NULL");
 
                     b.HasIndex("OutletId");
 
@@ -2073,6 +2088,9 @@ namespace Franchise.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BillingId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("BuyerAddress")
                         .HasColumnType("text");
 
@@ -2192,11 +2210,16 @@ namespace Franchise.Api.Data.Migrations
                         .IsUnique()
                         .HasFilter("\"Status\" = 'Issued'");
 
+                    b.HasIndex("OutletId", "BillingId")
+                        .IsUnique()
+                        .HasFilter("\"BillingId\" IS NOT NULL");
+
                     b.HasIndex("OutletId", "Number")
                         .IsUnique();
 
                     b.HasIndex("OutletId", "FiscalYear", "Sequence")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"BillingId\" IS NULL");
 
                     b.ToTable("Invoices", "selling");
                 });
@@ -3206,6 +3229,18 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<bool>("AutoReorder")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("BillingBranch")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BillingKey")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("BillingOn")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("BillingRef")
+                        .HasColumnType("text");
 
                     b.Property<string>("BookingHours")
                         .HasMaxLength(20)

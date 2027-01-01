@@ -24,6 +24,30 @@ jobs:
         env:
           FRANCHISE_TEST_DB: Host=localhost;Port=5432;Database=franchise_test;Username=postgres;Password=postgres
 
+  # The billing program for a server in Nepal (billing/README.md): its rules, its image, and that bills survive a restore and a lost disk.
+  billing:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test billing/NepalBilling.slnx
+        env:
+          BILLING_TEST_DB: Host=localhost;Port=5432;Database=billing_test;Username=postgres;Password=postgres
+      - run: |
+          dotnet list billing/NepalBilling.slnx package --vulnerable --include-transitive | tee found.txt
+          ! grep -E "High|Critical" found.txt
+      - run: sudo billing/deploy/test.sh # as root, because only root may read the backups
+
   # The money rules are proved for every amount, and the tests that guard them are strong enough (docs/MONEY-CHECKS.md).
   money:
     runs-on: ubuntu-latest

@@ -10,6 +10,7 @@ type Row = { date: string; miti: string | null; number: string; againstNumber: s
 type Book = { sellerTaxId: string | null; currency: string; taxName: string; from: string; to: string; fromMiti: string | null; toMiti: string | null; rows: Row[];
   total: number; taxable: number; tax: number; salesWithoutInvoice: number; salesWithoutInvoiceTotal: number };
 type Cbms = { available: boolean; on: boolean; user: string | null; since: string | null; sent: number; waiting: number; failing: number; lastError: string | null; lastSentAt: string | null };
+type BillingLink = { available: boolean; on: boolean; url: string | null; branch: string | null; company: string | null; pan: string | null; waiting: number | null; notAccepted: number | null; problem: string | null; creditNotesWaiting: number };
 const TABS = ["Sales", "Returns", "Cancelled"] as const;
 
 /** The registers an accountant files VAT or GST from, and sending bills to Nepal's tax department. */
@@ -69,8 +70,54 @@ export default function TaxBooksPage() {
         )}
         <p className="sub" style={{ fontSize: 12.5, marginTop: 12 }}>Issued invoices and credit notes can&apos;t be edited or deleted, only cancelled with a reason. Purchases aren&apos;t in these books.</p>
       </section>
-      {nepal && <CbmsCard outletId={id} toast={toast} />}
+      {nepal && <BillingCard key={id} outletId={id} toast={toast} />}
       {toast.node}
+    </>
+  );
+}
+
+/** Tax invoices made by the separate billing program on a server in Nepal. An outlet not connected to it can still send its own bills to the department. */
+function BillingCard({ outletId, toast }: { outletId: number; toast: ReturnType<typeof useToast> }) {
+  const url = `/api/outlets/${outletId}/billing-link`;
+  const s = useLoad<BillingLink>(url, 60_000);
+  const [form, setForm] = useState<{ key: string; branch: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const d = s.data;
+  if (!d) return s.error ? <CbmsCard outletId={outletId} toast={toast} /> : null;
+  if (!d.available) return <CbmsCard outletId={outletId} toast={toast} />;
+  const save = async (on: boolean) => {
+    setBusy(true);
+    try {
+      s.setData(await call<BillingLink>(url, { method: "PUT", body: JSON.stringify({ on, key: form?.key.trim() || null, branch: form?.branch.trim() || null }) }));
+      setForm(null);
+      toast.show(on ? "Connected to the billing server" : "New tax invoices are made here again");
+    } catch (e) { toast.fail(e); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <section className="o-card" style={{ marginTop: 16 }}>
+        <div className="o-card-head"><div><h2>Billing server in Nepal</h2><p>Makes, numbers and keeps this outlet&apos;s tax invoices on a server in Nepal. Orders, stock and everything else stay here.</p></div>
+          {d.on && <Pill tone={d.problem || d.notAccepted ? "bad" : "ok"}>{d.problem ? "Can't reach it" : d.notAccepted ? `${d.notAccepted} not accepted` : "Connected"}</Pill>}</div>
+        <Toggle on={d.on || !!form} label="Make tax invoices on the billing server" help="Invoices made before you switch it on stay here."
+          onChange={on => { if (busy) return; if (on) setForm({ key: "", branch: d.branch ?? "" }); else if (d.on) void save(false); else setForm(null); }} />
+        {(form || d.on) && (
+          <div className="o-form" style={{ marginTop: 12 }}>
+            {d.on && d.problem && <p className="err" style={{ margin: 0 }}>{d.problem}</p>}
+            {d.on && !d.problem && <p className="sub" style={{ margin: 0 }}>{d.company}, PAN {d.pan}, branch {d.branch}. {d.waiting ? `${d.waiting} waiting to go to the tax department.` : "Nothing is waiting to go to the tax department."}</p>}
+            {d.on && d.creditNotesWaiting > 0 && <p className="sub" style={{ margin: 0 }}>{d.creditNotesWaiting} refund{d.creditNotesWaiting > 1 ? "s" : ""} still need{d.creditNotesWaiting > 1 ? "" : "s"} a credit note. They are made by themselves once the billing server answers.</p>}
+            {form ? <>
+              <div className="row"><label>Key from the billing server<input type="password" autoComplete="off" value={form.key} onChange={e => setForm({ ...form, key: e.target.value })} placeholder={d.branch ? "Leave empty to keep the saved one" : "nb_…"} /></label>
+                <label>Branch code<input value={form.branch} autoComplete="off" onChange={e => setForm({ ...form, branch: e.target.value })} placeholder="Leave empty if there is only one" /></label></div>
+              <p className="sub" style={{ margin: 0 }}>Make the key there under Settings. The PAN there must be the same as this outlet&apos;s.</p>
+              <div className="o-head-actions"><button type="button" className="o-btn primary" disabled={busy || (!d.branch && !form.key.trim())} onClick={() => save(true)}>Check and connect</button>
+                <button type="button" className="o-btn" onClick={() => setForm(null)}>Cancel</button></div>
+            </> : <div className="o-head-actions"><a className="o-btn small" href={d.url ?? "#"} target="_blank" rel="noreferrer"><Icon name="ExternalLink" size={15} />Open the billing server</a>
+              <button type="button" className="o-btn small" onClick={() => setForm({ key: "", branch: d.branch ?? "" })}>Change the key</button></div>}
+          </div>
+        )}
+        <p className="sub" style={{ fontSize: 12.5 }}>The billing program isn&apos;t on the tax department&apos;s approved list yet. If the law makes you use listed billing software, keep using it until this is approved.</p>
+      </section>
+      {!d.on && <CbmsCard outletId={outletId} toast={toast} />}
     </>
   );
 }

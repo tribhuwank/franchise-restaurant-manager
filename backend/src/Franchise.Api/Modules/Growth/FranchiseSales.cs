@@ -134,7 +134,7 @@ public static class FranchiseSales
         {
             var now = clock.GetUtcNow();
             var all = await db.FranchiseLeads.AsNoTracking().OrderByDescending(l => l.Id).ToListAsync();
-            var people = await db.Users.Where(u => u.Active && Roles.HeadOfficeRoles.Contains(u.Role)).OrderBy(u => u.DisplayName)
+            var people = await db.Users.Where(u => u.Active && u.KeyHash == null && Roles.HeadOfficeRoles.Contains(u.Role)).OrderBy(u => u.DisplayName)
                 .Select(u => new PersonDto(u.Id, u.DisplayName)).ToListAsync();
             var names = people.ToDictionary(p => p.Id, p => p.Name);
             var paid = all.Where(l => l.FeePaidAt is not null && l.FranchiseFee is not null).Sum(l => Billing.ToInr(Countries.Get(l.CountryCode), l.FranchiseFee!.Value));

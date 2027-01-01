@@ -29,6 +29,10 @@ public static class SellingModule
         // Nepal's tax department. Off for every outlet until a manager enters its CBMS sign-in.
         s.AddHttpClient(Cbms.Client, c => { c.BaseAddress = new Uri(config["Cbms:BaseUrl"] ?? "https://cbapi.ird.gov.np/"); c.Timeout = TimeSpan.FromSeconds(20); });
         if (hosted) s.AddHostedService<CbmsSender>();
+        // The separate billing program on a server in Nepal, for outlets connected to it.
+        s.AddHttpClient(BillingLink.Client, c => c.Timeout = TimeSpan.FromSeconds(10));
+        s.AddSingleton<BillingLink>();
+        if (hosted) s.AddHostedService<BillingLinkSweeper>();
     }
 
     public static void Map(IEndpointRouteBuilder app)
@@ -40,6 +44,7 @@ public static class SellingModule
         Invoices.Map(app);
         TaxBooks.Map(app);
         Cbms.Map(app);
+        BillingLink.Map(app);
         CustomerData.Map(app);
         Refunds.Map(app);
         Tables.Map(app);

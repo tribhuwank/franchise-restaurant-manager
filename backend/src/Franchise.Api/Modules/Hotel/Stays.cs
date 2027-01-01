@@ -266,7 +266,7 @@ public static partial class Stays
     /// the hotel has a PAN. The food keeps the VAT it was sold with, so nothing is taxed twice. Returns a message when the invoice can't be made.
     /// </summary>
     static async Task<string?> MakeBillAsync(AppDb db, Outlet o, Stay s, string? roomName, string typeName, IReadOnlyList<StayMoney> paidBy, string? buyerName, string? buyerAddress, string? buyerTaxId,
-        bool full, ClaimsPrincipal user, DateTimeOffset now)
+        bool full, ClaimsPrincipal user, DateTimeOffset now, BillingLink link)
     {
         var c = Countries.Get(o.CountryCode);
         var voided = s.Entries.Where(e => e.VoidsId is not null).Select(e => e.VoidsId!.Value).ToHashSet();
@@ -311,8 +311,14 @@ public static partial class Stays
         if (!string.IsNullOrWhiteSpace(o.TaxRegistration))
         {
             var lead = s.Guests.OrderBy(g => g.Id).FirstOrDefault(g => !g.Minor);
-            var (_, error) = await Invoices.CreateAsync(db, o, bill, new IssueInvoice(Clean(buyerName, 120) ?? s.GuestName, Clean(buyerAddress, 200) ?? lead?.Address, buyerTaxId, null, full), user, now);
-            if (error is not null) return error.Message;
+            try
+            {
+                var (_, error) = await Invoices.CreateAsync(db, o, bill, new IssueInvoice(Clean(buyerName, 120) ?? s.GuestName, Clean(buyerAddress, 200) ?? lead?.Address, buyerTaxId, null, full), user, now, link);
+                if (error is not null) return error.Message;
+            }
+            // A guest can leave while the billing server can't be reached: the front desk makes the invoice from the bill afterwards.
+            catch (BillingLinkException e) when (!e.Reached) { }
+            catch (BillingLinkException e) { return e.Message; }
         }
         await db.SaveChangesAsync();
         return null;
@@ -585,7 +591,7 @@ public static partial class Stays
             return await PayAsync(db, o, s, req, back: true, creditAllowed: false, http.User.UserId(), now) is { } error ? Bad(error) : null;
         }));
 
-        g.MapPost("/stays/{id:int}/check-out", async (int outletId, int id, CheckOut req, AppDb db, HttpContext http, TimeProvider clock) =>
+        g.MapPost("/stays/{id:int}/check-out", async (int outletId, int id, CheckOut req, AppDb db, HttpContext http, TimeProvider clock, BillingLink link) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -620,7 +626,7 @@ public static partial class Stays
             if (nights * s.Rate > 0) Add(db, s, StayEntryKind.Nights, nights * s.Rate, NightsText(room!.Name, typeName), user.UserId(), now, nights);
             foreach (var p in pays) if (await PayAsync(db, o, s, p, back: false, creditAllowed: true, user.UserId(), now) is { } payError) return Bad(payError);
             if (due < 0 && await PayAsync(db, o, s, new StayMoney(-due, req.GiveBackMethod ?? ""), back: true, creditAllowed: false, user.UserId(), now) is { } backError) return Bad(backError);
-            if (await MakeBillAsync(db, o, s, room?.Name, typeName, pays, req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), req.FullInvoice, user, now) is { } billError) return Bad(billError);
+            if (await MakeBillAsync(db, o, s, room?.Name, typeName, pays, req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), req.FullInvoice, user, now, link) is { } billError) return Bad(billError);
             if (khata is not null)
             {
                 var bill = (await db.Orders.IgnoreQueryFilters().SingleAsync(x => x.Id == s.BillOrderId))!;
@@ -635,7 +641,7 @@ public static partial class Stays
             return Results.Ok(await BuildAsync(db, o, id, now));
         });
 
-        g.MapPost("/stays/{id:int}/cancel", async (int outletId, int id, CancelStay req, AppDb db, HttpContext http, TimeProvider clock) =>
+        g.MapPost("/stays/{id:int}/cancel", async (int outletId, int id, CancelStay req, AppDb db, HttpContext http, TimeProvider clock, BillingLink link) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -657,7 +663,7 @@ public static partial class Stays
             if (keep > 0)
             {
                 Add(db, s, StayEntryKind.CancelCharge, keep, "Cancellation charge", http.User.UserId(), now);
-                if (await MakeBillAsync(db, o, s, null, "", [], req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), false, http.User, now) is { } billError) return Bad(billError);
+                if (await MakeBillAsync(db, o, s, null, "", [], req.BuyerName, req.BuyerAddress, Clean(req.BuyerTaxId, 15), false, http.User, now, link) is { } billError) return Bad(billError);
             }
             (s.Status, s.CancelReason) = (req.NoShow ? StayStatus.NoShow : StayStatus.Cancelled, reason);
             await db.SaveChangesAsync();

@@ -36,6 +36,17 @@ Any host that runs Docker containers works. For each module, start the `backend`
 - Each service opens up to 100 database connections unless `Maximum Pool Size` is in its connection string. The compose file uses 10 each, which fits PostgreSQL's usual limit of 100.
 - `Platform` (logo), `MenuSupply` (AR models) and `Workforce` (checklist photos) keep files in `/data/uploads`. Give each a disk that survives restarts, and include it in backups. In the compose file they share one.
 
+## Other software using a module
+
+Other software can use these modules without this app's screens, for example a hotel's booking system that sends orders to the kitchen.
+
+- Head office, **Admin**, **Other software**: make a key for each program, with a job (such as manager or cashier) and an outlet. The program can do what that job can. The key is shown once and can be stopped at any time.
+- The program sends it as `Authorization: Bearer ngk_...`. What it can ask for is described at `/api/openapi.json`, which needs the key too.
+- A key can't sign in as a person, see or change users and keys, or download all data.
+- What programs change is in the audit log under the program's name.
+
+Tax invoices for Nepal are a separate program with its own server, database and keys: [billing/README.md](../billing/README.md).
+
 ## What still ties the modules together
 
 They run apart, but they share **one database**, and a module still contains the others' code. If the database is down, everything is down. `ModuleMap.Doors` lists every table a module reads or writes in another module's schema:

@@ -172,7 +172,7 @@ public static class Training
         var courses = await db.TrainingCourses.Where(c => c.Active).OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
         var outlets = await db.Outlets.Where(o => outletId == null || o.Id == outletId).OrderBy(o => o.Id).ToListAsync();
         var ids = outlets.Select(o => o.Id).ToList();
-        var people = await db.Users.Where(u => u.Active && u.OutletId != null && ids.Contains(u.OutletId.Value)).OrderBy(u => u.DisplayName).ToListAsync();
+        var people = await db.Users.Where(u => u.Active && u.KeyHash == null && u.OutletId != null && ids.Contains(u.OutletId.Value)).OrderBy(u => u.DisplayName).ToListAsync();
         var userIds = people.Select(u => u.Id).ToList();
         var tries = (await db.TrainingResults.Where(t => userIds.Contains(t.UserId)).ToListAsync()).ToLookup(t => t.UserId);
         return outlets.Select(o =>

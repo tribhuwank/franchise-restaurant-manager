@@ -13,7 +13,7 @@ public class RefundException(string message, int status = 409) : Exception(messa
 /// Gives money back on a paid order. The refund is saved first, so two managers can't refund the same money twice,
 /// then sent to the provider when it has a refund API. Anything else (cash, card, eSewa, Fonepay) staff hand back themselves.
 /// </summary>
-public sealed class RefundService(AppDb db, PaymentService payments, TimeProvider clock, ILogger<RefundService> log, Settings settings)
+public sealed class RefundService(AppDb db, PaymentService payments, TimeProvider clock, ILogger<RefundService> log, Settings settings, BillingLink link)
 {
     /// <summary>What is left to refund on an order: paid money less refunds that haven't failed.</summary>
     public async Task<(Payment? Paid, decimal Left)> RefundableAsync(int orderId, CancellationToken ct = default)
@@ -145,7 +145,9 @@ public sealed class RefundService(AppDb db, PaymentService payments, TimeProvide
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.OrderId == refund.OrderId && i.Status == InvoiceStatus.Issued, ct);
         if (invoice is null) return;
         await db.Entry(refund).ReloadAsync(ct); // the invoice may have given it its credit note already
-        await CreditNotes.GiveAsync(db, invoice, country, clock.GetUtcNow(), refund.Id, ct);
+        // The money is back already, so an unreachable billing server doesn't stop the refund: BillingLinkSweeper asks again.
+        try { await CreditNotes.GiveAsync(db, invoice, country, clock.GetUtcNow(), link, refund.Id, ct); }
+        catch (BillingLinkException e) { log.LogWarning("The credit note for refund {RefundId} is waiting: {Why}", refund.Id, e.Message); }
         if (tx is not null) await tx.CommitAsync(ct);
     }
 
