@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/text';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { Btn, Screen } from '@/components/screen';
@@ -7,7 +7,7 @@ import { CateringCard } from '@/components/catering-card';
 import { API_URL, ApiError, api, getToken, type KitchenLinkInfo, type Order, type OrderStatus } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { listen, localLinkAvailable, wifiAddress } from '@/lib/kitchen-net';
-import { addAction, cards, keepTickets, nextStep, PORT, readTicket, type Card, type KitchenAction, type LocalTicket } from '@/lib/kitchen-tickets';
+import { addAction, cards, keepTickets, nextStep, PORT, readTicket, undoAction, type Card, type KitchenAction, type LocalTicket } from '@/lib/kitchen-tickets';
 import { has } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { withRestaurant } from '@/lib/restaurant';
@@ -36,6 +36,7 @@ export default function Kitchen() {
   const [wifi, setWifi] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [, tick] = useState(0);
+  const [served, setServed] = useState<Card | null>(null);
   const refs = useRef({ orders: [] as Order[], tickets: [] as LocalTicket[], actions: [] as KitchenAction[], key: null as string | null, sending: false });
 
   const id = outlet?.id;
@@ -137,8 +138,19 @@ export default function Kitchen() {
     if (!step) return;
     putActions(addAction(refs.current.actions, card.orderId != null ? { orderId: card.orderId, status: step, at: new Date().toISOString() }
       : { clientOrderId: card.clientOrderId, status: step, at: new Date().toISOString() }));
+    setServed(step === 'Served' ? { ...card, status: step } : null);
     flush();
   };
+  // A tap still waiting to be sent is simply taken back; otherwise the server moves the order one step back.
+  const back = async (card: Card) => {
+    setServed(null);
+    const waiting = refs.current.actions.some(a => (card.orderId != null && a.orderId === card.orderId) || (!!card.clientOrderId && a.clientOrderId === card.clientOrderId));
+    if (waiting && !refs.current.sending) { putActions(undoAction(refs.current.actions, card, new Date().toISOString())); return; }
+    if (!id || card.orderId == null) return;
+    try { await api.stepBack(id, card.orderId, card.status); } catch (e) { Alert.alert(t('Not done'), e instanceof Error ? e.message : String(e)); }
+    load();
+  };
+  useEffect(() => { if (!served) return; const x = setTimeout(() => setServed(null), 20_000); return () => clearTimeout(x); }, [served]);
 
   const shown = cards(orders, tickets, actions);
   const offline = !live && !reachable;
@@ -160,6 +172,12 @@ export default function Kitchen() {
           : linkError ?? (localLinkAvailable() ? '' : t('The Wi-Fi link to tills works in the installed app, not in a browser.'))}
       </Text>
       {!live && <View style={{ marginBottom: 12 }}><Btn label={t('Refresh')} onPress={() => { flush().then(load); }} /></View>}
+      {served && (
+        <View style={[s.undo, { backgroundColor: c.card, borderColor: c.ok }]} accessibilityLiveRegion="polite">
+          <Text style={{ color: c.ink, flex: 1, fontWeight: '700' }}>{served.order ? `#${served.order.number}` : served.ticket!.code} · {t('served')}</Text>
+          <Btn small label={t('Undo')} onPress={() => back(served)} />
+        </View>
+      )}
       {has(outlet, 'Online') && <CateringCard />}
       {COLS.map(([status, label, action]) => {
         const list = shown.filter(x => x.status === status);
@@ -180,7 +198,10 @@ export default function Kitchen() {
                   </View>
                   {lines.map((l, i) => <Text key={i} style={{ color: c.ink, fontSize: 16 }}>{l.quantity} × {l.name}</Text>)}
                   {card.pending && !card.local && <Text style={{ color: c.mute, marginTop: 4 }}>{t('Not sent yet')}</Text>}
-                  <View style={{ marginTop: 10 }}><Btn primary small label={t(action)} onPress={() => tap(card)} /></View>
+                  <View style={{ marginTop: 10, flexDirection: 'row', gap: 8 }}>
+                    {status !== 'New' && <Btn small label={t('Back')} onPress={() => back(card)} />}
+                    <View style={{ flex: 1 }}><Btn primary small label={t(action)} onPress={() => tap(card)} /></View>
+                  </View>
                 </View>
               );
             })}
@@ -195,5 +216,6 @@ const s = StyleSheet.create({
   col: { borderRadius: radius.card, padding: 14, marginBottom: 14 },
   h: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 10 },
   ticket: { borderRadius: radius.card, padding: 12, marginBottom: 10 },
+  undo: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.card, borderWidth: 2, marginBottom: 12 },
   meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 4 },
 });

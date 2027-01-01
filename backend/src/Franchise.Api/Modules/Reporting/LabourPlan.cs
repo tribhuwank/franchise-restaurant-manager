@@ -52,13 +52,14 @@ public static class LabourPlan
 
             var staff = await db.Staff.Where(s => s.OutletId == outletId).ToListAsync();
             var rate = staff.ToDictionary(s => s.Id, s => s.MonthlySalary is null ? s.HourlyRate : 0);
-            var salaryPerDay = staff.Where(s => s.MonthlySalary is not null).Sum(s => s.MonthlySalary!.Value) / 30m;
-            var hourlyStaff = staff.Where(s => s.MonthlySalary is null && s.HourlyRate > 0).ToList();
+            decimal SalaryOn(DateOnly d) => staff.Where(s => s.MonthlySalary is not null && s.WorksOn(d)).Sum(s => s.MonthlySalary!.Value) / 30m;
+            var hourlyStaff = staff.Where(s => s.MonthlySalary is null && s.HourlyRate > 0 && s.WorksBetween(w, end)).ToList();
             var avgRate = hourlyStaff.Count == 0 ? 0 : R2(hourlyStaff.Average(s => s.HourlyRate));
             var shifts = await db.RotaShifts.Where(r => r.OutletId == outletId && r.Date >= w && r.Date <= end).ToListAsync();
 
             var days = Enumerable.Range(0, 7).Select(i => w.AddDays(i)).Select(d =>
             {
+                var salaryPerDay = SalaryOn(d);
                 var (f, _, _, n) = Insights.SameWeekday(d, firstSale, yesterday, x => byDay.GetValueOrDefault(x));
                 decimal? forecast = f is null ? null : R2(f.Value);
                 decimal? actual = d <= today && d >= firstSale ? R2(byDay.GetValueOrDefault(d)) : null;

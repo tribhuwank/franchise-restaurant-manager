@@ -93,6 +93,8 @@ public static class Suppliers
             if (req.Quantity <= 0 || req.Quantity > 100_000) return Invalid("Enter how much was thrown away.");
             if (!Enum.IsDefined(req.Reason)) return Invalid("Pick a reason.");
             var o = await db.Outlets.FindAsync(outletId);
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await StockCounts.LockAsync(db, outletId);
             var stock = await db.StockLevels.Include(s => s.Ingredient).SingleOrDefaultAsync(s => s.OutletId == outletId && s.IngredientId == req.IngredientId);
             if (o is null || stock is null) return Results.NotFound();
             if (req.Quantity > stock.Quantity) return Invalid($"Only {stock.Quantity:0.###} {stock.Ingredient!.Unit} is in stock.");
@@ -109,6 +111,7 @@ public static class Suppliers
             stock.Quantity -= req.Quantity;
             db.Waste.Add(entry);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             http.AuditNote($"{entry.Quantity:0.###} {stock.Ingredient!.Unit} {stock.Ingredient.Name}, {entry.Reason}");
             return Results.Created($"/api/outlets/{outletId}/waste/{entry.Id}", ToDto(entry));
         }).ForOutlet(Roles.Manager, Roles.Cook);
@@ -127,6 +130,8 @@ public static class Suppliers
         // A mistaken entry: the manager takes it back and the stock returns.
         outlet.MapPost("/waste/{id:int}/undo", async (int outletId, int id, AppDb db, TimeProvider clock) =>
         {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await StockCounts.LockAsync(db, outletId);
             var w = await db.Waste.Include(x => x.Ingredient).SingleOrDefaultAsync(x => x.Id == id && x.OutletId == outletId);
             if (w is null) return Results.NotFound();
             if (w.UndoneAt is not null) return Results.Conflict("Already taken back.");
@@ -134,6 +139,7 @@ public static class Suppliers
             stock!.Quantity += w.Quantity;
             w.UndoneAt = clock.GetUtcNow();
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(ToDto(w));
         }).ForOutlet(Roles.Manager);
 

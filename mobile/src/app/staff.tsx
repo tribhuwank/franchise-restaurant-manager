@@ -67,12 +67,16 @@ export default function StaffScreen() {
   };
 
   const shifts = has(outlet, 'Staff');
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const gone = staff.filter(p => p.leftOn && p.leftOn < today);
+  const team = staff.filter(p => !gone.includes(p));
   return (
     <Screen title={t('Staff')}>
       {shifts && <Tabs value={view} onChange={setView} options={[['people', t('People')], ['payroll', t('Payroll')]]} />}
       {shifts && view === 'payroll' ? <PayrollPanel /> : <>
-      {shifts && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('{n} of {total} clocked in', { n: staff.filter(p => p.clockedIn).length, total: staff.length })}</Text>}
-      {staff.map(p => (
+      {shifts && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('{n} of {total} clocked in', { n: team.filter(p => p.clockedIn).length, total: team.length })}</Text>}
+      {team.map(p => (
         <View key={p.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
           <View style={{ flexGrow: 1, flexBasis: '100%' }}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
@@ -83,6 +87,16 @@ export default function StaffScreen() {
           {shifts && <><Btn small label={t('Clocks')} onPress={() => setClocksOf(p)} />
           <View style={{ flex: 1 }} />
           <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} accessibilityLabel={t('{name} clocked in', { name: p.name })} /></>}
+        </View>
+      ))}
+      {gone.length > 0 && <Text style={{ color: c.ink, fontSize: 18, fontWeight: '700', marginTop: 16, marginBottom: 8 }}>{t('Left')}</Text>}
+      {gone.map(p => (
+        <View key={p.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.ink, fontWeight: '600' }}>{p.name}</Text>
+            <Text style={{ color: c.mute }}>{t('Last day {date}', { date: p.leftOn! })}</Text>
+          </View>
+          <Btn small label={t('Edit')} onPress={() => setEditing(p)} />
         </View>
       ))}
       {editing && outlet && <StaffEditor outletId={outlet.id} person={editing} accounts={outletAccounts}

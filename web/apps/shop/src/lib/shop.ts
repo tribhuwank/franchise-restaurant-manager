@@ -2,7 +2,9 @@ import { API_URL } from "@ng/ui/api";
 import type { Refund } from "./refund";
 
 // The customer website. No sign-in: the API's /api/shop endpoints are public.
-export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean };
+export type ShopOutletSummary = { id: number; name: string; city: string; countryCode: "NP" | "IN"; address: string | null; open: boolean;
+  /** When it takes online orders, like 10:00-22:00. Empty: at any time. */
+  orderHours?: string | null };
 export type ShopAr = { modelUrl: string; sizeCm: number | null; aroma: string | null; taste: string | null; spice: number | null; portion: string | null };
 export type ShopItem = { id: number; name: string; category: string; price: number; ar: ShopAr | null;
   /** A photo of the dish. photoIsSample: a stock photo, not the restaurant's own, so the page must say so. */

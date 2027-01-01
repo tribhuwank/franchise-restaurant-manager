@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Switch } from '@/components/switch';
-import { Text } from '@/components/text';
+import { Text, TextInput } from '@/components/text';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Btn, Choice, Screen, Sheet, Tabs } from '@/components/screen';
 import { PaymentSheet } from '@/components/payment-sheet';
@@ -46,7 +46,7 @@ export default function Tables() {
     if (outlet && manager) api.qrOrdering(outlet.id).then(x => setQr(x.qrOrdering)).catch(() => setQr(null));
   }, [outlet, manager]);
   const seen = (tableId: number) => { if (outlet) api.callDone(outlet.id, tableId).then(load).catch(e => setError(err(e))); };
-  const served = (o: Order) => { if (outlet) api.advance(outlet.id, o.id).then(load).catch(e => setError(err(e))); };
+  const served = (o: Order) => { if (outlet) api.advance(outlet.id, o.id, 'Ready').then(load).catch(e => setError(err(e))); };
   const switchQr = (on: boolean) => { if (outlet) api.setQrOrdering(outlet.id, on).then(() => setQr(on)).catch(e => setError(err(e))); };
   useFocusEffect(useCallback(() => {
     load();
@@ -229,6 +229,8 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
             {open && r.status === 'New' && can('Manager') && <Text onPress={() => cancelRound(r)} accessibilityRole="button" style={{ color: c.bad }}>{t('Cancel')}</Text>}
           </View>
           <Text style={{ color: c.ink }}>{r.lines.map(l => `${l.quantity}× ${l.name}`).join(', ')}</Text>
+          {open && can('Manager') && r.status !== 'Cancelled' && <TakeOff round={r} tab={tab} busy={busy}
+            onTake={(item, quantity, reason) => run(() => api.removeItem(outlet.id, r.id, item, quantity, reason))} />}
         </View>
       ))}
 
@@ -278,6 +280,43 @@ function TabSheet({ tabId, tables, onClose }: { tabId: number; tables: TableInfo
       }} />}
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={() => { setPaying(null); reload(); }} />}
     </Sheet>
+  );
+}
+
+/** Managers take a dish that was sent back or ordered by mistake off the bill, with a reason. Dishes already billed stay. */
+function TakeOff({ round, tab, busy, onTake }: { round: Order; tab: Tab; busy: boolean; onTake: (item: number, quantity: number, reason: string) => Promise<void> }) {
+  const c = useColors();
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [item, setItem] = useState<number | null>(null);
+  const [count, setCount] = useState(1);
+  const [reason, setReason] = useState('');
+  const left = (id: number) => tab.remaining.filter(x => x.menuItemId === id).reduce((a, x) => a + x.quantity, 0);
+  const lines = round.lines.map(l => ({ ...l, max: Math.min(l.quantity, left(l.menuItemId)) })).filter(l => l.max > 0);
+  const line = lines.find(l => l.menuItemId === item);
+  const reset = () => { setOpen(false); setItem(null); setCount(1); setReason(''); };
+  if (lines.length === 0) return null;
+  if (!open) return <Text onPress={() => setOpen(true)} accessibilityRole="button" style={{ color: c.red, marginTop: 4, paddingVertical: 8, fontWeight: '600' }}>{t('Take a dish off')}</Text>;
+  return (
+    <View style={{ gap: 8, marginTop: 8 }}>
+      <View style={[s.row, { flexWrap: 'wrap' }]}>
+        {lines.map(l => <Choice key={l.menuItemId} on={item === l.menuItemId} label={l.name} onPress={() => { setItem(l.menuItemId); setCount(1); }} />)}
+      </View>
+      {line && line.max > 1 && (
+        <View style={[s.row, { alignItems: 'center' }]}>
+          <Btn small label="−" disabled={count <= 1} onPress={() => setCount(n => n - 1)} />
+          <Text style={{ color: c.ink, minWidth: 64, textAlign: 'center' }}>{t('{n} of {all}', { n: count, all: line.max })}</Text>
+          <Btn small label="+" disabled={count >= line.max} onPress={() => setCount(n => n + 1)} />
+        </View>
+      )}
+      {line && <TextInput value={reason} onChangeText={setReason} maxLength={200} placeholder={t('Why? For example: sent back, cold')} placeholderTextColor={c.mute} accessibilityLabel={t('Reason')}
+        style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />}
+      <View style={s.row}>
+        <Btn small label={t('Keep')} onPress={reset} />
+        {line && <View style={{ flex: 1 }}><Btn small primary label={t('Take {n} × {dish} off', { n: count, dish: line.name })} disabled={busy || reason.trim().length < 3}
+          onPress={() => onTake(line.menuItemId, count, reason.trim()).then(reset)} /></View>}
+      </View>
+    </View>
   );
 }
 
@@ -366,6 +405,7 @@ const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   table: { width: '31%', minWidth: 100, minHeight: 96, padding: 12, borderRadius: radius.card, borderWidth: 1, justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 8 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: 12, fontSize: 16 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   h: { fontSize: 18, fontFamily: fonts.bold, marginTop: 12 },
   card: { padding: 16, borderRadius: radius.card, borderWidth: 1 },

@@ -52,7 +52,7 @@ public static class ModuleMap
     public static readonly IReadOnlyDictionary<string, string[]> Doors = new Dictionary<string, string[]>
     {
         ["Platform"] = ["Agreements", "DeliveryJobs", "DeliveryZones", "Orders"],
-        ["Selling"] = ["AlertLogs", "CampaignMessages", "Complaints", "CreditAccounts", "CreditEntries", "GiftCardPurchases", "GiftCards", "LoyaltyEntries", "MenuExclusions", "MenuItems", "Outlets", "PushDevices", "RecipeLines", "StockLevels", "Users", "WalletEntries"],
+        ["Selling"] = ["AlertLogs", "CampaignMessages", "Complaints", "CreditAccounts", "CreditEntries", "GiftCardPurchases", "GiftCards", "LoyaltyEntries", "MenuExclusions", "MenuItems", "Outlets", "PushDevices", "StockLevels", "Users", "WalletEntries"],
         ["MenuSupply"] = ["AlertLogs", "OrderLines", "Orders", "Outlets", "PushDevices", "Users"],
         ["Finance"] = ["CateringOrders", "CateringPayments", "Channels", "CustomerAccounts", "Customers", "EquipmentJobs", "FranchiseLeads", "Ingredients", "KitchenDeliveries", "KitchenGoodsIn", "Kitchens", "Orders", "Outlets", "PayLines", "PayRuns", "Payments", "PurchaseOrders", "Refunds", "RiderPayouts", "TillMovements", "TillSessions", "Users"],
         ["Workforce"] = ["Orders", "Outlets", "Users"],

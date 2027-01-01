@@ -153,11 +153,11 @@ public static class OutletMoney
                 .Select(x => new { x.At, Cost = (x.OldQuantity - x.NewQuantity) * (x.UnitCost ?? 0) }).ToList();
 
             // Labour: hourly staff by the hours they clocked; salaried staff at their monthly pay spread over 30 days.
-            var staff = await db.Staff.Where(s => s.OutletId == outletId).Select(s => new { s.Id, s.HourlyRate, s.MonthlySalary }).ToListAsync();
+            var staff = await db.Staff.Where(s => s.OutletId == outletId).ToListAsync();
             var hourly = staff.Where(s => s.MonthlySalary is null).ToDictionary(s => s.Id, s => s.HourlyRate);
             var ids = hourly.Keys.ToList();
             var shifts = await db.Shifts.Where(s => ids.Contains(s.StaffId) && s.ClockIn >= start).Select(s => new { s.StaffId, s.ClockIn, s.ClockOut }).ToListAsync();
-            var salaryPerDay = staff.Where(s => s.MonthlySalary is not null).Sum(s => s.MonthlySalary!.Value) / 30m;
+            decimal SalaryOn(DateOnly d) => staff.Where(s => s.MonthlySalary is not null && s.WorksOn(d)).Sum(s => s.MonthlySalary!.Value) / 30m;
 
             var daily = Enumerable.Range(0, span).Select(i => first.AddDays(i)).Select(d =>
             {
@@ -167,7 +167,7 @@ public static class OutletMoney
                 var diff = R2(counts.Where(x => Local(x.At) == d).Sum(x => x.Cost));
                 var hours = shifts.Where(s => Local(s.ClockIn) == d)
                     .Sum(s => (decimal)Math.Min(16, ((s.ClockOut ?? (d == today ? now : s.ClockIn.AddHours(8))) - s.ClockIn).TotalHours) * hourly[s.StaffId]);
-                var labour = R2(hours + salaryPerDay);
+                var labour = R2(hours + SalaryOn(d));
                 return new PrimeDay(d, rev, food, w, diff, labour, rev == 0 ? null : Math.Round((double)((food + w + diff + labour) / rev) * 100, 1));
             }).ToList();
             var revenue = daily.Sum(d => d.Revenue);

@@ -7,7 +7,7 @@ import { JOBS, roleLabel, type Job } from "@ng/ui/outlet-pages";
 import { OutletPicker, useOutletScope } from "@ng/ui/outlet-scope";
 
 type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null;
-  monthlySalary: number | null; inContributions: boolean; userId: number | null };
+  monthlySalary: number | null; inContributions: boolean; userId: number | null; joinedOn: string | null; leftOn: string | null };
 type Attendance = { status: string; clockIn: string | null; clockOut: string | null; lateMinutes: number | null; workedHours: number | null };
 type RotaShift = { id: number; staffId: number; staffName: string; date: string; start: string; end: string; breakMinutes: number; hours: number;
   note: string | null; published: boolean; attendance: Attendance };
@@ -30,6 +30,7 @@ const amount = (n: number, cur: string) => `${sym(cur)} ${Math.round(n).toLocale
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const day = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const addDays = (day: string, n: number) => { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); };
 /** A date-time input's value (local time) from a stored time, and back. */
 const toInput = (s: string | null) => { if (!s) return ""; const d = new Date(s); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -96,29 +97,35 @@ function Team({ outletId, fail }: Props) {
       await call(`/api/outlets/${outletId}/staff/${edit.id}`, { method: "PUT", body: JSON.stringify({
         name: edit.name, role: edit.role, hourlyRate: +edit.hourlyRate || 0, monthlySalary: edit.monthlySalary ? +edit.monthlySalary : null,
         inContributions: edit.inContributions, userId: edit.userId }) });
+      const was = staff?.find(s => s.id === edit.id);
+      if (was && (was.joinedOn !== edit.joinedOn || was.leftOn !== edit.leftOn))
+        await call(`/api/outlets/${outletId}/staff/${edit.id}/dates`, { method: "PUT", body: JSON.stringify({ joinedOn: edit.joinedOn, leftOn: edit.leftOn }) });
       setEdit(null); load();
     } catch (err) { fail(err); }
   }
   if (!staff) return <p className="sub">Loading…</p>;
+  const today = iso(new Date());
+  const left = staff.filter(s => s.leftOn && s.leftOn < today);
+  const team = staff.filter(s => !left.includes(s));
   const on = staff.filter(s => s.clockedIn).length;
   const cur = staff[0]?.currency ?? "";
 
   return (
     <>
       <div className="fo-kpis">
-        <section className="fo-kpi"><h2>Team</h2><b>{staff.length}</b><span className="fo-delta">people who work here</span></section>
+        <section className="fo-kpi"><h2>Team</h2><b>{team.length}</b><span className="fo-delta">people who work here</span></section>
         {clocks && <section className="fo-kpi"><h2>On shift now</h2><b>{on}</b><span className="fo-delta">clocked in</span></section>}
-        <section className="fo-kpi"><h2>Salaried</h2><b>{staff.filter(s => s.monthlySalary).length}</b><span className="fo-delta">the rest are paid by the hour</span></section>
-        <section className="fo-kpi"><h2>With a sign-in</h2><b>{staff.filter(s => s.userId).length}</b><span className="fo-delta">{clocks ? "can clock in on their own phone" : "can use the app themselves"}</span></section>
+        <section className="fo-kpi"><h2>Salaried</h2><b>{team.filter(s => s.monthlySalary).length}</b><span className="fo-delta">the rest are paid by the hour</span></section>
+        <section className="fo-kpi"><h2>With a sign-in</h2><b>{team.filter(s => s.userId).length}</b><span className="fo-delta">{clocks ? "can clock in on their own phone" : "can use the app themselves"}</span></section>
       </div>
       <section className="panel">
         <div className="panel-head"><h2 className="fo-cap">The team</h2></div>
-        {staff.length === 0 ? <p className="empty">No staff yet. Add the first person below.</p> : (
+        {team.length === 0 ? <p className="empty">No staff yet. Add the first person below.</p> : (
           <div className="table-wrap"><table className="plain fo-table">
             <thead><tr><th>Name</th><th>Pay</th><th>Sign-in</th>{clocks && <th>Now</th>}<th /></tr></thead>
-            <tbody>{staff.map(s => (
+            <tbody>{team.map(s => (
               <tr key={s.id}>
-                <td><b>{s.name}</b><small>{ROLE_LABEL[s.role] ?? s.role}</small></td>
+                <td><b>{s.name}</b><small>{ROLE_LABEL[s.role] ?? s.role}{s.joinedOn && s.joinedOn > today ? `, starts ${day(s.joinedOn)}` : ""}{s.leftOn ? `, last day ${day(s.leftOn)}` : ""}</small></td>
                 <td className="nowrap">{s.monthlySalary ? `${amount(s.monthlySalary, s.currency)} a month` : `${amount(s.hourlyRate, s.currency)} an hour`}<small>{s.inContributions ? "Pays into the fund" : "Not in the fund"}</small></td>
                 <td>{users.find(u => u.id === s.userId)?.username ?? <span className="muted">None</span>}</td>
                 {clocks && <td>{s.clockedIn ? <span className="badge ok">In since {time(s.since!)}</span> : <span className="badge">Off</span>}</td>}
@@ -130,6 +137,11 @@ function Team({ outletId, fail }: Props) {
             ))}</tbody>
           </table></div>
         )}
+        {left.length > 0 && <details className="fo-foot"><summary>{left.length} {left.length === 1 ? "person" : "people"} who left</summary>
+          <table className="plain fo-table"><tbody>{left.map(s => (
+            <tr key={s.id}><td><b>{s.name}</b><small>{ROLE_LABEL[s.role] ?? s.role}, last day {day(s.leftOn!)}</small></td>
+              <td className="num"><button type="button" className="small" onClick={() => setEdit({ ...s })}>Edit</button></td></tr>
+          ))}</tbody></table></details>}
       </section>
 
       {edit && (
@@ -142,7 +154,10 @@ function Team({ outletId, fail }: Props) {
           <label>Sign-in<select value={edit.userId ?? ""} onChange={e => setEdit({ ...edit, userId: e.target.value ? +e.target.value : null })}>
             <option value="">None</option>{users.map(u => <option key={u.id} value={u.id}>{u.username} ({roleLabel(u.role)})</option>)}
           </select></label>
+          <label>First day<input type="date" value={edit.joinedOn ?? ""} onChange={e => setEdit({ ...edit, joinedOn: e.target.value || null })} /></label>
+          <label>Last day (only if they leave)<input type="date" min={edit.joinedOn ?? undefined} value={edit.leftOn ?? ""} onChange={e => setEdit({ ...edit, leftOn: e.target.value || null })} /></label>
           <label className="check"><input type="checkbox" checked={edit.inContributions} onChange={e => setEdit({ ...edit, inContributions: e.target.checked })} />Pays into the provident / social security fund</label>
+          {edit.leftOn && <p className="fo-foot">They are paid up to that day, then come off the team, the rota and payroll.{edit.userId ? " Switch off their sign-in too, under Sign-ins." : ""}</p>}
           <div className="op-actions"><button type="submit" className="pri small">Save</button><button type="button" className="small" onClick={() => setEdit(null)}>Cancel</button></div>
         </form>
       )}

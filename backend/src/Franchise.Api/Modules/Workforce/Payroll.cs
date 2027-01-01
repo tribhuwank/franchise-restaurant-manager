@@ -77,6 +77,8 @@ public static class PayrollEndpoints
         var warnings = new List<string>();
         foreach (var l in lines.Where(l => l.OpenClocks > 0))
             warnings.Add($"{l.Name} has {l.OpenClocks} clock-in{(l.OpenClocks == 1 ? "" : "s")} with no clock-out. Fix {(l.OpenClocks == 1 ? "it" : "them")} under People, Clocks.");
+        foreach (var l in lines.Where(l => l.RegularPay < l.MonthlySalary))
+            warnings.Add($"{l.Name} worked here for part of the month, so gets {l.RegularPay:N0} of the {l.MonthlySalary:N0} salary.");
         foreach (var l in lines.Where(l => l.Net < 0))
             warnings.Add($"{l.Name}'s advance is more than their pay.");
         return new(r.Id, r.OutletId, o.Name, r.Month, r.Status.ToString(), r.Currency, Payroll.Parse(r.Terms) ?? Payroll.Defaults(o.CountryCode),
@@ -117,10 +119,13 @@ public static class PayrollEndpoints
         {
             var mine = clocks.Where(k => k.StaffId == s.Id).ToList();
             var line = run.Lines.FirstOrDefault(l => l.StaffId == s.Id);
-            if (mine.Count == 0 && s.MonthlySalary is null && line is null) continue;
+            // A salary is paid for the days of the month the person worked here.
+            var share = Payroll.Share(s, run.Month);
+            if (mine.Count == 0 && share == 0 && line is { Bonus: 0, Advance: 0 }) { run.Lines.Remove(line); db.Remove(line); continue; }
+            if (mine.Count == 0 && (s.MonthlySalary is null || share == 0) && line is null) continue;
             if (line is null) run.Lines.Add(line = new PayLine { StaffId = s.Id, Name = s.Name, Role = s.Role.ToString() });
             var spans = mine.Where(k => k.ClockOut is not null).Select(k => new ClockSpan(k.ClockIn, k.ClockOut!.Value));
-            Fill(line, s, Payroll.Compute(s, spans, tz, terms, line.Bonus, line.Advance), mine.Count(k => k.ClockOut is null));
+            Fill(line, s, Payroll.Compute(s, spans, tz, terms, line.Bonus, line.Advance, share), mine.Count(k => k.ClockOut is null));
         }
     }
 
@@ -159,6 +164,7 @@ public static class PayrollEndpoints
             var (s, o) = await MineAsync(db, user);
             if (s is null || o is null) return Results.BadRequest("Your sign-in isn't linked to a staff record yet. Ask your manager.");
             if (WhereProblem(o, at) is { } problem) return Results.BadRequest(problem);
+            if (People.Gone(s, o, clock.GetUtcNow()) is { } gone) return Results.Conflict(gone);
             if (await db.Shifts.AnyAsync(k => k.StaffId == s.Id && k.ClockOut == null)) return Results.Conflict("You're already clocked in.");
             db.Shifts.Add(new Shift { StaffId = s.Id, ClockIn = clock.GetUtcNow(), Source = "phone", InLat = at?.Latitude, InLng = at?.Longitude });
             await db.SaveChangesAsync();

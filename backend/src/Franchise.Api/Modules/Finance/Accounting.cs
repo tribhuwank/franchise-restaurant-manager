@@ -241,9 +241,10 @@ public static class Accounting
         foreach (var p in received)
         {
             var c = Countries.Get(outlets[p.OutletId].CountryCode);
-            var amount = p.Quantity * p.UnitPrice!.Value;
+            var came = p.ReceivedQuantity ?? p.Quantity; // what came in, not what was ordered
+            var amount = came * p.UnitPrice!.Value;
             if (Make(ids, p.OutletId, Local(p.ReceivedAt ?? p.OrderedAt, c), "purchase", $"purchase:{p.Id}",
-                $"{p.Quantity:0.###} {p.Ingredient?.Unit} {p.Ingredient?.Name} from {p.Supplier?.Name ?? "supplier"} (PO {p.Id})", c.Currency, now,
+                $"{came:0.###} {p.Ingredient?.Unit} {p.Ingredient?.Name} from {p.Supplier?.Name ?? "supplier"} (PO {p.Id})", c.Currency, now,
                 ("5000", amount, 0), ("2000", 0, amount)) is { } j) made.Add(j);
         }
 

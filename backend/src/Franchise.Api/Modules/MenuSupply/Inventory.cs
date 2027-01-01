@@ -66,6 +66,8 @@ public static class Inventory
 
         g.MapPost("/purchase-orders/{id:int}/receive", async (int outletId, int id, ReceivePo? req, AppDb db, TimeProvider clock) =>
         {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await StockCounts.LockAsync(db, outletId);
             var po = await db.PurchaseOrders.Include(p => p.Ingredient).Include(p => p.Supplier).SingleOrDefaultAsync(p => p.Id == id && p.OutletId == outletId);
             if (po is null) return Results.NotFound();
             if (po.Status == PurchaseOrderStatus.Received) return Results.Conflict("Already received.");
@@ -82,6 +84,7 @@ public static class Inventory
             po.ReceivedQuantity = got;
             po.ReceiveNote = string.IsNullOrWhiteSpace(req?.Note) ? null : req.Note.Trim()[..Math.Min(req.Note.Trim().Length, 200)];
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(ToDto(po));
         }).ForOutlet(Roles.Manager);
     }

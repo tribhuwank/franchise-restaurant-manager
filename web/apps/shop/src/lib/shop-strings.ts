@@ -328,6 +328,7 @@ export const SHOP_STRINGS: Record<string, [string, string]> = {
   "Catering": ["क्याटरिङ", "कैटरिंग"],
   "Own a franchise": ["फ्रेन्चाइज लिनुहोस्", "फ्रैंचाइज़ लें"],
   "Open for orders": ["अर्डर लिइँदैछ", "ऑर्डर ले रहे हैं"],
+  "Online orders {from} to {to}": ["अनलाइन अर्डर {from} देखि {to} सम्म", "ऑनलाइन ऑर्डर {from} से {to} तक"],
   "Not taking orders": ["अर्डर लिइँदैन", "ऑर्डर नहीं ले रहे"],
   "Nepali Grains · Ready to Cook": ["नेपाली ग्रेन्स · पकाउन तयार", "नेपाली ग्रेन्स · पकाने को तैयार"],
   "serves {n}": ["{n} जनालाई पुग्छ", "{n} लोगों के लिए"],

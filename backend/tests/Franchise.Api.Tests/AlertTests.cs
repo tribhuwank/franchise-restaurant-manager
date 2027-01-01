@@ -59,6 +59,10 @@ public class AlertTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains(factory.Alerts.To(riderPhone), s => s.Text.StartsWith($"New delivery #{t.Number}"));
         await cook.PostAsync($"/api/outlets/{outlet}/orders/{job.OrderId}/advance", null);
         Assert.Contains(factory.Alerts.To(riderPhone), s => s.Text.StartsWith($"Order #{t.Number} is ready"));
+        // The cook taps one step back and on again: the customer isn't told a second time that the order is confirmed.
+        (await cook.PostAsync($"/api/outlets/{outlet}/orders/{job.OrderId}/back?from=Ready", null)).EnsureSuccessStatusCode();
+        Assert.Single(factory.Alerts.To("+9779846000111"));
+        (await cook.PostAsync($"/api/outlets/{outlet}/orders/{job.OrderId}/advance", null)).EnsureSuccessStatusCode();
         (await rider.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
         Assert.Contains(factory.Alerts.To(browser), s => s.Text.Contains("is on the way"));
         Assert.Equal(2, factory.Alerts.To("+9779846000111").Count);

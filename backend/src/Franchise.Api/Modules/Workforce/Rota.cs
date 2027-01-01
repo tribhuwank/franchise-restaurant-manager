@@ -89,7 +89,9 @@ public static class Rota
 
     static async Task<IResult?> Check(AppDb db, int outletId, ShiftRequest req, int? exceptId)
     {
-        if (!await db.Staff.AnyAsync(s => s.Id == req.StaffId && s.OutletId == outletId)) return Results.BadRequest("That person doesn't work at this outlet.");
+        var person = await db.Staff.SingleOrDefaultAsync(x => x.Id == req.StaffId && x.OutletId == outletId);
+        if (person is null) return Results.BadRequest("That person doesn't work at this outlet.");
+        if (!person.WorksOn(req.Date)) return Results.BadRequest($"{person.Name} doesn't work here on {req.Date:ddd d MMM}.");
         if (req.BreakMinutes is < 0 or > 180) return Results.BadRequest("Break must be 0 to 180 minutes.");
         var (s, e) = Span(req.Date, req.Start, req.End);
         if ((e - s).TotalHours > MaxShiftHours) return Results.BadRequest($"A shift can be at most {MaxShiftHours} hours.");
@@ -110,6 +112,7 @@ public static class Rota
         var staff = await db.Staff.Where(s => s.OutletId == outlet.Id).OrderBy(s => s.Role).ThenBy(s => s.Name).ToListAsync();
         var shifts = await db.RotaShifts.Where(x => x.OutletId == outlet.Id && x.Date >= week && x.Date <= end && (manager || x.Published))
             .OrderBy(x => x.Date).ThenBy(x => x.Start).ToListAsync();
+        staff = staff.Where(s => s.WorksBetween(week, end) || shifts.Any(x => x.StaffId == s.Id)).ToList();
         var ids = staff.Select(s => s.Id).ToList();
         var from = new DateTimeOffset(week.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).AddDays(-1);
         var clocks = await db.Shifts.Where(k => ids.Contains(k.StaffId) && k.ClockIn >= from && k.ClockIn < from.AddDays(10)).ToListAsync();

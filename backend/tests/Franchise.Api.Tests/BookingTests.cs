@@ -118,4 +118,17 @@ public class BookingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Empty(off.Slots);
         Assert.Equal(HttpStatusCode.BadRequest, (await guest.PostAsJsonAsync($"/api/shop/outlets/{outlet}/bookings", new { name = "C", phone = "9841000008", partySize = 2, at = Tomorrow(14) }, Json)).StatusCode);
     }
+
+    [Fact]
+    public async Task Guests_booking_at_the_same_moment_never_get_the_same_table()
+    {
+        var manager = await factory.As("lakeside.manager");
+        var outlet = (await manager.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single().Id;
+        var all = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => factory.CreateClient()
+            .PostAsJsonAsync($"/api/shop/outlets/{outlet}/bookings", new { name = "Asha", phone = $"98410010{i:00}", partySize = 2, at = Tomorrow(19) }, Json)));
+        Assert.All(all, r => Assert.True(r.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict, r.StatusCode.ToString()));
+        var day = (await manager.GetFromJsonAsync<BookingDay>($"/api/outlets/{outlet}/bookings?date={TomorrowDate}", Json))!;
+        Assert.Equal(all.Count(r => r.IsSuccessStatusCode), day.Bookings.Count);
+        Assert.Equal(day.Bookings.Count, day.Bookings.Select(b => b.TableId).Distinct().Count());
+    }
 }

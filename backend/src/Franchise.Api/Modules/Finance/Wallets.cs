@@ -138,6 +138,11 @@ public static class Wallets
         return o is null || c is null || c.CountryCode != o.CountryCode ? (null, null) : (o, c);
     }
 
+    /// <summary>Cash members put in their wallets at this outlet's till in a stretch of time.</summary>
+    public static async Task<decimal> CashAsync(AppDb db, int outletId, DateTimeOffset from, DateTimeOffset until) =>
+        await db.WalletEntries.Where(e => e.OutletId == outletId && e.Method == "Cash" && e.Kind == WalletEntryKind.TopUp && e.At >= from && e.At < until)
+            .SumAsync(e => (decimal?)e.Amount) ?? 0;
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}/wallet/{customerId:int}").WithTags("Wallet").ForOutlet(Roles.Manager, Roles.Cashier);

@@ -46,6 +46,9 @@ export default function Deliveries() {
   const [rideId, setRideId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Partial<Zone> | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
+  /** When the website takes orders, like 10:00-22:00; null is any time. hoursText is what the manager is typing. */
+  const [hours, setHours] = useState<string | null>(null);
+  const [hoursText, setHoursText] = useState<string | null>(null);
   const [auto, setAuto] = useState<boolean | null>(null);
   const [onDuty, setOnDuty] = useState<boolean | null>(null);
   const [pay, setPay] = useState<PaySheet | null>(null);
@@ -57,7 +60,7 @@ export default function Deliveries() {
     api.deliveries(outlet.id).then(x => { setList(x); setError(null); }).catch(e => setError(err(e)));
     if (desk) api.riders(outlet.id).then(setRiders).catch(() => {});
     if (manager) api.zones(outlet.id).then(setZones).catch(() => {});
-    if (desk) api.onlineOrdering(outlet.id).then(x => setOnline(x.open)).catch(() => {});
+    if (desk) api.onlineOrdering(outlet.id).then(x => { setOnline(x.open); setHours(x.hours ?? null); }).catch(() => {});
     api.dispatch(outlet.id).then(x => setAuto(x.autoAssign)).catch(() => {});
     if (rider) api.duty(outlet.id).then(x => setOnDuty(x.onDuty)).catch(() => {});
     if (rider || manager) api.riderPay(outlet.id).then(setPay).catch(() => {});
@@ -123,7 +126,19 @@ export default function Deliveries() {
       )}
       {desk && online !== null && (
         <View style={[s.between, { marginBottom: 14, padding: 16, borderRadius: radius.card, backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]}>
-          <Text style={{ color: online ? c.ok : c.bad, fontWeight: '700', flex: 1 }}>{online ? t('Website orders are open') : t('Website orders are paused')}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: online ? c.ok : c.bad, fontWeight: '700' }}>{online ? t('Website orders are open') : t('Website orders are paused')}</Text>
+            <Text style={{ color: c.mute }}>{hours ? t('Online orders {from} to {to}', { from: hours.slice(0, 5), to: hours.slice(6) }) : t('Online orders at any time')}</Text>
+            {manager && hoursText === null && <Text onPress={() => setHoursText(hours ?? '')} accessibilityRole="button" style={{ color: c.red, fontWeight: '600', paddingVertical: 8 }}>{t('Change hours')}</Text>}
+            {hoursText !== null && (
+              <View style={{ gap: 8, marginTop: 8 }}>
+                <Text style={{ color: c.mute }}>{t('Order hours, like 10:00-22:00. Empty: any time.')}</Text>
+                <TextInput value={hoursText} onChangeText={setHoursText} placeholder="10:00-22:00" placeholderTextColor={c.mute} autoCapitalize="none" accessibilityLabel={t('Change hours')}
+                  style={[s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }]} />
+                <Btn small primary label={t('Save')} onPress={() => act(api.setOnlineOrdering(outlet.id, online, hoursText.trim()).then(() => setHoursText(null)))} />
+              </View>
+            )}
+          </View>
           {manager && <Btn small primary={!online} label={online ? t('Pause') : t('Open')}
             onPress={() => act(api.setOnlineOrdering(outlet.id, !online).then(x => setOnline(x.open)))} />}
         </View>

@@ -261,4 +261,68 @@ public class PayrollApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // A month can be previewed while it runs but made final only once it ends.
         Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsync($"/api/outlets/{outlet}/payroll/runs/{draft.Id}/finalize", null)).StatusCode);
     }
+
+    [Fact]
+    public async Task People_who_joined_or_left_are_paid_for_the_days_they_worked_there_and_leave_the_team()
+    {
+        var manager = await factory.As("koramangala.manager");
+        var outlet = (await manager.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single().Id;
+        var url = $"/api/outlets/{outlet}/staff";
+        var m = LastMonth();
+        var days = DateTime.DaysInMonth(m.Year, m.Month);
+        async Task<int> Hire(string name)
+        {
+            var id = (await (await manager.PostAsJsonAsync(url, new { name, role = "Cook", hourlyRate = 0 }, Json)).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+            (await manager.PutAsJsonAsync($"{url}/{id}", new { name, role = "Cook", hourlyRate = 0m, monthlySalary = 30000m, inContributions = false }, Json)).EnsureSuccessStatusCode();
+            return id;
+        }
+        var (always, joined, left, gone) = (await Hire("Always"), await Hire("Joined"), await Hire("Left"), await Hire("Gone"));
+        Task<HttpResponseMessage> Dates(int id, DateOnly? joinedOn, DateOnly? leftOn) => manager.PutAsJsonAsync($"{url}/{id}/dates", new { joinedOn, leftOn }, Json);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Dates(joined, m.AddDays(5), m.AddDays(4))).StatusCode);
+        (await Dates(joined, m.AddDays(10), null)).EnsureSuccessStatusCode();
+        (await Dates(left, null, m.AddDays(9))).EnsureSuccessStatusCode();
+        (await Dates(gone, null, m.AddDays(-1))).EnsureSuccessStatusCode();
+        // An app that doesn't know about the dates doesn't wipe them.
+        (await manager.PutAsJsonAsync($"{url}/{left}", new { name = "Left", role = "Cook", hourlyRate = 0m, monthlySalary = 30000m, inContributions = false }, Json)).EnsureSuccessStatusCode();
+        var people = (await manager.GetFromJsonAsync<List<StaffDto>>(url, Json))!;
+        Assert.Equal(m.AddDays(9), people.Single(p => p.Id == left).LeftOn);
+        Assert.Equal(m.AddDays(10), people.Single(p => p.Id == joined).JoinedOn);
+
+        var run = (await (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/payroll/runs", new { month = m })).Content.ReadFromJsonAsync<PayRunDto>(Json))!;
+        decimal Pay(int id) => run.Lines.Single(l => l.StaffId == id).Net;
+        decimal Part(int worked) => Math.Round(30000m * worked / days, 0, MidpointRounding.AwayFromZero);
+        Assert.Equal((30000m, Part(days - 10), Part(10)), (Pay(always), Pay(joined), Pay(left)));
+        Assert.DoesNotContain(run.Lines, l => l.StaffId == gone);
+        Assert.Contains(run.Warnings, w => w.Contains("Joined") && w.Contains("part of the month"));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await manager.PostAsync($"{url}/{left}/clock-in", null)).StatusCode);
+        var week = Rota.WeekOf(DateOnly.FromDateTime(DateTime.UtcNow));
+        var rota = (await manager.GetFromJsonAsync<RotaDto>($"/api/outlets/{outlet}/rota?week={week:yyyy-MM-dd}", Json))!;
+        Assert.Contains(rota.Staff, s => s.Id == joined);
+        Assert.DoesNotContain(rota.Staff, s => s.Id == left);
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/rota/shifts",
+            new { staffId = left, date = week.AddDays(3), start = "09:00", end = "17:00", breakMinutes = 30 }, Json)).StatusCode);
+
+        // Someone still on the rota has to be replaced before their last day is set.
+        (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/rota/shifts",
+            new { staffId = always, date = week.AddDays(10), start = "09:00", end = "17:00", breakMinutes = 30 }, Json)).EnsureSuccessStatusCode();
+        var onRota = await Dates(always, null, week.AddDays(8));
+        Assert.Equal(HttpStatusCode.Conflict, onRota.StatusCode);
+        Assert.Contains("rota", await onRota.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Salaries_count_towards_the_day_only_while_people_work_there()
+    {
+        var manager = await factory.As("connaughtplace.manager");
+        var outlet = (await manager.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single().Id;
+        async Task<List<decimal>> Labour() => (await manager.GetFromJsonAsync<PrimeCost>($"/api/outlets/{outlet}/prime-cost?days=7", Json))!.Daily.Select(d => d.Labour).ToList();
+        var before = await Labour();
+        var id = (await (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/staff", new { name = "Short stay", role = "Cook", hourlyRate = 0 }, Json)).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+        (await manager.PutAsJsonAsync($"/api/outlets/{outlet}/staff/{id}", new { name = "Short stay", role = "Cook", hourlyRate = 0m, monthlySalary = 30000m, inContributions = false }, Json)).EnsureSuccessStatusCode();
+        var today = Loyalty.Today(Countries.India, DateTimeOffset.UtcNow);
+        (await manager.PutAsJsonAsync($"/api/outlets/{outlet}/staff/{id}/dates", new { joinedOn = today.AddDays(-3), leftOn = today.AddDays(-2) }, Json)).EnsureSuccessStatusCode();
+        var added = (await Labour()).Zip(before, (a, b) => a - b).ToList();
+        Assert.Equal([0m, 0m, 0m, 1000m, 1000m, 0m, 0m], added);
+    }
 }

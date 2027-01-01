@@ -34,7 +34,7 @@ export default function Menu() {
     <Page back title={outlet.name} sub={outlet.address ?? outlet.city} onRefresh={load}
       footer={count > 0 && <Btn primary label={`${count === 1 ? t('1 item') : t('{n} items', { n: count })} · ${t('Checkout')}`} end={money(chosen.reduce((n, m) => n + m.price * basket[m.id], 0))}
         onPress={() => router.push({ pathname: '/checkout/[id]', params: { id: String(id) } })} />}>
-      {!outlet.open && <Problem>{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</Problem>}
+      {!outlet.open && <Problem>{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}{outlet.orderHours ? ` ${t('Online orders {from} to {to}', { from: outlet.orderHours.slice(0, 5), to: outlet.orderHours.slice(6) })}.` : ''}</Problem>}
       <Chips>{cats.map(x => <Choice key={x} label={x} on={x === cat} onPress={() => setPicked(x)} />)}</Chips>
       {stock > 0 && <Mute small>{stock === photos.length ? t('Photos are for illustration. Your dish may look different.') : t('Some photos are for illustration. Your dish may look different.')}</Mute>}
       {shown.map(m => (

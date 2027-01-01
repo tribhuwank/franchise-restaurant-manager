@@ -159,7 +159,7 @@ export default function OrderPage() {
       <OrdersUnderWay />
       <h1>{outlet.name}</h1>
       <p className="muted">{outlet.address ?? outlet.city} · {taxNote}</p>
-      {!outlet.open && !menuOnly && <p className="card err">{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</p>}
+      {!outlet.open && !menuOnly && <p className="card err">{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}{outlet.orderHours && <><br />{t("Online orders {from} to {to}", { from: outlet.orderHours.slice(0, 5), to: outlet.orderHours.slice(6) })}</>}</p>}
       {menuOnly && <p className="card">{t("This is our menu. Order at the restaurant.")} <Link href={`/book/${outlet.id}`}>{t("Book a table")}</Link></p>}
       <div className="chips" role="tablist">
         {cats.map(c => <button key={c} role="tab" aria-selected={c === cat} className={`chip ${c === cat ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}

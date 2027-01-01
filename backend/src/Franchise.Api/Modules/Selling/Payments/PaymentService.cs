@@ -10,7 +10,7 @@ public record PaymentDto(int Id, string Method, decimal Amount, string Currency,
 
 /// <summary>Takes an order from "awaiting payment" to paid (and on to the kitchen), or to cancelled.</summary>
 public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gateways, IHubContext<KitchenHub> hub, TimeProvider clock, ILogger<PaymentService> log,
-    ISmsSender sms, IConfiguration cfg, Settings settings)
+    ISmsSender sms, IConfiguration cfg, Settings settings, Platform.AlertSender alerts)
 {
     public Settings Settings => settings;
     public static readonly string[] Immediate = ["Cash", "Card"];
@@ -48,10 +48,10 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         return p;
     }
 
-    /// <summary>Asks the provider about a pending payment and records the answer.</summary>
+    /// <summary>Asks the provider about a payment and records the answer. One we cancelled is asked about too, since the customer may have paid it at the last moment.</summary>
     public async Task<Payment> CheckAsync(Payment p, CancellationToken ct = default)
     {
-        if (p.Status != PaymentStatus.Pending || p.ProviderReference is null) return p;
+        if (p.Status is not (PaymentStatus.Pending or PaymentStatus.Cancelled) || p.ProviderReference is null) return p;
         var g = Gateway(p.Method);
         if (g is null) return p;
         CheckResult r;
@@ -68,7 +68,14 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
 
     public async Task ApplyAsync(Payment p, CheckResult r, CancellationToken ct = default)
     {
-        if (p.Status != PaymentStatus.Pending) return;
+        // Money can still arrive on a payment that was cancelled here. It must never be lost.
+        var late = p.Status == PaymentStatus.Cancelled && r.State == CheckState.Paid;
+        if (p.Status != PaymentStatus.Pending && !late) return;
+        if (late && await db.Payments.AnyAsync(x => x.OrderId == p.OrderId && x.Id != p.Id && x.Status == PaymentStatus.Paid, ct))
+        {
+            await PaidTwiceAsync(p, r, ct);
+            return;
+        }
         switch (r.State)
         {
             case CheckState.Paid:
@@ -76,6 +83,8 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
                 p.PaidAt = clock.GetUtcNow();
                 p.TransactionId = r.TransactionId;
                 p.LastError = null;
+                foreach (var other in await db.Payments.Where(x => x.OrderId == p.OrderId && x.Id != p.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
+                    other.Status = PaymentStatus.Cancelled;
                 await ReleaseToKitchenAsync(p.OrderId, p.Method, ct);
                 break;
             case CheckState.Failed:
@@ -87,6 +96,19 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
                 break;
         }
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The order was already settled another way, so this money belongs to the customer. The sale stays as it is and the managers are told once.</summary>
+    async Task PaidTwiceAsync(Payment p, CheckResult r, CancellationToken ct)
+    {
+        if (p.TransactionId is not null) return;
+        p.TransactionId = r.TransactionId ?? "unknown";
+        p.LastError = $"The customer paid twice: this {p.Method} payment came in after the order was settled. Send it back from your {p.Method} account.";
+        await db.SaveChangesAsync(ct);
+        var number = await db.Orders.IgnoreQueryFilters().Where(o => o.Id == p.OrderId).Select(o => o.Number).SingleAsync(ct);
+        log.LogWarning("Payment {PaymentId} arrived after order {OrderId} was settled another way", p.Id, p.OrderId);
+        await alerts.ManagersAsync(p.OutletId, $"Order #{number} was paid twice",
+            $"{p.Currency} {p.Amount:0.##} by {p.Method} (transaction {p.TransactionId}) came in after the order was settled. Send it back to the customer from your {p.Method} account.", "/orders", ct);
     }
 
     /// <summary>Takes cash or a card instead (or first). Any wallet attempt still open is cancelled.</summary>
@@ -127,29 +149,24 @@ public sealed class PaymentService(AppDb db, IEnumerable<IPaymentGateway> gatewa
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
     }
 
-    /// <summary>Cancels an order: open payments are cancelled and its ingredients go back into stock.</summary>
+    /// <summary>Cancels an order: open payments are cancelled and its ingredients go back into stock. A second cancel of the same order does nothing.</summary>
     public async Task CancelAsync(Order order, CancellationToken ct = default)
     {
-        foreach (var open in await db.Payments.Where(x => x.OrderId == order.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
-            open.Status = PaymentStatus.Cancelled;
-        // A table's bill took nothing from stock (its rounds did), so nothing goes back.
-        if (order.Kind != OrderKind.TabBill) await RestockAsync(order, ct);
-        order.Status = OrderStatus.Cancelled;
-        order.UpdatedAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(ct);
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await MenuSupply.StockCounts.LockAsync(db, order.OutletId);
+            if (await db.Orders.IgnoreQueryFilters().AnyAsync(o => o.Id == order.Id && o.Status == OrderStatus.Cancelled, ct)) return;
+            foreach (var open in await db.Payments.Where(x => x.OrderId == order.Id && x.Status == PaymentStatus.Pending).ToListAsync(ct))
+                open.Status = PaymentStatus.Cancelled;
+            // A table's bill took nothing from stock (its rounds did), so nothing goes back.
+            if (order.Kind != OrderKind.TabBill) await MenuSupply.StockCounts.PutBackAsync(db, order.OutletId, order.Lines.Select(l => (l.MenuItemId, l.Quantity)), ct);
+            order.Status = OrderStatus.Cancelled;
+            order.UpdatedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
         // Points spent on it go back to the member, and any it earned are taken back.
         await Loyalty.ReverseAsync(db, order, 0, 0, all: true, clock.GetUtcNow(), ct);
         await hub.Clients.Group(KitchenHub.Group(order.OutletId)).SendAsync("orderChanged", Orders.ToDto(order), ct);
-    }
-
-    /// <summary>Puts an order's ingredients back into the outlet's stock.</summary>
-    async Task RestockAsync(Order order, CancellationToken ct)
-    {
-        var ids = order.Lines.Select(l => l.MenuItemId).ToList();
-        var recipes = await db.RecipeLines.Where(r => ids.Contains(r.MenuItemId)).ToListAsync(ct);
-        var back = order.Lines.SelectMany(l => recipes.Where(r => r.MenuItemId == l.MenuItemId).Select(r => (r.IngredientId, Qty: r.Quantity * l.Quantity)))
-            .GroupBy(x => x.IngredientId).ToDictionary(x => x.Key, x => x.Sum(y => y.Qty));
-        foreach (var s in await db.StockLevels.Where(s => s.OutletId == order.OutletId && back.Keys.Contains(s.IngredientId)).ToListAsync(ct))
-            s.Quantity += back[s.IngredientId];
     }
 }

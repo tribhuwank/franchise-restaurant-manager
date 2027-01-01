@@ -67,7 +67,7 @@ public class AlertInterceptor(AlertQueue queue, IServiceProvider services, IConf
             else if (entry.State == EntityState.Modified && entry.Property(x => x.Status).IsModified)
             {
                 var was = (OrderStatus)entry.Property(x => x.Status).OriginalValue!;
-                if (was == o.Status) continue;
+                if (o.Status <= was) continue; // a cook stepping back isn't news, and neither is the step taken again
                 if (was == OrderStatus.AwaitingPayment && o.Status == OrderStatus.New && o.Online) list.Add(() => new(AlertKind.NewOrder, o.Id));
                 if (o.Status == OrderStatus.Preparing) list.Add(() => new(AlertKind.Confirmed, o.Id));
                 if (o.Status == OrderStatus.Ready) list.Add(() => new(AlertKind.Ready, o.Id));

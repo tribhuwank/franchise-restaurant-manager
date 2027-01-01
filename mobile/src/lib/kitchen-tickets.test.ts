@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { addAction, cards, hex, hmacSha256, sha256, utf8, keepTickets, readTicket, signTicket, type LocalTicket } from './kitchen-tickets.ts';
+import { addAction, cards, hex, hmacSha256, sha256, utf8, keepTickets, readTicket, signTicket, undoAction, type LocalTicket } from './kitchen-tickets.ts';
 
 test('sha256 and hmac match the standard ones', () => {
   for (const s of ['', 'abc', 'x'.repeat(55), 'y'.repeat(64), 'मोमो ×2 '.repeat(40)]) {
@@ -47,4 +47,20 @@ test('local tickets give way to the server order, and cooks\' offline taps move 
   assert.deepEqual(shown.map(c => [c.key, c.status]), [['o7', 'Ready']]);
   assert.deepEqual(keepTickets([ticket], [order], now), []);
   assert.deepEqual(keepTickets([ticket], [], now + 13 * 3600_000), []);
+});
+
+test('a wrong tap that is still waiting is taken back one step, never behind the server', () => {
+  const order = { id: 9, clientOrderId: null, status: 'Preparing', createdAt: '2026-12-13T09:50:00Z' } as never;
+  const at = '2026-12-13T10:00:00Z';
+  let taps = addAction([], { orderId: 9, status: 'Ready', at });
+  taps = addAction(taps, { orderId: 3, status: 'Ready', at });
+  // Two taps offline, Ready then Served: one step back leaves it at Ready.
+  const served = { ...cards([order], [], taps)[0], status: 'Served' as const };
+  const ready = undoAction(addAction(taps, { orderId: 9, status: 'Served', at }), served, at);
+  assert.deepEqual(ready, [{ orderId: 3, status: 'Ready', at }, { orderId: 9, status: 'Ready', at }]);
+  // Back again: the server is at Preparing, so nothing is left to send for it.
+  assert.deepEqual(undoAction(ready, cards([order], [], ready)[0], at), [{ orderId: 3, status: 'Ready', at }]);
+  // A Wi-Fi ticket the server hasn't got goes back to New the same way.
+  const local = addAction([], { clientOrderId: ticket.clientOrderId, status: 'Preparing', at });
+  assert.deepEqual(undoAction(local, cards([], [ticket], local)[0], at), []);
 });

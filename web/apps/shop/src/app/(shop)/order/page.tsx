@@ -53,7 +53,7 @@ export default function ChooseOutlet() {
           <div className="outlets">
             {outlets.filter(o => o.countryCode === c).map(o => (
               <Link key={o.id} href={`/order/${o.id}`} className="card outlet">
-                <span><strong>{o.name}</strong><br /><span className="muted">{o.address ?? o.city}</span></span>
+                <span><strong>{o.name}</strong><br /><span className="muted">{o.address ?? o.city}{!menuOnly && o.orderHours && <><br />{t("Online orders {from} to {to}", { from: o.orderHours.slice(0, 5), to: o.orderHours.slice(6) })}</>}</span></span>
                 {!menuOnly && <span className={`tag ${o.open ? "ok" : "off"}`}>{o.open ? t("Open for orders") : t("Not taking orders")}</span>}
               </Link>
             ))}

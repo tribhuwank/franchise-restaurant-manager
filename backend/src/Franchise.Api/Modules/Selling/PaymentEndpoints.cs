@@ -37,7 +37,11 @@ public static class PaymentEndpoints
             var outlet = (await db.Outlets.FindAsync(outletId))!;
             if (PaymentService.IsImmediate(req.Method) || !Countries.Get(outlet.CountryCode).PaymentMethods.Contains(req.Method))
                 return Results.BadRequest($"{req.Method} can't be started here.");
-            foreach (var open in order.Payments.Where(p => p.Status == PaymentStatus.Pending)) open.Status = PaymentStatus.Cancelled;
+            // The customer may have paid the first try a moment ago; asking for the money again would take it twice.
+            var open = order.Payments.Where(p => p.Status == PaymentStatus.Pending).ToList();
+            foreach (var p in open) await svc.CheckAsync(p);
+            if (open.Any(p => p.Status == PaymentStatus.Paid)) return Results.Ok(Orders.ToDto((await Load(db, outletId, orderId))!));
+            foreach (var p in open) p.Status = PaymentStatus.Cancelled;
             await db.SaveChangesAsync();
             await svc.StartAsync(order, outlet, req.Method);
             return Results.Ok(Orders.ToDto((await Load(db, outletId, orderId))!));
@@ -169,6 +173,8 @@ public static class PaymentEndpoints
             return Results.Redirect($"{site.TrimEnd('/')}/gifts/bought/{gift}");
         if (p.Order?.TrackingCode is { } code && !string.IsNullOrWhiteSpace(site))
             return Results.Redirect($"{site.TrimEnd('/')}/track/{code}");
+        if (p.Status == PaymentStatus.Paid && p.Order?.Status == OrderStatus.Cancelled) return Page("This order was cancelled", "Your payment came in after that, so the restaurant will send it back. Show this screen to the cashier.");
+        if (p.Status == PaymentStatus.Cancelled && p.TransactionId is not null) return Page("This order was already paid", "You paid twice, so the restaurant will send this payment back. Show this screen to the cashier.");
         return p.Status == PaymentStatus.Paid ? Page("Paid, thank you", "Your order is with the kitchen.") : Page("Payment not finished", "Ask the cashier for help.");
     }
 

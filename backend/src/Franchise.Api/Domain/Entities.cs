@@ -23,6 +23,8 @@ public class Outlet
     public string? Region { get; set; }
     /// <summary>Customers can order from this outlet on the website. A manager can pause it when the kitchen is too busy.</summary>
     public bool OnlineOrdering { get; set; }
+    /// <summary>When the website takes orders, local time, as "11:00-21:30" (<see cref="Modules.Selling.OrderHours"/>). Null means at any time.</summary>
+    public string? OrderHours { get; set; }
     /// <summary>The number customers call, shown on their tracking page.</summary>
     public string? Phone { get; set; }
     /// <summary>Where the outlet is, for the delivery map.</summary>
@@ -625,6 +627,12 @@ public class Staff
     public int? UserId { get; set; }
     /// <summary>Pays into the provident/social security fund set in the outlet's payroll terms.</summary>
     public bool InContributions { get; set; } = true;
+    /// <summary>Their first and last day here, on the outlet's calendar. Null means always been here, and still here.</summary>
+    public DateOnly? JoinedOn { get; set; }
+    public DateOnly? LeftOn { get; set; }
+    /// <summary>They work here on some day from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public bool WorksBetween(DateOnly from, DateOnly to) => (JoinedOn is null || JoinedOn <= to) && (LeftOn is null || LeftOn >= from);
+    public bool WorksOn(DateOnly day) => WorksBetween(day, day);
     public List<Shift> Shifts { get; set; } = [];
 }
 

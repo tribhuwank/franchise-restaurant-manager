@@ -56,6 +56,15 @@ export function addAction(list: KitchenAction[], a: KitchenAction): KitchenActio
   return [...list.filter(x => !same(x)), a];
 }
 
+/** Takes back a tap the server doesn't have yet: one step back, or the tap goes when the ticket is where the server has it. */
+export function undoAction(list: KitchenAction[], card: Card, at: string): KitchenAction[] {
+  const back = FLOW[rank(card.status) - 1];
+  const sent = card.order?.status ?? 'New';
+  const ids = { orderId: card.orderId, clientOrderId: card.clientOrderId };
+  const rest = addAction(list, { ...ids, status: 'Preparing', at }).slice(0, -1);
+  return rank(back) > rank(sent) ? [...rest, { ...(card.orderId != null ? { orderId: card.orderId } : { clientOrderId: card.clientOrderId }), status: back as Step, at }] : rest;
+}
+
 /** Drops local tickets the server now has and ones too old to matter. */
 export function keepTickets(tickets: LocalTicket[], orders: Order[], now = Date.now()): LocalTicket[] {
   const known = new Set(orders.map(o => o.clientOrderId?.toLowerCase()).filter(Boolean));

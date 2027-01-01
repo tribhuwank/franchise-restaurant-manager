@@ -84,6 +84,7 @@ function Tickets({ outletId, fail }: Props) {
   const [, tick] = useState(0);
   const [fresh, setFresh] = useState<string | null>(null);
   const [low, setLow] = useState<number | null>(null);
+  const [served, setServed] = useState<Order | null>(null);
   const seen = useRef<Set<number> | null>(null);
   const soundOn = useRef(sound);
   useEffect(() => { soundOn.current = sound; }, [sound]);
@@ -96,9 +97,14 @@ function Tickets({ outletId, fail }: Props) {
       setOrders(list);
     }).catch(fail);
   }, [outletId, fail]);
+  useEffect(() => { if (!served) return; const t = setTimeout(() => setServed(null), 20_000); return () => clearTimeout(t); }, [served]);
   useEffect(() => { load(); const t = setInterval(load, 8_000); const c = setInterval(() => tick(x => x + 1), 1000); return () => { clearInterval(t); clearInterval(c); }; }, [load]);
   useEffect(() => { if (stock) call<Stock[]>(`/api/outlets/${outletId}/stock`).then(s => setLow(s.filter(x => x.low).length)).catch(() => {}); }, [outletId, stock]);
-  const advance = (o: Order) => call(`/api/outlets/${outletId}/orders/${o.id}/advance`, { method: "POST" }).then(load).catch(fail);
+  // "from" is what this screen showed, so a double tap or a second screen never skips a step.
+  const advance = (o: Order) => call(`/api/outlets/${outletId}/orders/${o.id}/advance?from=${o.status}`, { method: "POST" })
+    .then(() => { if (o.status === "Ready") setServed(o); load(); }).catch(fail);
+  const back = (o: Order, from: string) => call(`/api/outlets/${outletId}/orders/${o.id}/back?from=${from}`, { method: "POST" })
+    .then(() => { setServed(null); load(); }).catch(fail);
   if (!orders) return <p className="sub">Loading…</p>;
   const active = orders.filter(o => o.status !== "Ready");
   const avg = active.length ? Math.round(active.reduce((s, o) => s + secs(o.createdAt), 0) / active.length) : 0;
@@ -119,6 +125,8 @@ function Tickets({ outletId, fail }: Props) {
       <div className="kds-filter">
         <span>Filter:</span>
         {FILTERS.map(f => <button key={f} type="button" aria-pressed={filter === f} className={f === "Late" ? "late" : undefined} onClick={() => setFilter(f)}>{f} ({count(f)})</button>)}
+        {/* Up here, so it never lies over another ticket's button. */}
+        {served && <button type="button" className="undo" aria-live="polite" onClick={() => back(served, "Served")}>↩ Undo #{served.number} served</button>}
         <em><i className="g" /> &lt; 8m <i className="a" /> 8–14m <i className="r" /> &gt; 14m</em>
       </div>
       <div className="kds-lanes">
@@ -136,6 +144,7 @@ function Tickets({ outletId, fail }: Props) {
                     <ul>{o.lines.map((x, i) => <li key={i}><span className="kds-qty">{x.quantity}x</span><b>{x.name}</b></li>)}</ul>
                     {o.note && <p className={`kds-note${/allerg/i.test(o.note) ? " alg" : ""}`}>{/allerg/i.test(o.note) ? "⚠ " : ""}{o.note}</p>}
                     <div className="kds-actions">
+                      {o.status !== "New" && <button type="button" className="kds-back" onClick={() => back(o, o.status)} aria-label={`Order #${o.number}: go back one step`}>↩ Back</button>}
                       <button type="button" className={l.btn} onClick={() => advance(o)}>{l.status === "Preparing" ? "✓ " : ""}{l.next}</button>
                     </div>
                   </article>

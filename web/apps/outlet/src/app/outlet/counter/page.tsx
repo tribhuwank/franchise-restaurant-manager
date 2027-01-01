@@ -34,7 +34,7 @@ export default function CounterDashboard() {
   const asking = busy.filter(t => t.call === "bill").length;
   const waiting = (rides.data ?? []).filter(j => j.status === "Waiting").length;
   const drawer = till.data?.open;
-  const hand = (o: Order) => call(`/api/outlets/${id}/orders/${o.id}/advance`, { method: "POST" })
+  const hand = (o: Order) => call(`/api/outlets/${id}/orders/${o.id}/advance?from=${o.status}`, { method: "POST" })
     .then(() => { toast.show(`Order #${o.number} handed over`); orders.reload(); }).catch(toast.fail);
   const seen = (t: Table) => call(`/api/outlets/${id}/tables/${t.id}/call/done`, { method: "POST" }).then(() => tables.reload()).catch(toast.fail);
   const who = (o: Order) => o.contactName ?? o.channel ?? (o.online ? "Website" : o.type === "DineIn" ? "Eating in" : "Takeaway");

@@ -7,7 +7,9 @@ import type { Refund } from '../../../web/apps/shop/src/lib/refund.ts';
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
 export const SHOP_URL = process.env.EXPO_PUBLIC_SHOP_URL ?? 'http://localhost:3000';
 
-export type OutletSummary = { id: number; name: string; city: string; countryCode: 'NP' | 'IN'; address: string | null; open: boolean };
+export type OutletSummary = { id: number; name: string; city: string; countryCode: 'NP' | 'IN'; address: string | null; open: boolean;
+  /** When it takes online orders, like 10:00-22:00. Empty or left out: at any time. */
+  orderHours?: string | null };
 export type Dish = { id: number; name: string; category: string; price: number; photoUrl?: string | null; photoIsSample?: boolean;
   /** As the restaurant marked them; an older server doesn't say. An empty list is not a promise that there are none. */
   allergens?: string[] | null; diet?: string | null };

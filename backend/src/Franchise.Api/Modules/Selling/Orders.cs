@@ -60,6 +60,9 @@ public static class Orders
         return (await db.Orders.IgnoreQueryFilters().Where(o => o.OutletId == outletId).MaxAsync(o => (int?)o.Number) ?? 1000) + 1;
     }
 
+    /// <summary>How long after serving a dish a wrong tap can still be taken back.</summary>
+    static readonly TimeSpan BackWithin = TimeSpan.FromMinutes(15);
+
     /// <summary>How far back a device may date an order it took offline.</summary>
     public static readonly TimeSpan MaxOfflineAge = TimeSpan.FromHours(72);
 
@@ -363,12 +366,14 @@ public static class Orders
             http.User.Role() == Roles.TableManager && (req.PaymentMethod != Tab || !string.IsNullOrWhiteSpace(req.Channel))
                 ? Task.FromResult(Results.Forbid()) : PlaceAsync(outletId, req, db, hub, clock, payments, http)).ForOutlet(Roles.TableRoles);
 
-        g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, ClaimsPrincipal user) =>
+        // "from" is the status the screen showed: if the order has already moved on, a second tap or a second screen changes nothing.
+        g.MapPost("/{orderId:int}/advance", async (int outletId, int orderId, OrderStatus? from, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, ClaimsPrincipal user) =>
         {
             var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
             if (order is null) return Results.NotFound();
             // Cooking is the kitchen's to mark; a table manager only marks a table's food as served.
             if (user.Role() == Roles.TableManager && (order.Kind != OrderKind.TabRound || order.Status is OrderStatus.New or OrderStatus.Preparing)) return Results.Forbid();
+            if (from is not null && from != order.Status) return Results.Ok(ToDto(order));
             if (!Next.TryGetValue(order.Status, out var next)) return Results.Conflict($"Order is already {order.Status}.");
             order.Status = next;
             order.UpdatedAt = clock.GetUtcNow();
@@ -379,5 +384,32 @@ public static class Orders
             await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
             return Results.Ok(dto);
         });
+
+        // A wrong tap: the ticket goes back one step. What was served stays served once it has been a while, or has left with a rider.
+        g.MapPost("/{orderId:int}/back", async (int outletId, int orderId, OrderStatus from, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock, HttpContext http) =>
+        {
+            var order = await db.Orders.Include(o => o.Lines).Include(o => o.Payments).SingleOrDefaultAsync(o => o.Id == orderId && o.OutletId == outletId);
+            if (order is null) return Results.NotFound();
+            if (from != order.Status) return Results.Ok(ToDto(order));
+            var now = clock.GetUtcNow();
+            if (order.Kind is not (OrderKind.Normal or OrderKind.TabRound) || order.Status is not (OrderStatus.Preparing or OrderStatus.Ready or OrderStatus.Served))
+                return Results.Conflict($"An order that is {order.Status} can't go back a step.");
+            if (order.Status == OrderStatus.Served)
+            {
+                if (now - order.UpdatedAt > BackWithin) return Results.Conflict("This was served a while ago, so it can't go back to the kitchen.");
+                if (await db.DeliveryJobs.AnyAsync(j => j.OrderId == order.Id && (j.Status == DeliveryStatus.OnTheWay || j.Status == DeliveryStatus.Delivered || j.Status == DeliveryStatus.Failed)))
+                    return Results.Conflict("This has already left with the rider.");
+                if (order.TabId is int tab && await db.Tabs.AnyAsync(t => t.Id == tab && t.Status != TabStatus.Open)) return Results.Conflict("This table has already paid and left.");
+            }
+            order.Status = order.Status switch { OrderStatus.Served => OrderStatus.Ready, OrderStatus.Ready => OrderStatus.Preparing, _ => OrderStatus.New };
+            if (order.Status == OrderStatus.New) order.StartedAt = null;
+            if (order.Status == OrderStatus.Preparing) order.ReadyAt = null;
+            order.UpdatedAt = now;
+            await db.SaveChangesAsync();
+            http.AuditNote($"#{order.Number} back from {from} to {order.Status}");
+            var dto = ToDto(order);
+            await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", dto);
+            return Results.Ok(dto);
+        }).ForOutlet(Roles.OutletRoles);
     }
 }

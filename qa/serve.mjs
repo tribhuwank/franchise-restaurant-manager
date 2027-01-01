@@ -43,7 +43,7 @@ const api = (port, more) => start("dotnet", [join(root, `backend/src/Franchise.A
   cwd: join(root, "backend/src/Franchise.Api"),
   env: {
     ...process.env, ASPNETCORE_ENVIRONMENT: "Development",
-    ConnectionStrings__Default: `Host=${db.host};Port=${db.port};Database=${db.name};Username=${db.user};Password=${db.password}`,
+    ConnectionStrings__Default: `Host=${db.host};Port=${db.port};Database=${db.name};Username=${db.user};Password=${db.password}${port === API_PORT ? "" : ";Maximum Pool Size=10;Connection Idle Lifetime=15"}`, // PostgreSQL takes 100 connections in all, and this starts many servers
     // Every test signs in and orders from one address, so the limits meant for one customer are lifted. The API's own tests check them.
     Auth__LoginsPerMinute: "100000", Shop__RequestsPerMinute: "100000",
     Payments__WatchSeconds: "0", Payments__Esewa__SecretKey: ESEWA_KEY, Payments__Esewa__FormUrl: `http://localhost:${PORT + 9}/esewa`, NepalBilling__Url: `http://localhost:${BILLING_PORT}`, Storage__LocalPath: join(tmpdir(), "franchise-qa-uploads"), Logging__LogLevel__Default: "Warning", ...more,

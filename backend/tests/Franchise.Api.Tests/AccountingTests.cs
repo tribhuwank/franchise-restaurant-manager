@@ -148,7 +148,7 @@ public class AccountingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var (po, line, statement) = await InDb(async db =>
         {
             var ingredient = await db.Ingredients.OrderBy(i => i.Id).FirstAsync();
-            var p = new PurchaseOrder { OutletId = outlet, IngredientId = ingredient.Id, Quantity = 10, UnitPrice = 55.5m, Status = PurchaseOrderStatus.Received, OrderedAt = at, ReceivedAt = at };
+            var p = new PurchaseOrder { OutletId = outlet, IngredientId = ingredient.Id, Quantity = 12, ReceivedQuantity = 10, UnitPrice = 55.5m, Status = PurchaseOrderStatus.Received, OrderedAt = at, ReceivedAt = at };
             db.PurchaseOrders.Add(p);
             var staff = await db.Staff.Where(s => s.OutletId == outlet).OrderBy(s => s.Id).FirstAsync();
             var l = new PayLine { StaffId = staff.Id, Name = "Asha", Role = "Cook", Gross = 30000, EmployeeContributions = 3300, EmployerContributions = 6000, Advance = 1000, Net = 25700, PaidAt = at, PaidMethod = "Bank" };
@@ -165,6 +165,7 @@ public class AccountingTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var hq = await factory.As("hq");
         var list = await Journals(hq, outlet);
         var purchase = For(list, $"purchase:{po.Id}");
+        // Two of the twelve never came, so they aren't a cost or owed to the supplier.
         Assert.Equal(555m, Dr(purchase, "5000"));
         Assert.Equal(555m, Cr(purchase, "2000"));
 

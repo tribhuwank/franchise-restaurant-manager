@@ -12,7 +12,7 @@ export type Table = { id: number; name: string; seats: number; area: string | nu
   tab: { id: number; covers: number; openedAt: string; rounds: number; total: number; billing: boolean } | null; call: string | null; callAt: string | null };
 type TabLine = { menuItemId: number; name: string; quantity: number; unitPrice: number };
 type TabDto = { id: number; tableName: string; covers: number; status: string; openedAt: string; currency: string; remaining: TabLine[]; remainingTotal: number;
-  rounds: { id: number; number: number; status: string; lines: { name: string; quantity: number }[] }[]; bills: { id: number; number: number; total: number; paymentMethod: string; status: string }[] };
+  rounds: { id: number; number: number; status: string; lines: { menuItemId: number; name: string; quantity: number }[] }[]; bills: { id: number; number: number; total: number; paymentMethod: string; status: string }[] };
 type T = ReturnType<typeof useToast>;
 
 /** Every table by area: who is sitting where, and one tap to seat guests, add dishes or see the bill. */
@@ -67,7 +67,9 @@ export function Floor({ outletId, tables, cur, toast }: { outletId: number; tabl
 /** One table's guests: what they ordered, more dishes, another table, and the bill for whoever may take money. */
 export function TabSheet({ outletId, table, free, onClose, onDone, onCall, toast }: { outletId: number; table: Table; free: Table[]; onClose: () => void; onDone: () => void; onCall: (t: Table) => void; toast: T }) {
   const tab = useLoad<TabDto>(`/api/outlets/${outletId}/tabs/${table.tab!.id}`);
-  const takesMoney = useOutletScope().role !== "TableManager";
+  const { role, manager } = useOutletScope();
+  const takesMoney = role !== "TableManager";
+  const [off, setOff] = useState<{ round: number; item: number; name: string; max: number; quantity: number; reason: string } | null>(null);
   const [pay, setPay] = useState<Pay>(CASH);
   const [busy, setBusy] = useState(false);
   const t = tab.data;
@@ -77,6 +79,16 @@ export function TabSheet({ outletId, table, free, onClose, onDone, onCall, toast
       await call(`/api/outlets/${outletId}/tabs/${t!.id}/bills`, { method: "POST", body: JSON.stringify({ bills: [payBody(pay)] }) });
       toast.show(`Table ${table.name}: ${payWords(pay).toLowerCase()}`);
       onDone(); // the server frees the table once everything on it is paid
+    } catch (e) { toast.fail(e); } finally { setBusy(false); }
+  };
+  const takeOff = async () => {
+    if (!off) return;
+    setBusy(true);
+    try {
+      const left = await call<TabDto>(`/api/outlets/${outletId}/orders/${off.round}/remove-item`, { method: "POST", body: JSON.stringify({ menuItemId: off.item, quantity: off.quantity, reason: off.reason }) });
+      toast.show(`${off.quantity} × ${off.name} taken off table ${table.name}`);
+      setOff(null);
+      if (left.status === "Open") tab.reload(); else onDone();
     } catch (e) { toast.fail(e); } finally { setBusy(false); }
   };
   const move = (tableId: number) => call(`/api/outlets/${outletId}/tabs/${t!.id}`, { method: "PUT", body: JSON.stringify({ tableId }) })
@@ -100,6 +112,29 @@ export function TabSheet({ outletId, table, free, onClose, onDone, onCall, toast
             {t.remaining.map(l => <div key={l.menuItemId}><span>{l.quantity} × {l.name}</span><span>{money2(l.unitPrice * l.quantity, t.currency)}</span></div>)}
             <div className="total"><span>Still to pay</span><span>{money2(t.remainingTotal, t.currency)}</span></div>
           </div>
+          {manager && t.remaining.length > 0 && (off ? (
+            <div className="o-form">
+              <b>Take {off.name} off the bill</b>
+              {off.max > 1 && <label>How many? <input type="number" min={1} max={off.max} value={off.quantity} onChange={e => setOff({ ...off, quantity: Math.min(off.max, Math.max(1, Number(e.target.value) || 1)) })} /></label>}
+              <label>Why? <input value={off.reason} maxLength={200} autoFocus onChange={e => setOff({ ...off, reason: e.target.value })} placeholder="Sent back, cold" /></label>
+              <div className="o-head-actions">
+                <button type="button" className="o-btn primary" disabled={busy || off.reason.trim().length < 3} onClick={takeOff}>Take it off</button>
+                <button type="button" className="o-btn" onClick={() => setOff(null)}>Keep it</button>
+              </div>
+            </div>
+          ) : (
+            <label className="o-field">Something sent back or ordered by mistake?
+              <select className="o-input" value="" onChange={e => {
+                const [round, item] = e.target.value.split("-").map(Number);
+                const l = t.rounds.find(r => r.id === round)?.lines.find(x => x.menuItemId === item);
+                if (l) setOff({ round, item, name: l.name, max: Math.min(l.quantity, t.remaining.find(x => x.menuItemId === item)?.quantity ?? 0), quantity: 1, reason: "" });
+              }}>
+                <option value="">Take a dish off the bill…</option>
+                {t.rounds.filter(r => r.status !== "Cancelled").flatMap(r => r.lines.filter(l => t.remaining.some(x => x.menuItemId === l.menuItemId))
+                  .map(l => <option key={`${r.id}-${l.menuItemId}`} value={`${r.id}-${l.menuItemId}`}>{l.quantity} × {l.name} (order #{r.number})</option>))}
+              </select>
+            </label>
+          ))}
           {t.bills.length > 0 && <p className="sub">Paid already: {t.bills.map(b => `#${b.number} ${money(b.total, t.currency)} (${b.paymentMethod})`).join(", ")}</p>}
           {t.remaining.length > 0 ? !takesMoney ? <p className="sub">The guests pay at the counter: the cashier takes the bill for table {table.name}.</p> : (
             <>

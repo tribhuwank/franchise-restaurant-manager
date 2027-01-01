@@ -148,4 +148,41 @@ public class StockCountTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await manager.PostAsync($"/api/outlets/{outlet}/stock-counts/{first.Id}/undo", null);
         await Counted(await Count(manager, outlet, coffee.IngredientId, coffee.Quantity + 1, "Opening"));
     }
+
+    [Fact]
+    public async Task Waste_logged_and_taken_back_at_the_same_moment_all_counts()
+    {
+        var (manager, outlet) = await As("koramangala.manager");
+        var milk = await Stock(manager, outlet, "Milk");
+        var logged = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => manager.PostAsJsonAsync($"/api/outlets/{outlet}/waste", new { ingredientId = milk.IngredientId, quantity = 0.5, reason = "Spoiled" }, Json)));
+        Assert.All(logged, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+        Assert.Equal(milk.Quantity - 5, (await Stock(manager, outlet, "Milk")).Quantity);
+        // The same entry taken back from several phones goes back once.
+        var id = (await logged[0].Content.ReadFromJsonAsync<WasteDto>(Json))!.Id;
+        var undone = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => manager.PostAsync($"/api/outlets/{outlet}/waste/{id}/undo", null)));
+        Assert.Single(undone, r => r.IsSuccessStatusCode);
+        Assert.Equal(milk.Quantity - 4.5m, (await Stock(manager, outlet, "Milk")).Quantity);
+    }
+
+    [Fact]
+    public async Task An_order_received_or_cancelled_on_two_phones_at_once_moves_stock_once()
+    {
+        var (manager, outlet) = await As("connaughtplace.manager");
+        var supplier = (await manager.GetFromJsonAsync<List<SupplierDto>>($"/api/outlets/{outlet}/suppliers", Json))!.First(s => s.Prices.Count > 0);
+        var price = supplier.Prices[0];
+        async Task<decimal> Left() => (await manager.GetFromJsonAsync<List<StockDto>>($"/api/outlets/{outlet}/stock", Json))!.Single(s => s.IngredientId == price.IngredientId).Quantity;
+        var start = await Left();
+        var po = (await (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/purchase-orders", new { ingredientId = price.IngredientId, quantity = 10, supplierId = supplier.Id }, Json)).Content.ReadFromJsonAsync<PurchaseOrderDto>(Json))!;
+        var got = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => manager.PostAsJsonAsync($"/api/outlets/{outlet}/purchase-orders/{po.Id}/receive", new { quantity = 10 }, Json)));
+        Assert.Single(got, r => r.IsSuccessStatusCode);
+        Assert.Equal(start + 10, await Left());
+
+        async Task<decimal> All() => (await manager.GetFromJsonAsync<List<StockDto>>($"/api/outlets/{outlet}/stock", Json))!.Sum(s => s.Quantity);
+        var before = await All();
+        var item = (await manager.GetFromJsonAsync<List<OutletMenuItemDto>>($"/api/outlets/{outlet}/menu", Json))!.First(m => m.Name == "Margherita pizza");
+        var order = (await (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/orders", new { type = "Takeaway", paymentMethod = "Cash", lines = new[] { new { menuItemId = item.Id, quantity = 1 } } }, Json)).Content.ReadFromJsonAsync<OrderDto>(Json))!;
+        Assert.NotEqual(before, await All());
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => manager.PostAsync($"/api/outlets/{outlet}/orders/{order.Id}/cancel", null)));
+        Assert.Equal(before, await All());
+    }
 }

@@ -3335,6 +3335,10 @@ namespace Franchise.Api.Data.Migrations
                     b.Property<bool>("OnlineOrdering")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("OrderHours")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("PayQrFile")
                         .HasColumnType("text");
 
@@ -4592,6 +4596,12 @@ namespace Franchise.Api.Data.Migrations
 
                     b.Property<bool>("InContributions")
                         .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("JoinedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LeftOn")
+                        .HasColumnType("date");
 
                     b.Property<decimal?>("MonthlySalary")
                         .HasPrecision(12, 2)

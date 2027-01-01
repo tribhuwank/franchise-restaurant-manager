@@ -92,13 +92,23 @@ public static class Payroll
         return (days.Count, regular, overtime);
     }
 
-    public static PaySums Compute(Staff s, IEnumerable<ClockSpan> spans, TimeZoneInfo tz, PayrollTerms t, decimal bonus, decimal advance)
+    /// <summary>The part of a month someone worked here, by calendar days: 1 for the whole month, 0 for none of it.</summary>
+    public static decimal Share(Staff s, DateOnly month)
+    {
+        var (first, last) = (month, month.AddMonths(1).AddDays(-1));
+        var from = s.JoinedOn > first ? s.JoinedOn.Value : first;
+        var to = s.LeftOn < last ? s.LeftOn.Value : last;
+        return Math.Max(0, to.DayNumber - from.DayNumber + 1) / (decimal)(last.Day);
+    }
+
+    /// <param name="share">The part of the month a salary is paid for (<see cref="Share"/>).</param>
+    public static PaySums Compute(Staff s, IEnumerable<ClockSpan> spans, TimeZoneInfo tz, PayrollTerms t, decimal bonus, decimal advance, decimal share = 1)
     {
         var (days, reg, ot) = Hours(spans, tz, t);
         decimal regularPay, hourly;
         if (s.MonthlySalary is { } salary)
         {
-            regularPay = salary;
+            regularPay = share == 1 ? salary : R(salary * share);
             hourly = salary / t.SalaryHours;
         }
         else
