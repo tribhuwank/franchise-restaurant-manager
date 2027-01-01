@@ -29,11 +29,16 @@ export function StaffEditor({ outletId, person, accounts, linked, onClose, onSav
   const [salary, setSalary] = useState(person.monthlySalary ? String(person.monthlySalary) : '');
   const [fund, setFund] = useState(person.inContributions);
   const [userId, setUserId] = useState<number | null>(person.userId);
+  const [joined, setJoined] = useState(person.joinedOn ?? '');
+  const [left, setLeft] = useState(person.leftOn ?? '');
   const input = [s.input, { borderColor: c.line, color: c.ink, backgroundColor: c.card }];
   const save = async () => {
+    const dates = [joined.trim(), left.trim()];
+    if (dates.some(d => d && !/^\d{4}-\d{2}-\d{2}$/.test(d))) { Alert.alert(t('Check the dates'), t('Write them like 2026-12-05.')); return; }
     try {
       await api.updateStaff(outletId, person.id, { name: name.trim(), role: person.role, hourlyRate: Number(rate) || 0,
         monthlySalary: salary.trim() ? Number(salary) : null, inContributions: fund, userId });
+      if (dates[0] !== (person.joinedOn ?? '') || dates[1] !== (person.leftOn ?? '')) await api.staffDates(outletId, person.id, dates[0] || null, dates[1] || null);
       onSaved();
     } catch (e) { Alert.alert(t('Not saved'), e instanceof Error ? e.message : String(e)); }
   };
@@ -51,6 +56,12 @@ export function StaffEditor({ outletId, person, accounts, linked, onClose, onSav
           <Text style={{ color: c.ink, flex: 1 }}>{t('Pays into the fund (SSF or PF/ESI)')}</Text>
           <Switch value={fund} onValueChange={setFund} accessibilityLabel={t('Pays into the fund')} />
         </View>
+        <Text style={{ color: c.ink, fontWeight: '600' }}>{t('First and last day at work')}</Text>
+        <View style={s.row}>
+          <TextInput style={[input, { flex: 1, minWidth: 0 }]} value={joined} onChangeText={setJoined} placeholder="2026-12-05" placeholderTextColor={c.mute} accessibilityLabel={t('First day')} />
+          <TextInput style={[input, { flex: 1, minWidth: 0 }]} value={left} onChangeText={setLeft} placeholder={t('Still works here')} placeholderTextColor={c.mute} accessibilityLabel={t('Last day')} />
+        </View>
+        <Text style={{ color: c.mute }}>{t('Someone who leaves is paid up to their last day, then comes off the team, the rota and payroll. Ask the owner to switch off their sign-in too.')}</Text>
         <Text style={{ color: c.ink, fontWeight: '600' }}>{t('Clocks in on their phone as')}</Text>
         <View style={[s.row, { flexWrap: 'wrap' }]}>
           <Choice on={userId === null} label={t('Not linked')} onPress={() => setUserId(null)} />

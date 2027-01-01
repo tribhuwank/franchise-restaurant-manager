@@ -28,6 +28,8 @@ type Line = { dish: Dish; qty: number; override: boolean };
 const ALLERGENS = ["Gluten", "Dairy", "Egg", "Nuts", "Peanuts", "Soy", "Sesame", "Fish", "Shellfish", "Mustard"];
 const QUEUE_FILTERS = ["All", "Seated", "Waitlist", "Bookings", "VIPs"] as const;
 const STAGES = ["Ordered", "Firing", "Plated", "Served"] as const;
+/** The kitchen's name for each stage. */
+const FROM = { Ordered: "New", Firing: "Preparing", Plated: "Ready", Served: "Served" } as const;
 const NEXT: Record<string, string> = { Ordered: "Start firing", Firing: "Mark plated", Plated: "Served at table" };
 const PACING = ["All together", "Course 1: starters now", "Course 2: mains on call", "Dessert on call"] as const;
 const STATE_LABEL: Record<Table["state"], string> = { Free: "Free", Seated: "Seated", InKitchen: "In kitchen", Served: "Served", Billing: "Bill" };
@@ -102,7 +104,7 @@ export default function CrmPage() {
       board.reload();
     } catch (e) { toast.fail(e); } finally { setFiring(false); }
   };
-  const advance = (o: PipeOrder) => call(`/api/outlets/${id}/orders/${o.id}/advance`, { method: "POST" })
+  const advance = (o: PipeOrder) => call(`/api/outlets/${id}/orders/${o.id}/advance?from=${FROM[o.stage]}`, { method: "POST" })
     .then(() => { toast.show(`#${o.number} is ${NEXT[o.stage].toLowerCase()}`); board.reload(); }).catch(toast.fail);
 
   if (!id) return <Loading />;

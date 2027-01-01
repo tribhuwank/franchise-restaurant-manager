@@ -58,6 +58,9 @@ public static class Bookings
             .Where(t => !bookings.Any(b => b.Id != exceptId && b.TableId == t.Id && Holding.Contains(b.Status) && b.At < at.AddMinutes(minutes) && at < b.At.AddMinutes(b.Minutes)))
             .OrderBy(t => t.Seats).ThenBy(t => t.SortOrder).ThenBy(t => t.Id).FirstOrDefault();
 
+    /// <summary>One booking at a time per outlet, from finding a free table until it is saved. Call it in a transaction.</summary>
+    static Task LockAsync(AppDb db, int outletId) => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(5, {outletId})");
+
     static async Task<(List<DiningTable> Tables, List<Reservation> Bookings)> LoadAsync(AppDb db, int outletId, DateTimeOffset from, DateTimeOffset to) =>
         (await db.Tables.Where(t => t.OutletId == outletId).ToListAsync(),
          await db.Reservations.Where(b => b.OutletId == outletId && b.At < to && b.At > from.AddHours(-12)).ToListAsync());
@@ -168,6 +171,8 @@ public static class Bookings
             var at = req.At.ToUniversalTime();
             if (at < now.AddMinutes(-15)) return Problem("at", "Pick a time from now on.");
             var minutes = req.Minutes is int m and >= 30 and <= 360 ? m : DefaultMinutes;
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockAsync(db, outletId);
             var (tables, bookings) = await LoadAsync(db, outletId, at, at.AddMinutes(minutes));
             DiningTable? table;
             if (req.TableId is int tid)
@@ -183,6 +188,7 @@ public static class Bookings
                 Status = BookingStatus.Booked, Source = "staff", CreatedAt = now };
             db.Reservations.Add(b);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             await TextAsync(db, sms, o, b.Phone, Confirmation(o, b, cfg), now);
             return Results.Created($"/api/outlets/{outletId}/bookings/{b.Id}", Dto(b, tables, cfg));
         });
@@ -197,6 +203,8 @@ public static class Bookings
             if (error is not null) return error;
             var at = req.At.ToUniversalTime();
             var minutes = req.Minutes is int m and >= 30 and <= 360 ? m : b.Minutes;
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockAsync(db, outletId);
             var (tables, bookings) = await LoadAsync(db, outletId, at, at.AddMinutes(minutes));
             var table = req.TableId is int tid ? tables.SingleOrDefault(t => t.Id == tid && t.Active) : null;
             if (req.TableId is not null && table is null) return Problem("tableId", "Pick one of this outlet's tables.");
@@ -206,6 +214,7 @@ public static class Bookings
             (b.Name, b.Phone, b.PartySize, b.At, b.Minutes, b.TableId) = (req.Name.Trim(), phone!, req.PartySize, at, minutes, table.Id);
             b.Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()[..Math.Min(300, req.Note.Trim().Length)];
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return Results.Ok(Dto(b, tables, cfg));
         });
 
@@ -348,6 +357,8 @@ public static class Bookings
             var local = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, tz).DateTime);
             if (at < now.AddMinutes(MinLeadMinutes) || at > now.AddDays(DaysAhead + 1) || ParseHours(o.BookingHours) is not { } h || local < h.Open || local > h.Close || local.Minute % SlotMinutes != 0)
                 return Problem("at", "Pick one of the times shown.");
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockAsync(db, outletId);
             // One live booking per phone per day stops one person holding every table.
             var dayStart = at.AddHours(-12);
             if (await db.Reservations.AnyAsync(b => b.OutletId == outletId && b.Phone == phone && b.Status == BookingStatus.Booked && b.At > dayStart && b.At < at.AddHours(12)))
@@ -360,6 +371,7 @@ public static class Bookings
                 Status = BookingStatus.Booked, Source = "web", CreatedAt = now };
             db.Reservations.Add(b);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             await TextAsync(db, sms, o, b.Phone, Confirmation(o, b, cfg), now);
             return Results.Ok(Guest(o, b, now));
         }).RequireRateLimiting(Shop.RateLimit);

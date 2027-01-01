@@ -17,7 +17,11 @@ public record TillDto(int Id, string Currency, DateTimeOffset OpenedAt, string O
     /// <summary>Cash customers paid in on their khata while the drawer was open.</summary>
     decimal CashKhata = 0,
     /// <summary>Cash hotel guests paid at the front desk while the drawer was open, less cash given back to them.</summary>
-    decimal CashHotel = 0);
+    decimal CashHotel = 0,
+    /// <summary>Cash riders collected at the door and handed in while the drawer was open. Until then it is with the rider, not in the drawer.</summary>
+    decimal CashDelivery = 0,
+    /// <summary>Cash for gift cards and wallet top-ups sold while the drawer was open, less cards cancelled and paid back.</summary>
+    decimal CashPrepaid = 0);
 public record TillState(TillDto? Open, IReadOnlyList<TillDto> Recent);
 
 public record PosBill(int Id, int Number, DateTimeOffset At, string Kind, string Type, string Status, string Method, string? Table, string? Channel,
@@ -25,7 +29,7 @@ public record PosBill(int Id, int Number, DateTimeOffset At, string Kind, string
 public record PosMethod(string Method, int Count, decimal Amount);
 public record PosDay(DateOnly Date, string Currency, int Bills, decimal Sales, decimal Discounts, decimal Tax, decimal Refunds, int Voids, decimal VoidAmount,
     int Waiting, IReadOnlyList<PosMethod> Methods, IReadOnlyList<PosBill> List);
-public record PosSettings(bool OnlineOrdering, bool QrOrdering, bool Bookings, bool AutoAssign, bool HasKitchenScreen);
+public record PosSettings(bool OnlineOrdering, bool QrOrdering, bool Bookings, bool AutoAssign, bool HasKitchenScreen, string? OrderHours = null);
 
 /// <summary>
 /// The outlet's point of sale, from the manager's side: the day's bills, voids and refunds, and the cash drawer
@@ -80,22 +84,27 @@ public static class Pos
     public static async Task<TillDto> BuildAsync(AppDb db, TillSession s, DateTimeOffset now)
     {
         var until = s.ClosedAt ?? now;
+        // An own-delivery order's cash is with the rider until they hand it in, and never comes when nobody was home.
         var sales = await db.Payments.Where(p => p.OutletId == s.OutletId && p.Method == "Cash" && p.Status == PaymentStatus.Paid
-            && p.PaidAt >= s.OpenedAt && p.PaidAt < until).SumAsync(p => (decimal?)p.Amount) ?? 0;
+            && !db.DeliveryJobs.Any(j => j.OrderId == p.OrderId) && p.PaidAt >= s.OpenedAt && p.PaidAt < until).SumAsync(p => (decimal?)p.Amount) ?? 0;
         var refunds = await db.Refunds.Where(r => r.OutletId == s.OutletId && r.Method == "Cash" && !r.ByProvider && r.Status == RefundStatus.Processed
+            && !db.DeliveryJobs.Any(j => j.OrderId == r.OrderId && (j.CashCollected == null || j.CashCollected == 0))
             && r.ProcessedAt >= s.OpenedAt && r.ProcessedAt < until).SumAsync(r => (decimal?)r.Amount) ?? 0;
+        var delivered = await db.DeliveryJobs.Where(j => j.OutletId == s.OutletId && j.CashHandedInAt >= s.OpenedAt && j.CashHandedInAt < until)
+            .SumAsync(j => j.CashCollected) ?? 0;
+        var prepaid = await GiftCards.CashAsync(db, s.OutletId, s.OpenedAt, until) + await Wallets.CashAsync(db, s.OutletId, s.OpenedAt, until);
         var khata = -(await db.CreditEntries.Where(e => e.OutletId == s.OutletId && e.Kind == CreditEntryKind.Payment && e.Method == "Cash"
             && e.At >= s.OpenedAt && e.At < until).SumAsync(e => (decimal?)e.Amount) ?? 0);
         var hotel = await Stays.CashAsync(db, s.OutletId, s.OpenedAt, until);
         var paidIn = s.Movements.Where(m => m.In).Sum(m => m.Amount);
         var paidOut = s.Movements.Where(m => !m.In).Sum(m => m.Amount);
-        var expected = s.ExpectedCash ?? s.OpeningFloat + sales + khata + hotel - refunds + paidIn - paidOut;
+        var expected = s.ExpectedCash ?? s.OpeningFloat + sales + delivered + prepaid + khata + hotel - refunds + paidIn - paidOut;
         var userIds = s.Movements.Select(m => m.UserId).Append(s.OpenedByUserId).Concat(s.ClosedByUserId is int c ? [c] : []).Distinct().ToList();
         var names = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
         string Name(int id) => names.GetValueOrDefault(id) ?? "?";
         return new TillDto(s.Id, s.Currency, s.OpenedAt, Name(s.OpenedByUserId), s.OpeningFloat, sales, refunds, paidIn, paidOut, expected,
             s.ClosedAt, s.ClosedByUserId is int by ? Name(by) : null, s.CountedCash, s.CountedCash is decimal counted ? counted - expected : null, s.Note,
-            s.Movements.OrderBy(m => m.At).Select(m => new TillMoveDto(m.Id, m.In, m.Amount, m.Reason, Name(m.UserId), m.At)).ToList(), khata, hotel);
+            s.Movements.OrderBy(m => m.At).Select(m => new TillMoveDto(m.Id, m.In, m.Amount, m.Reason, Name(m.UserId), m.At)).ToList(), khata, hotel, delivered, prepaid);
     }
 
     static Task<TillSession?> OpenSession(AppDb db, int outletId) =>
@@ -118,7 +127,7 @@ public static class Pos
 
         g.MapGet("/settings", async (int outletId, AppDb db) =>
             await db.Outlets.FindAsync(outletId) is { } o
-                ? Results.Ok(new PosSettings(o.OnlineOrdering && Parts.Has(Part.Online), o.QrOrdering, o.Bookings, o.AutoAssign, o.KitchenAddress is not null))
+                ? Results.Ok(new PosSettings(o.OnlineOrdering && Parts.Has(Part.Online), o.QrOrdering, o.Bookings, o.AutoAssign, o.KitchenAddress is not null, o.OrderHours))
                 : Results.NotFound());
 
         // The drawer: cashiers open, move money and close it on the till; managers see and do the same here.

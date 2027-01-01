@@ -95,4 +95,74 @@ public class PosTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Accounting.PostAsync(db, TimeProvider.System);
         Assert.Equal(20m, (await db.Journals.Include(j => j.Lines).SingleAsync(j => j.SourceKey == $"till:{till.Id}")).Lines.Sum(l => l.Debit));
     }
+
+    async Task<(HttpClient Cashier, HttpClient Manager, int Outlet, int Item)> Drawer(string outlet, decimal opening)
+    {
+        var cashier = await factory.As($"{outlet}.cashier");
+        var manager = await factory.As($"{outlet}.manager");
+        var id = (await cashier.GetFromJsonAsync<List<OutletDto>>("/api/outlets", Json))!.Single().Id;
+        var item = (await cashier.GetFromJsonAsync<List<OutletMenuItemDto>>($"/api/outlets/{id}/menu", Json))!.First(m => m.Available).Id;
+        (await cashier.PostAsJsonAsync($"/api/outlets/{id}/till/open", new { openingFloat = opening }, Json)).EnsureSuccessStatusCode();
+        return (cashier, manager, id, item);
+    }
+
+    async Task<TillDto> Till(HttpClient http, int outlet) => (await http.GetFromJsonAsync<TillState>($"/api/outlets/{outlet}/till", Json))!.Open!;
+
+    [Fact]
+    public async Task Cash_a_rider_collects_is_in_the_drawer_only_once_it_is_handed_in()
+    {
+        var (cashier, manager, outlet, item) = await Drawer("lakeside", 500);
+        var zone = (await cashier.GetFromJsonAsync<List<ZoneDto>>($"/api/outlets/{outlet}/delivery-zones", Json))!.Single(z => z.Name == "Within 3 km").Id;
+        async Task<(OrderDto Order, string Url)> Send()
+        {
+            var order = (await (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/orders", new { type = "Delivery", paymentMethod = "Cash", deliveryZoneId = zone,
+                deliveryAddress = "Baidam Road 6", customerPhone = "9841000000", lines = new[] { new { menuItemId = item, quantity = 3 } } }, Json)).Content.ReadFromJsonAsync<OrderDto>(Json))!;
+            var job = (await cashier.GetFromJsonAsync<List<DeliveryDto>>($"/api/outlets/{outlet}/deliveries", Json))!.Single(d => d.OrderId == order.Id);
+            return (order, $"/api/outlets/{outlet}/deliveries/{job.Id}");
+        }
+        var rider = (await manager.GetFromJsonAsync<List<RiderDto>>($"/api/outlets/{outlet}/riders", Json))!.First().UserId;
+        var (order, url) = await Send();
+        Assert.Equal(500m, (await Till(cashier, outlet)).ExpectedCash);
+
+        (await cashier.PostAsJsonAsync($"{url}/assign", new { riderId = rider }, Json)).EnsureSuccessStatusCode();
+        for (var i = 0; i < 2; i++) await cashier.PostAsync($"/api/outlets/{outlet}/orders/{order.Id}/advance", null);
+        (await cashier.PostAsync($"{url}/pickup", null)).EnsureSuccessStatusCode();
+        (await cashier.PostAsJsonAsync($"{url}/delivered", new { cashCollected = order.Total - 10 }, Json)).EnsureSuccessStatusCode();
+        Assert.Equal(500m, (await Till(cashier, outlet)).ExpectedCash);
+
+        (await manager.PostAsync($"/api/outlets/{outlet}/riders/{rider}/cash-in", null)).EnsureSuccessStatusCode();
+        var till = await Till(cashier, outlet);
+        Assert.Equal((0m, order.Total - 10, 490m + order.Total), (till.CashSales, till.CashDelivery, till.ExpectedCash));
+
+        // Nobody home: no cash came in, so giving "back" the price of it takes nothing out of the drawer either.
+        var (lost, lostUrl) = await Send();
+        (await manager.PostAsJsonAsync($"{lostUrl}/failed", new { reason = "Nobody home" }, Json)).EnsureSuccessStatusCode();
+        (await manager.PostAsync($"/api/outlets/{outlet}/orders/{lost.Id}/cancel", null)).EnsureSuccessStatusCode();
+        till = await Till(cashier, outlet);
+        Assert.Equal((0m, 490m + order.Total), (till.CashRefunds, till.ExpectedCash));
+    }
+
+    [Fact]
+    public async Task Cash_for_gift_cards_and_wallets_goes_into_the_drawer()
+    {
+        var (cashier, manager, outlet, _) = await Drawer("connaughtplace", 1000);
+        var card = (await (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/gift-cards", new { amount = 500, paymentMethod = "Cash" }, Json)).Content.ReadFromJsonAsync<GiftCardDto>(Json))!;
+        (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/gift-cards", new { amount = 700, paymentMethod = "Card" }, Json)).EnsureSuccessStatusCode();
+        int member;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var c = new Customer { Name = "Asha", Phone = "9812300044", CountryCode = "IN", CreatedAt = DateTimeOffset.UtcNow };
+            db.Customers.Add(c);
+            await db.SaveChangesAsync();
+            member = c.Id;
+        }
+        (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/wallet/{member}/top-up", new { amount = 300, paymentMethod = "Cash" }, Json)).EnsureSuccessStatusCode();
+        var till = await Till(cashier, outlet);
+        Assert.Equal((800m, 1800m), (till.CashPrepaid, till.ExpectedCash));
+
+        (await manager.PostAsJsonAsync($"/api/outlets/{outlet}/gift-cards/{card.Code}/void", new { reason = "Sold by mistake" }, Json)).EnsureSuccessStatusCode();
+        till = await Till(cashier, outlet);
+        Assert.Equal((300m, 1300m), (till.CashPrepaid, till.ExpectedCash));
+    }
 }

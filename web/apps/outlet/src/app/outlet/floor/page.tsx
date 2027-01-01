@@ -38,7 +38,7 @@ export default function FloorDashboard() {
 
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask your manager to set it.</p>;
   if (!id || !tables.data) return tables.error ? <p className="err">{tables.error}</p> : <Loading what="Loading your tables" />;
-  const serve = (o: Round) => call(`/api/outlets/${id}/orders/${o.id}/advance`, { method: "POST" })
+  const serve = (o: Round) => call(`/api/outlets/${id}/orders/${o.id}/advance?from=${o.status}`, { method: "POST" })
     .then(() => { toast.show(`Order #${o.number} served`); orders.reload(); }).catch(toast.fail);
   const answer = (t: Table) => call(`/api/outlets/${id}/tables/${t.id}/call/done`, { method: "POST" }).then(() => tables.reload()).catch(toast.fail);
   const next = (day.data?.bookings ?? []).filter(b => b.status === "Booked").sort((a, b) => Date.parse(a.at) - Date.parse(b.at));

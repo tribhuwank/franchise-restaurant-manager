@@ -161,6 +161,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.Property(x => x.Name).HasMaxLength(80); e.Property(x => x.Phone).HasMaxLength(15);
             e.HasOne<Outlet>().WithMany().HasForeignKey(x => x.OutletId).OnDelete(DeleteBehavior.Restrict); });
         b.Entity<Outlet>().Property(x => x.BookingHours).HasMaxLength(20);
+        b.Entity<Outlet>().Property(x => x.OrderHours).HasMaxLength(20);
         b.Entity<LedgerAccount>(e => { e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Code).HasMaxLength(10); e.Property(x => x.Name).HasMaxLength(80);
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(10); });
         b.Entity<Journal>(e => { e.HasIndex(x => x.SourceKey).IsUnique(); e.HasIndex(x => new { x.OutletId, x.Date }); e.Property(x => x.Source).HasMaxLength(20);

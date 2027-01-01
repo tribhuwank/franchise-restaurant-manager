@@ -167,6 +167,11 @@ public static class GiftCards
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Cash taken for cards sold at this outlet's till in a stretch of time, less cash given back for cards cancelled.</summary>
+    public static async Task<decimal> CashAsync(AppDb db, int outletId, DateTimeOffset from, DateTimeOffset until) =>
+        await db.GiftCardEntries.Where(e => e.OutletId == outletId && e.Method == "Cash" && (e.Kind == GiftCardEntryKind.Issued || e.Kind == GiftCardEntryKind.Voided)
+            && e.At >= from && e.At < until).SumAsync(e => (decimal?)e.Amount) ?? 0;
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var outlet = app.MapGroup("/api/outlets/{outletId:int}/gift-cards").WithTags("Gift cards").ForOutlet(Roles.Manager, Roles.Cashier);

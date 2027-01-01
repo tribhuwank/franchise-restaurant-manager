@@ -215,4 +215,59 @@ public class TableTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var tab = await Open(cashier, outlet, (await Tables(cashier, outlet)).First(t => t.Name == "T1").Id, 1);
         Assert.Equal(HttpStatusCode.BadRequest, (await cashier.PostAsJsonAsync($"/api/outlets/{outlet}/orders", new { type = "DineIn", paymentMethod = "Cash", tabId = tab.Id, lines })).StatusCode);
     }
+
+    static Task<HttpResponseMessage> TakeOff(HttpClient http, int outlet, int order, int item, int quantity, string? reason = "Sent back, cold") =>
+        http.PostAsJsonAsync($"/api/outlets/{outlet}/orders/{order}/remove-item", new { menuItemId = item, quantity, reason }, Json);
+
+    [Fact]
+    public async Task A_manager_takes_one_dish_off_a_table_after_the_kitchen_has_started()
+    {
+        var (cashier, outlet, menu) = await Setup("connaughtplace.cashier");
+        var manager = await factory.As("connaughtplace.manager");
+        var items = menu.Values.Where(m => m.Available).Take(2).ToList();
+        var table = (await Tables(cashier, outlet)).First(t => t.Tab is null);
+        var tab = await Open(cashier, outlet, table.Id, 2);
+        var round = await Round(cashier, outlet, tab.Id, (items[0].Id, 2), (items[1].Id, 1));
+        (await cashier.PostAsync($"/api/outlets/{outlet}/orders/{round.Id}/advance", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await TakeOff(cashier, outlet, round.Id, items[0].Id, 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TakeOff(manager, outlet, round.Id, items[0].Id, 1, " ")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TakeOff(manager, outlet, round.Id, items[0].Id, 3)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TakeOff(manager, outlet, round.Id, items[0].Id, 0)).StatusCode);
+
+        var after = (await (await TakeOff(manager, outlet, round.Id, items[0].Id, 1)).Content.ReadFromJsonAsync<TabDto>(Json))!;
+        Assert.Equal([(items[0].Id, 1), (items[1].Id, 1)], after.Remaining.Select(l => (l.MenuItemId, l.Quantity)));
+        var kept = Assert.Single(after.Rounds);
+        Assert.Equal((items[0].Price + items[1].Price, "Preparing"), (kept.Subtotal, kept.Status));
+        Assert.Equal(after.RemainingTotal, kept.Total);
+
+        // Once a dish is on a bill, it comes off by refunding the bill.
+        (await Bill(cashier, outlet, tab.Id, new[] { new { paymentMethod = "Cash", lines = new[] { new { menuItemId = items[0].Id, quantity = 1 } } } })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await TakeOff(manager, outlet, round.Id, items[0].Id, 1)).StatusCode);
+
+        // Taking off the last thing still to pay leaves the table settled.
+        after = (await (await TakeOff(manager, outlet, round.Id, items[1].Id, 1)).Content.ReadFromJsonAsync<TabDto>(Json))!;
+        Assert.Equal("Closed", after.Status);
+    }
+
+    [Fact]
+    public async Task Taking_a_dish_off_before_cooking_puts_its_ingredients_back()
+    {
+        var (cashier, outlet, menu) = await Setup("koramangala.cashier");
+        var manager = await factory.As("koramangala.manager");
+        var pizza = menu["Margherita pizza"];
+        async Task<decimal> Stock() => (await manager.GetFromJsonAsync<List<StockDto>>($"/api/outlets/{outlet}/stock", Json))!.Sum(s => s.Quantity);
+        var tab = await Open(cashier, outlet, (await Tables(cashier, outlet)).First(t => t.Tab is null).Id, 2);
+        var before = await Stock();
+        var round = await Round(cashier, outlet, tab.Id, (pizza.Id, 2));
+        var used = before - await Stock();
+        Assert.True(used > 0);
+
+        (await TakeOff(manager, outlet, round.Id, pizza.Id, 1, "Changed their mind")).EnsureSuccessStatusCode();
+        Assert.Equal(before - used / 2, await Stock());
+        var empty = (await (await TakeOff(manager, outlet, round.Id, pizza.Id, 1, "Changed their mind")).Content.ReadFromJsonAsync<TabDto>(Json))!;
+        Assert.Equal(before, await Stock());
+        Assert.Equal("Cancelled", Assert.Single(empty.Rounds).Status);
+        Assert.Equal("Open", empty.Status);
+    }
 }

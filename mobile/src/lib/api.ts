@@ -219,7 +219,9 @@ export type StockCount = { id: number; ingredientId: number; ingredient: string;
 export type StockCountList = { currency: string; missing: number; found: number; unpriced: number; entries: StockCount[] };
 export type WasteList = { currency: string; cost: number; unpricedEntries: number; entries: WasteEntry[] };
 export type Staff = { id: number; name: string; role: string; hourlyRate: number; currency: string; clockedIn: boolean; since: string | null;
-  monthlySalary: number | null; inContributions: boolean; userId: number | null };
+  monthlySalary: number | null; inContributions: boolean; userId: number | null;
+  /** First and last day at work (2027-01-15). Older servers don't send them. */
+  joinedOn?: string | null; leftOn?: string | null };
 export type StaffEdit = { name: string; role: string; hourlyRate: number; monthlySalary: number | null; inContributions: boolean; userId: number | null };
 export type MyClock = { linked: boolean; name: string | null; outlet: string | null; clockedIn: boolean; since: string | null; radiusM: number;
   outletOnMap: boolean; today: RotaShift | null; weekHours: number };
@@ -339,8 +341,9 @@ export const api = {
   addUser: (body: { username: string; displayName: string; password: string; role: Role; outletId: number; phone?: string }) => post<User>('/api/users', body),
   setUserRole: (userId: number, role: Role) => call<User>(`/api/users/${userId}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
   setUserPhone: (userId: number, phone: string) => call<User>(`/api/users/${userId}/phone`, { method: 'PUT', body: JSON.stringify({ phone }) }),
-  onlineOrdering: (outletId: number) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`),
-  setOnlineOrdering: (outletId: number, open: boolean) => call<{ open: boolean }>(`/api/outlets/${outletId}/online-ordering`, { method: 'PUT', body: JSON.stringify({ open }) }),
+  onlineOrdering: (outletId: number) => call<{ open: boolean; hours?: string | null }>(`/api/outlets/${outletId}/online-ordering`),
+  /** hours like 10:00-22:00; left out keeps them, empty means any time. */
+  setOnlineOrdering: (outletId: number, open: boolean, hours?: string) => call<{ open: boolean; hours?: string | null }>(`/api/outlets/${outletId}/online-ordering`, { method: 'PUT', body: JSON.stringify({ open, hours }) }),
   zones: (outletId: number) => call<Zone[]>(`/api/outlets/${outletId}/delivery-zones`),
   saveZone: (outletId: number, z: Omit<Zone, 'id'> & { id?: number }) => z.id
     ? call<Zone>(`/api/outlets/${outletId}/delivery-zones/${z.id}`, { method: 'PUT', body: JSON.stringify(z) })
@@ -378,7 +381,13 @@ export const api = {
   menu: (outletId: number) => call<MenuItem[]>(`/api/outlets/${outletId}/menu`),
   openOrders: (outletId: number) => call<Order[]>(`/api/outlets/${outletId}/orders?open=true`),
   placeOrder: (outletId: number, o: NewOrder) => post<Order>(`/api/outlets/${outletId}/orders`, o),
-  advance: (outletId: number, orderId: number) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance`),
+  /** from is the status on this screen, so a double tap or a second phone never skips a step. */
+  advance: (outletId: number, orderId: number, from: OrderStatus) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/advance?from=${from}`),
+  /** One step back after a wrong tap. */
+  stepBack: (outletId: number, orderId: number, from: OrderStatus) => post<Order>(`/api/outlets/${outletId}/orders/${orderId}/back?from=${from}`),
+  /** Managers: takes a dish that was sent back or ordered by mistake off a table's bill. */
+  removeItem: (outletId: number, orderId: number, menuItemId: number, quantity: number, reason: string) =>
+    post<Tab>(`/api/outlets/${outletId}/orders/${orderId}/remove-item`, { menuItemId, quantity, reason }),
   /** Moves an order forward to a status (never back); safe to repeat. Used by the kitchen to catch up after being offline. */
   kitchenStatus: (outletId: number, a: { orderId?: number; clientOrderId?: string; status: 'Preparing' | 'Ready' | 'Served'; at: string }) =>
     post<Order>(`/api/outlets/${outletId}/orders/kitchen-status`, a),
@@ -528,6 +537,8 @@ export const api = {
   staff: (outletId: number) => call<Staff[]>(`/api/outlets/${outletId}/staff`),
   clock: (outletId: number, staffId: number, inOut: 'in' | 'out') => post<void>(`/api/outlets/${outletId}/staff/${staffId}/clock-${inOut}`),
   updateStaff: (outletId: number, staffId: number, body: StaffEdit) => call<void>(`/api/outlets/${outletId}/staff/${staffId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  staffDates: (outletId: number, staffId: number, joinedOn: string | null, leftOn: string | null) =>
+    call<void>(`/api/outlets/${outletId}/staff/${staffId}/dates`, { method: 'PUT', body: JSON.stringify({ joinedOn, leftOn }) }),
   myClock: () => call<MyClock>('/api/me/clock'),
   clockMe: (inOut: 'in' | 'out', at: { latitude: number; longitude: number; accuracy: number | null } | null) => post<void>(`/api/me/clock-${inOut}`, at ?? {}),
   myPayslips: () => call<Payslip[]>('/api/me/payslips'),

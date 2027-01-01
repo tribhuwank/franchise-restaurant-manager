@@ -13,10 +13,10 @@ type Bill = { id: number; number: number; at: string; kind: string; type: string
 type Day = { date: string; currency: string; bills: number; sales: number; discounts: number; tax: number; refunds: number; voids: number; voidAmount: number;
   waiting: number; methods: { method: string; count: number; amount: number }[]; list: Bill[] };
 type Move = { id: number; in: boolean; amount: number; reason: string; by: string; at: string };
-type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; cashKhata: number; cashHotel: number;
+type Till = { id: number; currency: string; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; cashKhata: number; cashHotel: number; cashDelivery: number; cashPrepaid: number;
   expectedCash: number; closedAt: string | null; closedBy: string | null; countedCash: number | null; difference: number | null; note: string | null; movements: Move[] };
 type TillState = { open: Till | null; recent: Till[] };
-type Settings = { onlineOrdering: boolean; qrOrdering: boolean; bookings: boolean; autoAssign: boolean; hasKitchenScreen: boolean };
+type Settings = { onlineOrdering: boolean; orderHours: string | null; qrOrdering: boolean; bookings: boolean; autoAssign: boolean; hasKitchenScreen: boolean };
 type Refunds = { paid: number; refunded: number; left: number; currency: string; refunds: { id: number; amount: number; method: string; status: string; reason: string; instruction: string; createdAt: string; needsConfirm: boolean }[] };
 type Receipt = { text: string };
 
@@ -248,7 +248,7 @@ function Drawer({ outletId, toast }: { outletId: number; toast: T }) {
             </div>
             <div className="o-kpis" style={{ marginBottom: 14 }}>
               <div><span>Float</span><b>{money(t.openingFloat, t.currency)}</b></div>
-              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b>{t.cashKhata > 0 && <small>and khata paid {money(t.cashKhata, t.currency)}</small>}{t.cashHotel !== 0 && <small>and hotel guests {money(t.cashHotel, t.currency)}</small>}</div>
+              <div className="good"><span>Cash sales</span><b>{money(t.cashSales, t.currency)}</b>{t.cashKhata > 0 && <small>and khata paid {money(t.cashKhata, t.currency)}</small>}{t.cashDelivery > 0 && <small>and riders handed in {money(t.cashDelivery, t.currency)}</small>}{t.cashPrepaid !== 0 && <small>and gift cards and wallets {money(t.cashPrepaid, t.currency)}</small>}{t.cashHotel !== 0 && <small>and hotel guests {money(t.cashHotel, t.currency)}</small>}</div>
               <div><span>Refunds and paid out</span><b>{money(t.cashRefunds + t.paidOut, t.currency)}</b><small>put in {money(t.paidIn, t.currency)}</small></div>
               <div><span>Should be in the drawer</span><b>{money2(t.expectedCash, t.currency)}</b></div>
             </div>
@@ -309,6 +309,27 @@ function Drawer({ outletId, toast }: { outletId: number; toast: T }) {
   );
 }
 
+/** When the website takes orders, so none come in while the kitchen is closed. */
+function OrderHours({ hours, onSave }: { hours: string | null; onSave: (hours: string) => void }) {
+  const [from, setFrom] = useState(hours?.slice(0, 5) ?? "");
+  const [to, setTo] = useState(hours?.slice(6) ?? "");
+  const next = from && to ? `${from}-${to}` : "";
+  return (
+    <div className="o-form">
+      <b>Website order hours</b>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+        <label>From <input type="time" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label>To <input type="time" value={to} onChange={e => setTo(e.target.value)} /></label>
+      </div>
+      <p className="sub" style={{ margin: 0 }}>{hours ? "Outside these hours customers can look at the menu but not order. Closing after midnight works too." : "No hours set: the website takes orders day and night."}</p>
+      <div className="o-head-actions">
+        <button type="button" className="o-btn" disabled={!next || next === hours || from === to} onClick={() => onSave(next)}>Save hours</button>
+        {hours && <button type="button" className="o-btn" onClick={() => onSave("")}>Take orders at any time</button>}
+      </div>
+    </div>
+  );
+}
+
 function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
   const scope = useOutletScope();
   const s = useLoad<Settings>(`/api/outlets/${outletId}/pos/settings`);
@@ -323,6 +344,7 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
         <div className="o-card-head"><h2>Taking orders</h2></div>
         {scope.has("Online") && <Toggle on={d.onlineOrdering} label="Website orders" help="Customers can order for pickup or delivery on the website. Pause it when the kitchen is swamped."
           onChange={on => set("online-ordering", { open: on }, on ? "Website orders open" : "Website orders paused")} />}
+        {scope.has("Online") && <OrderHours key={d.orderHours ?? ""} hours={d.orderHours} onSave={hours => set("online-ordering", { open: d.onlineOrdering, hours }, hours ? `Website orders from ${hours.replace("-", " to ")}` : "Website orders at any time")} />}
         <Toggle on={d.qrOrdering} label="Table QR ordering" help="Guests at a table with an open bill can order from their phone."
           onChange={on => set("qr-ordering", { on }, on ? "QR ordering on" : "QR ordering off")} />
         {scope.has("Online") && <Toggle on={d.autoAssign} label="Give deliveries to riders automatically" help="The nearest free rider on duty gets each new delivery."

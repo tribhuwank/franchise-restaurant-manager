@@ -295,4 +295,52 @@ public class ShopTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var cashierElsewhere = await factory.As("thamel.cashier");
         Assert.DoesNotContain((await cashierElsewhere.GetFromJsonAsync<DeliveryMap>("/api/delivery-map", Json))!.Outlets, x => x.Id == o.Id);
     }
+
+    [Fact]
+    public async Task Website_orders_are_taken_only_in_the_hours_the_manager_set()
+    {
+        var anon = factory.CreateClient();
+        var manager = await factory.As("lakeside.manager");
+        var o = await Outlet(anon, "Lakeside");
+        Assert.True(o.Open);
+        Assert.Null(o.OrderHours);
+        var url = $"/api/outlets/{o.Id}/online-ordering";
+        string Hours(int from, int to)
+        {
+            var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kathmandu"));
+            return $"{now.AddHours(from):HH:mm}-{now.AddHours(to):HH:mm}";
+        }
+        object Body(string phone) => new { type = "Pickup", name = "Asha Shrestha", phone, paymentMethod = "Cash", lines = new[] { new { menuItemId = o.Menu[0].Id, quantity = 1 } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await manager.PutAsJsonAsync(url, new { open = true, hours = "11 to 9" }, Json)).StatusCode);
+
+        var shut = Hours(2, 5);
+        (await manager.PutAsJsonAsync(url, new { open = true, hours = shut }, Json)).EnsureSuccessStatusCode();
+        o = await Outlet(anon, "Lakeside");
+        Assert.Equal((false, shut), (o.Open, o.OrderHours));
+        Assert.Equal(shut, (await manager.GetFromJsonAsync<PosSettings>($"/api/outlets/{o.Id}/pos/settings", Json))!.OrderHours);
+        var refused = await Order(anon, o, Body("9841000061"));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains(shut[..5], await refused.Content.ReadAsStringAsync());
+        // Switching the website on or off from an app that doesn't know about hours keeps them.
+        (await manager.PutAsJsonAsync(url, new { open = true }, Json)).EnsureSuccessStatusCode();
+        Assert.Equal(shut, (await manager.GetFromJsonAsync<SetOnline>(url, Json))!.Hours);
+
+        // These hours are open now, and run past midnight at some times of the day.
+        (await manager.PutAsJsonAsync(url, new { open = true, hours = Hours(-2, 10) }, Json)).EnsureSuccessStatusCode();
+        Assert.True((await Outlet(anon, "Lakeside")).Open);
+        Assert.Equal(HttpStatusCode.Created, (await Order(anon, o, Body("9841000062"))).StatusCode);
+        (await manager.PutAsJsonAsync(url, new { open = true, hours = "" }, Json)).EnsureSuccessStatusCode();
+        Assert.Null((await Outlet(anon, "Lakeside")).OrderHours);
+    }
+
+    [Theory]
+    [InlineData("11:00-21:30", "10:59", false)]
+    [InlineData("11:00-21:30", "11:00", true)]
+    [InlineData("11:00-21:30", "21:30", false)]
+    [InlineData("18:00-02:00", "23:59", true)]
+    [InlineData("18:00-02:00", "01:59", true)]
+    [InlineData("18:00-02:00", "02:00", false)]
+    [InlineData(null, "03:00", true)]
+    public void Order_hours_can_run_past_midnight(string? hours, string at, bool open) =>
+        Assert.Equal(open, OrderHours.OpenAt(hours, TimeOnly.Parse(at)));
 }

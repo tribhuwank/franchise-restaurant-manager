@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Franchise.Api.Data;
+using Franchise.Api.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Franchise.Api.Tests;
 
@@ -159,5 +163,68 @@ public class PaymentFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var forged = await anon.GetStringAsync($"/pay/esewa/return?data={Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"status\":\"COMPLETE\"}")))}");
         Assert.Contains("confirm this payment", forged);
+    }
+
+    [Fact]
+    public async Task Trying_again_first_checks_whether_the_customer_has_already_paid()
+    {
+        var (http, outlet, item) = await Setup("lakeside.cashier");
+        factory.Khalti.Next = CheckState.Pending;
+        var order = await Place(http, outlet, item.Id, "Khalti");
+        factory.Khalti.Next = CheckState.Paid;
+        var after = (await (await http.PostAsJsonAsync($"/api/outlets/{outlet}/orders/{order.Id}/payment/retry", new { method = "Khalti" }, Json)).Content.ReadFromJsonAsync<OrderDto>(Json))!;
+        Assert.Equal(("New", "Paid"), (after.Status, after.Payment!.Status));
+    }
+
+    async Task<Payment> Late(int order, CheckState answer)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var p = await db.Payments.OrderBy(x => x.Id).FirstAsync(x => x.OrderId == order);
+        await scope.ServiceProvider.GetRequiredService<PaymentService>().ApplyAsync(p, new CheckResult(answer, "TX-LATE"));
+        return p;
+    }
+
+    [Fact]
+    public async Task Money_that_arrives_after_a_cancelled_order_is_kept_on_record_to_give_back()
+    {
+        var (http, outlet, item) = await Setup("lakeside.cashier");
+        var manager = await factory.As("lakeside.manager");
+        factory.Khalti.Next = CheckState.Pending;
+        var order = await Place(http, outlet, item.Id, "Khalti");
+        (await http.PostAsync($"/api/outlets/{outlet}/orders/{order.Id}/cancel", null)).EnsureSuccessStatusCode();
+        Assert.Equal(PaymentStatus.Cancelled, (await Late(order.Id, CheckState.Failed)).Status);
+        Assert.Equal(PaymentStatus.Paid, (await Late(order.Id, CheckState.Paid)).Status);
+        Assert.DoesNotContain(await Kitchen(http, outlet), o => o.Id == order.Id);
+        var due = (await manager.GetFromJsonAsync<List<RefundDue>>($"/api/outlets/{outlet}/refunds-due", Json))!;
+        Assert.Contains(due, d => d.OrderId == order.Id);
+    }
+
+    [Fact]
+    public async Task A_late_payment_of_an_earlier_try_pays_the_order_that_is_still_waiting()
+    {
+        var (http, outlet, item) = await Setup("lakeside.cashier");
+        factory.Khalti.Next = CheckState.Pending;
+        var order = await Place(http, outlet, item.Id, "Khalti");
+        (await http.PostAsJsonAsync($"/api/outlets/{outlet}/orders/{order.Id}/payment/retry", new { method = "Khalti" }, Json)).EnsureSuccessStatusCode();
+        await Late(order.Id, CheckState.Paid);
+        Assert.Contains(await Kitchen(http, outlet), o => o.Id == order.Id);
+        using var scope = factory.Services.CreateScope();
+        // The newer try is closed, so the customer can't pay it as well.
+        Assert.DoesNotContain(await scope.ServiceProvider.GetRequiredService<AppDb>().Payments.Where(p => p.OrderId == order.Id).ToListAsync(), p => p.Status == PaymentStatus.Pending);
+    }
+
+    [Fact]
+    public async Task Managers_are_told_when_an_order_settled_in_cash_is_then_paid_by_wallet_too()
+    {
+        var (http, outlet, item) = await Setup("lakeside.cashier");
+        var manager = await factory.As("lakeside.manager");
+        factory.Khalti.Next = CheckState.Pending;
+        var order = await Place(http, outlet, item.Id, "Khalti");
+        (await http.PostAsJsonAsync($"/api/outlets/{outlet}/orders/{order.Id}/payment/settle", new { method = "Cash" }, Json)).EnsureSuccessStatusCode();
+        var late = await Late(order.Id, CheckState.Paid);
+        Assert.Equal(PaymentStatus.Cancelled, late.Status); // the sale itself was paid in cash, once
+        Assert.Contains("paid twice", late.LastError);
+        Assert.Equal("TX-LATE", late.TransactionId);
     }
 }

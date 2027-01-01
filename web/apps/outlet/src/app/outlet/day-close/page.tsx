@@ -7,7 +7,7 @@ import { useOutletScope } from "@ng/ui/outlet-scope";
 
 type Method = { method: string; count: number; amount: number };
 type Channel = { channel: string; orders: number; gross: number; commission: number; commissionTax: number; taxKeptByApp: number; expectedPayout: number };
-type Drawer = { id: number; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashRefunds: number; paidIn: number; paidOut: number; expectedCash: number;
+type Drawer = { id: number; openedAt: string; openedBy: string; openingFloat: number; cashSales: number; cashDelivery: number; cashPrepaid: number; cashKhata: number; cashHotel: number; cashRefunds: number; paidIn: number; paidOut: number; expectedCash: number;
   closedAt: string | null; closedBy: string | null; countedCash: number | null; difference: number | null; note: string | null;
   movements: { id: number; in: boolean; amount: number; reason: string; by: string; at: string }[] };
 type Z = { date: string; outlet: string; currency: string; bills: number; covers: number; gross: number; discounts: number; netSales: number; tips: number; refunds: number;
@@ -67,6 +67,10 @@ export default function DayClosePage() {
               <table key={x.id} className="o-table"><tbody>
                 <tr><td>Opened {time(x.openedAt)} by {x.openedBy}</td><td className="num">{money2(x.openingFloat, cur)}</td></tr>
                 <tr><td>Cash sales</td><td className="num">{money2(x.cashSales, cur)}</td></tr>
+                {x.cashDelivery > 0 && <tr><td>Delivery cash riders handed in</td><td className="num">{money2(x.cashDelivery, cur)}</td></tr>}
+                {x.cashPrepaid !== 0 && <tr><td>Gift cards and wallet top-ups</td><td className="num">{money2(x.cashPrepaid, cur)}</td></tr>}
+                {x.cashKhata > 0 && <tr><td>Khata paid in cash</td><td className="num">{money2(x.cashKhata, cur)}</td></tr>}
+                {x.cashHotel !== 0 && <tr><td>Hotel guests, cash</td><td className="num">{money2(x.cashHotel, cur)}</td></tr>}
                 <tr><td>Cash refunds</td><td className="num">−{money2(x.cashRefunds, cur)}</td></tr>
                 <tr><td>Petty cash in / out</td><td className="num">{money2(x.paidIn, cur)} / −{money2(x.paidOut, cur)}</td></tr>
                 <tr><td><b>Should be in the drawer</b></td><td className="num"><b>{money2(x.expectedCash, cur)}</b></td></tr>

@@ -3,6 +3,7 @@ using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Hosting;
+using Franchise.Api.Modules.MenuSupply;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,8 @@ public record BillRequest(string PaymentMethod, List<OrderLineRequest>? Lines = 
     int? StayId = null);
 public record CreateBills(List<BillRequest> Bills);
 public record CloseTab(bool Force = false);
+/// <summary>A dish sent back, burnt or ordered by mistake: take it off a round, with the reason.</summary>
+public record RemoveItem(int MenuItemId, int Quantity, string? Reason);
 
 public record TabSummaryDto(int Id, int Covers, DateTimeOffset OpenedAt, int Rounds, decimal Total, bool Billing);
 public record TableDto(int Id, string Name, int Seats, string? Area, int SortOrder, bool Active, TabSummaryDto? Tab, string? Call = null, DateTimeOffset? CallAt = null);
@@ -259,6 +262,41 @@ public static class Tables
         g.MapPost("/tabs/{tabId:int}/bills", (int outletId, int tabId, CreateBills req, AppDb db, PaymentService payments, TimeProvider clock, ClaimsPrincipal user, HttpContext http) =>
             BillAsync(outletId, tabId, req, db, payments, clock, user, Wallets.CashbackPercent(http))).ForOutlet(Roles.Manager, Roles.Cashier);
 
+        // One dish comes off the table, whether or not the kitchen has started. Anything already on a bill is refunded on that bill instead.
+        g.MapPost("/orders/{orderId:int}/remove-item", async (int outletId, int orderId, RemoveItem req, AppDb db, IHubContext<KitchenHub> hub, HttpContext http, TimeProvider clock) =>
+        {
+            var reason = req.Reason?.Trim() ?? "";
+            if (reason.Length is < 3 or > 200) return Wrong("reason", "Say why it comes off the bill, in up to 200 letters.");
+            var tabId = await db.Orders.Where(o => o.Id == orderId && o.OutletId == outletId && o.Kind == OrderKind.TabRound).Select(o => o.TabId).SingleOrDefaultAsync();
+            if (tabId is not int id) return Results.NotFound();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(4, {id})");
+            var tab = await db.Tabs.SingleAsync(t => t.Id == id);
+            if (tab.Status != TabStatus.Open) return Results.Conflict("This bill is closed.");
+            var (remaining, orders) = await RemainingAsync(db, id);
+            var round = orders.SingleOrDefault(o => o.Id == orderId);
+            if (round is null) return Results.Conflict("This round is already cancelled.");
+            var line = round.Lines.FirstOrDefault(l => l.MenuItemId == req.MenuItemId);
+            if (line is null || req.Quantity < 1 || req.Quantity > line.Quantity) return Wrong("quantity", line is null ? "That dish isn't on this round." : $"Take off 1 to {line.Quantity}.");
+            if (req.Quantity > (remaining.SingleOrDefault(r => r.MenuItemId == line.MenuItemId && r.UnitPrice == line.UnitPrice)?.Quantity ?? 0))
+                return Results.Conflict($"{line.Name} is already on a bill. Refund that bill, or cancel it if it hasn't been paid.");
+
+            var now = clock.GetUtcNow();
+            // Food the kitchen has started is used up, so only an untouched dish goes back into stock.
+            if (round.Status == OrderStatus.New) await StockCounts.PutBackAsync(db, outletId, [(line.MenuItemId, req.Quantity)]);
+            line.Quantity -= req.Quantity;
+            if (line.Quantity == 0) { round.Lines.Remove(line); db.Remove(line); }
+            var totals = Billing.Calculate(Countries.Get((await db.Outlets.FindAsync(outletId))!.CountryCode), round.Lines.Sum(l => l.UnitPrice * l.Quantity));
+            (round.Subtotal, round.Tax, round.Total, round.UpdatedAt) = (totals.Subtotal, totals.Tax, totals.Total, now);
+            if (round.Lines.Count == 0) round.Status = OrderStatus.Cancelled;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            http.AuditNote($"#{round.Number}: {req.Quantity} {line.Name} off the bill, {reason}");
+            await hub.Clients.Group(KitchenHub.Group(outletId)).SendAsync("orderChanged", Orders.ToDto(round));
+            await CloseIfSettledAsync(db, id, now);
+            return Results.Ok(await Build(db, tab));
+        }).ForOutlet(Roles.Manager);
+
         // Guests left without ordering, or the table was opened by mistake. With items not yet billed only a manager can force it.
         g.MapPost("/tabs/{tabId:int}/close", async (int outletId, int tabId, CloseTab req, AppDb db, HttpContext http, TimeProvider clock) =>
         {
@@ -338,6 +376,8 @@ public static class Tables
     }
 
     static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    static IResult Wrong(string field, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 
     static IResult Problem(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["bills"] = [message] });
 }

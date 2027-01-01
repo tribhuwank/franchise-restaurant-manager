@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Selling;
 
-public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open);
+public record ShopOutletSummary(int Id, string Name, string City, string CountryCode, string? Address, bool Open, string? OrderHours = null);
 public record ShopMenuItem(int Id, string Name, string Category, decimal Price, ShopAr? Ar = null,
     /// <summary>PhotoIsSample is true for a stock photo: whoever shows it must say it is for illustration, so nobody takes it for the dish they will get.</summary>
     string? PhotoUrl = null, bool PhotoIsSample = false,
@@ -22,7 +22,9 @@ public record ShopOutlet(int Id, string Name, string City, string CountryCode, s
     /// <summary>Tip amounts offered at checkout for delivery; the rider gets all of it.</summary>
     IReadOnlyList<decimal>? TipChoices = null, double? Latitude = null, double? Longitude = null,
     /// <summary>Delivery orders are refused without a latitude and longitude.</summary>
-    bool NeedsPin = false, Seller? Seller = null);
+    bool NeedsPin = false, Seller? Seller = null,
+    /// <summary>When the website takes orders, local time. Empty means any time the manager has it switched on.</summary>
+    string? OrderHours = null);
 /// <summary>Who a customer is buying from, as the law wants it shown.</summary>
 public record Seller(string Name, string? Address, string TaxLabel, string? TaxNumber, string? FoodLicence, string? Phone);
 public record AboutOutlet(int Id, string Name, string City, Seller Seller);
@@ -55,7 +57,8 @@ public record Track(string Code, int OutletId, string OutletName, string OutletC
     RatingDto? Rating = null, bool CanRate = false, decimal Tip = 0,
     /// <summary>Money coming back to the customer, and how far it has got.</summary>
     IReadOnlyList<TrackRefund>? Refunds = null, Seller? Seller = null);
-public record SetOnline(bool Open);
+/// <param name="Hours">When the website takes orders, like "11:00-21:30". In a change, leave it out to keep it and send "" for any time of day.</param>
+public record SetOnline(bool Open, string? Hours = null);
 
 /// <summary>The customer website: menu, prices, placing an order and following it. No sign-in.</summary>
 public static class Shop
@@ -169,19 +172,19 @@ public static class Shop
     {
         var g = app.MapGroup("/api/shop").WithTags("Shop").AllowAnonymous();
 
-        g.MapGet("/outlets", async (AppDb db) =>
+        g.MapGet("/outlets", async (AppDb db, TimeProvider clock) =>
             (await db.Outlets.OrderBy(o => o.CountryCode).ThenBy(o => o.City).ThenBy(o => o.Name).ToListAsync())
-            .Select(o => new ShopOutletSummary(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering && Parts.Has(Part.Online))));
+            .Select(o => new ShopOutletSummary(o.Id, o.Name, o.City, o.CountryCode, o.Address, OrderHours.OpenNow(o, clock.GetUtcNow()) && Parts.Has(Part.Online), o.OrderHours)));
 
-        g.MapGet("/outlets/{outletId:int}", async (int outletId, AppDb db, Settings settings) =>
+        g.MapGet("/outlets/{outletId:int}", async (int outletId, AppDb db, Settings settings, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
             var c = Countries.Get(o.CountryCode);
             var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
-            return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering && Parts.Has(Part.Online), c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
-                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0, SellerOf(o)));
+            return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, OrderHours.OpenNow(o, clock.GetUtcNow()) && Parts.Has(Part.Online), c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
+                await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0, SellerOf(o), o.OrderHours));
         });
 
         // Who runs the website, whom to complain to and how long personal data is kept: the /about, /terms and /privacy pages.
@@ -254,6 +257,7 @@ public static class Shop
             // A retry of an order already placed returns it, before the open-orders limit counts it.
             if (req.ClientOrderId is Guid cid && await db.Orders.SingleOrDefaultAsync(x => x.OutletId == outletId && x.ClientOrderId == cid && x.Online) is { } seen)
                 return Results.Ok(await TrackAsync(db, seen.TrackingCode!, clock.GetUtcNow()));
+            if (!OrderHours.OpenNow(o, clock.GetUtcNow())) return Problem("outlet", $"{o.Name} is closed now. It takes online orders from {o.OrderHours!.Replace("-", " to ")}.");
             var since = clock.GetUtcNow().AddHours(-12);
             var open = await db.Orders.CountAsync(x => x.Online && x.ContactPhone == phone && x.CreatedAt >= since
                 && (x.Status == OrderStatus.AwaitingPayment || x.Status == OrderStatus.New || x.Status == OrderStatus.Preparing || x.Status == OrderStatus.Ready));
@@ -315,16 +319,23 @@ public static class Shop
         // A manager pauses website orders when the kitchen is overloaded.
         var staff = app.In(Part.Online).MapGroup("/api/outlets/{outletId:int}/online-ordering").WithTags("Shop");
         staff.MapGet("/", async (int outletId, AppDb db) =>
-            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(new SetOnline(o.OnlineOrdering)) : Results.NotFound())
+            await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(new SetOnline(o.OnlineOrdering, o.OrderHours)) : Results.NotFound())
             .ForOutlet(Roles.Manager, Roles.Cashier);
         staff.MapPut("/", async (int outletId, SetOnline req, AppDb db, HttpContext http) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
+            if (req.Hours is not null)
+            {
+                var hours = string.IsNullOrWhiteSpace(req.Hours) ? null : OrderHours.Clean(req.Hours);
+                if (hours is null && !string.IsNullOrWhiteSpace(req.Hours)) return Problem("hours", "Write the hours like 11:00-21:30.");
+                if (hours != o.OrderHours) http.AuditNote($"online order hours {hours ?? "any time"}");
+                o.OrderHours = hours;
+            }
             o.OnlineOrdering = req.Open;
             await db.SaveChangesAsync();
             http.AuditNote(req.Open ? "online orders open" : "online orders paused");
-            return Results.Ok(new SetOnline(o.OnlineOrdering));
+            return Results.Ok(new SetOnline(o.OnlineOrdering, o.OrderHours));
         }).ForOutlet(Roles.Manager);
     }
 }

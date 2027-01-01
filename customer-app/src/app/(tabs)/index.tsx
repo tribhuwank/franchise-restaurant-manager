@@ -44,6 +44,7 @@ export default function Home() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: c.ink, fontFamily: fonts.bold, fontSize: 17 }}>{o.name}</Text>
                   <Mute small>{o.address ?? o.city}</Mute>
+                  {o.orderHours && <Mute small>{t('Online orders {from} to {to}', { from: o.orderHours.slice(0, 5), to: o.orderHours.slice(6) })}</Mute>}
                   <Text style={{ color: o.open ? c.ok : c.mute, fontFamily: fonts.semi, fontSize: 13 }}>{o.open ? t('Open for orders') : t('Not taking orders')}</Text>
                 </View>
                 <Icon name="ChevronRight" color={c.mute} />

@@ -43,8 +43,22 @@ public static class StockCounts
 
     static IResult Invalid(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = [message] });
 
-    /// <summary>Orders take stock off under this lock (<see cref="Selling.Orders.NextNumberAsync"/>), so a sale can't slip in between reading and correcting.</summary>
-    static Task LockAsync(AppDb db, int outletId) => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
+    /// <summary>Orders take stock off under this lock (<see cref="Selling.Orders.NextNumberAsync"/>), so a sale can't slip in between reading and correcting. Anything that changes stock takes it first.</summary>
+    public static Task LockAsync(AppDb db, int outletId) => db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({outletId})");
+
+    /// <summary>Puts a dish's ingredients back into an outlet's stock. Call it in a transaction.</summary>
+    public static async Task PutBackAsync(AppDb db, int outletId, IEnumerable<(int MenuItemId, int Quantity)> dishes, CancellationToken ct = default)
+    {
+        var list = dishes.ToList();
+        var ids = list.Select(l => l.MenuItemId).ToList();
+        var recipes = await db.RecipeLines.Where(r => ids.Contains(r.MenuItemId)).ToListAsync(ct);
+        await LockAsync(db, outletId);
+        foreach (var back in list.SelectMany(l => recipes.Where(r => r.MenuItemId == l.MenuItemId).Select(r => (r.IngredientId, Quantity: r.Quantity * l.Quantity))).GroupBy(x => x.IngredientId))
+        {
+            var quantity = back.Sum(x => x.Quantity);
+            await db.StockLevels.Where(s => s.OutletId == outletId && s.IngredientId == back.Key).ExecuteUpdateAsync(u => u.SetProperty(s => s.Quantity, s => s.Quantity + quantity), ct);
+        }
+    }
 
     static async Task<List<StockCount>> EntriesAsync(AppDb db, Outlet o, DateOnly from, DateOnly to)
     {
