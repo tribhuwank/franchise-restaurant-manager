@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShopLangPicker, ShopLangProvider, Tagline, Tr } from "@/lib/shop-i18n";
 import { BrandLogo, BrandName } from "@ng/ui/brand-boot";
 import { OfflineNote } from "./app-parts";
+import { ComplaintLink } from "./offered";
 import "./shop.css";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
@@ -24,7 +25,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
           <Link href="/about"><Tr>Who we are</Tr></Link>
           <Link href="/terms"><Tr>Terms</Tr></Link>
           <Link href="/privacy"><Tr>Privacy</Tr></Link>
-          <Link href="/help"><Tr>Complaints</Tr></Link>
+          <ComplaintLink />
         </footer>
       </div>
     </ShopLangProvider>

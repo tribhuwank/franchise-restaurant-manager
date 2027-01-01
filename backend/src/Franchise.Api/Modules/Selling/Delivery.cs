@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Selling;
@@ -80,7 +81,7 @@ public static class Delivery
         });
 
         // Head office sees every outlet; a manager sees their own.
-        app.MapGet("/api/reports/delivery", async (DateOnly? from, DateOnly? to, int? outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        app.In(Part.Online).MapGet("/api/reports/delivery", async (DateOnly? from, DateOnly? to, int? outletId, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
             // The latest local date of any country, so today's orders are always in the default range.
             var today = Countries.All.Values.Max(c => Loyalty.Today(c, clock.GetUtcNow()));

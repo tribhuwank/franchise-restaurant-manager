@@ -1,5 +1,6 @@
 // The head office site is split into areas. Each area is its own part of the site (and later its own app),
 // with its own pages in the left sidebar. Keep this list the single source for navigation.
+import { without } from "./part-pages.ts";
 export type Page = { href: string; label: string; icon: string };
 export type Area = { key: string; label: string; icon: string; home: string; pages: Page[] };
 
@@ -59,6 +60,11 @@ export const AREAS: Area[] = [
     { href: "/audit", label: "Audit log", icon: "ScrollText" },
   ] },
 ];
+
+/** The areas of a restaurant that doesn't have every part. */
+export function areasWithout(off?: readonly string[] | null): Area[] {
+  return AREAS.map(a => { const pages = without(a.pages, off); return { ...a, pages, home: pages.some(p => p.href === a.home) ? a.home : pages[0]?.href }; }).filter(a => a.pages.length > 0);
+}
 
 /** The area a path belongs to: the one with the longest matching page prefix. */
 export function areaFor(path: string): Area {

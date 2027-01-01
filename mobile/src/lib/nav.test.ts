@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { barFor, canSee, moreFor, rolesToGive, SCREENS, type Place, type ScreenKey } from './nav.ts';
+import { barFor, canSee, moreFor, rolesToGive, screenAt, SCREENS, type Place, type ScreenKey } from './nav.ts';
 
 const ROLES = ['Manager', 'Cashier', 'Cook', 'Rider', 'Owner', 'HeadOffice', 'FrontDesk', 'TableManager'];
 const PLACES: Place[] = [undefined, {}, { hotel: true }, { hotel: true, hotelOnly: true }];
@@ -48,4 +48,23 @@ test('a hotel without a restaurant shows nobody the restaurant screens', () => {
   assert.deepEqual(barFor('Cashier', only), ['hotel', 'rota', 'printer']);
   assert.deepEqual(barFor('Cook', only), ['rota']);
   for (const r of ROLES) assert.deepEqual(moreFor(r, only), [], r);
+});
+
+const NONE = ['Stock', 'Online', 'Staff', 'Accounts', 'Regulars', 'Hotel', 'Franchise'];
+
+test('with only the outlet core nobody sees a screen that was not bought, and everybody lands somewhere', () => {
+  for (const p of [{ off: NONE }, { hotel: true, off: ['Staff'] }, { hotel: true, hotelOnly: true, off: ['Staff', 'Online', 'Stock'] }]) for (const r of ROLES) {
+    const all = [...barFor(r, p), ...moreFor(r, p)];
+    assert.ok(barFor(r, p).length >= 1 && barFor(r, p).length <= 4, r);
+    if (p.off.includes('Online')) assert.ok(!all.includes('deliveries'), r);
+    if (p.off.includes('Stock')) assert.ok(!all.includes('stock'), r);
+  }
+  assert.deepEqual(barFor('Cashier', { off: NONE }), ['index', 'tables', 'orders']);
+  assert.deepEqual(barFor('Rider', { off: NONE }), ['rota']);
+  assert.ok(!rolesToGive({ off: NONE }).includes('Rider'));
+});
+
+test('without the staff part the shifts screen is only the checklists', () => {
+  assert.equal(screenAt('rota', { off: ['Staff'] }).title, 'Checklists');
+  assert.equal(screenAt('rota', {}).title, 'Rota');
 });

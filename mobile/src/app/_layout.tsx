@@ -13,7 +13,7 @@ import { useFonts, JosefinSans_400Regular, JosefinSans_500Medium, JosefinSans_60
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fonts, useColors, useBrandLoader } from '@/lib/theme';
 import { Icon } from '@/components/icon';
-import { barFor, moreFor, SCREENS, type ScreenKey } from '@/lib/nav';
+import { barFor, moreFor, screenAt, type ScreenKey } from '@/lib/nav';
 
 const OFF_BAR = { tabBarButton: () => null, tabBarItemStyle: { display: 'none' as const } };
 
@@ -56,8 +56,8 @@ function Screens({ role }: { role: string }) {
   const bar = barFor(role, outlet);
   const more = moreFor(role, outlet);
   const tab = (key: ScreenKey) => ({
-    title: t(SCREENS[key].title),
-    tabBarIcon: ({ color }: { color: unknown }) => <Icon name={SCREENS[key].icon} color={String(color)} />,
+    title: t(screenAt(key, outlet).title),
+    tabBarIcon: ({ color }: { color: unknown }) => <Icon name={screenAt(key, outlet).icon} color={String(color)} />,
     ...(bar.includes(key) ? {} : OFF_BAR),
   });
   return (

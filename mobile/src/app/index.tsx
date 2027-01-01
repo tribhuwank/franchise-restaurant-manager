@@ -17,7 +17,7 @@ import { printReceipt } from '@/lib/print';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { loadPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
-import { barFor, SCREENS } from '@/lib/nav';
+import { has, barFor, screenAt } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { withRestaurant } from '@/lib/restaurant';
 import { useSession } from '@/lib/session';
@@ -35,7 +35,7 @@ export default function Pos() {
   // A table manager takes orders here too, but only as a round for a table.
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   if (first === 'index' || (user?.role === 'TableManager' && tab)) return <PosScreen />;
-  if (!outlet) return <Screen title={t(SCREENS[first].title)}>{null}</Screen>;
+  if (!outlet) return <Screen title={t(screenAt(first, outlet).title)}>{null}</Screen>;
   return <Redirect href={`/${first}` as never} />;
 }
 
@@ -68,7 +68,9 @@ function PosScreen() {
   const [note, setNote] = useState<string | null>(null);
   const outbox = useOutbox();
   const { t } = useT();
-  const discounts = useDiscounts(outlet?.id);
+  // Without our own riders, a delivery is an order from a delivery app.
+  const regulars = has(outlet, 'Regulars'), riders = has(outlet, 'Online');
+  const discounts = useDiscounts(outlet);
   const [offer, setOffer] = useState<OfferState>(emptyOffer);
   // Delivery app orders: the app has been paid, so there's no payment to take here.
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -107,9 +109,9 @@ function PosScreen() {
   const memberId = offer.member?.id;
   useEffect(() => {
     setWalletBalance(null); setWalletCode(''); setWalletInfo(null);
-    if (!outlet || !memberId || offline) return;
+    if (!outlet || !regulars || !memberId || offline) return;
     api.wallet(outlet.id, memberId).then(w => setWalletBalance(w.balance)).catch(() => {});
-  }, [outlet, memberId, offline]);
+  }, [outlet, regulars, memberId, offline]);
   useEffect(() => { if (wallet && (!memberId || offline)) setPay('Cash'); }, [wallet, memberId, offline]);
 
   // Remember where the kitchen tablet is, so orders can still reach it over the Wi-Fi if the internet drops.
@@ -129,7 +131,7 @@ function PosScreen() {
     setZoneId(null); setAddress(''); setDirections('');
     const zk = `franchise.zones.${outlet.id}`;
     store.get<Zone[]>(zk).then(x => { if (x) setZones(x); });
-    api.zones(outlet.id).then(x => { setZones(x); store.set(zk, x); }).catch(() => {});
+    if (has(outlet, 'Online')) api.zones(outlet.id).then(x => { setZones(x); store.set(zk, x); }).catch(() => {});
     api.menu(outlet.id).then(m => { use(m); store.set(key, m); }).catch(() => {});
   }, [outlet]);
 
@@ -283,11 +285,12 @@ function PosScreen() {
           <Text style={[s.h, { color: c.ink, marginBottom: 0 }]}>{t('Current order')}</Text>
           {lines.length > 0 && <Text style={[s.count, { backgroundColor: c.tint, color: c.deep }]}>{count === 1 ? t('1 item') : t('{n} items', { n: count })}</Text>}
         </View>
-        {!tabId && <View style={s.row}>{TYPES.map(([k, l]) => <Choice key={k} label={t(l)} on={type === k} onPress={() => setType(k)} />)}</View>}
+        {!tabId && <View style={s.row}>{TYPES.filter(([k]) => k !== 'Delivery' || riders || channels.length > 0).map(([k, l]) =>
+          <Choice key={k} label={t(l)} on={type === k} onPress={() => { setType(k); if (k === 'Delivery' && !riders && !channel) setChannel(channels[0].code); }} />)}</View>}
         {!tabId && type === 'Delivery' && channels.length > 0 && (
           <View style={{ marginBottom: 8 }}>
             <View style={[s.row, { flexWrap: 'wrap' }]}>
-              <Choice label={t('Our delivery')} on={!channel} onPress={() => setChannel(null)} />
+              {riders && <Choice label={t('Our delivery')} on={!channel} onPress={() => setChannel(null)} />}
               {channels.map(x => <Choice key={x.code} label={x.name} on={channel === x.code} onPress={() => setChannel(x.code)} />)}
             </View>
             {fromApp && <TextInput value={channelOrderId} onChangeText={setChannelOrderId} placeholder={t('{app} order number', { app: fromApp.name })}
@@ -345,11 +348,11 @@ function PosScreen() {
             <Choice label={t('Our QR')} on={pay === 'QR'} disabled={offline} onPress={() => setPay('QR')} />
             <Choice label={t('Khata')} on={pay === 'Credit'} disabled={offline} onPress={() => setPay('Credit')} />
             {outlet.hotel && !own && <Choice label={t('Hotel room')} on={pay === 'Room'} disabled={offline} onPress={() => setPay('Room')} />}
-            <Choice label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />
-            {offer.member && !offline && <Choice label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
+            {regulars && <Choice label={t('Gift card')} on={gift} disabled={offline} onPress={() => setPay('GiftCard')} />}
+            {regulars && offer.member && !offline && <Choice label={t('Wallet')} on={wallet} disabled={!walletBalance} onPress={() => setPay('Wallet')} />}
           </View>
           <PayExtra outletId={outlet.id} pay={pay} total={bill.total} currency={outlet.currency} value={more} onChange={setMore} />
-          {offer.member && !offline && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
+          {regulars && offer.member && !offline && <View style={[s.row, { alignItems: 'center', marginBottom: 8 }]}>
             <Text style={{ color: c.mute, flex: 1 }}>{walletBalance === null ? t('Nepali Grains wallet') : t('Wallet: {amount}', { amount: money(walletBalance, outlet.currency) })}</Text>
             <Btn small label={t('Wallet & top-up')} onPress={() => setWalletOpen(true)} />
           </View>}
@@ -380,7 +383,7 @@ function PosScreen() {
         </View>
       </View>
       </View>
-      {!tabId && !fromApp && !offline && <View style={{ marginTop: 12 }}><Btn label={t('Sell a gift card')} onPress={() => setSelling(true)} /></View>}
+      {regulars && !tabId && !fromApp && !offline && <View style={{ marginTop: 12 }}><Btn label={t('Sell a gift card')} onPress={() => setSelling(true)} /></View>}
       {selling && <GiftCardSheet outlet={outlet} onClose={() => setSelling(false)} />}
       {walletOpen && offer.member && <WalletSheet outlet={outlet} member={offer.member} onClose={w => { setWalletOpen(false); if (w) setWalletBalance(w.balance); }} />}
       {paying && <PaymentSheet order={paying} methods={outlet.paymentMethods} onDone={o => {

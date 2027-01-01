@@ -12,6 +12,7 @@ import { Gate, useAccount } from "./gate";
 import { HOTEL_BAR, HOTEL_ROLES, hotelGroups } from "./hotel-pages";
 import { Icon } from "./icon";
 import { roleLabel } from "./outlet-pages";
+import { NotInPackage } from "./not-in-package";
 import { useOutlets } from "./outlets";
 import SiteLink, { useGo } from "./site-link";
 
@@ -34,7 +35,7 @@ function HotelShell({ children }: { children: ReactNode }) {
   const id = user?.outletId, role = user?.role ?? "";
   // Someone signed in on the outlet site who doesn't work in the hotel goes back to their own dashboard.
   const allowed = HOTEL_ROLES.includes(role);
-  const groups = hotelGroups(role, only);
+  const groups = hotelGroups(role, only, outlet?.off);
   const isOn = (href: string) => href === "/hotel-desk" ? path.replace(/\/$/, "") === href : path === href || path.startsWith(href + "/");
   const known = groups.some(g => g.pages.some(p => isOn(p.href)));
   useEffect(() => { if (!allowed) go("/outlet", true); else if (!known) go("/hotel-desk", true); }); // both leave this page, so it runs once
@@ -55,7 +56,7 @@ function HotelShell({ children }: { children: ReactNode }) {
         <i><Icon name="BedDouble" size={18} /></i>
         <span><b>{outlet?.name ?? "Your hotel"}</b><small>{outlet?.city ?? ""}</small></span>
       </div>}>
-      {known ? children : null}
+      {known && outlets ? <NotInPackage path={path} off={outlet?.off ?? null}>{children}</NotInPackage> : null}
     </Frame>
   );
 }

@@ -4,6 +4,7 @@ import { Text, TextInput } from '@/components/text';
 import { Btn, Choice } from '@/components/screen';
 import { ApiError, api, minRedeem, money, offerAmount, pointValue, type Customer, type Discount, type OfferFields, type Outlet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { has } from '@/lib/nav';
 import { store } from '@/lib/store';
 import { useSession } from '@/lib/session';
 import { radius, useColors } from '@/lib/theme';
@@ -12,8 +13,9 @@ export type OfferState = { discountId?: number; phone: string; name: string; mem
 export const emptyOffer: OfferState = { phone: '', name: '', member: null, usePoints: false };
 
 /** Today's offers for an outlet, cached so the till still has them offline. */
-export function useDiscounts(outletId: number | undefined) {
+export function useDiscounts(outlet: Outlet | null) {
   const [list, setList] = useState<Discount[]>([]);
+  const outletId = outlet && has(outlet, 'Regulars') ? outlet.id : undefined;
   useEffect(() => {
     if (!outletId) return;
     const key = `franchise.discounts.${outletId}`;
@@ -49,6 +51,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
   const { can } = useSession();
   const [looking, setLooking] = useState(false);
   const { t } = useT();
+  const regulars = has(outlet, 'Regulars');
   const [note, setNote] = useState<string | null>(null);
   const priced = priceOffer(offer, discounts, menuSum);
 
@@ -58,7 +61,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
     try { onChange({ ...offer, member: await api.member(outlet.id, offer.phone) }); }
     catch (e) {
       onChange({ ...offer, member: null, usePoints: false });
-      setNote(e instanceof ApiError && e.status === 404 ? t('New member. They join with this order and start earning points.')
+      setNote(e instanceof ApiError && e.status === 404 ? regulars ? t('New member. They join with this order and start earning points.') : t('New customer. They are saved with this order.')
         : e instanceof Error ? e.message : String(e));
     } finally { setLooking(false); }
   }
@@ -78,7 +81,7 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
       {priced.ruleBlocked && priced.rule && <Text style={{ color: c.bad, marginBottom: 6 }}>
         {t('{name} needs a bill of {amount}.', { name: priced.rule.name, amount: money(priced.rule.minSpend, outlet.currency) })}</Text>}
 
-      {!phoneElsewhere && <Text style={[s.label, { color: c.ink }]}>{t('Loyalty member')}</Text>}
+      {!phoneElsewhere && <Text style={[s.label, { color: c.ink }]}>{t(regulars ? 'Loyalty member' : 'Customer')}</Text>}
       {!phoneElsewhere && <View style={[s.row, { alignItems: 'center' }]}>
         <TextInput value={offer.phone} onChangeText={phone => onChange({ ...offer, phone, member: null, usePoints: false })}
           placeholder={t('Mobile number')} placeholderTextColor={c.mute} keyboardType="phone-pad" accessibilityLabel={t('Member mobile number')}
@@ -87,11 +90,11 @@ export function OfferPanel({ outlet, discounts, menuSum, offer, onChange, offlin
       </View>}
       {offer.member ? (
         <View style={{ marginBottom: 6 }}>
-          <Text style={{ color: c.ink }}>{offer.member.name ?? t('Member')} · {t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
-          {offer.member.canRedeem && (
+          <Text style={{ color: c.ink }}>{offer.member.name ?? t(regulars ? 'Member' : 'Customer')} · {!regulars ? t('{n} visits', { n: offer.member.visits }) : t('{points} points · {visits} visits', { points: offer.member.points, visits: offer.member.visits })}</Text>
+          {regulars && offer.member.canRedeem && (
             <Choice toggle on={offer.usePoints} label={offer.usePoints ? t('Using {n} points ({amount} off)', { n: priced.redeem, amount: money(priced.redeem * pointValue(offer.member), outlet.currency) }) : t('Use points')} onPress={() => onChange({ ...offer, usePoints: !offer.usePoints })} />
           )}
-          <Choice toggle on={!!offer.member.marketingOptIn} label={offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')} disabled={offline} onPress={() => api.setMarketing(outlet.id, offer.member!.id, !offer.member!.marketingOptIn).then(m => onChange({ ...offer, member: m })).catch(() => {})} />
+          {regulars && <Choice toggle on={!!offer.member.marketingOptIn} label={offer.member.marketingOptIn ? t('Gets offers by SMS ✓') : t('Ask: offers by SMS?')} disabled={offline} onPress={() => api.setMarketing(outlet.id, offer.member!.id, !offer.member!.marketingOptIn).then(m => onChange({ ...offer, member: m })).catch(() => {})} />}
           {offer.usePoints && priced.redeem === 0 && <Text style={{ color: c.mute }}>{t('The bill is too small to use {n} points.', { n: minRedeem(offer.member) })}</Text>}
         </View>
       ) : !phoneElsewhere && offer.phone.trim() !== '' && (

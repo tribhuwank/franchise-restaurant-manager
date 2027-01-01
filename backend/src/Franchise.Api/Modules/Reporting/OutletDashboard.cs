@@ -1,6 +1,7 @@
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Reporting;
@@ -164,6 +165,13 @@ public static class OutletDashboard
         if (audit.DailyTotal > audit.DailyDone && nowTime >= new TimeOnly(11, 0))
             tasks.Add(new("Checklist", "warn", $"{audit.DailyTotal - audit.DailyDone} of {audit.DailyTotal} daily checklists not done today"));
         if (live.TableCalls > 0) tasks.Add(new("Tables", "warn", $"{live.TableCalls} table{(live.TableCalls == 1 ? " is" : "s are")} calling for staff or the bill"));
+        // What the restaurant doesn't have is left empty, whatever was recorded before.
+        bool stocks = Parts.Has(Part.Stock), staffed = Parts.Has(Part.Staff), regulars = Parts.Has(Part.Regulars), franchise = Parts.Has(Part.Franchise);
+        tasks.RemoveAll(t => t.Kind switch { "Royalty" => !franchise, "Complaint" => !regulars, "Stock" => !stocks, "Staff" or "Equipment" => !staffed, _ => false });
+        if (!stocks) stock = [];
+        if (!staffed) { onShift = []; rota = []; gaps = []; faults = []; }
+        if (!regulars) { complaints = []; ratings = []; }
+        if (!franchise) royalty = new("No agreement", 0, 0, null, null, null, 0, 0, 0, 0, null);
         tasks = [.. tasks.OrderBy(t => t.Tone == "bad" ? 0 : 1)];
 
         return new OutletDashboardDto(o.Id, o.Name, o.City, o.CountryCode, c.Currency, today, now, todayDto, periodDto, dishes, mix,

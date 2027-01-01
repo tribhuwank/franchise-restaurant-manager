@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Growth;
@@ -95,7 +96,7 @@ public static class Campaigns
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var hq = app.MapGroup("/api/campaigns").WithTags("Campaigns").RequireAuthorization(Access.HeadOfficePolicy);
+        var hq = app.In(Part.Regulars).MapGroup("/api/campaigns").WithTags("Campaigns").RequireAuthorization(Access.HeadOfficePolicy);
 
         hq.MapGet("/", async (AppDb db) =>
         {
@@ -228,6 +229,7 @@ public class CampaignSweeper(IServiceScopeFactory scopes, Hosting.Restaurants re
             {
                 await restaurants.ForEachAsync("Campaign sweep", async () =>
                 {
+                    if (!Parts.Has(Part.Regulars)) return;
                     using var scope = scopes.CreateScope();
                     await Campaigns.SendPendingAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), scope.ServiceProvider.GetRequiredService<ISmsSender>(),
                         cfg.GetValue("Campaigns:PerMinute", 20), clock.GetUtcNow(), ct);

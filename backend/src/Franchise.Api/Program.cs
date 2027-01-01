@@ -125,6 +125,8 @@ app.Use((http, next) =>
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+// Parts of the app this restaurant doesn't have. See Hosting/Parts.cs.
+app.Use(Parts.Middleware);
 // Until a user replaces a password someone else set, only sign-in and password endpoints work.
 app.Use(async (http, next) =>
 {

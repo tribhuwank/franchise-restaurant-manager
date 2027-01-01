@@ -7,7 +7,7 @@ import { ClockSheet, StaffEditor } from '@/components/staff-sheets';
 import { PayrollPanel } from '@/components/payroll-panel';
 import { api, money, type Role, type Staff, type User } from '@/lib/api';
 import { useT } from '@/lib/i18n';
-import { rolesToGive } from '@/lib/nav';
+import { has, rolesToGive } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { useOutlet } from '@/lib/outlet';
 import { radius, useColors } from '@/lib/theme';
@@ -66,22 +66,23 @@ export default function StaffScreen() {
     load();
   };
 
+  const shifts = has(outlet, 'Staff');
   return (
     <Screen title={t('Staff')}>
-      <Tabs value={view} onChange={setView} options={[['people', t('People')], ['payroll', t('Payroll')]]} />
-      {view === 'payroll' ? <PayrollPanel /> : <>
-      <Text style={{ color: c.mute, marginBottom: 8 }}>{t('{n} of {total} clocked in', { n: staff.filter(p => p.clockedIn).length, total: staff.length })}</Text>
+      {shifts && <Tabs value={view} onChange={setView} options={[['people', t('People')], ['payroll', t('Payroll')]]} />}
+      {shifts && view === 'payroll' ? <PayrollPanel /> : <>
+      {shifts && <Text style={{ color: c.mute, marginBottom: 8 }}>{t('{n} of {total} clocked in', { n: staff.filter(p => p.clockedIn).length, total: staff.length })}</Text>}
       {staff.map(p => (
         <View key={p.id} style={[s.row, { backgroundColor: c.card, borderColor: c.line }]}>
           <View style={{ flexGrow: 1, flexBasis: '100%' }}>
             <Text style={{ color: c.ink, fontSize: 16, fontWeight: '600' }}>{p.name}</Text>
             <Text style={{ color: c.mute }}>{t(p.role)} · {p.monthlySalary ? t('{amount} a month', { amount: money(p.monthlySalary, p.currency) }) : t('{amount} an hour', { amount: money(p.hourlyRate, p.currency) })}
-              {p.userId ? ` · ${outletAccounts.find(a => a.id === p.userId)?.username ?? t('linked')}` : ''}{p.since ? ` · ${t('in since {time}', { time: hhmm(p.since) })}` : ''}</Text>
+              {p.userId ? ` · ${outletAccounts.find(a => a.id === p.userId)?.username ?? t('linked')}` : ''}{shifts && p.since ? ` · ${t('in since {time}', { time: hhmm(p.since) })}` : ''}</Text>
           </View>
           <Btn small label={t('Edit')} onPress={() => setEditing(p)} />
-          <Btn small label={t('Clocks')} onPress={() => setClocksOf(p)} />
+          {shifts && <><Btn small label={t('Clocks')} onPress={() => setClocksOf(p)} />
           <View style={{ flex: 1 }} />
-          <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} accessibilityLabel={t('{name} clocked in', { name: p.name })} />
+          <Switch value={p.clockedIn} onValueChange={v => toggle(p, v)} accessibilityLabel={t('{name} clocked in', { name: p.name })} /></>}
         </View>
       ))}
       {editing && outlet && <StaffEditor outletId={outlet.id} person={editing} accounts={outletAccounts}

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Columns } from "@ng/ui/columns";
 import { call, money, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { useHas } from "@ng/ui/parts";
 
 type Forecast = { date: string; weekday: string; sales: number | null; salesInr: number | null; orders: number | null; low: number | null; high: number | null; weeks: number };
 type OutletRow = { outletId: number; outlet: string; countryCode: string; currency: string; sales: number; salesInr: number; orders: number; averageTicketInr: number;
@@ -21,6 +22,7 @@ const localMoney = (n: number | null, cur: string) => n === null ? "—" : new I
 
 /** The owner's view: how each outlet is doing, which dishes earn and which don't, when it's busy, and what the next week looks like. */
 export default function InsightsPage() {
+  const has = useHas(), costed = has("Stock"), rated = has("Regulars");
   const [days, setDays] = useState(28);
   const [d, setD] = useState<Insights | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function InsightsPage() {
 
         <h2>Outlets side by side</h2>
         <div className="scroll"><table>
-          <thead><tr><th>Outlet</th><th className="num">Sales</th><th>Change</th><th className="num">Orders</th><th className="num">Avg ticket</th><th className="num">Food rating</th><th>Top dish</th><th>Busiest</th><th className="num">Next 7 days</th></tr></thead>
+          <thead><tr><th>Outlet</th><th className="num">Sales</th><th>Change</th><th className="num">Orders</th><th className="num">Avg ticket</th>{rated && <th className="num">Food rating</th>}<th>Top dish</th><th>Busiest</th><th className="num">Next 7 days</th></tr></thead>
           <tbody>{d.outlets.map(o => (
             <tr key={o.outletId}>
               <td><b>{o.outlet}</b></td>
@@ -66,7 +68,7 @@ export default function InsightsPage() {
               <td>{o.change === null ? "—" : <span className={o.change >= 0 ? "up" : "down"}>{o.change >= 0 ? "▲" : "▼"} {Math.abs(Math.round(o.change * 100))}%</span>}</td>
               <td className="num">{o.orders}</td>
               <td className="num">{money(o.averageTicketInr)}</td>
-              <td className="num">{o.rating === null ? "—" : `${o.rating} ★ (${o.ratings})`}</td>
+              {rated && <td className="num">{o.rating === null ? "—" : `${o.rating} ★ (${o.ratings})`}</td>}
               <td>{o.bestDish ?? "—"}</td>
               <td>{o.busiestTime ?? "—"}</td>
               <td className="num">{o.nextWeekInr === null ? "—" : money(o.nextWeekInr)}</td>
@@ -96,24 +98,24 @@ export default function InsightsPage() {
             ))}
           </div>
         </div>
-        <p className="muted">Darker is busier, up to {heatMax} orders in one hour of the week. Use it for the rota and prep.</p>
+        <p className="muted">Darker is busier, up to {heatMax} orders in one hour of the week. Use it to plan staff and prep.</p>
 
         <div className="two">
           <section>
             <h2>Best sellers</h2>
-            <DishTable rows={d.best} empty="No sales yet." />
-            <p className="muted">&ldquo;—&rdquo; under food cost or earnings means some ingredient prices are still missing in Suppliers.</p>
+            <DishTable rows={d.best} costed={costed} empty="No sales yet." />
+            {costed && <p className="muted">&ldquo;—&rdquo; under food cost or earnings means some ingredient prices are still missing in Suppliers.</p>}
           </section>
           <section>
             <h2>Slowest dishes</h2>
-            <DishTable rows={d.worst} empty="No dishes." />
+            <DishTable rows={d.worst} costed={costed} empty="No dishes." />
             <p className="muted">Think about changing or dropping dishes that stay here.</p>
           </section>
         </div>
         {d.lowMargin.length > 0 && <>
           <h2>Selling, but food costs too much</h2>
           <p className="muted">These dishes cost more than 30% of their price before tax to make. See Recipe costs.</p>
-          <DishTable rows={d.lowMargin} empty="" />
+          <DishTable rows={d.lowMargin} costed empty="" />
         </>}
 
         <h2>What to prep tomorrow</h2>
@@ -131,18 +133,18 @@ export default function InsightsPage() {
   );
 }
 
-function DishTable({ rows, empty }: { rows: Dish[]; empty: string }) {
+function DishTable({ rows, costed, empty }: { rows: Dish[]; costed: boolean; empty: string }) {
   if (rows.length === 0) return <p className="muted">{empty}</p>;
   return (
     <table>
-      <thead><tr><th>Dish</th><th className="num">Sold</th><th className="num">Sales</th><th className="num">Food cost</th><th className="num">Earned after food</th></tr></thead>
+      <thead><tr><th>Dish</th><th className="num">Sold</th><th className="num">Sales</th>{costed && <><th className="num">Food cost</th><th className="num">Earned after food</th></>}</tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.menuItemId}>
           <td>{r.name} <span className="muted">· {r.category}</span></td>
           <td className="num">{r.quantity}</td>
           <td className="num">{money(r.salesInr)}</td>
-          <td className={`num ${r.overTarget ? "down" : ""}`}>{r.foodShare === null ? "—" : `${Math.round(r.foodShare * 100)}%`}</td>
-          <td className="num">{r.marginInr === null ? "—" : money(r.marginInr)}</td>
+          {costed && <><td className={`num ${r.overTarget ? "down" : ""}`}>{r.foodShare === null ? "—" : `${Math.round(r.foodShare * 100)}%`}</td>
+          <td className="num">{r.marginInr === null ? "—" : money(r.marginInr)}</td></>}
         </tr>
       ))}</tbody>
     </table>

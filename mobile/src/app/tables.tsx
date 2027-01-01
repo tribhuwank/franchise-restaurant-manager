@@ -293,7 +293,7 @@ function BillSheet({ tab, onClose, onBilled }: { tab: Tab; onClose: () => void; 
   const [pay, setPay] = useState('Cash');
   const [more, setMore] = useState<Extra>(noExtra);
   const [busy, setBusy] = useState(false);
-  const discounts = useDiscounts(outlet?.id);
+  const discounts = useDiscounts(outlet);
   const [offer, setOffer] = useState<OfferState>(emptyOffer);
   const { t } = useT();
   if (!outlet) return null;

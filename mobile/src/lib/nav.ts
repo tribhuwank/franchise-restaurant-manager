@@ -46,18 +46,32 @@ const BAR: Record<Role, ScreenKey[]> = {
 const HOTEL_ONLY: ScreenKey[] = ['hotel', 'rota', 'staff', 'printer'];
 
 /** What an outlet has: rooms for guests, and whether that is all it has. A manager sets both on the outlet website. */
-export type Place = { hotel?: boolean; hotelOnly?: boolean } | null | undefined;
+export type Place = { hotel?: boolean; hotelOnly?: boolean; off?: string[] } | null | undefined;
+
+/** What a restaurant can have besides the outlet core. The same names as the server's Hosting/Parts.cs. */
+export type Part = 'Stock' | 'Online' | 'Staff' | 'Accounts' | 'Regulars' | 'Hotel' | 'Franchise';
+export const has = (place: Place, part: Part) => !place?.off?.includes(part);
+// The shifts screen also has the checklists, so it stays without the staff part. A hotel has no checklists there.
+const PART: Partial<Record<ScreenKey, Part>> = { deliveries: 'Online', stock: 'Stock', hotel: 'Hotel' };
+/** A screen's name and what it's for, at this outlet. */
+export const screenAt = (key: ScreenKey, place?: Place) =>
+  key === 'rota' && !has(place, 'Staff') ? { title: 'Checklists', icon: 'ListChecks', hint: 'Opening and closing checks' } : SCREENS[key];
 
 export function canSee(role: string | undefined, key: ScreenKey, place?: Place) {
   if (!role || !ACCESS[key].includes(role as Role)) return false;
+  const part = PART[key] ?? (key === 'rota' && place?.hotelOnly ? 'Staff' : undefined);
+  if (part && !has(place, part)) return false;
   if (place?.hotelOnly) return HOTEL_ONLY.includes(key);
   return key !== 'hotel' || role === 'FrontDesk' || !!place?.hotel;
 }
 /** The jobs a manager may give out at their outlet, by what the place has. */
 export const rolesToGive = (place?: Place): Role[] =>
-  place?.hotelOnly ? ['FrontDesk', 'Cashier'] : ['TableManager', 'Cashier', 'Cook', 'Rider', ...(place?.hotel ? ['FrontDesk' as const] : [])];
-export const barFor = (role: string | undefined, place?: Place): ScreenKey[] =>
-  place?.hotelOnly ? HOTEL_ONLY.filter(k => canSee(role, k, place)) : (role && BAR[role as Role]) || ['rota'];
+  place?.hotelOnly ? ['FrontDesk', 'Cashier'] : ['TableManager', 'Cashier', 'Cook', ...(has(place, 'Online') ? ['Rider' as const] : []), ...(place?.hotel ? ['FrontDesk' as const] : [])];
+export const barFor = (role: string | undefined, place?: Place): ScreenKey[] => {
+  const bar = (place?.hotelOnly ? HOTEL_ONLY : BAR[role as Role] ?? []).filter(k => canSee(role, k, place));
+  // Everybody lands somewhere, also when their whole job is in a part that was switched off.
+  return bar.length ? bar : ['rota'];
+};
 /** Everything else the role can open, for the More screen. */
 export const moreFor = (role: string | undefined, place?: Place): ScreenKey[] =>
   (Object.keys(SCREENS) as ScreenKey[]).filter(k => canSee(role, k, place) && !barFor(role, place).includes(k));

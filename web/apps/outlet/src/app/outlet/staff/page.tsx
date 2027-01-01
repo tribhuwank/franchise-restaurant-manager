@@ -49,10 +49,10 @@ export default function StaffPage() {
       <div className="dash-head">
         <div>
           <OutletPicker scope={scope} title={scope.manager ? "Staff" : undefined} />
-          <p className="sub">{scope.manager ? scope.outlet?.name : "Staff and shifts at one outlet"}. Pay rates in {scope.outlet?.currency ?? "the outlet's currency"}.</p>
+          <p className="sub">{scope.manager ? scope.outlet?.name : "Staff at one outlet"}. Pay rates in {scope.outlet?.currency ?? "the outlet's currency"}.</p>
         </div>
         <div className="seg compact" role="tablist" aria-label="Staff pages">
-          {TABS.map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}
+          {TABS.filter(t => scope.has("Staff") || t === "Team" || t === "Sign-ins").map(t => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}
         </div>
       </div>
       {msg && <p className="err" role="alert">{msg}</p>}
@@ -75,6 +75,7 @@ function useStaff(outletId: number, fail: (e: unknown) => void) {
 
 function Team({ outletId, fail }: Props) {
   const { staff, load } = useStaff(outletId, fail);
+  const clocks = useOutletScope().has("Staff");
   const [users, setUsers] = useState<User[]>([]);
   const [edit, setEdit] = useState<Staff | null>(null);
   const [add, setAdd] = useState({ name: "", role: "Cashier", hourlyRate: "" });
@@ -105,24 +106,24 @@ function Team({ outletId, fail }: Props) {
   return (
     <>
       <div className="fo-kpis">
-        <section className="fo-kpi"><h2>Team</h2><b>{staff.length}</b><span className="fo-delta">people on the payroll</span></section>
-        <section className="fo-kpi"><h2>On shift now</h2><b>{on}</b><span className="fo-delta">clocked in</span></section>
+        <section className="fo-kpi"><h2>Team</h2><b>{staff.length}</b><span className="fo-delta">people who work here</span></section>
+        {clocks && <section className="fo-kpi"><h2>On shift now</h2><b>{on}</b><span className="fo-delta">clocked in</span></section>}
         <section className="fo-kpi"><h2>Salaried</h2><b>{staff.filter(s => s.monthlySalary).length}</b><span className="fo-delta">the rest are paid by the hour</span></section>
-        <section className="fo-kpi"><h2>With a sign-in</h2><b>{staff.filter(s => s.userId).length}</b><span className="fo-delta">can clock in on their own phone</span></section>
+        <section className="fo-kpi"><h2>With a sign-in</h2><b>{staff.filter(s => s.userId).length}</b><span className="fo-delta">{clocks ? "can clock in on their own phone" : "can use the app themselves"}</span></section>
       </div>
       <section className="panel">
         <div className="panel-head"><h2 className="fo-cap">The team</h2></div>
         {staff.length === 0 ? <p className="empty">No staff yet. Add the first person below.</p> : (
           <div className="table-wrap"><table className="plain fo-table">
-            <thead><tr><th>Name</th><th>Pay</th><th>Sign-in</th><th>Now</th><th /></tr></thead>
+            <thead><tr><th>Name</th><th>Pay</th><th>Sign-in</th>{clocks && <th>Now</th>}<th /></tr></thead>
             <tbody>{staff.map(s => (
               <tr key={s.id}>
                 <td><b>{s.name}</b><small>{ROLE_LABEL[s.role] ?? s.role}</small></td>
                 <td className="nowrap">{s.monthlySalary ? `${amount(s.monthlySalary, s.currency)} a month` : `${amount(s.hourlyRate, s.currency)} an hour`}<small>{s.inContributions ? "Pays into the fund" : "Not in the fund"}</small></td>
                 <td>{users.find(u => u.id === s.userId)?.username ?? <span className="muted">None</span>}</td>
-                <td>{s.clockedIn ? <span className="badge ok">In since {time(s.since!)}</span> : <span className="badge">Off</span>}</td>
+                {clocks && <td>{s.clockedIn ? <span className="badge ok">In since {time(s.since!)}</span> : <span className="badge">Off</span>}</td>}
                 <td className="num nowrap">
-                  <button type="button" className="small" onClick={() => act(`${s.id}/${s.clockedIn ? "clock-out" : "clock-in"}`)}>{s.clockedIn ? "Clock out" : "Clock in"}</button>{" "}
+                  {clocks && <><button type="button" className="small" onClick={() => act(`${s.id}/${s.clockedIn ? "clock-out" : "clock-in"}`)}>{s.clockedIn ? "Clock out" : "Clock in"}</button>{" "}</>}
                   <button type="button" className="small" onClick={() => setEdit({ ...s })}>Edit</button>
                 </td>
               </tr>
@@ -309,7 +310,8 @@ const makeUsername = (outlet: string | undefined, name: string) => {
 const NEW_SIGN_IN = { staffId: "", username: "", displayName: "", role: "", password: "", phone: "" };
 
 function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
-  const { outlet } = useOutletScope();
+  const { outlet, has } = useOutletScope();
+  const rooms = has("Hotel"), riders = has("Online");
   const { staff, load: loadStaff } = useStaff(outletId, fail);
   const [users, setUsers] = useState<User[] | null>(null);
   const [hotel, setHotel] = useState<{ on: boolean; only: boolean } | null>(null);
@@ -321,10 +323,10 @@ function SignIns({ outletId, manager, fail }: Props & { manager: boolean }) {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { call<User[]>("/api/users").then(u => setUsers(u.filter(x => x.outletId === outletId))).catch(fail); }, [outletId, fail]);
   useEffect(load, [load]);
-  useEffect(() => { call<{ on: boolean; only: boolean }>(`/api/outlets/${outletId}/hotel/settings`).then(setHotel).catch(() => {}); }, [outletId]);
+  useEffect(() => { if (rooms) call<{ on: boolean; only: boolean }>(`/api/outlets/${outletId}/hotel/settings`).then(setHotel).catch(() => {}); }, [outletId, rooms]);
 
   // A hotel without a restaurant has no tables, kitchen or riders, and a restaurant without rooms has no front desk.
-  const jobs = (Object.keys(JOBS) as Job[]).filter(j => hotel?.only ? j === "FrontDesk" || j === "Cashier" : j !== "FrontDesk" || hotel?.on);
+  const jobs = (Object.keys(JOBS) as Job[]).filter(j => (riders || j !== "Rider") && (hotel?.only ? j === "FrontDesk" || j === "Cashier" : j !== "FrontDesk" || hotel?.on));
   const role = jobs.includes(add.role as Job) ? add.role : "";
   const free = (staff ?? []).filter(s => !s.userId);
   const pick = (staffId: string) => {

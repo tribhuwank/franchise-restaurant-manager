@@ -15,8 +15,9 @@ type Costing = { currency: string; taxNote: string; target: number; dishes: Dish
 export default function MenuPage() {
   const scope = useOutletScope();
   const id = scope.outletId;
+  const recipes = !!id && scope.has("Stock");
   const menu = useLoad<MenuItem[]>(id ? `/api/outlets/${id}/menu` : null);
-  const costing = useLoad<Costing>(id ? `/api/outlets/${id}/recipes` : null);
+  const costing = useLoad<Costing>(recipes ? `/api/outlets/${id}/recipes` : null);
   const toast = useToast();
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
@@ -34,7 +35,7 @@ export default function MenuPage() {
 
   return (
     <>
-      <PageHead title="Menu & recipes" sub={`${menu.data.length} dishes${off ? `, ${off} switched off` : ""}. Switch a dish off when something runs out; head office sets prices and recipes.`} />
+      <PageHead title={recipes ? "Menu & recipes" : "Menu"} sub={`${menu.data.length} dishes${off ? `, ${off} switched off` : ""}. Switch a dish off when something runs out; head office sets prices${recipes ? " and recipes" : ""}.`} />
       <div className="o-grid split even">
         <section className="o-card">
           <div className="o-till-bar" style={{ marginBottom: 10 }}>
@@ -73,7 +74,7 @@ export default function MenuPage() {
               </div>
               <Toggle on={selected.available} label="On the menu today" help="Off hides it from the till, the website and table QR menus until you switch it back on." onChange={on => toggle(selected, on)} />
             </div>
-            <div className="o-recipe-sec">
+            {recipes && <div className="o-recipe-sec">
               <h3>Ingredients</h3>
               {!costing.data ? <Loading /> : !dish || dish.lines.length === 0 ? <Empty icon="BookOpen" title="No recipe yet">Head office adds the recipe; stock comes off automatically once it&apos;s there.</Empty> : (
                 <div className="o-scroll"><table className="o-table">
@@ -84,7 +85,7 @@ export default function MenuPage() {
                   ))}</tbody>
                 </table></div>
               )}
-            </div>
+            </div>}
             {dish && costing.data && (
               <div className="o-recipe-sec">
                 <h3>Portion and cost</h3>

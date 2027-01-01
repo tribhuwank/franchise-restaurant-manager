@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.Growth;
@@ -14,7 +15,7 @@ public static class GrowthModule
     {
         Loyalty.Map(app);
         Campaigns.Map(app);
-        FranchiseSales.Map(app);
-        Complaints.Map(app);
+        FranchiseSales.Map(app.In(Part.Franchise));
+        Complaints.Map(app.In(Part.Regulars));
     }
 }

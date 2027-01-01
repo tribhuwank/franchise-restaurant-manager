@@ -12,7 +12,9 @@ import { Frame, findPage } from "./frame";
 import { Gate, useAccount } from "./gate";
 import { Icon } from "./icon";
 import { firstPage, outletBar, outletGroups, roleLabel } from "./outlet-pages";
+import { NotInPackage } from "./not-in-package";
 import { useOutlets } from "./outlets";
+import { missing, partOf } from "./part-pages";
 import SiteLink, { useGo } from "./site-link";
 
 /** The page frame of the outlet site: outlet sign-in, a sidebar of the outlet's own pages, and a header with search, notices and a quick "Take orders". */
@@ -31,19 +33,20 @@ function OutletShell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "/outlet";
   const go = useGo();
   const user = useAccount()?.user;
-  const { outlets } = useOutlets();
+  const { outlets, error } = useOutlets();
   const outlet = outlets?.find(o => o.id === user?.outletId);
   const [unread, setUnread] = useState(0);
   const [routine, setRoutine] = useState<{ done: number; total: number } | null>(null);
   const [hotel, setHotel] = useState<{ on: boolean; only: boolean } | null>(null);
   const id = user?.outletId;
   const role = user?.role ?? "Manager", manager = role === "Manager", desk = role === "FrontDesk";
-  const site = { role, hotel: !!hotel?.on, only: !!hotel?.only };
+  const off = outlet?.off ?? null;
+  const site = { role, hotel: !!hotel?.on, only: !!hotel?.only, off };
   const groups = outletGroups(site);
   const home = firstPage(site);
   const isOn = (href: string) => href === "/outlet" ? path === "/outlet" || path === "/outlet/" : path === href || path.startsWith(href + "/");
   // An old bookmark, or the address without a page: go to the first page this person has. Until the outlet's settings are in, the restaurant's home page would flash up at a hotel.
-  const away = !groups.some(g => g.pages.some(p => isOn(p.href)));
+  const away = !groups.some(g => g.pages.some(p => isOn(p.href))) && !missing(path, off);
   const waiting = away || (manager && hotel === null && isOn("/outlet"));
   // Not before the settings are in either: a page that depends on them, opened from a bookmark or refreshed, would be sent away. Only the manager's and cashier's pages depend on them.
   const known = (!manager && role !== "Cashier") || hotel !== null;
@@ -91,7 +94,7 @@ function OutletShell({ children }: { children: ReactNode }) {
           <i><em style={{ width: `${Math.round(100 * routine.done / routine.total)}%` }} /></i>
         </NextLink>
       )}>
-      {waiting ? null : children}
+      {waiting || (partOf(path) && !outlets && !error) ? null : <NotInPackage path={path} off={off}>{children}</NotInPackage>}
     </Frame>
   );
 }

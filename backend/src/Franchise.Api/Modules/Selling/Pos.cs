@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Selling;
@@ -117,7 +118,7 @@ public static class Pos
 
         g.MapGet("/settings", async (int outletId, AppDb db) =>
             await db.Outlets.FindAsync(outletId) is { } o
-                ? Results.Ok(new PosSettings(o.OnlineOrdering, o.QrOrdering, o.Bookings, o.AutoAssign, o.KitchenAddress is not null))
+                ? Results.Ok(new PosSettings(o.OnlineOrdering && Parts.Has(Part.Online), o.QrOrdering, o.Bookings, o.AutoAssign, o.KitchenAddress is not null))
                 : Results.NotFound());
 
         // The drawer: cashiers open, move money and close it on the till; managers see and do the same here.

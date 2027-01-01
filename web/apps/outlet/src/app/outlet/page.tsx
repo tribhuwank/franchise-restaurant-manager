@@ -93,6 +93,7 @@ export default function OutletDashboard() {
   const maxDay = Math.max(1, ...d.period.daily.map(x => x.net));
   const maxDish = Math.max(1, ...d.topDishes.map(x => x.quantity));
   const best = d.period.daily.reduce<Day | null>((a, x) => (!a || x.net > a.net ? x : a), null);
+  const stock = scope.has("Stock"), staff = scope.has("Staff"), regulars = scope.has("Regulars");
   const showEvery = d.period.days > 14 ? 5 : 1;
 
   return (
@@ -143,7 +144,7 @@ export default function OutletDashboard() {
         <div className="stat"><i className="dot mint"><Icon name="CookingPot" /></i><b>{d.live.preparing}</b><span>In the kitchen</span></div>
         <div className="stat"><i className="dot orange"><Icon name="Utensils" /></i><b>{d.live.ready}</b><span>Ready to serve</span></div>
         <div className="stat"><i className="dot salmon"><Icon name="Armchair" /></i><b>{d.live.openTables}<small>/{d.live.tables}</small></b><span>Tables open · {d.live.covers} guests</span></div>
-        <div className="stat"><i className="dot yellow"><Icon name="Users" /></i><b>{d.onShift.length}</b><span>On shift{d.rotaToday ? ` · ${d.rotaToday} on rota` : ""}</span></div>
+        {staff && <div className="stat"><i className="dot yellow"><Icon name="Users" /></i><b>{d.onShift.length}</b><span>On shift{d.rotaToday ? ` · ${d.rotaToday} on rota` : ""}</span></div>}
       </section>
 
       <div className="fo-grid">
@@ -189,8 +190,8 @@ export default function OutletDashboard() {
             </section>
           </div>
 
-          <div className="fo-pair">
-            <section className="panel">
+          {(stock || staff) && <div className={stock && staff ? "fo-pair" : undefined}>
+            {stock && <section className="panel">
               <div className="panel-head"><h2 className="fo-cap">Stock to reorder</h2><span className="fo-note">{d.lowStock ? <><b className="down">{d.lowStock}</b> low</> : "All above reorder point"}</span></div>
               {d.stock.length === 0 ? <p className="fo-foot">Nothing is running low.</p> : (
                 <table className="plain fo-table"><tbody>
@@ -203,8 +204,8 @@ export default function OutletDashboard() {
                 </tbody></table>
               )}
               {d.lowStock > d.stock.length && <p className="fo-foot">{d.lowStock - d.stock.length} more in the app&apos;s Stock screen.</p>}
-            </section>
-            <section className="panel">
+            </section>}
+            {staff && <section className="panel">
               <div className="panel-head"><h2 className="fo-cap">Staff on shift</h2><span className="fo-note">{d.onShift.length} clocked in</span></div>
               {d.onShift.length === 0 && d.notClockedIn.length === 0 ? <p className="fo-foot">Nobody is clocked in.</p> : (
                 <table className="plain fo-table"><tbody>
@@ -216,8 +217,8 @@ export default function OutletDashboard() {
                   ))}
                 </tbody></table>
               )}
-            </section>
-          </div>
+            </section>}
+          </div>}
         </div>
 
         <aside className="fo-rail">
@@ -230,14 +231,14 @@ export default function OutletDashboard() {
             )}
           </section>
 
-          <section className="panel">
+          {scope.has("Franchise") && <section className="panel">
             <div className="panel-head"><h2 className="fo-cap">Royalties to head office</h2><span className={`badge ${ROYALTY_TONE[d.royalty.status] ?? ""}`}>{d.royalty.status}</span></div>
             <div className="fo-mini">
               <div><b className={d.royalty.pastDue > 0 ? "down" : ""}>{amount(d.royalty.outstanding, cur)}</b><span>{d.royalty.pastDue > 0 ? `${d.royalty.daysLate} days late` : d.royalty.dueBy ? `Pay by ${dayName(d.royalty.dueBy)}` : "Outstanding"}</span></div>
               <div><b>{amount(d.royalty.latestTotal, cur)}</b><span>{d.royalty.latestMonth ? `Latest bill, ${monthName(d.royalty.latestMonth)}` : "No bill yet"}</span></div>
             </div>
             <p className="fo-foot">{d.royalty.royaltyRate > 0 ? `${(d.royalty.royaltyRate * 100).toFixed(1)}% royalty + ${(d.royalty.marketingRate * 100).toFixed(1)}% marketing fund on net sales. ` : ""}Bills are due 15 days after head office issues them.</p>
-          </section>
+          </section>}
 
           <section className="panel">
             <div className="panel-head"><h2 className="fo-cap">Audit &amp; checklists</h2>{d.audit.pass !== null && <span className={`badge ${d.audit.pass ? "ok" : "bad"}`}>{d.audit.pass ? "Pass" : "Fail"}</span>}</div>
@@ -251,7 +252,7 @@ export default function OutletDashboard() {
             <p className="fo-foot">{d.audit.name ? `${d.audit.name}, ${dayName(d.audit.date)}. Next due by ${dayName(d.audit.nextDue)}. Pass mark 80, no critical fails.` : "No audit yet. Pass mark 80, no critical fails."}</p>
           </section>
 
-          <section className="panel">
+          {regulars && <section className="panel">
             <div className="panel-head"><h2 className="fo-cap">Customers</h2><Icon name="Star" size={18} /></div>
             <div className="fo-mini">
               <div><b>{d.rating.average?.toFixed(1) ?? "—"}</b><span>Food rating, {d.rating.count} reviews</span></div>
@@ -260,8 +261,8 @@ export default function OutletDashboard() {
             {d.complaints.length > 0 && (
               <ul className="od-list">{d.complaints.map(x => <li key={x.id} className={x.overdue ? "down" : undefined}>{x.urgent && <b>Urgent: </b>}{x.name}, {x.category.toLowerCase()}<small>{x.channel} · {x.overdue ? "past reply target" : `reply by ${clock(x.dueAt)} ${dayName(x.dueAt.slice(0, 10))}`}</small></li>)}</ul>
             )}
-            {d.equipmentFaults > 0 && <p className="oc-warn"><Icon name="Wrench" size={14} />{d.equipmentFaults} equipment breakdown{d.equipmentFaults === 1 ? "" : "s"} open{d.urgentFaults ? `, ${d.urgentFaults} urgent` : ""}</p>}
-          </section>
+            {staff && d.equipmentFaults > 0 && <p className="oc-warn"><Icon name="Wrench" size={14} />{d.equipmentFaults} equipment breakdown{d.equipmentFaults === 1 ? "" : "s"} open{d.urgentFaults ? `, ${d.urgentFaults} urgent` : ""}</p>}
+          </section>}
         </aside>
       </div>
     </div>

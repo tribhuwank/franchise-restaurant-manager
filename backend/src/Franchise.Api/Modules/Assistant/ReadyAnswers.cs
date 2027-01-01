@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Franchise.Api.Modules.Reporting;
@@ -61,12 +62,19 @@ public static partial class ReadyAnswers
     static Topic? Find(string question, bool exact) =>
         Offered.TryGetValue(question.Trim(), out var t) ? t : exact ? null : Topics.Where(x => x.Words.IsMatch(question)).Select(x => (Topic?)x.Topic).FirstOrDefault();
 
+    static Part? PartOf(Topic? t) => t switch
+    {
+        Topic.Stock or Topic.FoodCost => Part.Stock, Topic.Staff => Part.Staff, Topic.Complaints or Topic.Rating => Part.Regulars, Topic.Royalty => Part.Franchise, _ => null,
+    };
+
     /// <summary>A manager's answer, about their own outlet and in its own currency.</summary>
     public static string? For(string question, bool exact, OutletDashboardDto d, InsightsDto i)
     {
         string M(decimal v) => Money(d.Currency, v);
         var o = i.Outlets.FirstOrDefault(x => x.OutletId == d.OutletId);
-        return Find(question, exact) switch
+        var topic = Find(question, exact);
+        if (PartOf(topic) is { } part && !Parts.Has(part)) return Parts.Missing(part);
+        return topic switch
         {
             Topic.Todo => d.Tasks.Count == 0 ? "Nothing is overdue right now." : "Most pressing first:\n" + List(d.Tasks.Take(8).Select(t => t.Text)),
             Topic.Stock => d.LowStock == 0 ? "No stock is low." : $"{Count(d.LowStock, "item is", "items are")} at or below the reorder point:\n" +
@@ -101,7 +109,9 @@ public static partial class ReadyAnswers
         var by = i.Outlets.OrderByDescending(o => o.SalesInr).ToList();
         // Enquirers' names stay on the franchise pages.
         var work = d.Worklist.Where(w => w.Kind != "Lead").ToList();
-        return Find(question, exact) switch
+        var topic = Find(question, exact);
+        if (PartOf(topic) is { } part && !Parts.Has(part)) return Parts.Missing(part);
+        return topic switch
         {
             Topic.Todo => work.Count == 0 ? "Nothing is overdue at any outlet." : "Most pressing first:\n" + List(work.Take(8).Select(w => (w.Outlet is null ? "" : w.Outlet + ": ") + w.Text)) + More(work.Count - 8, "Franchise operations"),
             Topic.Complaints => Complaints(d.OpenComplaints, d.OverdueComplaints),

@@ -3,6 +3,7 @@ import Link from "@ng/ui/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { useHas } from "@ng/ui/parts";
 
 type Value = { scope: string; value: string | null; default: string | null; set: boolean; updatedAt: string | null; updatedBy: string | null };
 type Setting = { key: string; group: string; label: string; help: string; kind: string; perCountry: boolean; min: number | null; max: number | null; required: boolean; values: Value[] };
@@ -19,6 +20,7 @@ const pct = (v: number) => String(Math.round(v * 10000) / 100);
 
 /** Every franchise-wide number the app started with a guess for, in one place. Unsaved values are placeholders. */
 export default function SettingsPage() {
+  const has = useHas();
   const [page, setPage] = useState<Page | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -118,15 +120,15 @@ export default function SettingsPage() {
 
       {page && <section className="card">
         <h2 style={{ marginTop: 0 }}>Each outlet</h2>
-        <p className="sub">Set on the outlet&apos;s own pages: name, tax number, phone and map spot on <Link href="/outlets">Outlets</Link>; delivery areas and fees on <Link href="/areas">Delivery areas</Link>; royalty and fees on <Link href="/royalties">Royalties</Link>; rider pay and payroll terms on the manager&apos;s phone (or <Link href="/payroll">Payroll</Link>).</p>
+        <p className="sub">Set on the outlet&apos;s own pages: name, tax number, phone and map spot on <Link href="/outlets">Outlets</Link>{has("Online") && <>; delivery areas and fees on <Link href="/areas">Delivery areas</Link>; rider pay on the manager&apos;s phone</>}{has("Franchise") && <>; royalty and fees on <Link href="/royalties">Royalties</Link></>}{has("Staff") && <>; payroll terms on the manager&apos;s phone (or <Link href="/payroll">Payroll</Link>)</>}.</p>
         <div className="scroll"><table>
-          <thead><tr><th>Outlet</th><th>Legal name and tax number</th><th className="num">Delivery areas</th><th>Rider pay</th><th>Payroll terms</th><th>Still missing</th></tr></thead>
+          <thead><tr><th>Outlet</th><th>Legal name and tax number</th>{has("Online") && <><th className="num">Delivery areas</th><th>Rider pay</th></>}{has("Staff") && <th>Payroll terms</th>}<th>Still missing</th></tr></thead>
           <tbody>{page.outlets.map(o => <tr key={o.id}>
             <td><b>{o.name}</b><div className="sub" style={{ margin: 0, fontSize: 13 }}>{SCOPE[o.countryCode]}</div></td>
             <td>{o.legalName ?? <span className="sub">–</span>}<div className="sub" style={{ margin: 0, fontSize: 13 }}>{o.taxRegistration ?? "no tax number"}</div></td>
-            <td className="num">{o.deliveryAreas}</td>
-            <td>{o.ownRiderPay ? "Own rates" : <span className="pill muted">country default</span>}</td>
-            <td>{o.ownPayrollTerms ? "Own terms" : <span className="pill muted">placeholder</span>}</td>
+            {has("Online") && <><td className="num">{o.deliveryAreas}</td>
+            <td>{o.ownRiderPay ? "Own rates" : <span className="pill muted">country default</span>}</td></>}
+            {has("Staff") && <td>{o.ownPayrollTerms ? "Own terms" : <span className="pill muted">placeholder</span>}</td>}
             <td>{o.missing.length ? <span className="err">{o.missing.join(", ")}</span> : "✓ Nothing"}</td>
           </tr>)}</tbody>
         </table></div>

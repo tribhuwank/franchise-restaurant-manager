@@ -4,6 +4,7 @@ using System.Text;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -333,7 +334,7 @@ public static class Customers
         }).WithTags("Shop").AllowAnonymous().RequireRateLimiting(Shop.RateLimit);
 
         // Head office sees every outlet; a manager their own.
-        app.MapGet("/api/reports/ratings", async (DateOnly? from, DateOnly? to, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
+        app.In(Part.Regulars).MapGet("/api/reports/ratings", async (DateOnly? from, DateOnly? to, AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
             var hq = Roles.IsHeadOffice(user.Role());
             if (!hq && user.Role() != Roles.Manager) return Results.Forbid();

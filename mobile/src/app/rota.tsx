@@ -11,6 +11,7 @@ import { SwapCard } from '@/components/swap-card';
 import { TempCard } from '@/components/temp-card';
 import { api, money, type Rota, type RotaShift } from '@/lib/api';
 import { dateLocale, useT } from '@/lib/i18n';
+import { has } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { radius, useColors } from '@/lib/theme';
@@ -37,11 +38,12 @@ export default function RotaScreen() {
   const [r, setR] = useState<Rota | null>(null);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
+  const shifts = has(outlet, 'Staff');
   const load = useCallback(() => {
-    if (!outlet) return;
+    if (!outlet || !shifts) return;
     setLoading(true);
     api.rota(outlet.id, week).then(setR).catch(e => Alert.alert(t('Rota'), e.message)).finally(() => setLoading(false));
-  }, [outlet, week]);
+  }, [outlet, week, shifts]);
   useEffect(load, [load]);
 
   const act = async (f: () => Promise<string | void>) => {
@@ -54,14 +56,12 @@ export default function RotaScreen() {
 
   const days = r ? Array.from({ length: 7 }, (_, i) => addDays(r.weekStart, i)) : [];
   return (
-    <Screen title={t('Rota')} scroll={false}>
+    <Screen title={t(shifts ? 'Rota' : 'Checklists')} scroll={false}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 10 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-        <ClockCard />
-        <SwapCard />
-        {!outlet?.hotelOnly && <><TempCard /><ComplaintsCard /><OpsCard /></>}
-        <TrainingCard />
-        <EquipmentCard />
-        {r && (
+        {shifts && <><ClockCard /><SwapCard /></>}
+        {!outlet?.hotelOnly && <>{shifts && <TempCard />}{has(outlet, 'Regulars') && <ComplaintsCard />}<OpsCard /></>}
+        {shifts && <><TrainingCard /><EquipmentCard /></>}
+        {shifts && r && (
           <>
             <View style={s.row}>
               <Btn small label={`‹ ${t('Week')}`} onPress={() => setWeek(addDays(r.weekStart, -7))} />

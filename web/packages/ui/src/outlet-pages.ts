@@ -1,4 +1,5 @@
 import type { FrameGroup, FramePage } from "./frame";
+import { without } from "./part-pages.ts";
 
 /** The hotel has a site of its own (hotel-pages.ts). The outlet site only leads there. */
 export const HOTEL_DESK: FramePage = { href: "/hotel-desk", label: "Hotel desk", icon: "BedDouble", keywords: "hotel rooms booking front desk check in trips events services guest register" };
@@ -93,8 +94,8 @@ export const roleLabel = (role: string) => role === "Manager" ? "Outlet manager"
 const RESTAURANT = ["/outlet", "/outlet/daily", "/outlet/assistant", "/outlet/till", "/outlet/counter", "/outlet/crm", "/outlet/tables", "/outlet/deliveries", "/outlet/kitchen", "/outlet/menu", "/outlet/menu-profit",
   "/outlet/buying", "/outlet/food-safety", "/outlet/customers", "/outlet/prime-cost"];
 
-/** @property role Whose menu it is. @property hotel The outlet has rooms. @property only It has rooms and no restaurant. */
-export type OutletSite = { role: string; hotel: boolean; only: boolean };
+/** @property role Whose menu it is. @property hotel The outlet has rooms. @property only It has rooms and no restaurant. @property off Parts the restaurant doesn't have. */
+export type OutletSite = { role: string; hotel: boolean; only: boolean; off?: readonly string[] | null };
 
 const jobOf = (role: string): Work | undefined => role === "Manager" ? undefined : JOBS[role as Job];
 /** The pages of someone's job. A cashier is also the front desk where there are rooms. */
@@ -103,12 +104,20 @@ function jobPages(work: Work, { role, hotel, only }: OutletSite): FramePage[] {
   return only ? [HOTEL_DESK, ...work.pages.filter(p => !RESTAURANT.includes(p.href))] : [...work.pages, HOTEL_DESK];
 }
 
+/** What pages are called where stock and recipes aren't kept. */
+const NO_STOCK: Record<string, string> = { "/outlet/kitchen": "Kitchen", "/outlet/menu": "Menu" };
+
 /** The menu for one person at one outlet. */
 export function outletGroups(site: OutletSite): FrameGroup[] {
   const { hotel, only } = site, work = jobOf(site.role);
-  if (work) return [{ key: "work", title: work.label, icon: work.icon, pages: jobPages(work, site) }];
+  if (work) {
+    // Someone whose whole job is a part that was switched off still lands somewhere: the page says why it's empty.
+    const all = jobPages(work, site), pages = without(all, site.off);
+    return [{ key: "work", title: work.label, icon: work.icon, pages: pages.length ? pages : all.slice(0, 1) }];
+  }
   const shows = (g: FrameGroup, href: string) => only ? !RESTAURANT.includes(href) : g.key !== "hotel" || hotel;
-  const groups = OUTLET_GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => shows(g, p.href)) })).filter(g => g.pages.length > 0);
+  const named = (p: FramePage) => site.off?.includes("Stock") && NO_STOCK[p.href] ? { ...p, label: NO_STOCK[p.href] } : p;
+  const groups = OUTLET_GROUPS.map(g => ({ ...g, pages: without(g.pages.filter(p => shows(g, p.href)), site.off).map(named) })).filter(g => g.pages.length > 0);
   if (!only) return groups;
   // The rooms come first, and what's left of the others gets a name that fits.
   const names: Record<string, { title: string; icon: string }> = { selling: { title: "Bills", icon: "Receipt" }, kitchen: { title: "Upkeep", icon: "Wrench" } };

@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { SmsCard } from '@/components/sms-card';
 import { Switch } from '@/components/switch';
 import { Text, TextInput } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
 import { Btn, Choice, Screen, Sheet } from '@/components/screen';
-import { api, money, type AlertLog, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type SmsGateway, type Zone, trackingLink } from '@/lib/api';
+import { api, money, type Delivery, type DeliveryStatus, type PaySheet, type Rider, type Zone, trackingLink } from '@/lib/api';
 import { RideSheet } from '@/components/ride-sheet';
 import { useT } from '@/lib/i18n';
 import { awayFrom, directionsUrl, type Away, type Point } from '@/lib/map';
@@ -49,10 +50,6 @@ export default function Deliveries() {
   const [onDuty, setOnDuty] = useState<boolean | null>(null);
   const [pay, setPay] = useState<PaySheet | null>(null);
   const [terms, setTerms] = useState<{ basePay: string; perKm: string } | null>(null);
-  const [sms, setSms] = useState<SmsGateway | null>(null);
-  const [smsForm, setSmsForm] = useState<{ enabled: boolean; url: string; user: string; password: string } | null>(null);
-  const [testPhone, setTestPhone] = useState('');
-  const [alerts, setAlerts] = useState<AlertLog[]>([]);
   const { sharing, here } = useShareLocation(outlet?.id, rider && list.some(d => d.riderId === user?.id && (d.status === 'Assigned' || d.status === 'OnTheWay')));
 
   const load = useCallback(() => {
@@ -64,8 +61,6 @@ export default function Deliveries() {
     api.dispatch(outlet.id).then(x => setAuto(x.autoAssign)).catch(() => {});
     if (rider) api.duty(outlet.id).then(x => setOnDuty(x.onDuty)).catch(() => {});
     if (rider || manager) api.riderPay(outlet.id).then(setPay).catch(() => {});
-    if (manager) api.smsGateway(outlet.id).then(setSms).catch(() => {});
-    if (manager) api.alertLog(outlet.id).then(setAlerts).catch(() => {});
   }, [outlet, desk, manager, rider]);
   useFocusEffect(useCallback(() => {
     load();
@@ -271,43 +266,7 @@ export default function Deliveries() {
         </View>
       )}
 
-      {manager && sms && (() => {
-        const f = smsForm ?? { enabled: sms.enabled, url: sms.url ?? '', user: sms.user ?? '', password: '' };
-        const edit = (k: keyof typeof f, v: string | boolean) => setSmsForm({ ...f, [k]: v });
-        return (
-          <View style={{ marginTop: 16, gap: 8 }}>
-            <Text style={[s.h, { color: c.ink }]}>{t('Text messages to customers')}</Text>
-            <Text style={{ color: c.mute }}>{t("Customers get a text when their order is confirmed, ready to collect, and on the way. Texts go out from an Android phone at the outlet running the free SMS Gateway for Android app, on that phone's SIM plan.")}</Text>
-            {outlet.countryCode === 'IN' && <Text style={{ color: c.bad }}>{t("In India, texts from a business need a sender name registered with the phone companies (DLT). An ordinary SIM may be blocked. Leave this off until that's sorted out.")}</Text>}
-            <View style={s.between}>
-              <Text style={{ color: c.ink, flex: 1 }}>{t('Send texts')}</Text>
-              <Switch value={f.enabled} onValueChange={v => edit('enabled', v)} accessibilityLabel={t('Send texts')} />
-            </View>
-            <TextInput value={f.url} onChangeText={v => edit('url', v)} placeholder="http://192.168.1.20:8080" placeholderTextColor={c.mute} autoCapitalize="none"
-              accessibilityLabel={t('SMS phone address')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
-            <TextInput value={f.user} onChangeText={v => edit('user', v)} placeholder={t('Username shown in the app')} placeholderTextColor={c.mute} autoCapitalize="none"
-              accessibilityLabel={t('Username shown in the app')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
-            <TextInput value={f.password} onChangeText={v => edit('password', v)} secureTextEntry autoCapitalize="none"
-              placeholder={sms.hasPassword ? t('Password saved. Type to change it.') : t('Password shown in the app')} placeholderTextColor={c.mute}
-              accessibilityLabel={t('Password shown in the app')} style={[s.input, { color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
-            {smsForm && <Btn primary label={t('Save')} onPress={() => act(api.saveSmsGateway(outlet.id, f).then(x => { setSms(x); setSmsForm(null); }))} />}
-            {sms.url && (
-              <View style={s.between}>
-                <TextInput value={testPhone} onChangeText={setTestPhone} keyboardType="phone-pad" placeholder={t('Your mobile number')} placeholderTextColor={c.mute}
-                  accessibilityLabel={t('Your mobile number')} style={[s.input, { flex: 1, color: c.ink, borderColor: c.line, backgroundColor: c.card }]} />
-                <Btn small label={t('Send a test')} disabled={testPhone.trim().length < 10}
-                  onPress={() => api.testSms(outlet.id, testPhone).then(() => Alert.alert(t('Sent'), t('Check your phone for the test message.'))).catch(e => Alert.alert(t('Not sent'), err(e))).finally(load)} />
-              </View>
-            )}
-            {alerts.length > 0 && <Text style={[s.h, { color: c.ink, marginTop: 8 }]}>{t('Latest alerts')}</Text>}
-            {alerts.slice(0, 8).map((a, i) => (
-              <Text key={i} style={{ color: a.sent ? c.mute : c.bad }}>
-                {a.sent ? '✓' : '✗'} {new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {a.channel === 'sms' ? t('Text') : a.channel === 'web' ? t('Browser') : t('Phone')} · {a.text}{a.error ? ` (${a.error})` : ''}
-              </Text>
-            ))}
-          </View>
-        );
-      })()}
+      {manager && <SmsCard />}
 
       {ride && !finishing && !failing && !away && <RideSheet job={ride} here={here} city={outlet.city} checking={checking} onClose={() => setRideId(null)}
         onDelivered={() => deliver(ride)} onFailed={() => setFailing(ride)} />}

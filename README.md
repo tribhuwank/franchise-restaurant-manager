@@ -11,7 +11,7 @@ A restaurant management system for a franchise that starts in **Nepal and India*
 | `customer-app/` | Customer app: order, pay, track, past orders. See [customer-app/README.md](customer-app/README.md) | React Native with Expo, TypeScript |
 | `web/` | Separate web apps: seven head office areas (`apps/home`, `sell`, `menu`, `money`, `people`, `growth`, `admin`) and the customer website (`apps/shop`), sharing `packages/ui` (look, sign-in, navigation, API client). See [web/README.md](web/README.md) | Next.js, TypeScript |
 | `billing/` | Tax invoices for Nepal as a program of its own, for a server in Nepal. This app and other software use it with a key. See [billing/README.md](billing/README.md) | ASP.NET Core, PostgreSQL, Docker Compose |
-| `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); hotels with a restaurant in [docs/HOTEL.md](docs/HOTEL.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
+| `deploy/` | Running it on a server: Docker, HTTPS, nightly backups. **Start with [deploy/DEPLOY.md](deploy/DEPLOY.md)**; several restaurants on one server in [docs/RESTAURANTS.md](docs/RESTAURANTS.md); selling one outlet with only the parts it needs in [docs/PACKAGES.md](docs/PACKAGES.md); hotels with a restaurant in [docs/HOTEL.md](docs/HOTEL.md); the AI assistant in [docs/ASSISTANT.md](docs/ASSISTANT.md); security notes in [docs/SECURITY.md](docs/SECURITY.md) | Docker Compose, Caddy |
 
 ## Country rules built in
 

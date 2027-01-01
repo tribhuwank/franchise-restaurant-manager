@@ -117,6 +117,7 @@ function RunSheet({ outletId, run: first, onClose, toast }: { outletId: number; 
 }
 
 function DayClose({ outletId, checklistsLeft }: { outletId: number; checklistsLeft: number }) {
+  const { has } = useOutletScope();
   const day = useLoad<Day>(`/api/outlets/${outletId}/pos/day`, 60_000);
   const till = useLoad<Till>(`/api/outlets/${outletId}/till`, 60_000);
   const dash = useLoad<Live>(`/api/outlets/${outletId}/dashboard?period=Week`, 60_000);
@@ -128,7 +129,7 @@ function DayClose({ outletId, checklistsLeft }: { outletId: number; checklistsLe
   const checks = [
     { ok: openOrders === 0, text: openOrders ? `${openOrders} orders still in the kitchen` : "Kitchen has no open orders", href: "/outlet/kitchen" },
     { ok: !live?.openTables, text: live?.openTables ? `${live.openTables} tables still open` : "Every table is closed", href: "/outlet/tables" },
-    { ok: !live?.deliveriesOut, text: live?.deliveriesOut ? `${live.deliveriesOut} deliveries still out` : "No deliveries out", href: "/outlet/deliveries" },
+    ...(has("Online") ? [{ ok: !live?.deliveriesOut, text: live?.deliveriesOut ? `${live.deliveriesOut} deliveries still out` : "No deliveries out", href: "/outlet/deliveries" }] : []),
     { ok: !t.open, text: t.open ? "Cash drawer still open: count and close it" : "Cash drawer counted and closed", href: "/outlet/pos" },
     { ok: checklistsLeft === 0, text: checklistsLeft ? `${checklistsLeft} checklists still to do` : "All checklists done", href: "/outlet/daily" },
   ];

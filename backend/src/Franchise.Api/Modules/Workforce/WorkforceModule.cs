@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.Workforce;
@@ -12,12 +13,12 @@ public static class WorkforceModule
     public static void Map(IEndpointRouteBuilder app)
     {
         People.Map(app);
-        Rota.Map(app);
+        Rota.Map(app.In(Part.Staff));
         PayrollEndpoints.Map(app);
         Ops.Map(app);
-        Training.Map(app);
-        EquipmentCare.Map(app);
-        ShiftSwaps.Map(app);
-        FoodSafety.Map(app);
+        Training.Map(app.In(Part.Staff));
+        EquipmentCare.Map(app.In(Part.Staff));
+        ShiftSwaps.Map(app.In(Part.Staff));
+        FoodSafety.Map(app.In(Part.Staff));
     }
 }

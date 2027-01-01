@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { BrandName } from "@ng/ui/brand-boot";
-import { useAbout } from "@/lib/about";
+import { has, useAbout } from "@/lib/about";
 import { useShopT } from "@/lib/shop-i18n";
 import { ComplaintPeople, Fact, Mail, Tel } from "../contacts";
 
 /** Who a customer is dealing with. Nepal's E-Commerce Act 2081 (section 4) and India's E-Commerce Rules 2020 (rule 4) list what has to be here. */
 export default function AboutPage() {
   const { t } = useShopT();
-  const { companies, loaded } = useAbout();
+  const { companies, loaded, off } = useAbout();
   return (
     <>
       <h1>{t("Who we are")}</h1>
@@ -42,8 +42,8 @@ export default function AboutPage() {
       ))}
       <section className="card">
         <h2>{t("Complaints")}</h2>
-        <p>{t("Tell us what went wrong and follow our answer online.")} <Link href="/help">{t("Make a complaint")}</Link></p>
-        <p>{t("Not happy with the answer? Contact:")}</p>
+        {has(off, "Regulars") && <><p>{t("Tell us what went wrong and follow our answer online.")} <Link href="/help">{t("Make a complaint")}</Link></p>
+        <p>{t("Not happy with the answer? Contact:")}</p></>}
         <ComplaintPeople companies={companies} />
       </section>
       <p className="muted"><Link href="/terms">{t("Terms")}</Link> · <Link href="/privacy">{t("Privacy")}</Link></p>

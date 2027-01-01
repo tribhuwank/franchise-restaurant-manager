@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
@@ -81,7 +82,7 @@ public static class Insights
         var menu = await db.MenuItems.ToListAsync();
         var costs = new Dictionary<string, Dictionary<int, DishCost>>();
         foreach (var cc in outlets.Select(o => o.CountryCode).Distinct())
-            costs[cc] = (await Costing.BuildAsync(db, cc, Costing.DefaultTarget)).Dishes.ToDictionary(d => d.Id);
+            costs[cc] = Parts.Has(Part.Stock) ? (await Costing.BuildAsync(db, cc, Costing.DefaultTarget)).Dishes.ToDictionary(d => d.Id) : [];
 
         var heat = Enumerable.Range(0, 7).Select(_ => new int[24]).ToArray();
         var dishes = new Dictionary<int, (string Name, int Qty, decimal Inr, decimal Margin, bool AllPriced, decimal ShareSum, int ShareN)>();
@@ -126,7 +127,7 @@ public static class Insights
                   AND ("CreatedAt" AT TIME ZONE {tz})::date BETWEEN {from.Value} AND {last}
                 GROUP BY 1, 2
                 """).ToListAsync();
-            var ratings = await db.OrderRatings.Where(r => r.OutletId == o.Id && r.At >= pStart).Select(r => r.Food).ToListAsync();
+            var ratings = Parts.Has(Part.Regulars) ? await db.OrderRatings.Where(r => r.OutletId == o.Id && r.At >= pStart).Select(r => r.Food).ToListAsync() : [];
 
             var byDay = dayRows.ToDictionary(r => r.Day);
             var inPeriod = dayRows.Where(r => r.Day >= from).ToList();

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { call, session, SignedOut, type User } from "@ng/ui/api";
 import { useOutlets } from "@ng/ui/outlets";
 import { PageHead } from "@ng/ui/page-head";
+import { useHas } from "@ng/ui/parts";
 
 const ROLES = ["Manager", "TableManager", "Cashier", "Cook", "Rider", "FrontDesk", "HeadOffice"] as const;
 const LABEL: Record<string, string> = { HeadOffice: "Head office", FrontDesk: "Front desk", TableManager: "Table manager" };
@@ -16,6 +17,7 @@ export default function UsersPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const me = typeof window === "undefined" ? null : session.get()?.user;
   const { outlets } = useOutlets();
+  const has = useHas();
   const [form, setForm] = useState({ displayName: "", username: "", password: "", role: "" as (typeof ROLES)[number] | "", outletId: "" });
   const outletName = (id: number | null | undefined) => id == null ? "Head office" : outlets?.find(o => o.id === id)?.name ?? `Outlet ${id}`;
 
@@ -57,7 +59,7 @@ export default function UsersPage() {
         <label style={{ display: "grid", gap: 4 }}>Name<input required value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} placeholder="Sita Thapa" /></label>
         <label style={{ display: "grid", gap: 4 }}>Username<input required minLength={3} value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} placeholder="thamel.manager" autoComplete="off" /></label>
         <label style={{ display: "grid", gap: 4 }}>First password<input required minLength={8} type="text" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder="8 characters or more" autoComplete="new-password" /></label>
-        <label style={{ display: "grid", gap: 4 }}>Role<select required value={form.role} onChange={e => setForm({ ...form, role: e.target.value as typeof form.role })}><option value="" disabled>Choose their role</option>{ROLES.map(r => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}</select></label>
+        <label style={{ display: "grid", gap: 4 }}>Role<select required value={form.role} onChange={e => setForm({ ...form, role: e.target.value as typeof form.role })}><option value="" disabled>Choose their role</option>{ROLES.filter(r => r === "Rider" ? has("Online") : r !== "FrontDesk" || has("Hotel")).map(r => <option key={r} value={r}>{LABEL[r] ?? r}</option>)}</select></label>
         {form.role !== "HeadOffice" && <label style={{ display: "grid", gap: 4 }}>Outlet<select required value={form.outletId} onChange={e => setForm({ ...form, outletId: e.target.value })}>
           <option value="">Pick an outlet</option>{(outlets ?? []).map(o => <option key={o.id} value={o.id}>{o.name}, {o.city}</option>)}</select></label>}
         <button type="submit" className="primary">Add user</button>

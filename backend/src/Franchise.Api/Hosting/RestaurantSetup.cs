@@ -9,12 +9,12 @@ namespace Franchise.Api.Hosting;
 /// <summary>
 /// Adds and lists restaurants from the command line, on the server:
 /// <c>dotnet Franchise.Api.dll create-restaurant momo-house --name "Momo House" --site https://momo.example.com --country NP --outlet Patan --city Lalitpur --owner sita --owner-name "Sita Rai"</c>,
-/// <c>restaurants</c>, <c>pause-restaurant momo-house</c> and <c>resume-restaurant momo-house</c>.
+/// <c>restaurants</c>, <c>restaurant-parts momo-house Stock,Online</c> (what it has besides the outlet core; "all" or "none"), <c>pause-restaurant momo-house</c> and <c>resume-restaurant momo-house</c>.
 /// The owner's password is asked for, or read from OWNER_PASSWORD.
 /// </summary>
 public static partial class RestaurantSetup
 {
-    public static readonly string[] Commands = ["create-restaurant", "restaurants", "pause-restaurant", "resume-restaurant"];
+    public static readonly string[] Commands = ["create-restaurant", "restaurants", "restaurant-parts", "pause-restaurant", "resume-restaurant"];
 
     [GeneratedRegex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")] private static partial Regex Code();
 
@@ -27,7 +27,15 @@ public static partial class RestaurantSetup
         switch (args[0])
         {
             case "restaurants":
-                foreach (var r in all) await output.WriteLineAsync($"{r.Slug,-24} {r.Name,-28} {r.Site,-40} {(r.Active ? "active" : "paused")}");
+                foreach (var r in all) await output.WriteLineAsync($"{r.Slug,-24} {r.Name,-28} {r.Site,-40} {(r.Active ? "active" : "paused")}  {Parts.Write(r.Has)}");
+                return 0;
+            case "restaurant-parts":
+                if (args.Length != 3) { await output.WriteLineAsync($"Usage: restaurant-parts <code> <parts>. Parts: all, none, or some of {string.Join(", ", Parts.Each)}, with commas between them and no spaces."); return 2; }
+                Part has;
+                try { has = Parts.Read(args[2]); } catch (FormatException e) { await output.WriteLineAsync(e.Message); return 2; }
+                if (args[1] == Restaurants.MainSlug) { await output.WriteLineAsync("For the first restaurant, set PARTS in deploy/.env and restart."); return 2; }
+                if (!await list.SetPartsAsync(args[1], has)) { await output.WriteLineAsync($"There's no restaurant with the code \"{args[1]}\"."); return 1; }
+                await output.WriteLineAsync($"{args[1]} now has the outlet core and: {Parts.Write(has)}. It takes up to 10 seconds to show. Nothing was deleted.");
                 return 0;
             case "pause-restaurant" or "resume-restaurant":
                 var slug = args.ElementAtOrDefault(1) ?? "";
@@ -46,7 +54,7 @@ public static partial class RestaurantSetup
         var o = new Dictionary<string, string>();
         for (var i = 1; i < args.Length; i += 2)
         {
-            if (!args[i].StartsWith("--") || i + 1 >= args.Length) return await Stop($"Didn't understand \"{args[i]}\". Use --name, --site, --country, --outlet, --city, --owner and --owner-name, each with a value.");
+            if (!args[i].StartsWith("--") || i + 1 >= args.Length) return await Stop($"Didn't understand \"{args[i]}\". Use --name, --site, --country, --outlet, --city, --owner, --owner-name and --parts, each with a value.");
             o[args[i][2..]] = args[i + 1].Trim();
         }
         var missing = new[] { "name", "site", "country", "outlet", "city", "owner", "owner-name" }.Where(k => string.IsNullOrWhiteSpace(o.GetValueOrDefault(k))).ToList();
@@ -59,7 +67,10 @@ public static partial class RestaurantSetup
         var country = o["country"].ToUpperInvariant();
         if (!Countries.All.ContainsKey(country)) return await Stop($"--country must be one of {string.Join(", ", Countries.All.Keys)}.");
 
-        var r = new Restaurant(slug, o["name"], list.DatabaseFor(slug), site.GetLeftPart(UriPartial.Authority), true);
+        Part has;
+        try { has = Parts.Read(o.GetValueOrDefault("parts")); } catch (FormatException e) { return await Stop(e.Message); }
+
+        var r = new Restaurant(slug, o["name"], list.DatabaseFor(slug), site.GetLeftPart(UriPartial.Authority), true, has);
         using var _ = CurrentRestaurant.Use(r);
         using (var scope = services.CreateScope())
         {

@@ -1,6 +1,7 @@
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.MenuSupply;
@@ -311,6 +312,7 @@ public class ReorderSweeper(IServiceScopeFactory scopes, Hosting.Restaurants res
             {
                 await restaurants.ForEachAsync("Reorder check", async () =>
                 {
+                    if (!Parts.Has(Part.Stock)) return;
                     using var scope = scopes.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
                     var push = scope.ServiceProvider.GetRequiredService<IPushSender>();

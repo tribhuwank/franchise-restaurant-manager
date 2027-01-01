@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.Selling;
@@ -49,13 +50,13 @@ public static class SellingModule
         Refunds.Map(app);
         Tables.Map(app);
         Delivery.Map(app);
-        OwnDelivery.Map(app);
+        OwnDelivery.Map(app.In(Part.Online));
         Shop.Map(app);
-        Dispatcher.Map(app);
+        Dispatcher.Map(app.In(Part.Online));
         Customers.Map(app);
-        RiderPay.Map(app);
+        RiderPay.Map(app.In(Part.Online));
         KitchenLink.Map(app);
-        Catering.Map(app);
+        Catering.Map(app.In(Part.Online));
         TableQr.Map(app);
         Bookings.Map(app);
         Pos.Map(app);

@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.Reporting;
@@ -14,11 +15,11 @@ public static class ReportingModule
         Reports.Map(app);
         SalesReport.Map(app);
         Insights.Map(app);
-        FranchiseOps.Map(app);
+        FranchiseOps.Map(app.In(Part.Franchise));
         OutletDashboard.Map(app);
         OutletCustomersReport.Map(app);
         OutletMoney.Map(app);
-        LabourPlan.Map(app);
+        LabourPlan.Map(app.In(Part.Staff));
         DataExport.Map(app);
     }
 }

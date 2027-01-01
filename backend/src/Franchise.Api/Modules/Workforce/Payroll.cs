@@ -4,6 +4,7 @@ using System.Text.Json;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Workforce;
@@ -133,7 +134,7 @@ public static class PayrollEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         // ---- Your own phone ----
-        var me = app.MapGroup("/api/me").WithTags("Clock").RequireAuthorization();
+        var me = app.In(Part.Staff).MapGroup("/api/me").WithTags("Clock").RequireAuthorization();
 
         me.MapGet("/clock", async (AppDb db, ClaimsPrincipal user, TimeProvider clock) =>
         {
@@ -212,7 +213,7 @@ public static class PayrollEndpoints
             return Results.NoContent();
         });
 
-        staff.MapGet("/{staffId:int}/clocks", async (int outletId, int staffId, DateOnly? month, AppDb db, TimeProvider clock) =>
+        staff.In(Part.Staff).MapGet("/{staffId:int}/clocks", async (int outletId, int staffId, DateOnly? month, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null || !await db.Staff.AnyAsync(x => x.Id == staffId && x.OutletId == outletId)) return Results.NotFound();
@@ -236,7 +237,7 @@ public static class PayrollEndpoints
             return null;
         }
 
-        staff.MapPost("/{staffId:int}/clocks", async (int outletId, int staffId, SaveClock req, AppDb db, TimeProvider clock) =>
+        staff.In(Part.Staff).MapPost("/{staffId:int}/clocks", async (int outletId, int staffId, SaveClock req, AppDb db, TimeProvider clock) =>
         {
             req = Utc(req);
             if (!await db.Staff.AnyAsync(x => x.Id == staffId && x.OutletId == outletId)) return Results.NotFound();
@@ -251,7 +252,7 @@ public static class PayrollEndpoints
             return Results.Ok(ToDto(k));
         });
 
-        staff.MapPut("/clocks/{id:int}", async (int outletId, int id, SaveClock req, AppDb db, TimeProvider clock) =>
+        staff.In(Part.Staff).MapPut("/clocks/{id:int}", async (int outletId, int id, SaveClock req, AppDb db, TimeProvider clock) =>
         {
             req = Utc(req);
             var k = await db.Shifts.FirstOrDefaultAsync(x => x.Id == id && db.Staff.Any(s => s.Id == x.StaffId && s.OutletId == outletId));
@@ -269,7 +270,7 @@ public static class PayrollEndpoints
             return Results.Ok(ToDto(k));
         });
 
-        staff.MapDelete("/clocks/{id:int}", async (int outletId, int id, AppDb db) =>
+        staff.In(Part.Staff).MapDelete("/clocks/{id:int}", async (int outletId, int id, AppDb db) =>
         {
             var k = await db.Shifts.FirstOrDefaultAsync(x => x.Id == id && db.Staff.Any(s => s.Id == x.StaffId && s.OutletId == outletId));
             if (k is null) return Results.NotFound();
@@ -280,7 +281,7 @@ public static class PayrollEndpoints
         });
 
         // ---- Managers: payroll ----
-        var pay = app.MapGroup("/api/outlets/{outletId:int}/payroll").WithTags("Payroll").ForOutlet(Roles.Manager);
+        var pay = app.In(Part.Staff).MapGroup("/api/outlets/{outletId:int}/payroll").WithTags("Payroll").ForOutlet(Roles.Manager);
 
         pay.MapGet("/terms", async (int outletId, AppDb db) =>
         {
@@ -415,7 +416,7 @@ public static class PayrollEndpoints
         });
 
         // ---- Head office: every outlet's payroll for a month ----
-        app.MapGet("/api/reports/payroll", async (DateOnly? month, AppDb db, TimeProvider clock) =>
+        app.In(Part.Staff).MapGet("/api/reports/payroll", async (DateOnly? month, AppDb db, TimeProvider clock) =>
         {
             var today = Countries.All.Values.Max(c => Loyalty.Today(c, clock.GetUtcNow()));
             var m = month is { } x ? new DateOnly(x.Year, x.Month, 1) : new DateOnly(today.Year, today.Month, 1).AddMonths(-1);

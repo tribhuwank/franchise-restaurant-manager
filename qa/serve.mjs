@@ -13,7 +13,7 @@ import { MOVED, zoneFor } from "../web/scripts/zones.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const db = { host: process.env.PGHOST ?? "localhost", port: process.env.PGPORT ?? "5432", user: process.env.PGUSER ?? "postgres", password: process.env.PGPASSWORD ?? "postgres", name: process.env.QA_DATABASE ?? "franchise_qa" };
 if (!/^franchise_qa\w*$/.test(db.name)) throw new Error("QA_DATABASE must start with franchise_qa: it is wiped at every start.");
-const SHOP_PORT = 3100, API_PORT = 5080, PORT = 3000;
+const SHOP_PORT = 3100, API_PORT = 5080, CORE_PORT = 5081, PORT = 3000;
 const ESEWA_KEY = "8gBm/:&EnhH.1/q("; // published by eSewa for everybody's tests
 
 const psql = sql => {
@@ -35,16 +35,19 @@ function start(cmd, args, options) {
   kids.push(kid);
 }
 
-start("dotnet", [join(root, `backend/src/Franchise.Api/bin/${process.env.QA_BUILD ?? "Debug"}/net10.0/Franchise.Api.dll`), "--urls", `http://localhost:${API_PORT}`], {
+const api = (port, more) => start("dotnet", [join(root, `backend/src/Franchise.Api/bin/${process.env.QA_BUILD ?? "Debug"}/net10.0/Franchise.Api.dll`), "--urls", `http://localhost:${port}`], {
   cwd: join(root, "backend/src/Franchise.Api"),
   env: {
     ...process.env, ASPNETCORE_ENVIRONMENT: "Development",
     ConnectionStrings__Default: `Host=${db.host};Port=${db.port};Database=${db.name};Username=${db.user};Password=${db.password}`,
     // Every test signs in and orders from one address, so the limits meant for one customer are lifted. The API's own tests check them.
     Auth__LoginsPerMinute: "100000", Shop__RequestsPerMinute: "100000",
-    Payments__WatchSeconds: "0", Payments__Esewa__SecretKey: ESEWA_KEY, Payments__Esewa__FormUrl: `http://localhost:${PORT + 9}/esewa`, Storage__LocalPath: join(tmpdir(), "franchise-qa-uploads"), Logging__LogLevel__Default: "Warning",
+    Payments__WatchSeconds: "0", Payments__Esewa__SecretKey: ESEWA_KEY, Payments__Esewa__FormUrl: `http://localhost:${PORT + 9}/esewa`, Storage__LocalPath: join(tmpdir(), "franchise-qa-uploads"), Logging__LogLevel__Default: "Warning", ...more,
   },
 });
+api(API_PORT);
+// The same restaurant with only the outlet core, for the tests that open every page without the other parts. The first API runs the background jobs.
+const core = () => api(CORE_PORT, { Parts: "none", Database__MigrateAndSeedOnStartup: "false", Accounting__PostMinutes: "0", Bookings__SweepMinutes: "0", Cbms__SendSeconds: "0", Delivery__DispatchSeconds: "0", Inventory__ReorderMinutes: "0", NepalBilling__RetrySeconds: "0", Privacy__CleanHours: "0", Refunds__RemindMinutes: "0", Campaigns__SweepSeconds: "0" });
 start(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "start", "-p", String(SHOP_PORT)], {
   cwd: join(root, "web/apps/shop"), env: { ...process.env, API_INTERNAL_URL: `http://localhost:${API_PORT}`, NEXT_TELEMETRY_DISABLED: "1" },
 });
@@ -68,11 +71,12 @@ http.createServer((req, res) => {
   up.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
   req.pipe(up);
 }).listen(PORT, async () => {
-  for (;;) {
-    const ok = await Promise.all([`http://localhost:${API_PORT}/health`, `http://localhost:${SHOP_PORT}/about`].map(u => fetch(u).then(r => r.ok, () => false)));
-    if (ok.every(Boolean)) break;
-    await new Promise(r => setTimeout(r, 500));
-  }
+  const answer = async (...addresses) => {
+    while (!(await Promise.all(addresses.map(u => fetch(u).then(r => r.ok, () => false)))).every(Boolean)) await new Promise(r => setTimeout(r, 500));
+  };
+  await answer(`http://localhost:${API_PORT}/health`, `http://localhost:${SHOP_PORT}/about`);
+  core(); // once the database is made
+  await answer(`http://localhost:${CORE_PORT}/health`);
   ready = true;
   console.log(`The whole app is on http://localhost:${PORT}`);
 });
