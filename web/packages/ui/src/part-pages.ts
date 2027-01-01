@@ -15,6 +15,8 @@ const PAGES: Record<Part, string[]> = {
 
 /** The part a page belongs to, if any. */
 export const partOf = (path: string): Part | undefined => (Object.keys(PAGES) as Part[]).find(p => PAGES[p].some(h => path === h || path.startsWith(h + "/")));
+/** Pages that don't work without another part too: a central kitchen books in and sends out what Stock and recipes lists. */
+const ALSO: Record<string, Part> = { "/central-kitchen": "Stock" };
 /** The part a restaurant would need to open this page. */
-export const missing = (path: string, off: readonly string[] | undefined | null): Part | undefined => { const p = partOf(path); return p && off?.includes(p) ? p : undefined; };
+export const missing = (path: string, off: readonly string[] | undefined | null): Part | undefined => [partOf(path), ALSO[path]].find(p => p && off?.includes(p));
 export const without = <T extends { href: string }>(pages: T[], off?: readonly string[] | null) => pages.filter(p => !missing(p.href, off));
