@@ -11,11 +11,12 @@ GitHub runs all of this for every pull request and again on `main` (`.github/wor
 | **web**, **mobile**, **customer-app** | Types, code rules and unit tests; the apps build | `npm test` in each folder |
 | **qa**, pages | A real browser opens **every page as every job that may see it**, on a phone and on a computer, and the customer website also in Nepali and Hindi. A page fails when it shows an error, a request fails, it is wider than the phone, or it breaks the accessibility rules (contrast, labels, names for screen readers). New pages are picked up by themselves. | `cd qa && npm test` |
 | **qa**, stories | Eleven full stories with several people at once: delivery from order to cash, eSewa pickup, cancelling, a table, the counter and a refund, the table's QR code, a table booking, a complaint, a customer account, a hotel stay, signing in | the same |
+| **qa**, modules | The same pages again as a client who bought only the outlet core, and the core with each part alone. A full day with only the core. The tax billing program: every page, a bill, a credit note, a cancelled bill, a purchase, the tax books, a tax officer who can only look, and an outlet connected to it. **A new part is tested by itself from the day it is added** to `part-pages.ts`; a new program sold by itself needs its stories in `qa/tests/modules.spec.mjs` before it is merged | the same |
 | **qa**, speed | Adds a year of sales (100,000 orders), opens every address the apps read from (2 seconds at most), then lets 40 people order and cook at once (95 of 100 answers within a second) | `cd qa && npm run load`, with `npm run serve` running |
 | **stack** | The real server in Docker: installs the version before, sells something, updates, checks nothing was lost, puts a backup back, stops a part to see that it is noticed, and installs a broken version to see that it is taken back | `qa/stack.sh` |
 | **packages** | Known security holes in the packages the app uses | `npm audit`, `dotnet list package --vulnerable` |
 
-The browser tests need PostgreSQL on this computer and a build first: `dotnet build backend/Franchise.slnx`, `npm --prefix web ci && npm --prefix web run build`, `cd qa && npm ci && npx playwright install chromium`. They wipe and use a database called `franchise_qa` and refuse any other.
+The browser tests need PostgreSQL on this computer and a build first: `dotnet build backend/Franchise.slnx`, `dotnet build billing/NepalBilling.slnx`, `npm --prefix web ci && npm --prefix web run build`, `cd qa && npm ci && npx playwright install chromium`. They wipe and use a database called `franchise_qa` and refuse any other.
 
 **Never point these tests at the live app.** They place orders and make up sales. For the live server use `deploy/scripts/check.sh`, which only looks.
 
@@ -46,4 +47,5 @@ The browser tests need PostgreSQL on this computer and a build first: `dotnet bu
 - Real devices: receipt printers, temperature sensors, SMS phones, camera, push messages.
 - Khalti, Fonepay and Razorpay are tested against stand-ins, not the real services.
 - White text on the orange buttons has a contrast of 3 to 1. The accessibility guideline asks 4.5 for small text. The brand colour was chosen knowingly, and head office can pick a darker one on the Theme page.
+- Two or more parts together, short of all of them, are not tried one by one.
 - One server: if it fails, everything is down until a backup is put back on another one.
