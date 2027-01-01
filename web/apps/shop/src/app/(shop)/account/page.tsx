@@ -31,7 +31,9 @@ export default function AccountPage() {
     shop<Account>("/account").then(a => { setMe(a); return shop<PastOrder[]>("/account/orders"); }).then(setOrders).catch(() => setMe(null));
   }, []);
   useEffect(load, [load]);
-  useEffect(() => { if (me && wallets) shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => setWallet(null)); }, [me, wallets]);
+  // Once for each person, and again when they confirm their number, which opens the wallet. Not each time they save an address.
+  const walletOf = me && wallets ? `${me.id} ${me.phoneVerified}` : null;
+  useEffect(() => { if (walletOf) shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => setWallet(null)); }, [walletOf]);
 
   async function run(e: FormEvent | null, action: () => Promise<void>) {
     e?.preventDefault();
@@ -43,7 +45,7 @@ export default function AccountPage() {
     remembered.set("contact", { ...remembered.get("contact", { name: "", phone: "", address: "", note: "" }), name: s.account.name, phone: s.account.phone });
     load();
   };
-  const signOut = () => run(null, async () => { await shop("/account/logout", { method: "POST" }); customerToken.set(null); setMe(null); setOrders([]); });
+  const signOut = () => run(null, async () => { await shop("/account/logout", { method: "POST" }); customerToken.set(null); setMe(null); setOrders([]); setWallet(null); });
   const addAddress = (e: FormEvent) => run(e, async () => { setMe(await shop<Account>("/account/addresses", { method: "POST", body: addr })); setAddr({ label: "Home", address: "", note: "" }); });
   const removeAddress = (id: number) => run(null, async () => setMe(await shop<Account>(`/account/addresses/${id}`, { method: "DELETE" })));
   const claimOrder = (e: FormEvent) => run(e, async () => { await shop("/account/claim", { method: "POST", body: { code: claim } }); setClaim(""); setNote("Added to your orders."); load(); });

@@ -176,11 +176,16 @@ test("a new customer signs up, saves an address, signs out and in again, and del
     await page.locator("form .go").click();
     await expect(page.getByRole("heading", { name: "Namaste, Nabin" })).toBeVisible();
   };
+  let wallets = 0;
+  page.on("request", r => { if (r.method() === "GET" && r.url().endsWith("/account/wallet")) wallets++; });
   await signIn(true);
+  await expect.poll(() => wallets).toBe(1);
   await page.getByLabel("Address", { exact: true }).fill("Lazimpat 2, Kathmandu");
   await page.getByRole("button", { name: "Save address" }).click();
   await expect(page.getByText("Lazimpat 2, Kathmandu")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Mobile number")).toBeVisible();
+  expect(wallets, "a new address is no reason to ask for the wallet again").toBe(1);
   await signIn(false);
   await expect(page.getByText("Lazimpat 2, Kathmandu")).toBeVisible();
   await page.getByRole("button", { name: "Delete my account" }).click();
