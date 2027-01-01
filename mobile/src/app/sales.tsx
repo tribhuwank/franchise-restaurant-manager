@@ -4,6 +4,7 @@ import { Text } from '@/components/text';
 import { Btn, Screen, Tabs } from '@/components/screen';
 import { api, money, type AccountsPnl, type OutletInsight, type SalesSummary } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { has } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { fonts, useColors } from '@/lib/theme';
 
@@ -33,7 +34,7 @@ export default function SalesScreen() {
       .catch(e => setError(e.message)).finally(() => setLoading(false));
     api.insights().then(x => { const o = x.outlets.find(y => y.outletId === outlet.id); setAhead(o ? { o, slow: x.worst.slice(0, 3).map(w => w.name) } : null); }).catch(() => setAhead(null));
     // The outlet's own books for this financial year (managers only; others get 403 and see nothing).
-    Promise.all([api.accountsPnl(outlet.id), api.accountsCash(outlet.id), api.accountsTax(outlet.id)])
+    if (has(outlet, 'Accounts')) Promise.all([api.accountsPnl(outlet.id), api.accountsCash(outlet.id), api.accountsTax(outlet.id)])
       .then(([pnl, cash, tax]) => setBooks({ pnl, cash: cash.closing, taxName: tax.taxName, tax: tax.net })).catch(() => setBooks(null));
   }, [outlet, range]);
   useEffect(load, [load]);

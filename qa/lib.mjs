@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { expect, test as base } from "playwright/test";
 
-export const API = "http://localhost:5080";
+export const API = "http://localhost:5080", CORE_API = "http://localhost:5081"; // CORE_API: the same restaurant without the parts it can buy
 export const PASSWORD = "ChangeMe123!"; // the made-up staff of an empty development database (Data/Seed.cs)
 export const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1366, height: 900 };
 
@@ -54,7 +54,7 @@ export async function watch(page) {
 export const test = base.extend({
   open: async ({ browser }, use, info) => {
     const all = [];
-    await use(async (username, { size = PHONE, lang, location, path } = {}) => {
+    await use(async (username, { size = PHONE, lang, location, path, core } = {}) => {
       const context = await browser.newContext({ viewport: size, hasTouch: size === PHONE, isMobile: size === PHONE, serviceWorkers: "block",
         ...(location && { geolocation: location, permissions: ["geolocation"] }) });
       const session = username ? await signIn(username) : null;
@@ -64,6 +64,7 @@ export const test = base.extend({
       }, [session && JSON.stringify(session), lang]);
       const page = await context.newPage();
       const problems = await watch(page);
+      if (core) await page.route(`${API}/**`, r => r.continue({ url: r.request().url().replace(API, CORE_API) }));
       all.push({ context, problems, who: username ?? "customer" });
       page.problems = problems;
       if (path) await page.goto(path);

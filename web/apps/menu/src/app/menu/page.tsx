@@ -5,6 +5,7 @@ import Link from "@ng/ui/link";
 import { DishArt, Sheet, Tabs } from "@ng/ui/outlet-kit";
 import { useOutlets } from "@ng/ui/outlets";
 import { PageHead } from "@ng/ui/page-head";
+import { useHas } from "@ng/ui/parts";
 import { shrinkPhoto } from "@ng/ui/photo";
 
 const ALLERGENS = ["Gluten", "Dairy", "Egg", "Nuts", "Peanuts", "Soy", "Sesame", "Fish", "Shellfish", "Mustard"];
@@ -27,6 +28,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function MenuPage() {
   const { outlets } = useOutlets();
+  const recipes = useHas()("Stock");
   const [items, setItems] = useState<CentralMenuItem[] | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [tab, setTab] = useState<"On the menu" | "Off the menu">("On the menu");
@@ -75,8 +77,8 @@ export default function MenuPage() {
       {off.length > 0 && <Tabs label="Which dishes" tabs={["On the menu", "Off the menu"] as const} value={tab} onChange={setTab} counts={{ "Off the menu": off.length }} />}
       <div className="scroll">
         <table>
-          <thead><tr><th>Item</th><th>Category</th>{here.map(cc => <th key={cc}>{COUNTRIES[cc].name} {COUNTRIES[cc].sign}</th>)}<th className="num">Food cost</th>
-            {here.map(cc => <th key={cc} className="num">Margin {COUNTRIES[cc].name}</th>)}<th>Diet</th><th>Allergens</th><th /></tr></thead>
+          <thead><tr><th>Item</th><th>Category</th>{here.map(cc => <th key={cc}>{COUNTRIES[cc].name} {COUNTRIES[cc].sign}</th>)}{recipes && <><th className="num">Food cost</th>
+            {here.map(cc => <th key={cc} className="num">Margin {COUNTRIES[cc].name}</th>)}</>}<th>Diet</th><th>Allergens</th><th /></tr></thead>
           <tbody>
             {shown.map(m => (
               <tr key={m.id}>
@@ -84,8 +86,8 @@ export default function MenuPage() {
                 {here.map(cc => (
                   <td key={cc}><input type="number" min={1} step="any" defaultValue={m.prices[cc]} aria-label={`${m.name} price ${cc}`} onBlur={e => save(m, cc, e.target.value)} /></td>
                 ))}
-                <td className="num">{m.foodCostInr ? money(m.foodCostInr) : <Link href={recipeLink(m.id, here[0])}>From recipe</Link>}</td>
-                {here.map(cc => { const x = margin(m, cc); return <td key={cc} className="num">{x === null ? "—" : <span className="pill">{pct(x)}</span>}</td>; })}
+                {recipes && <><td className="num">{m.foodCostInr ? money(m.foodCostInr) : <Link href={recipeLink(m.id, here[0])}>From recipe</Link>}</td>
+                {here.map(cc => { const x = margin(m, cc); return <td key={cc} className="num">{x === null ? "—" : <span className="pill">{pct(x)}</span>}</td>; })}</>}
                 <td>{m.diet ?? "Non-veg"}</td>
                 <td>{m.allergens?.length ? m.allergens.join(", ") : <span className="muted">None marked</span>}</td>
                 <td>{m.active || m.category === PACKAGED ? <button type="button" className="small" onClick={() => setEditing(m)} aria-label={`Edit ${m.name}`}>Edit</button>
@@ -156,10 +158,12 @@ function AddDish({ countries, categories, onClose, onSaved }: { countries: Count
   }
   const another = () => { setAdded(null); setName(""); setPrices({}); setDiet(""); setAllergens([]); };
 
+  const recipes = useHas()("Stock");
+
   if (added) return (
     <Sheet title={`${added.name} is on the menu`} onClose={onClose}>
-      <p>Outlets can sell it now. To give it a photo, press Edit next to it in the list. Add its recipe next, so stock goes down as it sells and you see what it costs to make.</p>
-      <Link className="pri" href={recipeLink(added.id, countries[0])}>Add its recipe</Link>
+      <p>Outlets can sell it now. To give it a photo, press Edit next to it in the list. {recipes && "Add its recipe next, so stock goes down as it sells and you see what it costs to make."}</p>
+      {recipes && <Link className="pri" href={recipeLink(added.id, countries[0])}>Add its recipe</Link>}
       <button type="button" onClick={another}>Add another dish</button>
     </Sheet>
   );

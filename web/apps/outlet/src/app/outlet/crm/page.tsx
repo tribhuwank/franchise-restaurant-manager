@@ -36,7 +36,7 @@ const wa = (cc: string, phone: string, text: string) => `https://wa.me/${cc === 
 
 /** Guests & floor: the live floor, who is waiting, each guest's allergies and likes, an allergy-safe order builder, the order pipeline and a concierge. */
 export default function CrmPage() {
-  const { outletId: id, outlet } = useOutletScope();
+  const { outletId: id, outlet, has } = useOutletScope();
   const board = useLoad<Board>(id ? `/api/outlets/${id}/crm` : null, 15000);
   const menu = useLoad<Dish[]>(id ? `/api/outlets/${id}/menu` : null);
   const toast = useToast();
@@ -118,7 +118,7 @@ export default function CrmPage() {
         <div><span>Active orders</span><b>{b.kpis.activeOrders}</b></div>
         <div><span>Spend per cover</span><b>{money(b.kpis.avgSpendPerCover, cur)}</b></div>
         <div><span>VIP / repeat</span><b>{b.kpis.vipShare}%</b></div>
-        <div><span>Points used today</span><b>{b.kpis.pointsRedeemedToday.toLocaleString("en-IN")}</b></div>
+        {has("Regulars") && <div><span>Points used today</span><b>{b.kpis.pointsRedeemedToday.toLocaleString("en-IN")}</b></div>}
       </section>
 
       <div className="crm-cols">
@@ -252,8 +252,9 @@ function Queue({ board, onPickTable, onPickGuest, outletId, reload, toast }: { b
 function GuestCard({ guest, brief, table, cur, cc, outletName, onEdit, onBill }: { guest: Guest | null; brief: Brief | null; table: Table | null; cur: string; cc: string; outletName: string;
   onEdit: () => void; onBill: () => void }) {
   const brand = useBrandName();
+  const points = useOutletScope().has("Regulars");
   if (!guest && !brief) return (
-    <section className="o-card crm-guest-empty"><Empty icon="Users" title="No guest picked">Tap a seated table or a name in the queue to see their allergies, likes and points.</Empty></section>
+    <section className="o-card crm-guest-empty"><Empty icon="Users" title="No guest picked">Tap a seated table or a name in the queue to see their allergies{points ? ", likes and points" : " and likes"}.</Empty></section>
   );
   const name = guest?.name ?? brief!.name;
   const tier = guest?.tier ?? brief!.tier;
@@ -269,7 +270,7 @@ function GuestCard({ guest, brief, table, cur, cc, outletName, onEdit, onBill }:
         {guest && <div className="crm-stats">
           <div><span>Visits</span><b>{guest.visits}</b></div>
           <div><span>Spent here</span><b>{money(guest.spent, cur)}</b></div>
-          <div className="pts"><span>Points</span><b>{guest.points.toLocaleString("en-IN")}</b></div>
+          {points && <div className="pts"><span>Points</span><b>{guest.points.toLocaleString("en-IN")}</b></div>}
         </div>}
         <p className="crm-label">Allergies</p>
         <div className="crm-tags">{allergies.length === 0 ? <span className="crm-tag ok">None noted</span> : allergies.map(a => <span key={a} className="crm-tag bad"><Icon name="TriangleAlert" size={12} />{a}</span>)}</div>
@@ -473,7 +474,7 @@ function SeatSheet({ table, outletId, cc, onClose, onDone }: { table: Table; out
         <span className="o-qty big"><button type="button" aria-label="One fewer" onClick={() => setCovers(c => Math.max(1, c - 1))}><Icon name="Minus" size={16} /></button><b>{covers}</b>
           <button type="button" aria-label="One more" onClick={() => setCovers(c => c + 1)}><Icon name="Plus" size={16} /></button></span></label>
       <GuestFinder outletId={outletId} onPick={(g, phone, name) => setWho({ id: g?.id ?? null, phone, name })} />
-      <p className="crm-hint">A new number becomes a loyalty member, so their allergies and likes are kept for next time.</p>
+      <p className="crm-hint">A new number is saved as a customer, so their allergies and likes are kept for next time.</p>
       {err && <p className="o-error" role="alert">{err}</p>}
       <button type="button" className="o-btn primary big" disabled={busy} onClick={go}><Icon name="Armchair" size={18} />Seat {covers}</button>
     </Sheet>
@@ -547,6 +548,7 @@ function EditGuest({ guest, outletId, onClose, onSaved }: { guest: Guest; outlet
 
 /** Takes the whole table's bill by cash, card, QR or khata, crediting the guest's points and using them if they want. */
 function BillSheet({ table, guest, outletId, cur, onClose, onDone }: { table: Table; guest: Guest | null; outletId: number; cur: string; onClose: () => void; onDone: () => void }) {
+  const points = useOutletScope().has("Regulars");
   const tab = useLoad<{ remainingTotal: number }>(`/api/outlets/${outletId}/tabs/${table.tabId}`);
   const [how, setHow] = useState<Pay>(CASH);
   const [redeem, setRedeem] = useState(false);
@@ -565,11 +567,11 @@ function BillSheet({ table, guest, outletId, cur, onClose, onDone }: { table: Ta
     <Sheet title={`Bill for ${table.name}`} onClose={onClose}>
       <div className="crm-bill-total"><span>To pay</span><b>{tab.data ? money2(tab.data.remainingTotal, cur) : "…"}</b></div>
       <PayMethod outletId={outletId} total={tab.data?.remainingTotal ?? 0} cur={cur} value={how} onChange={setHow} />
-      {guest ? <>
+      {points && (guest ? <>
         <p className="crm-hint">{guest.name} earns points on this bill.</p>
         {guest.canRedeem && <label className="o-check"><input type="checkbox" checked={redeem} onChange={e => setRedeem(e.target.checked)} />
           Use {guest.points.toLocaleString("en-IN")} points (worth {money2(guest.pointsValue, cur)})</label>}
-      </> : <p className="crm-hint">No member on this table, so no points are earned.</p>}
+      </> : <p className="crm-hint">No member on this table, so no points are earned.</p>)}
       {err && <p className="o-error" role="alert">{err}</p>}
       <button type="button" className="o-btn primary big" disabled={busy || !tab.data || !payReady(how)} onClick={pay}><Icon name="Banknote" size={18} />{busy ? "Taking payment…" : payWords(how)}</button>
     </Sheet>

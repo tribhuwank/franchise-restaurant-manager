@@ -21,7 +21,7 @@ export default function CounterDashboard() {
   const unpaid = useLoad<Order[]>(id ? `/api/outlets/${id}/orders?awaitingPayment=true` : null, 20_000);
   const tables = useLoad<Table[]>(id ? `/api/outlets/${id}/tables` : null, 15_000);
   const till = useLoad<Drawer>(id ? `/api/outlets/${id}/till` : null, 60_000);
-  const rides = useLoad<Delivery[]>(id ? `/api/outlets/${id}/deliveries` : null, 20_000);
+  const rides = useLoad<Delivery[]>(id && scope.has("Online") ? `/api/outlets/${id}/deliveries` : null, 20_000);
   const [bill, setBill] = useState<Table | null>(null);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask your manager to set it.</p>;
   if (!id || !orders.data || !tables.data) return orders.error || tables.error ? <p className="err">{orders.error ?? tables.error}</p> : <Loading what="Loading the counter" />;
@@ -46,7 +46,7 @@ export default function CounterDashboard() {
       <div className="o-kpis">
         <div className={ready.length ? "good" : ""}><span>Ready to hand over</span><b>{ready.length}</b><small>{mine.length - ready.length} in the kitchen</small></div>
         <div className={asking ? "bad" : ""}><span>Asking for the bill</span><b>{asking}</b><small>{busy.length} tables open, {money(busy.reduce((n, t) => n + t.tab!.total, 0), cur)}</small></div>
-        <div className={waiting ? "bad" : ""}><span>Deliveries without a rider</span><b>{waiting}</b><small><NextLink href="/outlet/deliveries">Give them to riders</NextLink></small></div>
+        {scope.has("Online") && <div className={waiting ? "bad" : ""}><span>Deliveries without a rider</span><b>{waiting}</b><small><NextLink href="/outlet/deliveries">Give them to riders</NextLink></small></div>}
         <div><span>Cash drawer</span><b>{drawer ? money(drawer.expectedCash, drawer.currency) : till.data ? "Closed" : "–"}</b><small>{drawer ? `open since ${time(drawer.openedAt)}, ${drawer.openedBy}` : <NextLink href="/outlet/pos">Open it</NextLink>}</small></div>
       </div>
       <div className="o-grid split">

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { call } from "./api";
 
-export type OutletInfo = { id: number; name: string; city: string; countryCode: "NP" | "IN"; currency: string };
+export type OutletInfo = { id: number; name: string; city: string; countryCode: "NP" | "IN"; currency: string; off?: string[] };
 
 /** Every outlet head office can see, loaded once per page. */
 export function useOutlets() {

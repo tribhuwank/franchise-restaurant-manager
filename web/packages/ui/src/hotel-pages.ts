@@ -13,11 +13,11 @@ const DESK: FramePage[] = [
 const ROOMS: FramePage = { href: "/hotel-desk/rooms", label: "Rooms & prices", icon: "Tag", keywords: "room types rate setup settings switch" };
 
 /** The menu for one person. @param only The outlet has rooms and no restaurant: then its bills, staff and books are listed here, because there is no other day-to-day site to look for them on. */
-export function hotelGroups(role: string, only: boolean): FrameGroup[] {
+export function hotelGroups(role: string, only: boolean, off?: readonly string[] | null): FrameGroup[] {
   const manager = role === "Manager";
   const hotel: FrameGroup = { key: "hotel", title: "Hotel", icon: "BedDouble", pages: manager ? [...DESK, ROOMS] : DESK };
   if (role === "FrontDesk") return [hotel];
-  if (only) return [hotel, ...outletGroups({ role, hotel: true, only }).map(g => ({ ...g, pages: g.pages.filter(p => p.href.startsWith("/outlet")) })).filter(g => g.pages.length > 0)];
+  if (only) return [hotel, ...outletGroups({ role, hotel: true, only, off }).map(g => ({ ...g, pages: g.pages.filter(p => p.href.startsWith("/outlet")) })).filter(g => g.pages.length > 0)];
   return [hotel, { key: "outlet", title: "Restaurant", icon: "Store", pages: [{ href: "/outlet", label: "Restaurant site", icon: "Store", keywords: "outlet orders kitchen bills staff" }] }];
 }
 

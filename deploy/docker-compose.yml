@@ -35,6 +35,8 @@ services:
       Shop__PublicUrl: https://${SHOP_DOMAIN}
       # Several restaurants on this server, each with its own database: docs/RESTAURANTS.md
       Restaurants__Enabled: ${RESTAURANTS_ENABLED:-false}
+      # What this restaurant has besides the outlet core: docs/PACKAGES.md
+      Parts: ${PARTS:-all}
       # The billing program on a server in Nepal, for tax invoices: billing/README.md
       NepalBilling__Url: ${NEPAL_BILLING_URL:-}
       Payments__PublicBaseUrl: https://${API_DOMAIN}

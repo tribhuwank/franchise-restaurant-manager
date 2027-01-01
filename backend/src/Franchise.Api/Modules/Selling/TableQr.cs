@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -70,7 +71,7 @@ public static class TableQr
             : tab is null ? "Your table isn't open yet. Ask our staff to seat you, then you can order here." : null;
         var call = t.CallAt is { } at && t.CallKind is not null && DateTimeOffset.UtcNow - at < TimeSpan.FromMinutes(30) ? t.CallKind : null;
         return new QrTable(o.Name, o.City, t.Name, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName, tab is not null, closed is null, closed,
-            await Shop.MenuAsync(db, o), rounds, toPay, totals.Subtotal, totals.Tax, totals.Total, bills, [.. Shop.OnlineMethods(c).Where(m => m != "Cash"), .. o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl) ? [Wallets.Method] : Array.Empty<string>()], call);
+            await Shop.MenuAsync(db, o), rounds, toPay, totals.Subtotal, totals.Tax, totals.Total, bills, [.. Shop.OnlineMethods(c).Where(m => m != "Cash"), .. Parts.Has(Part.Regulars) && o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl) ? [Wallets.Method] : Array.Empty<string>()], call);
     }
 
     static IResult Problem(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["table"] = [message] });
@@ -127,7 +128,7 @@ public static class TableQr
             if (t is null || o is null) return Results.NotFound();
             if (tab is null) return Problem("There's no open bill on this table.");
             var c = Countries.Get(o.CountryCode);
-            var wallet = req.Method == Wallets.Method && o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl);
+            var wallet = req.Method == Wallets.Method && Parts.Has(Part.Regulars) && o.SmsAlerts && !string.IsNullOrEmpty(o.SmsGatewayUrl);
             if (!wallet && (!Shop.OnlineMethods(c).Contains(req.Method) || req.Method == "Cash")) return Problem($"Pay with {string.Join(", ", Shop.OnlineMethods(c).Where(m => m != "Cash"))}, or pay our staff.");
             var (remaining, orders) = await Tables.RemainingAsync(db, tab.Id);
             if (orders.Any(x => x.Kind == OrderKind.TabBill && x.Status == OrderStatus.AwaitingPayment)) return Results.Ok(await BuildAsync(db, t, o, tab));

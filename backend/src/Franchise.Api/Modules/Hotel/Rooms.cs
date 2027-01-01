@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Hotel;
@@ -35,7 +36,7 @@ public static partial class Rooms
     /// <summary>Hotel bills follow Nepal's rules only so far. India taxes rooms at other rates than food, which isn't built.</summary>
     public static bool Supported(Outlet o) => o.CountryCode == "NP";
 
-    public static HotelSettings SettingsOf(Outlet o) => new(o.Hotel, o.HotelCheckIn ?? "14:00", o.HotelCheckOut ?? "12:00", o.HotelConsent, o.HotelOnly);
+    public static HotelSettings SettingsOf(Outlet o) => new(o.Hotel && Parts.Has(Part.Hotel), o.HotelCheckIn ?? "14:00", o.HotelCheckOut ?? "12:00", o.HotelConsent, o.HotelOnly && Parts.Has(Part.Hotel));
 
     internal static IResult Bad(string message) => Results.ValidationProblem(new Dictionary<string, string[]> { ["hotel"] = [message] }, detail: message);
     internal static string? Clean(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim()[..Math.Min(s.Trim().Length, max)];
@@ -81,8 +82,8 @@ public static partial class Rooms
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var desk = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.HotelRoles);
-        var manager = app.MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager);
+        var desk = app.In(Part.Hotel).MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.HotelRoles);
+        var manager = app.In(Part.Hotel).MapGroup("/api/outlets/{outletId:int}/hotel").WithTags("Hotel").ForOutlet(Roles.Manager);
 
         // Everyone's app asks this to decide whether to show the hotel pages.
         app.MapGet("/api/outlets/{outletId:int}/hotel/settings", async (int outletId, AppDb db) =>

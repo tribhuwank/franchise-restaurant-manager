@@ -3,6 +3,7 @@ import Link from "@ng/ui/link";
 import { useEffect, useState } from "react";
 import { call, money, pct, SignedOut, type FranchiseDay, type SalesReport } from "@ng/ui/api";
 import { Icon } from "@ng/ui/icon";
+import { useHas } from "@ng/ui/parts";
 
 type Order = { id: number; outletId: number; number: number; type: string; status: string; currency: string; total: number; createdAt: string;
   lines: { name: string; quantity: number }[]; tableName?: string | null; kind?: string };
@@ -20,6 +21,7 @@ const ago = (when: string) => {
 };
 
 export default function Today() {
+  const has = useHas();
   const [day, setDay] = useState<FranchiseDay | null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [range, setRange] = useState<Range>(7);
@@ -123,13 +125,13 @@ export default function Today() {
             <Link href="/sales" className="tile orange"><span>Sales</span><b>{money(day.salesInr)}</b><Icon name="TrendingUp" /></Link>
             <Link href="/sales" className="tile mint"><span>Orders</span><b>{day.orders}</b><Icon name="Receipt" /></Link>
             <Link href="/sales" className="tile salmon"><span>Average bill</span><b>{money(day.orders ? day.salesInr / day.orders : 0)}</b><Icon name="ShoppingCart" /></Link>
-            <Link href="/payroll" className="tile yellow"><span>Staff on shift</span><b>{onShift}</b><Icon name="Users" /></Link>
+            {has("Staff") && <Link href="/payroll" className="tile yellow"><span>Staff on shift</span><b>{onShift}</b><Icon name="Users" /></Link>}
           </div>
         </div>
       </section>
 
       <section className="panel">
-        <div className="panel-head"><div><h2>Outlets</h2><p className="sub">{lowStock ? `${lowStock} low stock lines across outlets` : "Stock is fine everywhere"}</p></div></div>
+        <div className="panel-head"><div><h2>Outlets</h2>{has("Stock") && <p className="sub">{lowStock ? `${lowStock} low stock lines across outlets` : "Stock is fine everywhere"}</p>}</div></div>
         <div className="outlet-cards">
           {day.outlets.map(o => {
             const share = o.target ? o.sales / o.target : 0;
@@ -137,10 +139,10 @@ export default function Today() {
             return (
               <div key={o.outletId} className="outlet-card">
                 <div className="oc-top"><b>{o.outlet}</b><span className={`badge ${tone}`}>{share >= 1 ? "Target hit" : share >= 0.6 ? "On pace" : "Behind"}</span></div>
-                <p className="sub">{o.countryCode === "NP" ? "Nepal" : "India"} · {o.orders} orders · {o.staffOnShift} on shift</p>
+                <p className="sub">{o.countryCode === "NP" ? "Nepal" : "India"} · {o.orders} orders{has("Staff") && ` · ${o.staffOnShift} on shift`}</p>
                 <div className="oc-money"><b>{money(o.sales, o.currency)}</b><span>{pct(share)} of {money(o.target, o.currency)}</span></div>
                 <div className="progress thin"><i style={{ width: `${Math.min(100, share * 100)}%` }} /></div>
-                {o.lowStockLines > 0 && <p className="oc-warn"><Icon name="TriangleAlert" size={14} />{o.lowStockLines} low stock</p>}
+                {has("Stock") && o.lowStockLines > 0 && <p className="oc-warn"><Icon name="TriangleAlert" size={14} />{o.lowStockLines} low stock</p>}
               </div>
             );
           })}

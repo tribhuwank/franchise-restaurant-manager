@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,6 +42,7 @@ public static class Tables
         if (req.Bills is not { Count: > 0 and <= 20 }) return Problem("Make 1 to 20 bills.");
         if (req.Bills.FirstOrDefault(b => b.PaymentMethod is not (Wallets.Method or CreditAccounts.Method or OwnQr.Method or Stays.Method) && !country.PaymentMethods.Contains(b.PaymentMethod)) is { } badPay)
             return Problem($"{badPay.PaymentMethod} is not accepted in {country.Name}.");
+        if (req.Bills.Any(b => b.PaymentMethod == Wallets.Method) && !Parts.Has(Part.Regulars)) return Problem(Parts.Missing(Part.Regulars));
         if (req.Bills.Count(b => b.Lines is null) > 1) return Problem("Only one bill can take everything that's left.");
         // Bills paid from a member's wallet: check it's them (the code texted to their phone) before anything is saved.
         var payers = new Dictionary<BillRequest, Customer>();

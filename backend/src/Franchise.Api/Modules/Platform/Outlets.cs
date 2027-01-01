@@ -1,6 +1,7 @@
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Platform;
@@ -9,14 +10,18 @@ public record OutletDto(int Id, string Name, string City, string CountryCode, st
     /// <summary>It has rooms for guests, so the apps show the hotel screens.</summary>
     bool Hotel = false,
     /// <summary>A hotel without a restaurant: the apps hide the restaurant screens.</summary>
-    bool HotelOnly = false);
+    bool HotelOnly = false)
+{
+    /// <summary>Parts this restaurant doesn't have (<see cref="Part"/>), so the apps hide them.</summary>
+    public IReadOnlyList<string> Off { get; init; } = Parts.Off;
+}
 
 public static class Outlets
 {
     public static OutletDto ToDto(Outlet o)
     {
         var c = Countries.Get(o.CountryCode);
-        return new(o.Id, o.Name, o.City, o.CountryCode, c.Currency, o.DailyTarget, c.PaymentMethods, o.Hotel, o.HotelOnly);
+        return new(o.Id, o.Name, o.City, o.CountryCode, c.Currency, o.DailyTarget, c.PaymentMethods, o.Hotel && Parts.Has(Part.Hotel), o.HotelOnly && Parts.Has(Part.Hotel));
     }
 
     public static void Map(IEndpointRouteBuilder app)

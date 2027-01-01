@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Growth;
@@ -68,6 +69,7 @@ public static partial class Loyalty
     public static async Task<(Priced? Priced, string? Error)> PriceAsync(AppDb db, Settings settings, ClaimsPrincipal user, Outlet outlet, CountryRules country,
         decimal menuSum, OfferRequest offer, DateTimeOffset now)
     {
+        if ((offer.DiscountId is not null || offer.RedeemPoints != 0) && !Parts.Has(Part.Regulars)) return (null, Parts.Missing(Part.Regulars));
         decimal off = 0;
         var labels = new List<string>();
         Discount? rule = null;
@@ -142,7 +144,8 @@ public static partial class Loyalty
         if (order.CustomerId is not int cid || order.PointsEarned > 0 || order.Kind == OrderKind.TabRound) return;
         var customer = await db.Customers.FindAsync([cid], ct);
         if (customer is null) return;
-        var pts = Rules(settings, customer.CountryCode).PointsFor(order.Total);
+        // Visits are counted for everyone. Points nobody can see or spend aren't given.
+        var pts = Parts.Has(Part.Regulars) ? Rules(settings, customer.CountryCode).PointsFor(order.Total) : 0;
         customer.Visits++;
         customer.LastVisitAt = now;
         if (pts > 0)
@@ -185,9 +188,9 @@ public static partial class Loyalty
     {
         var hq = app.MapGroup("/api").WithTags("Offers and loyalty").RequireAuthorization(Access.HeadOfficePolicy);
 
-        hq.MapGet("/discounts", async (AppDb db) => (await db.Discounts.OrderBy(d => d.Name).ToListAsync()).Select(ToDto));
+        hq.In(Part.Regulars).MapGet("/discounts", async (AppDb db) => (await db.Discounts.OrderBy(d => d.Name).ToListAsync()).Select(ToDto));
 
-        hq.MapPost("/discounts", async (SaveDiscount req, AppDb db) =>
+        hq.In(Part.Regulars).MapPost("/discounts", async (SaveDiscount req, AppDb db) =>
         {
             if (Invalid(req) is { } bad) return bad;
             var d = new Discount { Name = req.Name.Trim() };
@@ -197,7 +200,7 @@ public static partial class Loyalty
             return Results.Created($"/api/discounts/{d.Id}", ToDto(d));
         });
 
-        hq.MapPut("/discounts/{id:int}", async (int id, SaveDiscount req, AppDb db) =>
+        hq.In(Part.Regulars).MapPut("/discounts/{id:int}", async (int id, SaveDiscount req, AppDb db) =>
         {
             if (Invalid(req) is { } bad) return bad;
             var d = await db.Discounts.FindAsync(id);
@@ -218,7 +221,7 @@ public static partial class Loyalty
         var outlet = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Offers and loyalty").ForOutlet(Roles.Manager, Roles.Cashier);
 
         // Offers the till can use today. Manager-only ones are listed for cashiers too, marked, so they can call a manager.
-        outlet.MapGet("/discounts", async (int outletId, AppDb db, TimeProvider clock) =>
+        outlet.In(Part.Regulars).MapGet("/discounts", async (int outletId, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -237,7 +240,7 @@ public static partial class Loyalty
             return c is null ? Results.NotFound() : Results.Ok(ToDto(c, settings));
         });
 
-        outlet.MapGet("/customers/{customerId:int}/history", async (int outletId, int customerId, AppDb db) =>
+        outlet.In(Part.Regulars).MapGet("/customers/{customerId:int}/history", async (int outletId, int customerId, AppDb db) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             var c = await db.Customers.FindAsync(customerId);

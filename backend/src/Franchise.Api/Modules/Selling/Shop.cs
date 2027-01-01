@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ public record AboutCompany(string CountryCode, string? Name, string? Address, st
     string? SupportPhone, string? SupportEmail, string? GrievanceName, string? GrievancePhone, string? GrievanceEmail, IReadOnlyList<AboutOutlet> Outlets);
 /// <summary>What the privacy page says is removed, and when.</summary>
 public record KeepRules(int SpotsDays, int MessagesDays, int ContactYears);
-public record ShopAbout(IReadOnlyList<AboutCompany> Companies, KeepRules Keep, int RefundDays);
+public record ShopAbout(IReadOnlyList<AboutCompany> Companies, KeepRules Keep, int RefundDays, IReadOnlyList<string> Off);
 public record ShopQuoteRequest(List<OrderLineRequest> Lines, int? ZoneId, double? Latitude = null, double? Longitude = null);
 public record ShopQuote(decimal Items, decimal DeliveryFee, decimal Subtotal, decimal Tax, decimal Total, string Currency, string? Problem,
     /// <summary>The area the customer's spot is in (picked for them when they shared a spot), and its road distance.</summary>
@@ -159,7 +160,7 @@ public static class Shop
             o.PaymentMethod, p is null ? null : new TrackPayment(p.Method, p.Status.ToString(), p.CheckoutUrl, p.QrImageUrl, p.LastError, p.Status == PaymentStatus.Paid ? p.TransactionId : null, p.PaidAt), o.CreatedAt,
             job is null ? null : new TrackDelivery(job.Status.ToString(), job.ZoneName, job.Address, job.PromisedMinutes, Mask(job.RiderName), riderPhone, job.FailReason),
             Mask(o.ContactName ?? job?.CustomerName), steps, step, eta, late, canCancel, map,
-            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null, o.Tip, refunds, SellerOf(outlet));
+            rating is null ? null : new RatingDto(rating.Food, rating.Rider, rating.Comment), rating is null && steps[^1].At is not null && Parts.Has(Part.Regulars), o.Tip, refunds, SellerOf(outlet));
     }
 
     static IResult Problem(string key, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [key] = [message] });
@@ -170,7 +171,7 @@ public static class Shop
 
         g.MapGet("/outlets", async (AppDb db) =>
             (await db.Outlets.OrderBy(o => o.CountryCode).ThenBy(o => o.City).ThenBy(o => o.Name).ToListAsync())
-            .Select(o => new ShopOutletSummary(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering)));
+            .Select(o => new ShopOutletSummary(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering && Parts.Has(Part.Online))));
 
         g.MapGet("/outlets/{outletId:int}", async (int outletId, AppDb db, Settings settings) =>
         {
@@ -179,7 +180,7 @@ public static class Shop
             var c = Countries.Get(o.CountryCode);
             var zones = (await db.DeliveryZones.Where(z => z.OutletId == outletId && z.Active).OrderBy(z => z.SortOrder).ThenBy(z => z.Fee).ToListAsync())
                 .Select(z => new ShopZone(z.Id, z.Name, z.Fee, z.MinOrder, z.Minutes, Areas.Points(z), z.MaxKm, z.FeePerKm)).ToList();
-            return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering, c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
+            return Results.Ok(new ShopOutlet(o.Id, o.Name, o.City, o.CountryCode, o.Address, o.OnlineOrdering && Parts.Has(Part.Online), c.Currency, c.TaxMode.ToString(), c.TaxRate, c.TaxName,
                 await MenuAsync(db, o), zones, OnlineMethods(c), TipChoices(settings, o.CountryCode), o.Latitude, o.Longitude, settings.Int(SettingKeys.NeedsPin) > 0, SellerOf(o)));
         });
 
@@ -193,7 +194,7 @@ public static class Shop
                 c.Code == "NP" ? T(SettingKeys.EcommerceListing, c.Code) : null, T(SettingKeys.SupportPhone, c.Code), T(SettingKeys.SupportEmail, c.Code),
                 T(SettingKeys.GrievanceName, c.Code), T(SettingKeys.GrievancePhone, c.Code), T(SettingKeys.GrievanceEmail, c.Code),
                 outlets.Where(o => o.CountryCode == c.Code).Select(o => new AboutOutlet(o.Id, o.Name, o.City, SellerOf(o))).ToList())).ToList(),
-                new KeepRules(s.Int(SettingKeys.KeepSpotsDays), s.Int(SettingKeys.KeepMessagesDays), s.Int(SettingKeys.KeepContactYears)), RefundReminders.Days));
+                new KeepRules(s.Int(SettingKeys.KeepSpotsDays), s.Int(SettingKeys.KeepMessagesDays), s.Int(SettingKeys.KeepContactYears)), RefundReminders.Days, Parts.Off));
         });
 
         // The bill before ordering, worked out the same way the till does.
@@ -222,7 +223,7 @@ public static class Shop
             return Results.Ok(new ShopQuote(items, fee, t.Subtotal, t.Tax, t.Total, c.Currency, problem, zone?.Id, Areas.RoadKm(o, req.Latitude, req.Longitude)));
         });
 
-        g.MapPost("/outlets/{outletId:int}/orders", async (int outletId, ShopOrderRequest req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,
+        g.In(Part.Online).MapPost("/outlets/{outletId:int}/orders", async (int outletId, ShopOrderRequest req, AppDb db, IHubContext<KitchenHub> hub, TimeProvider clock,
             PaymentService payments, HttpContext http, Settings settings) =>
         {
             var account = await Customers.CurrentAsync(http, db, clock.GetUtcNow());
@@ -312,7 +313,7 @@ public static class Shop
         }).RequireRateLimiting(RateLimit);
 
         // A manager pauses website orders when the kitchen is overloaded.
-        var staff = app.MapGroup("/api/outlets/{outletId:int}/online-ordering").WithTags("Shop");
+        var staff = app.In(Part.Online).MapGroup("/api/outlets/{outletId:int}/online-ordering").WithTags("Shop");
         staff.MapGet("/", async (int outletId, AppDb db) =>
             await db.Outlets.FindAsync(outletId) is { } o ? Results.Ok(new SetOnline(o.OnlineOrdering)) : Results.NotFound())
             .ForOutlet(Roles.Manager, Roles.Cashier);

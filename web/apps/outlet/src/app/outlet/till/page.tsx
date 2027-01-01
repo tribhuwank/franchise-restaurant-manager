@@ -36,7 +36,7 @@ function Till({ start }: { start: number | null }) {
   const id = scope.outletId;
   const menu = useLoad<MenuItem[]>(id ? `/api/outlets/${id}/menu` : null);
   const dash = useLoad<Dash>(id && scope.manager ? `/api/outlets/${id}/dashboard?period=Days30` : null);
-  const offers = useLoad<Discount[]>(id && !tablesOnly ? `/api/outlets/${id}/discounts` : null);
+  const offers = useLoad<Discount[]>(id && !tablesOnly && scope.has("Regulars") ? `/api/outlets/${id}/discounts` : null);
   const tables = useLoad<Table[]>(id ? `/api/outlets/${id}/tables` : null);
   const toast = useToast();
   const [cat, setCat] = useState("All");
@@ -188,7 +188,8 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
   outletId: number; lines: Line[]; type: string; table: Table | null; total: number; cur: string; offers: Discount[];
   onClose: () => void; onDone: (p: Placed) => void; fail: (e: unknown) => void;
 }) {
-  const { role } = useOutletScope();
+  const { role, has } = useOutletScope();
+  const points = has("Regulars");
   const [pay, setPay] = useState<Pay>(CASH);
   const [given, setGiven] = useState("");
   const [discountId, setDiscountId] = useState<number | null>(null);
@@ -225,29 +226,29 @@ function PaySheet({ outletId, lines, type, table, total, cur, offers, onClose, o
     <Sheet title={toTable ? `Send to table ${table!.name}` : "Take payment"} onClose={onClose}>
       <div className="o-sums" style={{ padding: 0 }}>
         {lines.map(l => <div key={l.item.id}><span>{l.qty} × {l.item.name}</span><span>{money(l.item.price * l.qty, cur)}</span></div>)}
-        <div className="total"><span>Total before any offer</span><span>{money(total, cur)}</span></div>
+        <div className="total"><span>Total{points && " before any offer"}</span><span>{money(total, cur)}</span></div>
       </div>
       <label className="o-form" style={{ margin: "10px 0" }}><span className="o-field">Note for the kitchen (optional)
         <input value={note} maxLength={180} onChange={e => setNote(e.target.value)} placeholder="Allergy, no onion, extra spicy…" /></span></label>
       {toTable ? <p className="sub">The dishes go to the kitchen now and onto the table&apos;s bill. {role === "TableManager" ? "The cashier takes the payment" : "Take payment"} when the guests ask for the bill.</p> : (
         <div className="o-form">
           <PayMethod outletId={outletId} total={total} cur={cur} value={pay} onChange={setPay} />
-          <span className="hint">Payments that confirm themselves (eSewa, Khalti, Fonepay, UPI) and the loyalty wallet are taken on the till app.</span>
+          <span className="hint">Payments that confirm themselves (eSewa, Khalti, Fonepay, UPI){points && " and the loyalty wallet"} are taken on the till app.</span>
           {pay.method === "Cash" && (
             <label>Cash given (optional)
               <input inputMode="decimal" value={given} onChange={e => setGiven(e.target.value)} placeholder={String(Math.ceil(total))} />
               {given && <span className="hint" style={{ color: change < 0 ? "var(--bad)" : "var(--ok)", fontWeight: 700 }}>{change < 0 ? `Short by ${money(-change, cur)}` : `Change to give: ${money(change, cur)}`}</span>}
             </label>
           )}
-          <label>Loyalty member&apos;s phone (optional)
+          <label>{points ? "Loyalty member's phone (optional)" : "Customer's phone (optional)"}
             <div style={{ display: "flex", gap: 8 }}>
               <input inputMode="tel" value={phone} onChange={e => { setPhone(e.target.value); setCustomer(null); }} onBlur={lookup} placeholder="98XXXXXXXX" />
               <button type="button" className="o-btn" onClick={lookup}>Find</button>
             </div>
-            {customer === "none" && <span className="hint">New member: they&apos;ll start earning points with this order.</span>}
+            {customer === "none" && <span className="hint">New customer{points ? ": they'll start earning points with this order" : ": they'll be saved with this order"}.</span>}
             {customer && customer !== "none" && (
-              <span className="hint">{customer.name ?? "Member"} has {customer.points} points ({money(customer.pointsValue, cur)}).
-                {customer.canRedeem && <label style={{ display: "inline-flex", gap: 6, marginLeft: 8, fontWeight: 600 }}><input type="checkbox" checked={redeem} onChange={e => setRedeem(e.target.checked)} style={{ minHeight: 0, width: "auto" }} /> Use them</label>}
+              <span className="hint">{points ? `${customer.name ?? "Member"} has ${customer.points} points (${money(customer.pointsValue, cur)}).` : customer.name ?? "Found"}
+                {points && customer.canRedeem && <label style={{ display: "inline-flex", gap: 6, marginLeft: 8, fontWeight: 600 }}><input type="checkbox" checked={redeem} onChange={e => setRedeem(e.target.checked)} style={{ minHeight: 0, width: "auto" }} /> Use them</label>}
               </span>
             )}
           </label>

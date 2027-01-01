@@ -43,6 +43,8 @@ You need a server with a public address and ports 80 and 443 open ([DEPLOY.md](.
      --outlet Patan --city Lalitpur --owner sita --owner-name "Sita Rai"
    ```
 
+   Add `--parts Stock,Online` when they bought only some of the parts ([PACKAGES.md](PACKAGES.md)). Without it they get everything.
+
 3. Open the address and sign in as the owner. The HTTPS certificate is made on the first visit, which takes a few seconds.
 4. Set the colours and logo on the Theme page, add the menu, and turn on online ordering on the Outlets page when ready.
 

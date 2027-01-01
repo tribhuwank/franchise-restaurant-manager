@@ -11,6 +11,8 @@ export type Outlet = {
   hotel?: boolean;
   /** It has no restaurant: hide the restaurant screens. */
   hotelOnly?: boolean;
+  /** What isn't in the restaurant's package (the server's Hosting/Parts.cs): the app hides it. */
+  off?: string[];
 };
 export type MenuItem = { id: number; name: string; category: string; price: number; currency: string; available: boolean; photoUrl?: string | null };
 /** Where tills find the kitchen tablet on the outlet's Wi-Fi, and the key they sign local tickets with. */

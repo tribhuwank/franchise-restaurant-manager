@@ -6,7 +6,7 @@ namespace Franchise.Api.Hosting;
 /// One restaurant business on this server, with its own database. <paramref name="Site"/> is its web address (https://...), which serves its website,
 /// head office and API. The first business, the one the server was set up for, is <see cref="Restaurants.MainSlug"/>.
 /// </summary>
-public sealed record Restaurant(string Slug, string Name, string Database, string Site, bool Active)
+public sealed record Restaurant(string Slug, string Name, string Database, string Site, bool Active, Part Has = Part.All)
 {
     public bool IsMain => Slug == Restaurants.MainSlug;
     public string Host => Uri.TryCreate(Site, UriKind.Absolute, out var u) ? u.Host.ToLowerInvariant() : "";
@@ -57,7 +57,7 @@ public sealed class Restaurants(IConfiguration cfg, ILogger<Restaurants> log)
 
     public bool Enabled { get; } = cfg.GetValue<bool>("Restaurants:Enabled");
     string MainConnection => cfg.GetConnectionString("Default") ?? "";
-    public Restaurant Main { get; } = new(MainSlug, Domain.Brand.MainName, "", (cfg["Shop:PublicUrl"] ?? "").TrimEnd('/'), true);
+    public Restaurant Main { get; } = new(MainSlug, Domain.Brand.MainName, "", (cfg["Shop:PublicUrl"] ?? "").TrimEnd('/'), true, Parts.Read(cfg["Parts"]));
 
     /// <summary>
     /// The restaurant to work for now. With several restaurants, code that runs without one is a bug: stop it instead of guessing,
@@ -98,10 +98,10 @@ public sealed class Restaurants(IConfiguration cfg, ILogger<Restaurants> log)
         try
         {
             await using var con = await OpenAsync(ct);
-            await using var cmd = new NpgsqlCommand("""SELECT "Slug", "Name", "Database", "Site", "Active" FROM hosting."Restaurants" ORDER BY "CreatedAt", "Slug" """, con);
+            await using var cmd = new NpgsqlCommand("""SELECT "Slug", "Name", "Database", "Site", "Active", "Parts" FROM hosting."Restaurants" ORDER BY "CreatedAt", "Slug" """, con);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             var all = new List<Restaurant> { Main };
-            while (await r.ReadAsync(ct)) all.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4)));
+            while (await r.ReadAsync(ct)) all.Add(new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetBoolean(4), Known(r.GetString(5))));
             snapshot = new(all, Environment.TickCount64);
             return all;
         }
@@ -161,6 +161,7 @@ public sealed class Restaurants(IConfiguration cfg, ILogger<Restaurants> log)
             CREATE TABLE IF NOT EXISTS hosting."Restaurants" (
               "Slug" text PRIMARY KEY, "Name" text NOT NULL, "Database" text NOT NULL UNIQUE, "Site" text NOT NULL UNIQUE,
               "Active" boolean NOT NULL DEFAULT true, "CreatedAt" timestamptz NOT NULL DEFAULT now());
+            ALTER TABLE hosting."Restaurants" ADD COLUMN IF NOT EXISTS "Parts" text NOT NULL DEFAULT 'all';
             """, con);
         await cmd.ExecuteNonQueryAsync();
     }
@@ -168,16 +169,26 @@ public sealed class Restaurants(IConfiguration cfg, ILogger<Restaurants> log)
     public async Task AddAsync(Restaurant r)
     {
         await using var con = await OpenAsync();
-        await using var cmd = new NpgsqlCommand("""INSERT INTO hosting."Restaurants" ("Slug", "Name", "Database", "Site", "Active") VALUES ($1, $2, $3, $4, $5)""", con)
-        { Parameters = { new() { Value = r.Slug }, new() { Value = r.Name }, new() { Value = r.Database }, new() { Value = r.Site }, new() { Value = r.Active } } };
+        await using var cmd = new NpgsqlCommand("""INSERT INTO hosting."Restaurants" ("Slug", "Name", "Database", "Site", "Active", "Parts") VALUES ($1, $2, $3, $4, $5, $6)""", con)
+        { Parameters = { new() { Value = r.Slug }, new() { Value = r.Name }, new() { Value = r.Database }, new() { Value = r.Site }, new() { Value = r.Active }, new() { Value = Parts.Write(r.Has) } } };
         await cmd.ExecuteNonQueryAsync();
         snapshot = null;
     }
 
-    public async Task<bool> SetActiveAsync(string slug, bool active)
+    /// <summary>A name written by hand or by a newer version must not close every restaurant: that one gets everything until it's put right.</summary>
+    Part Known(string parts)
+    {
+        try { return Parts.Read(parts); }
+        catch (FormatException e) { log.LogError("{Why}", e.Message); return Part.All; }
+    }
+
+    public Task<bool> SetActiveAsync(string slug, bool active) => SetAsync("Active", slug, active);
+    public Task<bool> SetPartsAsync(string slug, Part has) => SetAsync("Parts", slug, Parts.Write(has));
+
+    async Task<bool> SetAsync(string column, string slug, object value)
     {
         await using var con = await OpenAsync();
-        await using var cmd = new NpgsqlCommand("""UPDATE hosting."Restaurants" SET "Active" = $2 WHERE "Slug" = $1""", con) { Parameters = { new() { Value = slug }, new() { Value = active } } };
+        await using var cmd = new NpgsqlCommand($"""UPDATE hosting."Restaurants" SET "{column}" = $2 WHERE "Slug" = $1""", con) { Parameters = { new() { Value = slug }, new() { Value = value } } };
         var n = await cmd.ExecuteNonQueryAsync();
         snapshot = null;
         return n > 0;

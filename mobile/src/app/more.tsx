@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Screen } from '@/components/screen';
 import { Icon } from '@/components/icon';
 import { useT } from '@/lib/i18n';
-import { moreFor, SCREENS } from '@/lib/nav';
+import { moreFor, screenAt } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
@@ -23,9 +23,9 @@ export default function More() {
         {keys.map(k => (
           <Pressable key={k} onPress={() => router.navigate(`/${k === 'index' ? '' : k}` as never)} accessibilityRole="button"
             style={({ pressed }) => [s.tile, { backgroundColor: c.card, borderColor: c.line, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-            <View style={[s.dot, { backgroundColor: c.tint }]}><Icon name={SCREENS[k].icon} color={c.red} size={24} /></View>
-            <Text style={[s.title, { color: c.ink }]}>{t(SCREENS[k].title)}</Text>
-            <Text style={{ color: c.mute, fontSize: 14 }}>{t(SCREENS[k].hint)}</Text>
+            <View style={[s.dot, { backgroundColor: c.tint }]}><Icon name={screenAt(k, outlet).icon} color={c.red} size={24} /></View>
+            <Text style={[s.title, { color: c.ink }]}>{t(screenAt(k, outlet).title)}</Text>
+            <Text style={{ color: c.mute, fontSize: 14 }}>{t(screenAt(k, outlet).hint)}</Text>
           </Pressable>
         ))}
       </View>

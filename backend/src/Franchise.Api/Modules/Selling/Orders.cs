@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
@@ -115,6 +116,7 @@ public static class Orders
             errors.Add("Offers and loyalty go on the table's bill, not on a round.");
         else if (req.TabId is not null && !round) errors.Add("A table is billed from its tab, not with a new order.");
         else if (!round && req.PaymentMethod != GiftCards.Method && req.PaymentMethod != Wallets.Method && !(online is null && req.PaymentMethod is CreditAccounts.Method or OwnQr.Method or Stays.Method) && !country.PaymentMethods.Contains(req.PaymentMethod)) errors.Add($"{req.PaymentMethod} is not accepted in {country.Name}.");
+        if (req.PaymentMethod is GiftCards.Method or Wallets.Method && !Parts.Has(Part.Regulars)) errors.Add(Parts.Missing(Part.Regulars));
         // Paying with a Nepali Grains gift card: the card must cover the whole bill.
         var gift = req.PaymentMethod == GiftCards.Method;
         GiftCard? card = null;
@@ -162,7 +164,8 @@ public static class Orders
         var own = !round && string.IsNullOrWhiteSpace(req.Channel) && req.Type == OrderType.Delivery;
         DeliveryZone? zone = null;
         string? deliveryPhone = null;
-        if (own)
+        if (own && !Parts.Has(Part.Online)) errors.Add(Parts.Missing(Part.Online));
+        else if (own)
         {
             var geo = Geo.Valid(req.DeliveryLatitude, req.DeliveryLongitude);
             if (req.DeliveryZoneId is int zid)

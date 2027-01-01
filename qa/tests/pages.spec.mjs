@@ -3,7 +3,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { DEFAULT_THEME } from "../../web/packages/ui/src/brand.ts";
-import { AREAS } from "../../web/packages/ui/src/areas.ts";
+import { AREAS, areasWithout } from "../../web/packages/ui/src/areas.ts";
+import { missing } from "../../web/packages/ui/src/part-pages.ts";
 import { hotelGroups } from "../../web/packages/ui/src/hotel-pages.ts";
 import { outletGroups } from "../../web/packages/ui/src/outlet-pages.ts";
 import { data, DESKTOP, expect, PHONE, test } from "../lib.mjs";
@@ -72,6 +73,20 @@ for (const [size, name] of [[PHONE, "phone"], [DESKTOP, "computer"]]) {
     for (const path of [CUSTOMER[address]?.(data()) ?? address].flat()) await healthy(await open(null, { size }), path);
   });
 }
+// A restaurant that bought only the outlet core: every page it has works, and asks for nothing it doesn't have.
+const NONE = ["Stock", "Online", "Staff", "Accounts", "Regulars", "Hotel", "Franchise"], CORE = { hotel: false, only: false, off: NONE };
+const jobs = { hq: areasWithout(NONE).flatMap(a => a.pages.map(p => p.href)),
+  ...Object.fromEntries(["Manager", "Cashier", "TableManager", "Cook"].map(role => [`thamel.${role.toLowerCase()}`, hrefs(outletGroups({ role, ...CORE }))])) };
+for (const [who, pages] of Object.entries(jobs)) for (const path of pages)
+  test(`${who} ${path} with only the outlet core`, async ({ open }) => { await healthy(await open(who, { core: true, size: DESKTOP }), path); });
+for (const address of addresses("shop").filter(a => !missing(a, NONE))) test(`customer ${address} with only the outlet core`, async ({ open }) => {
+  for (const path of [CUSTOMER[address]?.(data()) ?? address].flat()) await healthy(await open(null, { core: true }), path);
+});
+test("a page that wasn't bought says so", async ({ open }) => {
+  const page = await open("hq", { core: true, path: "/royalties" });
+  await expect(page.getByText("This isn't part of your package.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Royalties" })).toHaveCount(0);
+});
 // The shop's other languages have longer words, so they are looked at too.
 for (const lang of ["ne", "hi"]) for (const address of addresses("shop")) test(`customer ${address} in ${lang}`, async ({ open }) => {
   await healthy(await open(null, { lang }), [CUSTOMER[address]?.(data()) ?? address].flat()[0]);

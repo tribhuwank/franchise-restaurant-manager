@@ -8,6 +8,7 @@ import { API_URL, ApiError, api, getToken, type KitchenLinkInfo, type Order, typ
 import { useT } from '@/lib/i18n';
 import { listen, localLinkAvailable, wifiAddress } from '@/lib/kitchen-net';
 import { addAction, cards, keepTickets, nextStep, PORT, readTicket, type Card, type KitchenAction, type LocalTicket } from '@/lib/kitchen-tickets';
+import { has } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { withRestaurant } from '@/lib/restaurant';
 import { store } from '@/lib/store';
@@ -159,7 +160,7 @@ export default function Kitchen() {
           : linkError ?? (localLinkAvailable() ? '' : t('The Wi-Fi link to tills works in the installed app, not in a browser.'))}
       </Text>
       {!live && <View style={{ marginBottom: 12 }}><Btn label={t('Refresh')} onPress={() => { flush().then(load); }} /></View>}
-      <CateringCard />
+      {has(outlet, 'Online') && <CateringCard />}
       {COLS.map(([status, label, action]) => {
         const list = shown.filter(x => x.status === status);
         return (

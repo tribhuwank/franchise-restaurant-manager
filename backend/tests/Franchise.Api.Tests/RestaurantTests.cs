@@ -241,6 +241,26 @@ public class RestaurantTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsync
     }
 
     [Fact]
+    public async Task Each_restaurant_has_only_the_parts_it_bought()
+    {
+        async Task<int> Off(string site, string user) => (await (await SignIn(site, user, Password)).GetFromJsonAsync<JsonElement>("/api/outlets"))[0].GetProperty("off").GetArrayLength();
+        Assert.Equal(0, await Off("https://momo.test", "owner"));
+        try
+        {
+            Assert.Equal(0, await Run("restaurant-parts", "momo", "Stock,Online"));
+            await Restaurants.AllSafe(many);
+            Assert.Equal(5, await Off("https://momo.test", "owner"));
+            Assert.Equal(HttpStatusCode.Forbidden, (await (await SignIn("https://momo.test", "owner", Password)).GetAsync("/api/reports/payroll")).StatusCode);
+            Assert.Equal(0, await Off("https://dosa.test", "ravi"));
+            Assert.NotEqual(0, await Run("restaurant-parts", "momo", "Stok"));
+            Assert.NotEqual(0, await Run("restaurant-parts", "nobody", "none"));
+            Assert.NotEqual(0, await Run("restaurant-parts", "main", "none"));
+            Assert.Equal(Part.Stock | Part.Online, (await Restaurants.AllSafe(many)).Single(r => r.Slug == "momo").Has);
+        }
+        finally { await Run("restaurant-parts", "momo", "all"); await Restaurants.AllSafe(many); }
+    }
+
+    [Fact]
     public async Task Uploaded_files_are_kept_apart()
     {
         var momo = await SignIn("https://momo.test", "owner", Password);
@@ -259,9 +279,10 @@ public class RestaurantTests(ApiFactory api) : IClassFixture<ApiFactory>, IAsync
     [InlineData("new", "https://shop.test", "NP")]
     [InlineData("new", "https://new.test/path", "NP")]
     [InlineData("new", "https://new.test", "XX")]
-    public async Task Bad_details_make_no_restaurant(string code, string site, string country)
+    [InlineData("new", "https://new.test", "NP", "Stok")]
+    public async Task Bad_details_make_no_restaurant(string code, string site, string country, string parts = "all")
     {
-        Assert.NotEqual(0, await Run("create-restaurant", code, "--name", "New", "--site", site, "--country", country, "--outlet", "A", "--city", "B", "--owner", "new.owner", "--owner-name", "N"));
+        Assert.NotEqual(0, await Run("create-restaurant", code, "--name", "New", "--site", site, "--country", country, "--outlet", "A", "--city", "B", "--owner", "new.owner", "--owner-name", "N", "--parts", parts));
         Assert.Equal(3, (await Restaurants.AllSafe(many)).Count);
     }
 }

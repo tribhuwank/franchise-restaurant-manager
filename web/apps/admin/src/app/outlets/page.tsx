@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, SignedOut } from "@ng/ui/api";
 import { PageHead } from "@ng/ui/page-head";
+import { useHas } from "@ng/ui/parts";
 
 type Outlet = { id: number; name: string; city: string; countryCode: string };
 type Details = Outlet & { legalName: string | null; address: string | null; taxRegistration: string | null; foodLicence: string | null; receiptFooter: string | null;
@@ -23,6 +24,7 @@ export default function OutletsPage() {
   const [list, setList] = useState<Details[]>([]);
   const [editing, setEditing] = useState<Details | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const online = useHas()("Online");
   const [spot, setSpot] = useState("");
   const load = useCallback(() => {
     call<Outlet[]>("/api/outlets")
@@ -50,16 +52,16 @@ export default function OutletsPage() {
   return (
     <>
       <PageHead title="Outlets" sub="Contact and tax details for each outlet."
-        help={<>Contact and tax details for each outlet. Managers open or pause website orders from the phone app.</>} />
+        help={<>Contact and tax details for each outlet.{online && " Managers open or pause website orders from the phone app."}</>} />
       {msg && <p className={msg.startsWith("Saved") ? "sub" : "err"}>{msg}</p>}
       <div className="scroll">
         <table>
-          <thead><tr><th>Outlet</th><th>Phone</th><th>Address</th><th>Website orders</th><th></th></tr></thead>
+          <thead><tr><th>Outlet</th><th>Phone</th><th>Address</th>{online && <th>Website orders</th>}<th></th></tr></thead>
           <tbody>
             {list.map(o => (
               <tr key={o.id}>
                 <td>{o.name}, {o.city}</td><td>{o.phone ?? "—"}</td><td>{o.address ?? "—"}</td>
-                <td>{o.onlineOrdering ? "Open" : "Paused"}</td>
+                {online && <td>{o.onlineOrdering ? "Open" : "Paused"}</td>}
                 <td><button className="linkish" onClick={() => { setEditing(o); setSpot(o.latitude != null ? `${o.latitude}, ${o.longitude}` : ""); }}>Edit</button></td>
               </tr>
             ))}

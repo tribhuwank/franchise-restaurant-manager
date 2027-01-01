@@ -6,6 +6,7 @@ import { InstallCard } from "../app-parts";
 import { DeleteAccount } from "./delete-account";
 import { ConfirmNumber } from "./phone-code";
 import { SignIn } from "./sign-in";
+import { has, useAbout } from "@/lib/about";
 import { customerToken, remembered, rupees, shop, type Account, type CustomerSession, type PastOrder, type ShopWallet } from "@/lib/shop";
 import { dateLocale, useShopT } from "@/lib/shop-i18n";
 
@@ -18,6 +19,7 @@ export default function AccountPage() {
   const router = useRouter();
   const [me, setMe] = useState<Account | null | undefined>(undefined);
   const [orders, setOrders] = useState<PastOrder[]>([]);
+  const wallets = has(useAbout().off, "Regulars");
   const [wallet, setWallet] = useState<ShopWallet | null>(null);
   const [addr, setAddr] = useState({ label: "Home", address: "", note: "" });
   const [claim, setClaim] = useState("");
@@ -27,9 +29,9 @@ export default function AccountPage() {
   const load = useCallback(() => {
     if (!customerToken.get()) { Promise.resolve().then(() => setMe(null)); return; }
     shop<Account>("/account").then(a => { setMe(a); return shop<PastOrder[]>("/account/orders"); }).then(setOrders).catch(() => setMe(null));
-    shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => setWallet(null));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => { if (me && wallets) shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => setWallet(null)); }, [me, wallets]);
 
   async function run(e: FormEvent | null, action: () => Promise<void>) {
     e?.preventDefault();

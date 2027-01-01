@@ -6,14 +6,15 @@ import { Card, H2, Loading, Mute, Page, Retry } from '@/components/ui';
 import { shop, type OutletSummary } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { openSite } from '@/lib/open-site';
+import { useHas } from '@/lib/parts';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
 import { useLoad } from '@/lib/use-load';
 
-const LINKS: { path: string; label: string; icon: IconName }[] = [
+const LINKS: { path: string; label: string; icon: IconName; need?: string }[] = [
   { path: '/book', label: 'Book a table', icon: 'CalendarDays' },
-  { path: '/gifts', label: 'Buy a gift card', icon: 'Gift' },
-  { path: '/catering', label: 'Catering', icon: 'Soup' },
+  { path: '/gifts', label: 'Buy a gift card', icon: 'Gift', need: 'Regulars' },
+  { path: '/catering', label: 'Catering', icon: 'Soup', need: 'Online' },
   { path: '/help', label: 'Something not right?', icon: 'LifeBuoy' },
 ];
 const COUNTRIES = [['NP', 'Nepal'], ['IN', 'India']] as const;
@@ -24,6 +25,7 @@ export default function Home() {
   const c = useColors();
   const { t } = useT();
   const { account } = useSession();
+  const has = useHas();
   const { data: outlets, error, load } = useLoad(getOutlets);
   // A signed-in customer's own country comes first.
   const countries = account?.countryCode === 'IN' ? [...COUNTRIES].reverse() : COUNTRIES;
@@ -52,7 +54,7 @@ export default function Home() {
       ))}
       <H2>{t('More from Nepali Grains')}</H2>
       <View style={s.links}>
-        {LINKS.map(l => (
+        {LINKS.filter(l => !l.need || has(l.need)).map(l => (
           <Pressable key={l.path} onPress={() => openSite(l.path)} accessibilityRole="link" style={({ pressed }) => [s.link, { backgroundColor: c.card, borderColor: c.line, opacity: pressed ? 0.75 : 1 }]}>
             <Icon name={l.icon} color={c.red} />
             <Text style={{ color: c.ink, fontFamily: fonts.semi, flex: 1 }}>{t(l.label)}</Text>

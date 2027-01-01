@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
@@ -191,6 +192,7 @@ public static class FranchiseOps
             work.Add(new("Complaint", "bad", g.Key, byId.GetValueOrDefault(g.Key)?.Name, $"{g.Count()} complaint{(g.Count() == 1 ? "" : "s")} past the reply target", "/complaints"));
         foreach (var l in leads.Where(l => Open.Contains(l.Stage) && l.NextStepDue is { } d && d < today).OrderBy(l => l.NextStepDue).Take(5))
             work.Add(new("Lead", "warn", null, null, $"Follow up {l.Name} ({l.City}): {l.NextStep ?? "next step"} was due {l.NextStepDue:d MMM}", "/franchise-sales"));
+        work.RemoveAll(w => w.Kind switch { "Royalty" or "Lead" => !Parts.Has(Part.Franchise), "Complaint" => !Parts.Has(Part.Regulars), _ => false });
         work = [.. work.OrderBy(w => w.Tone == "bad" ? 0 : 1)];
 
         return new FranchiseOpsDto(p, from, to, days, "INR", outlets.Count, cur.Values.Count(x => x.Orders > 0),

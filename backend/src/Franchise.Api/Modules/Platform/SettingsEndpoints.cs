@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using System.Security.Claims;
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
@@ -24,12 +25,21 @@ public static class SettingsEndpoints
 {
     static readonly string[] Countries_ = ["NP", "IN"];
 
+    /// <summary>The part a group of settings is for: nobody has to fill in the numbers of something they don't have.</summary>
+    static Part? PartOf(SettingDef d) => d.Key == SettingKeys.FoodLicence ? Part.Franchise : d.Group switch
+    {
+        "Online orders and riders" or "Catering" => Part.Online,
+        "Loyalty points" or "Wallet and gift cards" or "Complaints" => Part.Regulars,
+        "New franchisee terms" or "Central kitchen" => Part.Franchise,
+        _ => null,
+    };
+
     static async Task<SettingsPage> PageAsync(AppDb db, Settings settings)
     {
         var rows = await db.Settings.AsNoTracking().ToListAsync();
         var userIds = rows.Where(r => r.UpdatedByUserId != null).Select(r => r.UpdatedByUserId!.Value).Distinct().ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName);
-        var list = SettingKeys.All.Select(d =>
+        var list = SettingKeys.All.Where(d => PartOf(d) is not { } p || Parts.Has(p)).Select(d =>
         {
             var scopes = d.OnlyIn is { } only ? [only] : d.PerCountry ? Countries_ : [""];
             return new SettingDto(d.Key, d.Group, d.Label, d.Help, d.Kind.ToString(), d.PerCountry, d.Min, d.Max, d.Required, scopes.Select(s =>
@@ -52,7 +62,7 @@ public static class SettingsEndpoints
             if (string.IsNullOrWhiteSpace(o.Phone)) missing.Add("phone");
             if (string.IsNullOrWhiteSpace(o.FoodLicence)) missing.Add(o.CountryCode == "IN" ? "FSSAI licence" : "food licence");
             if (o.Latitude is null) missing.Add("map spot");
-            if (!agreements.Contains(o.Id)) missing.Add("franchise agreement");
+            if (Parts.Has(Part.Franchise) && !agreements.Contains(o.Id)) missing.Add("franchise agreement");
             return new OutletSetupDto(o.Id, o.Name, o.CountryCode, o.LegalName, o.TaxRegistration, o.Phone, o.Latitude is not null, zones.GetValueOrDefault(o.Id),
                 o.RiderBasePay is not null || o.RiderPerKm is not null, agreements.Contains(o.Id), !string.IsNullOrEmpty(o.PayrollTerms), missing);
         }).ToList();

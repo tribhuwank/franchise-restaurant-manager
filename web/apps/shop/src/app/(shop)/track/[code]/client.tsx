@@ -6,6 +6,7 @@ import { OrderReceipt } from "./receipt";
 import { LiveMap, type MapPin } from "@ng/ui/live-map";
 import { InstallCard } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
+import { has, useAbout } from "@/lib/about";
 import { canNotify, notifyMe, rupees, shop, type Track } from "@/lib/shop";
 import { callNumbers, refundPlace, refundWords } from "@/lib/refund";
 import { dateLocale, useShopT } from "@/lib/shop-i18n";
@@ -76,6 +77,7 @@ const time = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2
 export default function TrackPage() {
   const { t: tr } = useShopT();
   const { code } = useParams<{ code: string }>();
+  const regulars = has(useAbout().off, "Regulars");
   const [t, setT] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pushKey, setPushKey] = useState<string | null>(null);
@@ -196,7 +198,7 @@ export default function TrackPage() {
       {/* Only where there's an install button: an iPhone app starts empty, so it couldn't show this order. */}
       <InstallCard steps={false} />
       {t.canRate && <RateOrder t={t} onDone={setT} />}
-      <p className="muted">{tr("Something wrong with this order?")} <Link href={`/help?order=${t.code}`}>{tr("Tell us")}</Link> {tr("and we'll put it right.")}</p>
+      {regulars && <p className="muted">{tr("Something wrong with this order?")} <Link href={`/help?order=${t.code}`}>{tr("Tell us")}</Link> {tr("and we'll put it right.")}</p>}
       {t.rating && <div className="card rows">
         <b>{tr("Thanks for rating this order")}</b>
         <span>{tr("Food")} {"★".repeat(t.rating.food)}{t.rating.rider ? ` · ${tr("Rider")} ${"★".repeat(t.rating.rider)}` : ""}</span>

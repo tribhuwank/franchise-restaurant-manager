@@ -4,8 +4,12 @@ import { Switch } from '@/components/switch';
 import { Text } from '@/components/text';
 import { useRouter } from 'expo-router';
 import { Btn, Choice, Screen } from '@/components/screen';
+import { SmsCard } from '@/components/sms-card';
 import { bluetoothAvailable, loadPrinter, printToBluetooth, savePrinter, scan, type FoundPrinter, type PrinterSettings } from '@/lib/printer';
 import { useT } from '@/lib/i18n';
+import { has } from '@/lib/nav';
+import { useOutlet } from '@/lib/outlet';
+import { useSession } from '@/lib/session';
 import { radius, useColors } from '@/lib/theme';
 
 const TEST = ['Printer test', '------------------------------------------', 'If you can read this line,', 'the printer is ready.',
@@ -16,6 +20,8 @@ export default function PrinterScreen() {
   const c = useColors();
   const router = useRouter();
   const { t } = useT();
+  const { outlet } = useOutlet();
+  const { can } = useSession();
   const [saved, setSaved] = useState<PrinterSettings | null>(null);
   const [found, setFound] = useState<FoundPrinter[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -76,6 +82,8 @@ export default function PrinterScreen() {
         )}
         {note && <Text style={{ color: c.ok }}>{note}</Text>}
         {error && <Text style={{ color: c.bad }}>{error}</Text>}
+        {/* These are on the Deliveries screen where there is one. */}
+        {can('Manager') && !has(outlet, 'Online') && <SmsCard />}
         <Btn label={t('Done')} onPress={() => router.back()} />
       </View>
     </Screen>

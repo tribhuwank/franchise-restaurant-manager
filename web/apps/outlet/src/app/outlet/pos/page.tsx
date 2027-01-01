@@ -321,15 +321,15 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
     <div className="o-grid two">
       <section className="o-card">
         <div className="o-card-head"><h2>Taking orders</h2></div>
-        <Toggle on={d.onlineOrdering} label="Website orders" help="Customers can order for pickup or delivery on the website. Pause it when the kitchen is swamped."
-          onChange={on => set("online-ordering", { open: on }, on ? "Website orders open" : "Website orders paused")} />
+        {scope.has("Online") && <Toggle on={d.onlineOrdering} label="Website orders" help="Customers can order for pickup or delivery on the website. Pause it when the kitchen is swamped."
+          onChange={on => set("online-ordering", { open: on }, on ? "Website orders open" : "Website orders paused")} />}
         <Toggle on={d.qrOrdering} label="Table QR ordering" help="Guests at a table with an open bill can order from their phone."
           onChange={on => set("qr-ordering", { on }, on ? "QR ordering on" : "QR ordering off")} />
-        <Toggle on={d.autoAssign} label="Give deliveries to riders automatically" help="The nearest free rider on duty gets each new delivery."
-          onChange={on => set("dispatch", { on }, on ? "Automatic assignment on" : "Automatic assignment off")} />
+        {scope.has("Online") && <Toggle on={d.autoAssign} label="Give deliveries to riders automatically" help="The nearest free rider on duty gets each new delivery."
+          onChange={on => set("dispatch", { on }, on ? "Automatic assignment on" : "Automatic assignment off")} />}
       </section>
       <PayQrCard outletId={outletId} toast={toast} />
-      {scope.outlet?.countryCode === "NP" && <section className="o-card">
+      {scope.outlet?.countryCode === "NP" && scope.has("Hotel") && <section className="o-card">
         <div className="o-card-head"><div><h2>Hotel rooms</h2><p>Does this restaurant belong to a hotel or guest house? Take bookings, keep the guest register, and put dinners on the guest&apos;s room.</p></div></div>
         <a className="o-btn" href="/hotel-desk/rooms"><Icon name="BedDouble" size={16} />Rooms &amp; prices</a>
       </section>}
@@ -340,7 +340,7 @@ function TillSettings({ outletId, toast }: { outletId: number; toast: T }) {
           <div className="o-item"><span className="o-avatar"><Icon name="ChefHat" size={18} /></span><div><b>Kitchen screen</b><small>{d.hasKitchenScreen ? "A kitchen tablet is linked and gets tickets over the outlet's own Wi-Fi when the internet is down." : "No kitchen tablet linked for offline tickets yet. Link one from the Kitchen tab of the staff app."}</small></div></div>
           <div className="o-item"><span className="o-avatar"><Icon name="Printer" size={18} /></span><div><b>Receipt printer</b><small>80 mm Bluetooth LE thermal printers pair from the staff app. From this site, receipts print through the browser.</small></div></div>
         </div>
-        <p className="sub" style={{ fontSize: 12.5, marginTop: 12 }}>Bookings are switched on and off under Tables &amp; bookings. Offers and prices are set by head office.</p>
+        <p className="sub" style={{ fontSize: 12.5, marginTop: 12 }}>Bookings are switched on and off under Tables &amp; bookings. {scope.has("Regulars") ? "Offers and prices" : "Prices"} are set by head office.</p>
       </section>
     </div>
   );

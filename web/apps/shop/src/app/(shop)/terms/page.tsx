@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { BrandName } from "@ng/ui/brand-boot";
-import { useAbout } from "@/lib/about";
+import { has, useAbout } from "@/lib/about";
 import { ComplaintPeople } from "../contacts";
 
 /** Terms of ordering. A draft in plain words: have a lawyer check it before going live. What it promises has to match what the app does (see docs/CUSTOMER-RULES.md). */
 export default function TermsPage() {
-  const { companies, refundDays, loaded } = useAbout();
+  const { companies, refundDays, loaded, off } = useAbout();
   const nepal = !loaded || companies.some(c => c.countryCode === "NP"), india = !loaded || companies.some(c => c.countryCode === "IN");
   return (
     <>
@@ -29,12 +29,12 @@ export default function TermsPage() {
         <p>When an order is cancelled, or we agree that you get your money back, we send it within {refundDays} days, to the place you paid from where we can. For a whole order you get back everything you paid, with the tax and the delivery charge. Your order page shows how far the refund has got. Your bank or wallet may take a few more days to show it.</p>
         <h2>Allergies</h2>
         <p>We show the allergens a restaurant has listed for a dish. If none are listed, that is not a promise that there are none, and all food is made in one kitchen. If you have an allergy, call the restaurant before you order.</p>
-        <h2>Wallet, points and gift cards</h2>
+        {has(off, "Regulars") && <><h2>Wallet, points and gift cards</h2>
         <p>Money in the wallet, points and gift cards can only be spent at our restaurants. The rules for each are shown where you buy or use it.</p>
         <h2>Ratings</h2>
-        <p>Only people who ordered can rate an order. We don&apos;t write or pay for ratings.</p>
+        <p>Only people who ordered can rate an order. We don&apos;t write or pay for ratings.</p></>}
         <h2>Complaints</h2>
-        <p><Link href="/help">Make a complaint</Link> and you get a page of its own where you can follow it and write to us. We confirm it within 48 hours and settle it within a month at the latest; most take a few days. If you aren&apos;t happy with the answer, contact:</p>
+        {has(off, "Regulars") ? <p><Link href="/help">Make a complaint</Link> and you get a page of its own where you can follow it and write to us. We confirm it within 48 hours and settle it within a month at the latest; most take a few days. If you aren&apos;t happy with the answer, contact:</p> : <p>We confirm a complaint within 48 hours and settle it within a month at the latest. Contact:</p>}
         <ComplaintPeople companies={companies} />
         {nepal && <p>In Nepal you can then go to the Department of Commerce, Supplies and Consumer Protection.</p>}
         {india && <p>In India you can then call the National Consumer Helpline on 1915, or go to your consumer commission.</p>}

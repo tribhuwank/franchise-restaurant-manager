@@ -9,7 +9,7 @@ import { OrdersUnderWay } from "../../app-parts";
 import { useOnReturn } from "@/lib/app-mode";
 import { customerToken, methodLabel, remembered, rupees, shop, type Account, type Quote, type ShopItem, type ShopOutlet, type ShopWallet, type Track } from "@/lib/shop";
 import { useShopT } from "@/lib/shop-i18n";
-import { useAbout } from "@/lib/about";
+import { has, useAbout } from "@/lib/about";
 import { AllergyNote, DishFacts } from "../../dish-facts";
 import { DishPhoto, PhotoNote } from "../../dish-photo";
 
@@ -40,7 +40,7 @@ export default function OrderPage() {
   const [tip, setTip] = useState(0);
   const [viewing, setViewing] = useState<ShopItem | null>(null);
   const [label, setLabel] = useState("Home");
-  const { refundDays } = useAbout();
+  const { refundDays, off } = useAbout(), wallets = has(off, "Regulars"), menuOnly = !!off && !has(off, "Online");
   function locate() {
     if (!navigator.geolocation) { setLocating(outlet?.needsPin ? t("This browser can't share a location. Tap the map instead.") : t("This browser can't share a location. The address is enough.")); return; }
     setLocating(t("Finding you…"));
@@ -65,10 +65,11 @@ export default function OrderPage() {
         if (a.countryCode !== o.countryCode) return;
         setAccount(a);
         setContact(c => ({ ...c, name: a.name, phone: a.phone }));
-        shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => {});
       }).catch(() => {});
     }).catch(e => setError(e.message));
   }, [outletId]);
+
+  useEffect(() => { if (account && wallets) shop<ShopWallet>("/account/wallet").then(setWallet).catch(() => {}); }, [account, wallets]);
 
   // Coming back to the page: ask again for prices, dishes and whether the restaurant is open, and keep the basket.
   const paying = useRef<string | null>(null);
@@ -158,7 +159,8 @@ export default function OrderPage() {
       <OrdersUnderWay />
       <h1>{outlet.name}</h1>
       <p className="muted">{outlet.address ?? outlet.city} · {taxNote}</p>
-      {!outlet.open && <p className="card err">{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</p>}
+      {!outlet.open && !menuOnly && <p className="card err">{t("This restaurant isn't taking online orders right now. You can still look at the menu.")}</p>}
+      {menuOnly && <p className="card">{t("This is our menu. Order at the restaurant.")} <Link href={`/book/${outlet.id}`}>{t("Book a table")}</Link></p>}
       <div className="chips" role="tablist">
         {cats.map(c => <button key={c} role="tab" aria-selected={c === cat} className={`chip ${c === cat ? "on" : ""}`} onClick={() => setCat(c)}>{c}</button>)}
       </div>
@@ -170,7 +172,7 @@ export default function OrderPage() {
             <DishPhoto dish={m} />
             <span className="what"><b>{m.name}</b><span className="muted">{money(m.price)}</span><DishFacts dish={m} />
               {m.ar && <button className="chip ar-chip" onClick={() => setViewing(m)} aria-label={t("See {name} in 3D and on your table", { name: m.name })}>{t("🍽 View in 3D")}</button>}</span>
-            {basket[m.id] ? (
+            {menuOnly ? null : basket[m.id] ? (
               <span className="qty">
                 <button aria-label={t("One less {name}", { name: m.name })} onClick={() => add(m.id, -1)}>−</button>
                 <b aria-live="polite">{basket[m.id]}</b>
@@ -193,11 +195,11 @@ export default function OrderPage() {
             {(viewing.ar.spice != null || viewing.ar.portion) && <p className="muted">
               {viewing.ar.spice != null && <>{"🌶".repeat(Math.max(1, viewing.ar.spice))} {t(["Mild", "A little heat", "Hot", "Very hot"][viewing.ar.spice])}</>}
               {viewing.ar.spice != null && viewing.ar.portion && " · "}{viewing.ar.portion}</p>}
-            <button className="go" style={{ width: "100%", display: "flex", justifyContent: "space-between" }} onClick={() => { add(viewing.id, 1); setViewing(null); }}><span>{t("Add to basket")}</span><span>{money(viewing.price)}</span></button>
+            {!menuOnly && <button className="go" style={{ width: "100%", display: "flex", justifyContent: "space-between" }} onClick={() => { add(viewing.id, 1); setViewing(null); }}><span>{t("Add to basket")}</span><span>{money(viewing.price)}</span></button>}
           </div>
         </div>
       )}
-      {count > 0 && (
+      {count > 0 && !menuOnly && (
         <div className="cta"><div>
           <button className="go" onClick={() => { setStep("checkout"); window.scrollTo(0, 0); }}>
             <span>{count === 1 ? t("1 item") : t("{n} items", { n: count })} · {t("Checkout")}</span><span>{money(itemsTotal)}</span>

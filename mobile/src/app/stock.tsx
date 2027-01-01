@@ -6,6 +6,7 @@ import { KitchenDeliveriesPanel } from '@/components/kitchen-deliveries';
 import { ReorderPanel } from '@/components/reorder-panel';
 import { api, COUNT_REASONS, money, WASTE_REASONS, type CountReason, type PurchaseOrder, type Stock, type StockCountList, type Supplier, type WasteList, type WasteReason } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { has } from '@/lib/nav';
 import { useOutlet } from '@/lib/outlet';
 import { useSession } from '@/lib/session';
 import { fonts, radius, useColors } from '@/lib/theme';
@@ -62,7 +63,7 @@ export default function StockScreen() {
         {low ? t('{n} items are at or below their reorder point.', { n: low }) : t('Everything is above its reorder point.')} {t('Stock goes down as orders go through the POS.')}
       </Text>
       <Btn label={t('Refresh')} onPress={() => { load(); setChanged(x => x + 1); }} />
-      <KitchenDeliveriesPanel outletId={outlet.id} changed={changed} onChange={load} onLoaded={d => setHasKitchen(d.hasKitchen)} />
+      {has(outlet, 'Franchise') && <KitchenDeliveriesPanel outletId={outlet.id} changed={changed} onChange={load} onLoaded={d => setHasKitchen(d.hasKitchen)} />}
       {manager && <ReorderPanel outletId={outlet.id} changed={changed} onChange={load} />}
 
       <View style={[s.box, { backgroundColor: c.card, borderColor: c.line }]}>

@@ -15,6 +15,7 @@ export const LANGS: { code: Lang; label: string; english: string }[] = [
 
 /** Keys the app passes to t() through a variable (kitchen columns, order types, statuses, tax notes, payment methods). */
 export const DYNAMIC_KEYS = [
+  'Checklists', 'Opening and closing checks', 'Customer',
   'Waiting', 'Booked', 'Done', 'Declined', 'Cancelled', "Didn't come",
   // Screen names and hints from lib/nav.ts (bottom bar and More).
   'POS', 'Tables', 'Orders', 'Deliveries', 'Kitchen', 'Stock', 'Rota', 'Sales', 'Staff', 'Printer',
@@ -215,6 +216,9 @@ const T: Record<string, [string, string]> = {
   'Seen {n} min ago': ['{n} मिनेट अघि देखियो', '{n} मिनट पहले दिखा'],
   'Centre': ['बीचमा ल्याउनुहोस्', 'बीच में लाएँ'],
   'Delivery map': ['डेलिभरी नक्सा', 'डिलीवरी नक्शा'],
+  '{n} visits': ['{n} पटक आएको', '{n} बार आए'],
+  'New customer. They are saved with this order.': ['नयाँ ग्राहक। यो अर्डरसँगै सुरक्षित हुन्छ।', 'नया ग्राहक। इस ऑर्डर के साथ सेव हो जाएगा।'],
+  'Opening and closing checks': ['खोल्ने र बन्द गर्ने जाँच', 'खोलने और बंद करने की जाँच'],
   'Customer': ['ग्राहक', 'ग्राहक'],
   'You': ['तपाईं', 'आप'],
   'No app on this phone can open that.': ['यो फोनमा यसलाई खोल्ने एप छैन।', 'इस फ़ोन में इसे खोलने वाला कोई ऐप नहीं है।'],

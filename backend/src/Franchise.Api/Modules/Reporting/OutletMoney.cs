@@ -3,6 +3,7 @@ using Franchise.Api.Data;
 using Franchise.Api.Domain;
 using Franchise.Api.Modules.MenuSupply;
 using Franchise.Api.Modules.Selling;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Reporting;
@@ -53,7 +54,7 @@ public static class OutletMoney
     {
         var g = app.MapGroup("/api/outlets/{outletId:int}").WithTags("Outlet money").ForOutlet(Roles.Manager);
 
-        g.MapGet("/menu-engineering", async (int outletId, int? days, AppDb db, TimeProvider clock) =>
+        g.In(Part.Stock).MapGet("/menu-engineering", async (int outletId, int? days, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();
@@ -124,7 +125,7 @@ public static class OutletMoney
                 drawers.Sum(d => d.PaidOut), drawers.Sum(d => d.PaidIn), closed.Count == 0 ? null : closed.Sum(d => d.Difference!.Value), now));
         });
 
-        g.MapGet("/prime-cost", async (int outletId, int? days, AppDb db, TimeProvider clock) =>
+        g.In(Part.Stock).MapGet("/prime-cost", async (int outletId, int? days, AppDb db, TimeProvider clock) =>
         {
             var o = await db.Outlets.FindAsync(outletId);
             if (o is null) return Results.NotFound();

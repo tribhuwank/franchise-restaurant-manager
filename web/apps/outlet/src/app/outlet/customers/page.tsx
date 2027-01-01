@@ -28,16 +28,17 @@ const stars = (n: number) => "★★★★★".slice(0, Math.round(n)) + "☆☆
 export default function CustomersPage() {
   const scope = useOutletScope();
   const id = scope.outletId;
+  const regulars = !!id && scope.has("Regulars");
   const [tab, setTab] = useState<(typeof TABS)[number]>("Customers");
   const toast = useToast();
-  const complaints = useLoad<Complaints>(id ? `/api/outlets/${id}/complaints` : null, 60_000);
+  const complaints = useLoad<Complaints>(regulars ? `/api/outlets/${id}/complaints` : null, 60_000);
   if (scope.unlinked) return <p className="err">Your account isn&apos;t linked to an outlet. Ask head office to set your outlet.</p>;
   return (
     <>
-      <PageHead title="Customers" sub="Loyalty members who eat here, complaints to answer and what guests think of the food.">
-        <Tabs tabs={TABS} value={tab} onChange={setTab} label="Customers" counts={{ Complaints: complaints.data?.open.length }} />
+      <PageHead title="Customers" sub={regulars ? "Loyalty members who eat here, complaints to answer and what guests think of the food." : "The people who eat here, what they order and what they spend."}>
+        {regulars && <Tabs tabs={TABS} value={tab} onChange={setTab} label="Customers" counts={{ Complaints: complaints.data?.open.length }} />}
       </PageHead>
-      {id && tab === "Customers" && <Members outletId={id} toast={toast} />}
+      {id && tab === "Customers" && <Members outletId={id} regulars={regulars} toast={toast} />}
       {id && tab === "Complaints" && <ComplaintsView outletId={id} data={complaints} toast={toast} />}
       {id && tab === "Ratings" && <Ratings outletId={id} />}
       {toast.node}
@@ -47,7 +48,7 @@ export default function CustomersPage() {
 
 type T = ReturnType<typeof useToast>;
 
-function Members({ outletId, toast }: { outletId: number; toast: T }) {
+function Members({ outletId, regulars, toast }: { outletId: number; regulars: boolean; toast: T }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("recent");
   const [open, setOpen] = useState<number | null>(null);
@@ -63,40 +64,40 @@ function Members({ outletId, toast }: { outletId: number; toast: T }) {
     <>
       {b && (
         <div className="o-kpis">
-          <div><span>Members who eat here</span><b>{b.members}</b><small>{b.newThisMonth} new in 30 days</small></div>
+          <div><span>{regulars ? "Members" : "People"} who eat here</span><b>{b.members}</b><small>{b.newThisMonth} new in 30 days</small></div>
           <div><span>Regulars</span><b>{b.regulars}</b><small>3 or more orders</small></div>
-          <div><span>Happy to get offers</span><b>{b.optedIn}</b><small>said yes to messages</small></div>
-          <div><span>Food rating</span><b>{b.foodStars ?? "–"}{b.foodStars ? <small> / 5</small> : null}</b><small>{b.ratings} ratings in 90 days</small></div>
+          {regulars && <><div><span>Happy to get offers</span><b>{b.optedIn}</b><small>said yes to messages</small></div>
+          <div><span>Food rating</span><b>{b.foodStars ?? "–"}{b.foodStars ? <small> / 5</small> : null}</b><small>{b.ratings} ratings in 90 days</small></div></>}
         </div>
       )}
       <section className="o-card">
         <div className="o-card-head">
-          <div><h2>Members</h2><p>Customers join when the till or website takes their phone number.</p></div>
+          <div><h2>{regulars ? "Members" : "Customers"}</h2><p>Customers join when the till or website takes their phone number.</p></div>
           <div className="o-head-actions">
             <label className="o-search"><Icon name="Search" size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name or phone" aria-label="Find a customer" /></label>
-            <select className="o-input" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <select className="o-input" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">{SORTS.filter(([k]) => regulars || k !== "points").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </div>
         </div>
-        {!b ? <Loading /> : b.list.length === 0 ? <Empty icon="Users" title={q ? "Nobody matches" : "No members yet"}>{q ? "Check the number, or search by name." : "Ask for a phone number at the till so guests earn points."}</Empty> : (
+        {!b ? <Loading /> : b.list.length === 0 ? <Empty icon="Users" title={q ? "Nobody matches" : regulars ? "No members yet" : "No customers yet"}>{q ? "Check the number, or search by name." : regulars ? "Ask for a phone number at the till so guests earn points." : "Ask for a phone number at the till to see who comes back."}</Empty> : (
           <div className="o-scroll"><table className="o-table stack">
-            <thead><tr><th>Customer</th><th className="num">Orders</th><th className="num">Spent here</th><th className="num hide-sm">Points</th><th className="num hide-sm">Wallet</th><th className="hide-sm">Last visit</th></tr></thead>
+            <thead><tr><th>Customer</th><th className="num">Orders</th><th className="num">Spent here</th>{regulars && <><th className="num hide-sm">Points</th><th className="num hide-sm">Wallet</th></>}<th className="hide-sm">Last visit</th></tr></thead>
             <tbody>{b.list.map(r => (
               <tr key={r.id} className="click" onClick={() => setOpen(r.id)}>
-                <td><b>{r.name ?? "No name"}</b><small>{r.phone}{r.openComplaints ? " · open complaint" : ""}</small></td>
+                <td><b>{r.name ?? "No name"}</b><small>{r.phone}{regulars && r.openComplaints ? " · open complaint" : ""}</small></td>
                 <td className="num">{r.orders}</td><td className="num">{money(r.spent, b.currency)}</td>
-                <td className="num hide-sm">{r.points}</td><td className="num hide-sm">{r.wallet ? money(r.wallet, b.currency) : "–"}</td>
+                {regulars && <><td className="num hide-sm">{r.points}</td><td className="num hide-sm">{r.wallet ? money(r.wallet, b.currency) : "–"}</td></>}
                 <td className="hide-sm">{r.lastOrderAt ? dayLabel(r.lastOrderAt) : "–"}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
       </section>
-      {open && <ProfileSheet outletId={outletId} customerId={open} onClose={() => setOpen(null)} toast={toast} onChanged={() => book.reload()} />}
+      {open && <ProfileSheet outletId={outletId} regulars={regulars} customerId={open} onClose={() => setOpen(null)} toast={toast} onChanged={() => book.reload()} />}
     </>
   );
 }
 
-function ProfileSheet({ outletId, customerId, onClose, toast, onChanged }: { outletId: number; customerId: number; onClose: () => void; toast: T; onChanged: () => void }) {
+function ProfileSheet({ outletId, regulars, customerId, onClose, toast, onChanged }: { outletId: number; regulars: boolean; customerId: number; onClose: () => void; toast: T; onChanged: () => void }) {
   const p = useLoad<Profile>(`/api/outlets/${outletId}/customer-book/${customerId}`);
   const [topUp, setTopUp] = useState("");
   const [method, setMethod] = useState("Cash");
@@ -114,8 +115,8 @@ function ProfileSheet({ outletId, customerId, onClose, toast, onChanged }: { out
             <div><span>Average bill</span><b>{money(d.averageBill, d.currency)}</b></div>
             <div><span>Favourite</span><b>{d.favourite ?? "–"}</b></div>
             <div><span>Customer since</span><b>{d.firstOrderAt ? dayLabel(d.firstOrderAt) : "–"}</b></div>
-            <div><span>Points</span><b>{d.customer.points}</b><small style={{ display: "block", color: "var(--mute)" }}>worth {money(d.customer.pointsValue, d.currency)}</small></div>
-            <div><span>Offers by message</span><b>{d.customer.marketingOptIn ? "Yes" : "No"}</b></div>
+            {regulars && <><div><span>Points</span><b>{d.customer.points}</b><small style={{ display: "block", color: "var(--mute)" }}>worth {money(d.customer.pointsValue, d.currency)}</small></div>
+            <div><span>Offers by message</span><b>{d.customer.marketingOptIn ? "Yes" : "No"}</b></div></>}
           </div>
           <div className="o-grid two">
             <div className="o-recipe-sec">
@@ -125,7 +126,7 @@ function ProfileSheet({ outletId, customerId, onClose, toast, onChanged }: { out
                   {o.status === "Cancelled" && <Pill tone="bad">Voided</Pill>}</div>
               ))}</div>
             </div>
-            <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
+            {regulars && <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
               <div className="o-recipe-sec">
                 <h3>Wallet: {money2(d.wallet, d.currency)}</h3>
                 <div className="o-form">
@@ -148,7 +149,7 @@ function ProfileSheet({ outletId, customerId, onClose, toast, onChanged }: { out
                   {d.complaints.map(c => <p key={c.code} className="sub" style={{ margin: 0 }}>{c.category} · {c.status} · {dayLabel(c.at)}{c.resolution ? ` · ${c.resolution}` : ""}</p>)}
                 </div>
               )}
-            </div>
+            </div>}
           </div>
         </>
       )}

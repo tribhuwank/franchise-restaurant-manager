@@ -1,3 +1,4 @@
+using Franchise.Api.Hosting;
 using Franchise.Api.Domain;
 
 namespace Franchise.Api.Modules.MenuSupply;
@@ -14,13 +15,13 @@ public static class MenuSupplyModule
     {
         Menu.Map(app);
         DishPhotos.Map(app);
-        Inventory.Map(app);
-        Suppliers.Map(app);
-        StockCounts.Map(app);
+        Inventory.Map(app.In(Part.Stock));
+        Suppliers.Map(app.In(Part.Stock));
+        StockCounts.Map(app.In(Part.Stock));
         ArMenu.Map(app);
-        Costing.Map(app);
-        CentralKitchen.Map(app);
-        ReadyToCook.Map(app);
-        Procurement.Map(app);
+        Costing.Map(app.In(Part.Stock));
+        CentralKitchen.Map(app.In(Part.Franchise));
+        ReadyToCook.Map(app.In(Part.Franchise));
+        Procurement.Map(app.In(Part.Stock));
     }
 }

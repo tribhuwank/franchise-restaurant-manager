@@ -1,6 +1,7 @@
 using Franchise.Api.Auth;
 using Franchise.Api.Data;
 using Franchise.Api.Domain;
+using Franchise.Api.Hosting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Franchise.Api.Modules.Workforce;
@@ -36,7 +37,7 @@ public static class People
             return Results.Created($"/api/outlets/{outletId}/staff/{s.Id}", new { s.Id });
         });
 
-        g.MapPost("/{staffId:int}/clock-in", async (int outletId, int staffId, AppDb db, TimeProvider clock) =>
+        g.In(Part.Staff).MapPost("/{staffId:int}/clock-in", async (int outletId, int staffId, AppDb db, TimeProvider clock) =>
         {
             if (!await db.Staff.AnyAsync(s => s.Id == staffId && s.OutletId == outletId)) return Results.NotFound();
             if (await db.Shifts.AnyAsync(x => x.StaffId == staffId && x.ClockOut == null)) return Results.Conflict("Already clocked in.");
@@ -45,7 +46,7 @@ public static class People
             return Results.NoContent();
         });
 
-        g.MapPost("/{staffId:int}/clock-out", async (int outletId, int staffId, AppDb db, TimeProvider clock) =>
+        g.In(Part.Staff).MapPost("/{staffId:int}/clock-out", async (int outletId, int staffId, AppDb db, TimeProvider clock) =>
         {
             var shift = await db.Shifts.SingleOrDefaultAsync(x => x.StaffId == staffId && x.ClockOut == null
                 && db.Staff.Any(s => s.Id == staffId && s.OutletId == outletId));
