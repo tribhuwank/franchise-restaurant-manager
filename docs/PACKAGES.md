@@ -29,6 +29,7 @@ A name that is misspelled is an error. The server doesn't start with one in `PAR
 - **Stock and journals are still kept in the background** from sales, so a restaurant that buys Stock or Accounts later has them from its first day. Stock was never counted, though: count it on the day the part is switched on.
 - **Before switching off Regulars**, settle the wallets and gift cards customers have already paid for. They can't be used while it is off. The link to stop messages keeps working.
 - **Before switching off Online**, finish open deliveries.
+- **The central kitchen needs Stock too.** It uses the ingredient list of Stock and recipes, so a restaurant with Franchise but not Stock doesn't see it.
 - **Complaints without Regulars:** the website shows whom to call and write to instead of the form. Fill in those contacts under Settings, because the law asks for them.
 - A restaurant without head office uses the same office pages, with one outlet.
 - The switch is about what a customer bought. It isn't a licence check: someone who runs their own server can change it.

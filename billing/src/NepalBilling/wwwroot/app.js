@@ -46,19 +46,22 @@ const PAGES = {
 };
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
 
+let turn = 0;
 async function go() {
-  const page = $('page');
+  const page = $('page'), mine = ++turn; // a slow page that was left for another must not come up over it
   $('top').hidden = !me;
   if (!me) return page.replaceChildren(signIn());
   if (me.mustChange) { $('nav').replaceChildren(); return page.replaceChildren(await password()); }
   const [name, arg] = location.hash.slice(1).split('/');
   try {
     about = await call('/api/v1/about');
+    if (mine !== turn) return;
     $('company').textContent = about.name;
     $('nav').replaceChildren(...Object.entries(PAGES).filter(([, p]) => p[1].includes(me.role)).map(([k, p]) => h('a', { href: '#' + k, 'aria-current': (name === k || k === 'bills' && (!PAGES[name] || name === 'bill')) ? 'page' : null }, p[0])));
     const here = $('nav').querySelector('[aria-current]'); if (here) $('nav').scrollLeft = here.offsetLeft - $('nav').offsetLeft - 40;
-    page.replaceChildren(name === 'bill' ? await bill(arg) : PAGES[name]?.[1].includes(me.role) ? await PAGES[name][2]() : await bills());
-  } catch (e) { if (me) page.replaceChildren(h('p', { className: 'err' }, e.message)); }
+    const shown = await (name === 'bill' ? bill(arg) : PAGES[name]?.[1].includes(me.role) ? PAGES[name][2]() : bills());
+    if (mine === turn) page.replaceChildren(shown);
+  } catch (e) { if (me && mine === turn) page.replaceChildren(h('p', { className: 'err' }, e.message)); }
 }
 
 function signIn() {

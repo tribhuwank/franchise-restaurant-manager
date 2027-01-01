@@ -36,5 +36,8 @@ test("a page's own pages belong with it, and one that only starts the same does 
   assert.equal(partOf("/outlet/accounts-old"), undefined);
   assert.equal(missing("/waste", ["Staff"]), undefined);
   assert.equal(missing("/waste", null), undefined);
+  assert.equal(missing("/central-kitchen", ["Stock"]), "Stock"); // it lists the ingredients of Stock and recipes
+  assert.equal(missing("/central-kitchen", ["Franchise"]), "Franchise");
+  assert.equal(missing("/central-kitchen", ["Online"]), undefined);
   assert.deepEqual(without([{ href: "/waste" }, { href: "/menu" }], ["Stock"]), [{ href: "/menu" }]);
 });

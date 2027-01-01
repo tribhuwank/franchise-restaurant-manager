@@ -1,15 +1,12 @@
 // Opens every page of every web app, as everyone who has it in their menu, on a phone and on a computer.
 // The list comes from the code, so a new page is tested from the day it is made (or this file says what is missing).
-import { readdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { DEFAULT_THEME } from "../../web/packages/ui/src/brand.ts";
+import { readdirSync } from "node:fs";
 import { AREAS, areasWithout } from "../../web/packages/ui/src/areas.ts";
 import { missing } from "../../web/packages/ui/src/part-pages.ts";
 import { hotelGroups } from "../../web/packages/ui/src/hotel-pages.ts";
 import { outletGroups } from "../../web/packages/ui/src/outlet-pages.ts";
-import { data, DESKTOP, expect, PHONE, test } from "../lib.mjs";
+import { data, DESKTOP, expect, healthy, PACKAGES, PHONE, test } from "../lib.mjs";
 
-const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const APPS = new URL("../../web/apps/", import.meta.url);
 
 /** Every address there is, from the page files: /track/[code] and so on. */
@@ -45,26 +42,6 @@ test("every page is on the list", () => {
   expect(addresses("shop").filter(p => p.includes("[") && !CUSTOMER[p]), "customer pages without an example").toEqual([]);
 });
 
-async function healthy(page, path) {
-  await page.goto(path);
-  await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {}); // some pages keep asking for news
-  await expect(page.locator("main, .login, h1").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText(/^Loading\b/).filter({ visible: true }), "still loading").toHaveCount(0);
-  await expect.soft(page.locator("p.err, div.err").filter({ visible: true, hasNotText: /^$/ }), "an error is shown").toHaveCount(0);
-  await expect.soft(page.getByLabel("Password", { exact: true }), "asked to sign in again").toHaveCount(0);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect.soft(wide, "the page is wider than the screen, by this many pixels").toBeLessThanOrEqual(1);
-  if (!(await page.evaluate(() => "axe" in window))) await page.evaluate(AXE);
-  // Left out: a trial rule about button names, and scrolling with the keyboard, which Chrome and Firefox do by themselves.
-  const found = await page.evaluate(() => window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"], resultTypes: ["violations"],
-    rules: { "label-content-name-mismatch": { enabled: false }, "scrollable-region-focusable": { enabled: false } } }));
-  // White on the restaurant's own orange is their choice: the Theme page asks for 3 to 1 there, not 4.5.
-  const brand = n => n.any[0]?.data?.fgColor === "#ffffff" && n.any[0].data.bgColor === DEFAULT_THEME.primary;
-  for (const v of found.violations) if (v.id === "color-contrast") v.nodes = v.nodes.filter(n => !brand(n));
-  const bad = found.violations.filter(v => v.nodes.length && ["critical", "serious"].includes(v.impact)).map(v => `${v.id} (${v.help}): ${v.nodes.slice(0, 3).map(n => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}${v.nodes.length > 3 ? ` and ${v.nodes.length - 3} more` : ""}`);
-  expect.soft(bad, "people with poor sight, or using a keyboard or screen reader, can use it").toEqual([]);
-}
-
 for (const [size, name] of [[PHONE, "phone"], [DESKTOP, "computer"]]) {
   for (const [who, pages] of Object.entries(STAFF)) for (const path of pages) {
     test(`${who} ${path} on a ${name}`, async ({ open }) => { await healthy(await open(who, { size }), path === "/operations/run" ? `${path}?outlet=${data().thamel}&run=${data().audit}` : path); });
@@ -73,17 +50,21 @@ for (const [size, name] of [[PHONE, "phone"], [DESKTOP, "computer"]]) {
     for (const path of [CUSTOMER[address]?.(data()) ?? address].flat()) await healthy(await open(null, { size }), path);
   });
 }
-// A restaurant that bought only the outlet core: every page it has works, and asks for nothing it doesn't have.
-const NONE = ["Stock", "Online", "Staff", "Accounts", "Regulars", "Hotel", "Franchise"], CORE = { hotel: false, only: false, off: NONE };
-const jobs = { hq: areasWithout(NONE).flatMap(a => a.pages.map(p => p.href)),
-  ...Object.fromEntries(["Manager", "Cashier", "TableManager", "Cook"].map(role => [`thamel.${role.toLowerCase()}`, hrefs(outletGroups({ role, ...CORE }))])) };
-for (const [who, pages] of Object.entries(jobs)) for (const path of pages)
-  test(`${who} ${path} with only the outlet core`, async ({ open }) => { await healthy(await open(who, { core: true, size: DESKTOP }), path); });
-for (const address of addresses("shop").filter(a => !missing(a, NONE))) test(`customer ${address} with only the outlet core`, async ({ open }) => {
-  for (const path of [CUSTOMER[address]?.(data()) ?? address].flat()) await healthy(await open(null, { core: true }), path);
-});
+// A restaurant that bought only the outlet core, or the core and one part: every page it has works, and asks for nothing it doesn't have.
+const PARTS = PACKAGES.slice(1);
+for (const bought of PACKAGES) {
+  const off = PARTS.filter(p => p !== bought), name = bought === "none" ? "only the outlet core" : `the outlet core and ${bought}`, size = bought === "none" ? DESKTOP : PHONE;
+  const jobs = { hq: areasWithout(off).flatMap(a => a.pages.map(p => p.href)),
+    ...Object.fromEntries(["Manager", "Cashier", "TableManager", "Cook", "Rider"].map(role => [`thamel.${role.toLowerCase()}`, hrefs(outletGroups({ role, hotel: bought === "Hotel", only: false, off }))])),
+    ...(bought === "Hotel" && { "thamel.frontdesk": hrefs(hotelGroups("FrontDesk", false)) }) };
+  for (const [who, pages] of Object.entries(jobs)) for (const path of pages)
+    test(`${who} ${path} with ${name}`, async ({ open }) => { await healthy(await open(who, { parts: bought, size }), path); });
+  for (const address of addresses("shop").filter(a => !missing(a, off))) test(`customer ${address} with ${name}`, async ({ open }) => {
+    for (const path of [CUSTOMER[address]?.(data()) ?? address].flat()) await healthy(await open(null, { parts: bought }), path);
+  });
+}
 test("a page that wasn't bought says so", async ({ open }) => {
-  const page = await open("hq", { core: true, path: "/royalties" });
+  const page = await open("hq", { parts: "none", path: "/royalties" });
   await expect(page.getByText("This isn't part of your package.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Royalties" })).toHaveCount(0);
 });
